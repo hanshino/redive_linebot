@@ -139,6 +139,7 @@ exports.api.setDiscordWebhook = async (req, res) => {
     const { groupId } = req.params;
     const { webhook } = req.body;
     if (!verifyGroupId(groupId)) throw new GroupConfigException("Invalid groupId", 1);
+    if (!discord.webhook.isValid(webhook)) throw new GroupConfigException("Invalid webhook", 2);
 
     await GroupConfigModel.setDiscordWebhook(groupId, webhook);
     discord.webhook.send(webhook, {

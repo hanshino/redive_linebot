@@ -206,5 +206,6 @@ jest.mock("../src/util/discord", () => ({
   webhook: {
     test: jest.fn().mockResolvedValue(true),
     send: jest.fn().mockResolvedValue(true),
+    isValid: url => jest.requireActual("../src/util/discord").webhook.isValid(url),
   },
 }));

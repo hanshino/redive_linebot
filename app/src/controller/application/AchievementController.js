@@ -76,16 +76,6 @@ exports.api = {
     }
   },
 
-  async getUserTitles(req, res) {
-    try {
-      const { userId } = req.params;
-      const titles = await UserTitleModel.findByUser(userId);
-      res.json(titles);
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
-  },
-
   async getRanking(req, res) {
     try {
       const cached = await redis.get(RANKING_CACHE_KEY);

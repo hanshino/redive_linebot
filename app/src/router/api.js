@@ -291,7 +291,7 @@ router.delete(
 /**
  * 綁定群組 Discord Webhook
  */
-router.post("/discord/webhook-test", (req, res) => {
+router.post("/discord/webhook-test", verifyToken, (req, res) => {
   webhook
     .test(req.body.webhook)
     .then(isSuccess => res.status(isSuccess ? 200 : 403).send(""))
@@ -499,7 +499,6 @@ router.get(
   AchievementController.api.getUserAchievements
 );
 router.get("/achievements/stats", AchievementController.api.getStats);
-router.get("/titles/user/:userId", AchievementController.api.getUserTitles);
 
 /**
  * 訂閱者自動行為偏好 / 歷史

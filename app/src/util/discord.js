@@ -3,6 +3,11 @@ const { URLSearchParams } = require("url");
 
 exports.webhook = {};
 
+// Only real Discord webhook URLs: the bot must never POST to an arbitrary URL a user supplies.
+const DISCORD_WEBHOOK =
+  /^https:\/\/(?:canary\.|ptb\.)?(?:discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/;
+exports.webhook.isValid = url => typeof url === "string" && DISCORD_WEBHOOK.test(url);
+
 exports.webhook.test = webhook => {
   return webhookSend(webhook, {
     content: "Webhook 連動測試",
@@ -21,6 +26,7 @@ exports.webhook.send = webhookSend;
  * @param {String=} objData.avatar_url
  */
 function webhookSend(webhook, objData) {
+  if (!exports.webhook.isValid(webhook)) return Promise.resolve(false);
   const params = new URLSearchParams();
   Object.keys(objData).forEach(key => params.append(key, objData[key]));
 
