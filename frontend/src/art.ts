@@ -39,6 +39,7 @@ const defs = {
   pagePrestige: tile("轉生：布丁從光柱中重生，五顆星環繞"),
   pageXp: tile("經驗歷程：小小的溫度計與對話泡泡，上升的箭頭"),
   pageAuto: tile("自動化：發條布丁機器人，背後有齒輪"),
+  pageRankings: tile("排行榜：三個高低不同的布丁頒獎台，最高的插著小旗子"),
   hubGames: {
     src: null,
     ratio: "3 / 1",

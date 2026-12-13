@@ -1,16 +1,15 @@
 // eslint-disable-next-line no-unused-vars
-const { Context, getClient } = require("../../lib/bot");
+const { Context } = require("../../lib/bot");
 const { text } = require("../../lib/bot");
-const { get } = require("lodash");
 const redis = require("../../util/redis");
 const AchievementEngine = require("../../service/AchievementEngine");
 const UserTitleModel = require("../../model/application/UserTitle");
 const UserAchievementModel = require("../../model/application/UserAchievement");
+const UserModel = require("../../model/application/UserModel");
 const AchievementTemplate = require("../../templates/application/Achievement");
 const { toPublicList } = require("../../service/achievementPublicView");
 
-const lineClient = getClient("line");
-const RANKING_CACHE_KEY = "AchievementRanking_v1";
+const RANKING_CACHE_KEY = "AchievementRanking_v2";
 const RANKING_CACHE_TTL = 60 * 60;
 
 exports.router = [text(/^[.#/](成就|achievement|adv)$/, showAchievements)];
@@ -93,13 +92,17 @@ exports.api = {
       if (cached) return res.json(JSON.parse(cached));
 
       const rankData = await UserAchievementModel.getUnlockRank({ limit: 10 });
-      const result = await Promise.all(
-        rankData.map(async (data, index) => {
-          const profile = await lineClient.getUserProfile(data.user_id).catch(() => null);
-          const displayName = get(profile, "displayName", `未知${index + 1}`);
-          return { ...data, displayName };
-        })
-      );
+      // 一次查 user 表拿名字＋頭像，不再逐列打 LINE profile
+      const profiles = await UserModel.getProfiles(rankData.map(data => data.user_id));
+      const result = rankData.map((data, index) => {
+        const profile = profiles.get(data.user_id);
+        // 公開 API 不回 LINE userId
+        return {
+          cnt: data.cnt,
+          displayName: profile?.displayName || `未知${index + 1}`,
+          pictureUrl: profile?.pictureUrl || null,
+        };
+      });
       redis.set(RANKING_CACHE_KEY, JSON.stringify(result), { EX: RANKING_CACHE_TTL });
       res.json(result);
     } catch (err) {

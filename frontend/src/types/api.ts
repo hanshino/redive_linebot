@@ -494,3 +494,48 @@ export interface TodayPayload {
   }[];
   tomorrow: string[];
 }
+
+// 排行榜（/rankings）：跨遊戲累積榜。公開榜單不含 LINE userId。
+export interface LevelRankRow {
+  rank: number;
+  level: number;
+  experience: number;
+  prestigeCount: number;
+  awakened: boolean;
+  blessingIds: number[];
+  buildTag: string | null;
+  displayName: string;
+  pictureUrl: string | null;
+}
+export interface CountRankRow {
+  displayName: string;
+  cnt: number;
+  pictureUrl: string | null;
+}
+export interface GodStoneRankRow {
+  displayName: string;
+  amount: number | string;
+  pictureUrl: string | null;
+}
+export interface SupportRankRow {
+  rank: number;
+  display_name: string;
+  picture_url: string | null;
+  months: number;
+}
+export interface SupportMe {
+  has_support: boolean;
+  hidden: boolean;
+  months: number;
+  rank: number | null;
+}
+export interface MyRank {
+  rank: number;
+  value: number;
+}
+export interface MyRanks {
+  level: { rank: number; level: number; experience: number; prestigeCount: number } | null;
+  gacha: MyRank | null;
+  godStone: MyRank | null;
+  achievement: MyRank | null;
+}
