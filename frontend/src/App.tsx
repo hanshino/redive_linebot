@@ -6,6 +6,10 @@ import RequireSponsorshipOwner from "@/components/RequireSponsorshipOwner";
 import Home from "@/pages/Home";
 import HubPage from "@/pages/HubPage";
 import Rebuilding from "@/pages/Rebuilding";
+import RequireLogin from "@/components/RequireLogin";
+import Signin from "@/pages/Signin";
+import Achievements from "@/pages/Achievements";
+import Bag from "@/pages/Bag";
 
 // 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們。還沒重寫的先掛 <Rebuilding />。
 // 清單與進度：docs/plans/frontend-v2.md
@@ -28,7 +32,6 @@ export default function App() {
           <Route path="race/bet" element={<Rebuilding />} />
           <Route path="race/:raceId" element={<Rebuilding />} />
           <Route path="gacha/exchange" element={<Rebuilding />} />
-          <Route path="bag" element={<Rebuilding />} />
           <Route path="equipment" element={<Rebuilding />} />
           <Route path="trade/market" element={<Rebuilding />} />
           <Route path="trade/sell" element={<Rebuilding />} />
@@ -43,7 +46,7 @@ export default function App() {
           <Route path="panel/group/battle/control" element={<Rebuilding />} />
           <Route path="panel/group/battle/:week?/:boss?" element={<Rebuilding />} />
           <Route path="source/:sourceId/customer/orders" element={<Rebuilding />} />
-          <Route path="achievements" element={<Rebuilding />} />
+          <Route path="achievements" element={<Achievements />} />
           <Route path="prestige" element={<Rebuilding />} />
           <Route path="xp-history" element={<Rebuilding />} />
           <Route path="xp-history/about" element={<Rebuilding />} />
@@ -51,7 +54,10 @@ export default function App() {
           <Route path="auto/history" element={<Rebuilding />} />
           <Route path="auto/match" element={<Rebuilding />} />
           <Route path="topics" element={<Rebuilding />} />
-          <Route path="signin" element={<Rebuilding />} />
+          <Route element={<RequireLogin />}>
+            <Route path="signin" element={<Signin />} />
+            <Route path="bag" element={<Bag />} />
+          </Route>
           {/* 舊的一對一交易已淘汰：分享出去的舊連結導回市場 */}
           <Route path="trade/manage" element={<Navigate to="/trade/my-listings" replace />} />
           <Route path="trade/*" element={<Navigate to="/trade/market" replace />} />

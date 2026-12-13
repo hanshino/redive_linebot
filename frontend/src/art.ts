@@ -35,6 +35,12 @@ const defs = {
   prestige: tile("轉生：發光的布丁在星光中升起"),
   market: tile("交易市場：小攤位掛著角色卡，價目牌"),
   manual: tile("使用手冊：攤開的布丁屋菜單本，書籤"),
+  pageSignin: tile("簽到：一張蓋滿紅色布丁章的集點卡，旁邊一支印章"),
+  pageAchievements: tile("成就：獎盃上掛著三枚徽章，彩帶飄動"),
+  pageBag: tile("背包：打開的布丁色收藏冊，插著角色卡"),
+  pagePrestige: tile("轉生：布丁從光柱中重生，五顆星環繞"),
+  pageXp: tile("經驗歷程：小小的溫度計與對話泡泡，上升的箭頭"),
+  pageAuto: tile("自動化：發條布丁機器人，背後有齒輪"),
   hubGames: {
     src: null,
     ratio: "3 / 1",

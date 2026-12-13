@@ -2,72 +2,21 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import LoadError from "@/components/LoadError";
-import { cn } from "@/lib/utils";
-import type { CSSProperties } from "react";
 import type { ApiData } from "@/hooks/useApiData";
 import type { SigninMonth } from "@/types/api";
 import ArtSlot from "@/components/ArtSlot";
+import Stamp from "@/components/Stamp";
+import { monthCells, STAMP_LABEL } from "@/lib/stamps";
 
-// 本月集點卡：群組裡 #抽 會簽到（紅「布」章），補簽蓋焦糖「補」章。
-// 簽到的唯一入口在群組，這張卡只顯示狀態；補簽去簽到頁。
-const pad = (n: number) => String(n).padStart(2, "0");
-const tilt = (day: number) => ((day * 37) % 25) - 12; // 每格固定歪斜，像手蓋的但重繪不跳
-type Status = "signed" | "makeup" | "today" | "missed" | "future";
-const LABEL: Record<Status, string> = {
-  signed: "已簽到",
-  makeup: "已補簽",
-  today: "今天，還沒簽到",
-  missed: "沒簽到",
-  future: "",
-};
-
-function Cell({ day, status, fresh }: { day: number; status: Status; fresh: boolean }) {
-  const stamped = status === "signed" || status === "makeup";
-  return (
-    <li
-      aria-label={`${day} 日${LABEL[status] ? `，${LABEL[status]}` : ""}`}
-      style={
-        stamped
-          ? ({
-              "--stamp-rot": `${tilt(day)}deg`,
-              transform: `rotate(${tilt(day)}deg)`,
-            } as CSSProperties)
-          : undefined
-      }
-      className={cn(
-        "grid aspect-square place-items-center rounded-full border-2 font-heading",
-        stamped && "text-[clamp(0.8rem,3.6vw,1rem)] font-black",
-        status === "signed" && "border-cherry text-cherry",
-        status === "makeup" && "border-currency text-currency",
-        status === "today" && "border-dashed border-caramel bg-slot text-xs font-bold",
-        status === "missed" && "border-stamp-faded text-xs text-muted-foreground",
-        status === "future" && "border-caramel-soft text-xs text-muted-foreground",
-        fresh && "motion-safe:animate-stamp"
-      )}
-    >
-      {stamped ? (status === "makeup" ? "補" : "布") : day}
-    </li>
-  );
-}
-
+// 首頁的本月集點卡：只顯示狀態，簽到入口在群組、補簽去簽到頁。
 export default function StampCard({ signins }: { signins: ApiData<SigninMonth> }) {
   if (signins.loading) return <Skeleton className="h-72 rounded-[20px]" />;
   if (!signins.data)
     return <LoadError message="集點卡載入失敗，請稍後再試。" onRetry={signins.reload} />;
 
   const d = signins.data;
-  const bySource = new Map((d.entries || []).map(e => [e.date, e.source]));
-  const cells = Array.from({ length: d.daysInMonth }, (_, i) => {
-    const day = i + 1;
-    const date = `${d.month}-${pad(day)}`;
-    const source = bySource.get(date);
-    let status: Status = "future";
-    if (source) status = source === "makeup" ? "makeup" : "signed";
-    else if (date === d.today) status = "today";
-    else if (date < d.today) status = "missed";
-    return { day, status, isToday: date === d.today };
-  });
-  const signedToday = bySource.has(d.today);
+  const cells = monthCells(d);
+  const signedToday = d.entries.some(e => e.date === d.today);
   const missed = cells.filter(c => c.status === "missed").length;
 
   return (
@@ -87,7 +36,13 @@ export default function StampCard({ signins }: { signins: ApiData<SigninMonth> }
       {/* 不對齊星期：8 欄整格排，31 天剛好 4 列，首屏留得下菜單。 */}
       <ol className="grid grid-cols-8 gap-1.5">
         {cells.map(c => (
-          <Cell key={c.day} day={c.day} status={c.status} fresh={c.isToday && signedToday} />
+          <Stamp
+            key={c.day}
+            day={c.day}
+            status={c.status}
+            fresh={c.date === d.today && signedToday}
+            aria-label={`${c.day} 日${STAMP_LABEL[c.status] ? `，${STAMP_LABEL[c.status]}` : ""}`}
+          />
         ))}
       </ol>
       {!signedToday && (

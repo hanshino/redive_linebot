@@ -1,0 +1,73 @@
+import type { ReactNode } from "react";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  /** 一句話說明後果；細節放 children */
+  description?: string;
+  children?: ReactNode;
+  confirmText: string;
+  onConfirm: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  destructive?: boolean;
+  /** 表單內的錯誤訊息 */
+  error?: string | null;
+}
+
+// 花女神石、不可逆動作的確認框。送出中不能關、不能重送。
+export default function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  confirmText,
+  onConfirm,
+  busy = false,
+  disabled = false,
+  destructive = false,
+  error,
+}: Props) {
+  return (
+    <AlertDialog open={open} onOpenChange={o => !busy && onOpenChange(o)}>
+      <AlertDialogContent className="rounded-[20px] border-2 border-caramel">
+        <AlertDialogHeader>
+          <AlertDialogTitle className="font-heading text-xl">{title}</AlertDialogTitle>
+          {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
+        </AlertDialogHeader>
+        {children}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+          {/* 不用 AlertDialogAction：它按下就關，失敗時錯誤訊息會跟著消失 */}
+          <Button
+            variant={destructive ? "destructive" : "default"}
+            disabled={busy || disabled}
+            onClick={onConfirm}
+          >
+            {busy ? "處理中…" : confirmText}
+          </Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

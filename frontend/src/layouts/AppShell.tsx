@@ -61,7 +61,9 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
               <NavigationMenuTrigger
                 className={cn(
                   tabClass(current === hub.key),
-                  "bg-transparent data-open:bg-on-custard data-open:text-custard"
+                  // 選中時保留深色膠囊；bg-transparent 只給沒選中的，否則會蓋掉膠囊、字變隱形
+                  current !== hub.key && "bg-transparent",
+                  "data-open:bg-on-custard data-open:text-custard"
                 )}
               >
                 {hub.label}
