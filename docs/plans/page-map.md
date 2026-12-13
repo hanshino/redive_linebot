@@ -64,7 +64,7 @@ v1 共 50 個網址（含 4 個轉址與 `/liff/:size/*`）。這份是給「哪
 - [x] 4. 自動化 — A 今晚的班表：時間軸（隨時／21:00／23:30／23:50），每站是開關也是那晚結果，可翻前 6 晚；`/auto/*` 導到 `/auto/settings`。新表 `auto_world_boss_job_log`（cron 寫入，`/api/auto-history?type=worldboss`）
 - [x] 5. 猜拳 — A 段位之路＋C 的懸賞：段位卡＋梯子（還差幾分升段）、懸賞單、剛剛的對戰（30 秒輪詢）；新 API `GET /api/janken/me`（登入）、`GET /api/janken/bounties`（公開）。前 20 名排行留在本頁（「要先決定的事」第 3 點）。未做：舊的 rankings／seasons／today-reward 端點沒有前端呼叫者
 - [ ] 6. 世界王
-- [ ] 7. 賽馬
+- [x] 7. 賽馬 — 一頁賽場：跑道即下注鈕（下注單是確認框，含快速金額、全押、贏了約拿回多少）、單屆結果是抽屜（`/race/:raceId` 共用同頁）、賽況、我的下注（一屆一列算盈虧）、歷屆冠軍；`/race/bet` 轉到 `/race`（帶 query）。API：`GET /api/race/current` 加 `betRules` 與已結束時的 `settlement`／`betStats`（結算抽到 `RaceService.getSettlement`）。未做：賽馬沒有排名資料，本頁不放排行
 - [ ] 8. 交易所
 - [ ] 9. 排行榜
 - [ ] 10. 群組（列表＋單一群組頁）— 依身分顯示，需先完成第 15 項

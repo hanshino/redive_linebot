@@ -290,6 +290,53 @@ exports.getRaceDetails = async function (raceId) {
   return { runners, events, odds };
 };
 
+/**
+ * Pool summary of a finished race: what the winners split and how many people bet.
+ * @returns {Promise<{settlement: object, betStats: object}|{}>} empty object until finished
+ */
+exports.getSettlement = async function (raceData) {
+  if (!raceData || raceData.status !== "finished" || !raceData.winner_runner_id) return {};
+  const raceId = raceData.id;
+  const winnerId = raceData.winner_runner_id;
+
+  const [totalPool, winnerPool, betStats] = await Promise.all([
+    raceBet.getTotalPool(raceId),
+    raceBet.knex
+      .where({ race_id: raceId, runner_id: winnerId })
+      .sum({ total: "amount" })
+      .first()
+      .then(r => Number(r?.total) || 0),
+    raceBet.knex
+      .where("race_id", raceId)
+      .select(
+        raceBet.connection.raw("COUNT(*) as totalBets"),
+        raceBet.connection.raw("COUNT(DISTINCT user_id) as totalBettors"),
+        raceBet.connection.raw("SUM(CASE WHEN runner_id = ? THEN 1 ELSE 0 END) as winnerBets", [
+          winnerId,
+        ])
+      )
+      .first(),
+  ]);
+
+  const feeRate = raceConfig.bet.feeRate;
+  const prizePool = Math.floor(totalPool * (1 - feeRate));
+
+  return {
+    settlement: {
+      totalPool,
+      prizePool,
+      winnerPool,
+      feeRate,
+      multiplier: winnerPool > 0 ? (prizePool / winnerPool).toFixed(2) : null,
+    },
+    betStats: {
+      totalBets: Number(betStats?.totalBets) || 0,
+      totalBettors: Number(betStats?.totalBettors) || 0,
+      winnerBets: Number(betStats?.winnerBets) || 0,
+    },
+  };
+};
+
 // --- Helpers ---
 
 function calcMovement(runner) {

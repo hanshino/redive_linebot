@@ -12,6 +12,7 @@ import Collection from "@/pages/Collection";
 import Level from "@/pages/Level";
 import Auto from "@/pages/Auto";
 import Janken from "@/pages/Janken";
+import Race from "@/pages/Race";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -26,6 +27,12 @@ function ToCollection({ tab }: { tab?: string }) {
 function AchievementsRoute() {
   const [params] = useSearchParams();
   return params.get("userId") ? <Achievements /> : <ToCollection tab="achievements" />;
+}
+
+// 下注併進賽場頁：跑道就是下注鈕
+function ToRace() {
+  const { search } = useLocation();
+  return <Navigate to={`/race${search}`} replace />;
 }
 
 // 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們。還沒重寫的先掛 <Rebuilding />。
@@ -45,9 +52,9 @@ export default function App() {
           <Route path="rankings" element={<Rebuilding />} />
           <Route path="janken" element={<Janken />} />
           <Route path="worldboss" element={<Rebuilding />} />
-          <Route path="race" element={<Rebuilding />} />
-          <Route path="race/bet" element={<Rebuilding />} />
-          <Route path="race/:raceId" element={<Rebuilding />} />
+          {/* 單屆結果是賽場頁上的抽屜，/race 與 /race/:raceId 共用同一個元件 */}
+          <Route path="race/bet" element={<ToRace />} />
+          <Route path="race/:raceId?" element={<Race />} />
           <Route path="gacha/exchange" element={<ToCollection />} />
           <Route path="equipment" element={<Rebuilding />} />
           <Route path="trade/market" element={<Rebuilding />} />
