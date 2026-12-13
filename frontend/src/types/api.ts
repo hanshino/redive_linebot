@@ -128,3 +128,83 @@ export interface Announcement {
   title: string;
   content?: string;
 }
+
+/** GET /api/me/today — 首頁「今日點單」聚合；任一區塊失敗時該區塊為 null（清單欄位為空陣列） */
+export interface TodayPayload {
+  /** YYYY-MM-DD (Asia/Taipei) */
+  date: string;
+  /** ISO, server clock */
+  now: string;
+  me: {
+    level: number;
+    exp: number;
+    levelExpStart: number;
+    /** null at max level */
+    levelExpEnd: number | null;
+    maxLevel: number;
+    prestigeCount: number;
+    awakened: boolean;
+    trial: { star: number; name: string; progress: number; endsAt: string } | null;
+    godStones: number;
+  } | null;
+  signin: SigninMonth | null;
+  xp: {
+    rawExp: number;
+    tier: number;
+    tier1Upper: number;
+    tier2Upper: number;
+    msgCount: number;
+  } | null;
+  /** null when daily weather is disabled */
+  weather: {
+    name: string;
+    category: "buff" | "debuff" | "neutral" | string;
+    summary: string | null;
+    protection: { available: boolean; price: number | null; purchased: boolean };
+    purchaseEnabled: boolean;
+    suggestProtection: boolean;
+  } | null;
+  worldBoss: {
+    seasonActive: boolean;
+    /** counted in standard attacks (daily cost budget / per-user standard cost) */
+    remainingAttacks: number;
+    maxAttacks: number;
+    /** 0–100, current target boss of the cycle */
+    hpPercent: number | null;
+    /** cycle number */
+    round: number | null;
+    bossName: string | null;
+  } | null;
+  /** null when no active race */
+  race: {
+    id: number;
+    status: string;
+    bettingEndsAt: string | null;
+    startsAt: string | null;
+    hasBet: boolean;
+  } | null;
+  janken: {
+    status: "completed" | "bye" | "failed" | "not_executed";
+    reason: string | null;
+    won: boolean | null;
+    stonesDelta: number | null;
+  } | null;
+  earned: { total: number; bySource: { source: string; label: string; amount: number }[] };
+  market: {
+    trades: {
+      listingId: number;
+      orderType: "sell" | "buy";
+      itemName: string;
+      price: number;
+      at: string;
+    }[];
+  };
+  nearAchievements: {
+    key: string;
+    name: string;
+    icon: string | null;
+    current: number;
+    target: number;
+  }[];
+  tomorrow: string[];
+}

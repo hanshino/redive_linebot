@@ -13,18 +13,17 @@ export interface Art {
 const tile = (brief: string): Art => ({ src: null, ratio: "1 / 1", size: "512×512", brief });
 
 const defs = {
-  heroShop: {
-    src: null,
-    ratio: "16 / 9",
-    size: "1920×1080（桌機裁 3:1 中段）",
-    brief:
-      "布丁屋店面：卡士達黃條紋遮雨棚、玻璃櫃裡排著布丁，看板娘在櫃檯後招手。可做 4 秒循環短片：遮雨棚輕晃、布丁 Q 彈",
-  },
   shopkeeper: {
     src: null,
     ratio: "1 / 1",
     size: "512×512",
     brief: "看板娘半身頭像，拿著集點卡印章，背景透明",
+  },
+  shopkeeperCheer: {
+    src: null,
+    ratio: "3 / 1",
+    size: "1200×400",
+    brief: "看板娘雙手舉起蓋好章的點單小票歡呼，身邊撒著小布丁與彩帶，背景透明",
   },
   janken: tile("猜拳：兩隻手比出剪刀石頭布，深焦糖舞台聚光"),
   worldboss: tile("世界王：巨大魔獸剪影壓在舞台上，火光"),
@@ -35,7 +34,6 @@ const defs = {
   prestige: tile("轉生：發光的布丁在星光中升起"),
   market: tile("交易市場：小攤位掛著角色卡，價目牌"),
   manual: tile("使用手冊：攤開的布丁屋菜單本，書籤"),
-  pageSignin: tile("簽到：一張蓋滿紅色布丁章的集點卡，旁邊一支印章"),
   pageAchievements: tile("成就：獎盃上掛著三枚徽章，彩帶飄動"),
   pageBag: tile("背包：打開的布丁色收藏冊，插著角色卡"),
   pagePrestige: tile("轉生：布丁從光柱中重生，五顆星環繞"),

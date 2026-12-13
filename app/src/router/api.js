@@ -39,6 +39,7 @@ const { router: SponsorshipRouter } = require("./Sponsorship");
 const { getProfile } = require("../handler/Profile");
 const moment = require("moment");
 const XpHistoryService = require("../service/XpHistoryService");
+const TodayService = require("../service/TodayService");
 const { todayUtc8 } = require("../util/date");
 
 router.use(require("./auth"));
@@ -139,6 +140,15 @@ router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherControll
 
 router.get("/me/signins", verifyToken, SigninController.apiGetCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninController.apiMakeup);
+
+router.get("/me/today", verifyToken, async (req, res) => {
+  try {
+    res.json(await TodayService.build(req.profile.userId));
+  } catch (e) {
+    console.error("[me/today]", e);
+    res.status(500).json({ error: "internal_error" });
+  }
+});
 
 router.get("/liff-ids", (req, res) => {
   const { size } = req.query || "full";

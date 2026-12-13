@@ -65,18 +65,34 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 
   @keyframes art-drift {
-    to { background-position: 28px 0; }
+    to {
+      background-position: 28px 0;
+    }
   }
   @keyframes awning-sway {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(1.5px); }
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(1.5px);
+    }
   }
 
   --animate-stamp: stamp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   @keyframes stamp {
-    0% { opacity: 0; transform: scale(1.9) rotate(var(--stamp-rot, 0deg)); }
-    60% { opacity: 1; transform: scale(0.92) rotate(var(--stamp-rot, 0deg)); }
-    100% { opacity: 1; transform: scale(1) rotate(var(--stamp-rot, 0deg)); }
+    0% {
+      opacity: 0;
+      transform: scale(1.9) rotate(var(--stamp-rot, 0deg));
+    }
+    60% {
+      opacity: 1;
+      transform: scale(0.92) rotate(var(--stamp-rot, 0deg));
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(var(--stamp-rot, 0deg));
+    }
   }
 }
 
@@ -171,16 +187,25 @@
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
+    scrollbar-color: var(--caramel-soft) transparent;
+  }
+  html,
+  body {
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground;
     caret-color: var(--cherry);
   }
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     @apply font-heading;
+    text-wrap: balance;
   }
   ::selection {
-    background: rgb(244 197 66 / 0.45);
+    background: color-mix(in srgb, var(--custard) 45%, transparent);
     color: var(--foreground);
   }
   :focus-visible {

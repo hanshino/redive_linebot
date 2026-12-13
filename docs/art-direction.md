@@ -44,8 +44,7 @@ text, letters, logo, watermark, UI frame, photorealistic, 3D render, neon, glass
 
 1. `shopkeeper-sheet`：看板娘角色設定圖（不上線，當參考圖用）
 2. `shopkeeper`：用設定圖當參考
-3. `heroShop`：用設定圖當參考，這張定下整體色調
-4. 其餘各張都用 `heroShop` 當風格參考圖
+3. 其餘各張都用 `shopkeeper` 當風格參考圖（首頁改成點單小票後不再有店面主視覺）
 
 ## 四、各張提示詞
 
@@ -53,7 +52,7 @@ text, letters, logo, watermark, UI frame, photorealistic, 3D render, neon, glass
 |---|---|---|
 | shopkeeper-sheet | 3:2・1536×1024 | Character turnaround sheet of an original ghost girl shopkeeper who loves pudding: short white hair, teal eyes #0F7C88, custard-yellow apron, tiny pudding hair clip, translucent fading skirt hem. Front, three-quarter and back views plus three expressions (smile, wink, surprised), plain cream background. |
 | shopkeeper | 1:1・512×512 | Bust portrait of the same ghost girl shopkeeper holding a round red stamp, cheerful wink, transparent background. |
-| heroShop | 16:9・1920×1080 | A cozy pudding shop front seen from the street: custard-yellow striped awning with scalloped edge, glass display case lined with caramel puddings, the ghost girl shopkeeper waving behind the counter, a chalkboard menu without text, potted plants. Key subjects inside the middle 3:1 band so a desktop crop keeps them. |
+| shopkeeperCheer | 3:1・1200×400 | The same ghost girl shopkeeper cheering with both arms up, holding a fully stamped order slip, tiny puddings and confetti around her, transparent background. Shown when every item on today's order slip is done. |
 | janken | 1:1・512×512 | Two cartoon hands mid rock-paper-scissors duel, one rock one scissors, on a dark caramel stage #3B1E0C with a custard spotlight, small motion lines. |
 | worldboss | 1:1・512×512 | Silhouette of a huge horned beast looming over a small stage, dark caramel background #3B1E0C, custard rim light, a few embers. Menacing but cute-proportioned. |
 | race | 1:1・512×512 | A small chibi runner sprinting toward a checkered finish flag, speed lines, dark caramel stage #3B1E0C with custard spotlight. |
@@ -70,10 +69,10 @@ text, letters, logo, watermark, UI frame, photorealistic, 3D render, neon, glass
 
 ## 五、短片（選用）
 
-只有 `heroShop` 值得做成短片：用定稿的靜態圖當第一格，做 4 秒無縫循環，只動遮雨棚輕晃、布丁 Q 彈、看板娘眨眼。輸出 webm（VP9）在 1.5 MB 以內，另外存一張第一格的 webp 當備用。
+`shopkeeperCheer` 適合做成短片：用定稿的靜態圖當第一格，做 4 秒無縫循環，只動手臂揮動、彩帶飄落、看板娘眨眼。輸出 webm（VP9）在 1.5 MB 以內，另外存一張第一格的 webp 當備用。
 
 ## 六、驗收
 
-- 縮到實際顯示尺寸（菜單格約 120px、主視覺手機寬 360px）還看得出主體。
-- 跟 `heroShop` 並排時，描邊粗細、陰影階數、色溫一致。
+- 縮到實際顯示尺寸（菜單格約 120px、完售插圖手機寬約 320px）還看得出主體。
+- 跟 `shopkeeper` 並排時，描邊粗細、陰影階數、色溫一致。
 - 深色模式下對戰三張不會融進背景（舞台格邊框是卡士達色，圖本身要有亮部）。

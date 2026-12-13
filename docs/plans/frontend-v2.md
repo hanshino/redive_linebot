@@ -49,7 +49,7 @@ Must keep every URL: LIFF deep links and Flex cards point at them (`/liff/:size/
 - [ ] `/achievements`, `/prestige`, `/xp-history`, `/xp-history/about`
 - [ ] `/auto/settings`, `/auto/history`, `/auto/match`
 - [ ] `/topics`
-- [ ] `/signin`
+- [x] `/signin` → 併進首頁集點聯（`/?stamps=1`）
 - [ ] admin (RequireAdmin): `/admin/gacha-pool` (+new, :id/edit), `/admin/gacha-banner` (+new, :id/edit), `/admin/gacha-shop`, `/admin/global-order`, `/admin/messages`, `/admin/coupons`, `/admin/worldboss`
 - [ ] owner (RequireSponsorshipOwner): `/owner/sponsorships`, `/new`, `/players/:id`, `/:id`
 

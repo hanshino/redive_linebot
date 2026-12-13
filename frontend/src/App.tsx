@@ -7,7 +7,6 @@ import Home from "@/pages/Home";
 import HubPage from "@/pages/HubPage";
 import Rebuilding from "@/pages/Rebuilding";
 import RequireLogin from "@/components/RequireLogin";
-import Signin from "@/pages/Signin";
 import Achievements from "@/pages/Achievements";
 import Bag from "@/pages/Bag";
 
@@ -54,8 +53,9 @@ export default function App() {
           <Route path="auto/history" element={<Rebuilding />} />
           <Route path="auto/match" element={<Rebuilding />} />
           <Route path="topics" element={<Rebuilding />} />
+          {/* 簽到月曆併進首頁的集點聯；Bot 卡片的舊連結導到首頁並打開月曆 */}
+          <Route path="signin" element={<Navigate to="/?stamps=1" replace />} />
           <Route element={<RequireLogin />}>
-            <Route path="signin" element={<Signin />} />
             <Route path="bag" element={<Bag />} />
           </Route>
           {/* 舊的一對一交易已淘汰：分享出去的舊連結導回市場 */}

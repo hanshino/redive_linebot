@@ -151,4 +151,5 @@ exports.api = {
   },
 };
 
+exports.getTodayResult = getTodayResult;
 exports._internal = { getTodayResult, completedResult, resultForParticipant };
