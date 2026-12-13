@@ -56,7 +56,8 @@ export const hubs: Hub[] = [
     path: "/me",
     icon: UserRoundIcon,
     items: [
-      { label: "簽到月曆", path: "/signin", icon: StampIcon, auth: "user" },
+      // 直接帶參數開首頁的月曆；經過 /signin 轉址會讓首頁整個重載
+      { label: "簽到月曆", path: "/?stamps=1", icon: StampIcon, auth: "user" },
       { label: "說話等級", path: "/prestige", icon: SparklesIcon, auth: "user" },
       { label: "收藏", path: "/bag", icon: BackpackIcon, auth: "user", also: ["/achievements"] },
       { label: "自動化", path: "/auto/settings", icon: BotIcon, auth: "user", also: ["/auto/"] },
