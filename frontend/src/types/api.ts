@@ -192,6 +192,19 @@ export interface JankenMe {
   } | null;
 }
 
+/** GET /api/janken/rankings 的 items */
+export interface JankenRanking {
+  rank: number;
+  displayName: string;
+  rankLabel: string;
+  elo: number;
+  winCount: number;
+  loseCount: number;
+  drawCount: number;
+  winRate: number;
+  streak: number;
+}
+
 /** GET /api/janken/bounties 的每一筆 */
 export interface JankenBounty {
   displayName: string;

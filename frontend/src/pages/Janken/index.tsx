@@ -5,7 +5,7 @@ import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { JankenBounty, JankenMatch, JankenMe, JankenTier } from "@/types/api";
+import type { JankenBounty, JankenMatch, JankenMe, JankenRanking, JankenTier } from "@/types/api";
 
 // 猜拳：段位之路（我在梯子的哪一階）＋懸賞告示板＋全服剛剛的對戰。
 // 對戰本身在 LINE 群組裡打，這頁是場外。
@@ -48,6 +48,11 @@ export default function Janken() {
   const me = useApiData(() => get<JankenMe>("/api/janken/me"), loggedIn, [loggedIn]);
   const bounties = usePolled<JankenBounty[]>("/api/janken/bounties");
   const matches = usePolled<JankenMatch[]>("/api/janken/recent-matches");
+  const ranking = useApiData(
+    () => get<{ items: JankenRanking[] }>("/api/janken/rankings"),
+    true,
+    []
+  );
 
   useEffect(() => {
     document.title = "猜拳";
@@ -113,7 +118,7 @@ export default function Janken() {
           )}
         </div>
 
-        <div className="grid gap-6 lg:pt-16">
+        <div className="grid gap-6 lg:row-span-2 lg:pt-16">
           <section aria-labelledby="bounty-h" className="grid gap-3">
             <div>
               <h2 id="bounty-h" className="font-heading text-lg font-black text-custard">
@@ -172,6 +177,49 @@ export default function Janken() {
             )}
           </section>
         </div>
+        <section aria-labelledby="rank-h" className="grid gap-3 lg:col-start-1">
+          <h2 id="rank-h" className="font-heading text-lg font-black text-custard">
+            排名
+          </h2>
+          {ranking.loading && <Skeleton className="h-60 rounded-2xl" />}
+          {ranking.error && <LoadError onRetry={ranking.reload} />}
+          {ranking.data?.items.length === 0 && (
+            <p className="text-sm text-stage-foreground/75">這季還沒有人上榜。</p>
+          )}
+          {!!ranking.data?.items.length && (
+            <ol className="rounded-2xl bg-background px-3 text-foreground">
+              {ranking.data.items.map(r => (
+                <li
+                  key={r.rank}
+                  className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 border-b-2 border-dashed border-caramel-soft py-2 text-sm last:border-0"
+                >
+                  <span
+                    className={cn(
+                      "font-heading font-black tabular-nums",
+                      r.rank <= 3 ? "text-cherry" : "text-muted-foreground"
+                    )}
+                  >
+                    {r.rank}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold">{r.displayName}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {r.winCount} 勝 {r.loseCount} 敗，勝率 {r.winRate}%
+                    </span>
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-heading font-black tabular-nums">
+                      {r.elo.toLocaleString()}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {r.rankLabel.split(" ")[0]}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
       </div>
     </>
   );

@@ -62,7 +62,7 @@ v1 共 50 個網址（含 4 個轉址與 `/liff/:size/*`）。這份是給「哪
 - [x] 2. 說話等級（轉生＋經驗歷程＋說明）：A 布丁塔＋B 的單句小票；`/xp-history/*` 導回 `/prestige`；status 新增 `maxLevel`/`levelCapExp`/`history`/`builds`。未做：試煉進行中的 5 分鐘輪詢、30/90/365 天趨勢圖（熱度格只看 13 週）
 - [x] 3. 收藏（背包＋成就＋轉蛋商店）— A 收藏冊，但預設看「缺的」；商店價籤長在圖鑑上、抽屜裡直接換；`/achievements`（無 `?userId=`）與 `/gacha/exchange?exchangeId=` 導到 `/bag`；pool API 加 `star`。未做：後端兌換沒檢查 `is_enable`（舊問題）
 - [x] 4. 自動化 — A 今晚的班表：時間軸（隨時／21:00／23:30／23:50），每站是開關也是那晚結果，可翻前 6 晚；`/auto/*` 導到 `/auto/settings`。新表 `auto_world_boss_job_log`（cron 寫入，`/api/auto-history?type=worldboss`）
-- [x] 5. 猜拳 — A 段位之路＋C 的懸賞：段位卡＋梯子（還差幾分升段）、懸賞單、剛剛的對戰（30 秒輪詢）；新 API `GET /api/janken/me`（登入）、`GET /api/janken/bounties`（公開）。前 20 名排行移到排行中心（第 0 項的決定）。未做：舊的 rankings／seasons／today-reward 端點沒有前端呼叫者
+- [x] 5. 猜拳 — A 段位之路＋C 的懸賞：段位卡＋梯子（還差幾分升段）、懸賞單、剛剛的對戰（30 秒輪詢）；新 API `GET /api/janken/me`（登入）、`GET /api/janken/bounties`（公開）。前 20 名排行留在本頁（「要先決定的事」第 3 點）。未做：舊的 rankings／seasons／today-reward 端點沒有前端呼叫者
 - [ ] 6. 世界王
 - [ ] 7. 賽馬
 - [ ] 8. 交易所
