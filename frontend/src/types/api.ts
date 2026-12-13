@@ -399,10 +399,93 @@ export interface WeatherToday {
   purchase_enabled: boolean;
 }
 
-/** GET /api/guilds */
+/** GET /api/guilds — 我在的群組，最近說過話的排前面 */
 export interface GuildSummary {
   groupId: string;
   groupName: string;
+  pictureUrl?: string | null;
+  /** 我在這群累積說了幾句 */
+  speakTimes?: number;
+  lastSpeakTS?: number | null;
+}
+
+// 群組頁（/group/:groupId/*）。端點都要登入（401）且是群組成員（403）。
+/** GET /api/groups/:groupId/me */
+export interface GroupAccess {
+  member: boolean;
+  admin: boolean;
+}
+
+/** GET /api/guilds/:groupId（LINE 群組摘要＋人數） */
+export interface GuildDetail {
+  groupId: string;
+  groupName: string;
+  pictureUrl?: string | null;
+  count?: number;
+}
+
+/** GET /api/groups/:groupId/speak-rank 的一列；status 0 = 已離開 */
+export interface SpeakRankRow {
+  userId: string;
+  rank: number;
+  status: number;
+  displayName: string;
+  pictureUrl: string | null;
+  speakTimes: number;
+  textCnt: number;
+  imageCnt: number;
+  stickerCnt: number;
+  videoCnt: number;
+  unsendCnt: number;
+  lastSpeakTS: number;
+  joinedTS: number | null;
+  leftTS: number | null;
+}
+
+/** GET /api/groups/:groupId/config；非管理員拿到的 DiscordWebhook 是遮過的 */
+export interface GroupConfigState {
+  GroupConfig: Record<string, string>;
+  DiscordWebhook: string | null;
+  WelcomeMessage: string;
+  Sender: { name?: string | null; iconUrl?: string | null };
+}
+
+/** GET /api/group-config */
+export interface GroupFeature {
+  name: string;
+  title: string;
+  description: string;
+}
+
+/** GET /api/sources/:sourceId/custom-orders 的一列（一則回覆一列，同 orderKey 是同一個指令） */
+export interface CustomOrderRow {
+  no: number;
+  orderKey: string;
+  cusOrder: string;
+  touchType: string;
+  messageType: string;
+  reply: string;
+  senderName: string | null;
+  senderIcon: string | null;
+  touchDTM: string | null;
+  status: number;
+}
+
+/** GET /api/topic/me、/api/topic/group/:groupId */
+export interface TopicWord {
+  keyword: string;
+  count: number;
+  /** 只有群組話題有：講過這個詞的人數 */
+  userCount?: number;
+}
+
+/** GET /api/guilds/:groupId/battle-signs/months/:month 的一列 */
+export interface BattleSignRow {
+  userId: string;
+  displayName: string;
+  pictureUrl?: string;
+  /** 這個月回報出完刀的日子（遊戲日，凌晨 5 點換日） */
+  signDates: number[];
 }
 
 // 世界王（/api/world-boss/*，全部要登入）。BIGINT 一律是十進位字串。

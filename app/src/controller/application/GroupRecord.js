@@ -1,6 +1,5 @@
 const LineModel = require("../../model/platform/line");
-const { getClient } = require("../../lib/bot");
-const LineClient = getClient("line");
+const line = require("../../util/line");
 
 exports.getRankDatas = async (req, res) => {
   const { groupId } = req.params;
@@ -10,16 +9,18 @@ exports.getRankDatas = async (req, res) => {
 
     var result = await Promise.all(
       rankDatas.map(async (data, index) => {
-        let { displayName } = await LineClient.getGroupMemberProfile(groupId, data.userId).catch(
-          () => ({ displayName: "路人甲" })
-        );
+        // Cached for an hour per member: a big group would otherwise hit LINE once per row.
+        let { displayName, pictureUrl } = await line
+          .getGroupMemberProfile(groupId, data.userId)
+          .catch(() => ({ displayName: "路人甲" }));
 
         let temp = {
           ...data,
           rank: index + 1,
           displayName,
+          pictureUrl: pictureUrl || null,
           lastSpeakTS: new Date(data.lastSpeakTS).getTime(),
-          joinedTS: new Date(data.lastSpeakTS).getTime(),
+          joinedTS: data.joinedTS ? new Date(data.joinedTS).getTime() : null,
           leftTS: data.leftTS === null ? null : new Date(data.leftTS).getTime(),
         };
 

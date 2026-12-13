@@ -292,6 +292,9 @@ router.delete(
  * 綁定群組 Discord Webhook
  */
 router.post("/discord/webhook-test", verifyToken, (req, res) => {
+  if (!GroupConfigController.isDiscordWebhook(req.body.webhook)) {
+    return res.status(400).json({ code: "invalid_webhook", message: "invalid webhook" });
+  }
   webhook
     .test(req.body.webhook)
     .then(isSuccess => res.status(isSuccess ? 200 : 403).send(""))

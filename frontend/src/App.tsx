@@ -36,6 +36,10 @@ import AdminGlobalOrders from "@/pages/Admin/GlobalOrders";
 import AdminMessages from "@/pages/Admin/Messages";
 import AdminCoupons from "@/pages/Admin/Coupons";
 import AdminWorldboss from "@/pages/Admin/Worldboss";
+import Groups from "@/pages/Group";
+import GroupRoom from "@/pages/Group/Room";
+import SourceOrders from "@/pages/Group/SourceOrders";
+import Topics from "@/pages/Topics";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -69,6 +73,12 @@ function ToRace() {
   return <Navigate to={`/race${search}`} replace />;
 }
 
+// 戰隊面板已淘汰（沒有入口、指令後端也不認），網址裡沒有群組：導回我的群組
+function ToGroups() {
+  const { search } = useLocation();
+  return <Navigate to={`/groups${search}`} replace />;
+}
+
 // 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們。還沒重寫的先掛 <Rebuilding />。
 // 清單與進度：docs/plans/frontend-v2.md
 export default function App() {
@@ -92,17 +102,17 @@ export default function App() {
           <Route path="race/:raceId?" element={<Race />} />
           <Route path="gacha/exchange" element={<ToCollection />} />
           <Route path="equipment" element={<Rebuilding />} />
-          <Route path="groups" element={<Rebuilding />} />
-          <Route path="group/:groupId/record" element={<Rebuilding />} />
-          <Route path="group/:groupId/config" element={<Rebuilding />} />
-          <Route path="group/:groupId/battle" element={<Rebuilding />} />
+          <Route path="groups" element={<Groups />} />
+          {/* 一個群組一頁：record（發言）／topics／orders／config／battle 是分頁，舊網址就是分頁本身 */}
+          <Route path="group/:groupId/:section?" element={<GroupRoom />} />
           <Route path="panel/manual" element={<Manual />} />
-          <Route path="panel/group/battle/control" element={<Rebuilding />} />
-          <Route path="panel/group/battle/:week?/:boss?" element={<Rebuilding />} />
-          <Route path="source/:sourceId/customer/orders" element={<Rebuilding />} />
+          <Route path="panel/group/battle/control" element={<ToGroups />} />
+          <Route path="panel/group/battle/:week?/:boss?" element={<ToGroups />} />
+          {/* 群組的指令導到群組頁的「指令」分頁；1 對 1 的留在這頁 */}
+          <Route path="source/:sourceId/customer/orders" element={<SourceOrders />} />
           <Route path="achievements" element={<AchievementsRoute />} />
           <Route path="xp-history/*" element={<Navigate to="/prestige" replace />} />
-          <Route path="topics" element={<Rebuilding />} />
+          <Route path="topics" element={<Topics />} />
           <Route path="about" element={<About />} />
           {/* 簽到月曆併進首頁的集點聯；Bot 卡片的舊連結導到首頁並打開月曆 */}
           <Route path="signin" element={<Navigate to="/?stamps=1" replace />} />
