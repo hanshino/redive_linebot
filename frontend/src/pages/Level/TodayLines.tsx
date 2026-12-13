@@ -40,7 +40,7 @@ function fold(events: XpEvent[]): Fold[] {
 }
 
 const groupLabel = (id: string | null, names: Map<string, string>) =>
-  id ? (names.get(id) ?? `群組 …${id.slice(-4).toLowerCase()}`) : "群組";
+  id ? (names.get(id) ?? "已離開的群組") : "群組";
 
 export default function TodayLines({
   events,

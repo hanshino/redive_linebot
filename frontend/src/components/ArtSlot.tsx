@@ -51,7 +51,7 @@ export default function ArtSlot({
       style={style}
       className={cn(
         "relative grid place-items-center overflow-hidden border-2 border-dashed",
-        "bg-[repeating-linear-gradient(135deg,transparent_0_10px,rgb(185_138_94/0.14)_10px_20px)] bg-size-[28px_28px] motion-safe:animate-[art-drift_6s_linear_infinite]",
+        "bg-[repeating-linear-gradient(135deg,transparent_0_10px,color-mix(in_oklab,var(--caramel)_14%,transparent)_10px_20px)] bg-size-[28px_28px] motion-safe:animate-[art-drift_6s_linear_infinite]",
         dark ? "border-custard/60 text-custard/80" : "border-caramel/50 bg-slot text-currency/70",
         className
       )}

@@ -20,7 +20,7 @@ export function Face({
     <span
       aria-hidden="true"
       className={cn(
-        "grid shrink-0 place-items-center overflow-hidden rounded-full bg-miyako font-heading font-black text-white",
+        "grid shrink-0 place-items-center overflow-hidden rounded-full bg-miyako font-heading font-black text-on-miyako",
         className
       )}
     >
@@ -50,7 +50,7 @@ const STAND = [
 
 function YouTag() {
   return (
-    <span className="rounded-full bg-cherry px-1.5 font-heading text-xs leading-5 font-bold text-white">
+    <span className="rounded-full bg-cherry px-1.5 font-heading text-xs leading-5 font-bold text-primary-foreground">
       你
     </span>
   );

@@ -23,6 +23,7 @@ import {
   type Section,
   type SectionKey,
 } from "./commands";
+import { stones } from "@/lib/format";
 
 // 使用手冊：在 LINE 裡打的每個指令，照功能分類、可搜尋。
 // 從聊天室打開時點一下就傳到聊天室；其他地方點一下是複製。
@@ -30,7 +31,6 @@ import {
 type Topic = "all" | "alias" | SectionKey;
 const CHAT_TYPES = new Set(["group", "room", "utou"]);
 const WHERE = { group: "限群組", user: "限私訊" } as const;
-const stones = (n: number) => `◆${n.toLocaleString()}`;
 
 async function copy(text: string) {
   try {
@@ -368,7 +368,7 @@ function ActBtn({
       className={cn(
         "grid size-11 shrink-0 place-items-center rounded-full border-2 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-95 motion-reduce:active:scale-100",
         done
-          ? "border-cherry bg-cherry text-white"
+          ? "border-cherry bg-cherry text-primary-foreground"
           : "border-caramel-soft text-muted-foreground hover:border-caramel hover:text-foreground"
       )}
     >

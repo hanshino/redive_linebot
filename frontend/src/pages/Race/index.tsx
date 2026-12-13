@@ -197,7 +197,7 @@ export default function Race() {
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" aria-live="polite">
                 {status === "betting" && !closed && (
                   <>
-                    <Phase className="bg-cherry text-white">下注中</Phase>
+                    <Phase className="bg-cherry text-primary-foreground">下注中</Phase>
                     <span>
                       還有 <b className="font-heading tabular-nums">{countdown(closesAt! - now)}</b>{" "}
                       截止

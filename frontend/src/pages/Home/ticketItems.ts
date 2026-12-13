@@ -63,13 +63,13 @@ export function buildItems(t: TodayPayload, now: Date): TicketItem[] {
 
   const r = t.race;
   if (r?.bettingEndsAt && new Date(r.bettingEndsAt) > now) {
-    if (r.hasBet) done.push({ key: "race", tone: "done", label: "賽馬下注" });
+    if (r.hasBet) done.push({ key: "race", tone: "done", label: "蘭德索爾盃" });
     else
       todo.push({
         key: "race",
         tone: "todo",
-        label: "賽馬下注",
-        sub: `第 ${r.id} 場，還沒下注`,
+        label: "蘭德索爾盃",
+        sub: `第 ${r.id} 屆，還沒下注`,
         deadline: r.bettingEndsAt,
         action: { kind: "link", to: "/race" },
       });

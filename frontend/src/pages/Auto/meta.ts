@@ -1,4 +1,5 @@
 import type { AutoHistoryItem, AutoMatchDay, GachaMode, Hand } from "@/types/api";
+import { stones } from "@/lib/format";
 
 export const HAND: Record<Hand, string> = { rock: "石頭", paper: "布", scissors: "剪刀" };
 
@@ -30,7 +31,7 @@ export const clock = (ms: number) => {
   return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
 };
 
-export const stones = (n: number) => `◆${n.toLocaleString()}`;
+export { stones };
 
 const RESULT = { win: "勝", lose: "負", draw: "平手" } as const;
 

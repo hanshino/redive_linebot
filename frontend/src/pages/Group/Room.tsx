@@ -123,15 +123,15 @@ function SectionTabs({
   const { search } = useLocation();
   return (
     <nav aria-label="群組分頁" className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-      <ul className="flex w-max gap-1 rounded-full border-2 border-caramel-soft bg-card p-1">
+      <ul className="flex w-max min-w-full gap-1 rounded-full border-2 border-caramel-soft bg-card p-1 md:min-w-0">
         {tabs.map(t => (
-          <li key={t.key}>
+          <li key={t.key} className="flex-1 md:flex-none">
             <NavLink
               to={{ pathname: `/group/${groupId}/${t.key}`, search }}
               replace
               aria-current={t.key === current ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-10 items-center rounded-full px-4 font-heading text-sm font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                "flex min-h-10 w-full items-center justify-center rounded-full px-4 font-heading text-sm font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 t.key === current
                   ? "bg-caramel text-custard dark:text-on-custard"
                   : "text-muted-foreground hover:text-foreground active:bg-muted"

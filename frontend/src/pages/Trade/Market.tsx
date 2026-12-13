@@ -118,7 +118,7 @@ export function Board({
                       {mine && (
                         <CheckIcon
                           aria-hidden="true"
-                          className="absolute -right-1 -bottom-1 size-4 rounded-full bg-cherry p-0.5 text-white"
+                          className="absolute -right-1 -bottom-1 size-4 rounded-full bg-cherry p-0.5 text-primary-foreground"
                         />
                       )}
                     </span>

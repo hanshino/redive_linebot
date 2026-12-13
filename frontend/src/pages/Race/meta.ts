@@ -1,6 +1,6 @@
 import type { RaceBetHistoryItem, RaceOdds, RaceRunner } from "@/types/api";
 
-export const stones = (n: number) => `◆${n.toLocaleString()}`;
+export { stones } from "@/lib/format";
 
 /** 每位角色身上的押注總額 */
 export function pools(odds: RaceOdds[]) {

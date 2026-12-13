@@ -130,12 +130,12 @@ export default function Ticket({
       initial={{ clipPath: "inset(0 0 100% 0)" }}
       animate={{ clipPath: "inset(0 0 0% 0)" }}
       transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-      className="relative rounded-b-sm bg-card px-4 pt-4 text-card-foreground shadow-[0_10px_24px_rgb(0_0_0/0.28)] before:absolute before:inset-x-0 before:-top-2.5 before:h-2.5 before:bg-[radial-gradient(circle_at_7px_0,transparent_6px,var(--card)_6.5px)] before:bg-size-[14px_10px] before:bg-repeat-x"
+      className="relative rounded-b-sm bg-card px-4 pt-4 text-card-foreground shadow-slip before:absolute before:inset-x-0 before:-top-2.5 before:h-2.5 before:bg-[radial-gradient(circle_at_7px_0,transparent_6px,var(--card)_6.5px)] before:bg-size-[14px_10px] before:bg-repeat-x"
     >
       <header className="flex items-baseline justify-between">
         <h2 className="text-sm text-muted-foreground">本日點單</h2>
         <span className="font-heading text-2xl font-black">
-          {m}/{d} {WEEKDAYS[weekdayOf(date)]}
+          {m}/{d}（{WEEKDAYS[weekdayOf(date)]}）
         </span>
       </header>
       <hr className="my-2.5 border-t-2 border-dashed border-caramel-soft" />

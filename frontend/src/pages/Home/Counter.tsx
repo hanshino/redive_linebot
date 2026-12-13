@@ -32,7 +32,7 @@ export default function Counter({ me, name, pictureUrl, now, className }: Props)
         ) : (
           <div
             aria-hidden="true"
-            className="grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-custard/60 bg-miyako font-heading text-2xl font-black text-white"
+            className="grid size-16 shrink-0 place-items-center rounded-2xl border-2 border-custard/60 bg-miyako font-heading text-2xl font-black text-on-miyako"
           >
             {name.slice(0, 1)}
           </div>
@@ -41,7 +41,7 @@ export default function Counter({ me, name, pictureUrl, now, className }: Props)
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-heading text-lg font-black">{name}</span>
             <span className="shrink-0 rounded-full bg-custard/15 px-2.5 py-0.5 font-heading text-sm font-bold text-custard">
-              ◆ {me.godStones.toLocaleString()}
+              ◆{me.godStones.toLocaleString()}
             </span>
           </div>
           <p className="font-heading leading-none">

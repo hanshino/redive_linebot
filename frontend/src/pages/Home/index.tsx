@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Medal } from "lucide-react";
@@ -75,8 +75,14 @@ export default function Home() {
   }, []);
   const raw = today.data;
   const { reload } = today;
+  // 跨日只重抓一次：手機時鐘不準或伺服器還回舊日期時，不能一直重抓
+  const reloadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (raw && taipeiToday() !== raw.date) reload();
+    const now = taipeiToday();
+    if (raw && now !== raw.date && reloadedFor.current !== now) {
+      reloadedFor.current = now;
+      reload();
+    }
   }, [raw, tick, reload]);
 
   const t = useMemo(() => {

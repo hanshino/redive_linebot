@@ -214,7 +214,7 @@ function Climb({ level, max }: { level: number; max: number }) {
       ))}
       <span
         aria-hidden="true"
-        className="absolute top-0 grid size-8 -translate-x-1/2 place-items-center rounded-full border-[3px] border-background bg-miyako font-heading text-xs font-black text-white shadow"
+        className="absolute top-0 grid size-8 -translate-x-1/2 place-items-center rounded-full border-[3px] border-background bg-miyako font-heading text-xs font-black text-on-miyako shadow"
         style={{ left: at(Math.max(level, 2)) }}
       >
         {level}

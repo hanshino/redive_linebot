@@ -110,7 +110,7 @@ export function Result({ chip, text, win }: { chip?: string; text: string; win?:
         <span
           className={cn(
             "shrink-0 rounded-full px-2 py-0.5 font-heading text-xs font-bold",
-            win ? "bg-cherry text-white" : "bg-slot"
+            win ? "bg-cherry text-primary-foreground" : "bg-slot"
           )}
         >
           {chip}

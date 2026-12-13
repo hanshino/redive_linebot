@@ -77,7 +77,7 @@ export default function Track({
                 )}
                 <span className="ml-auto flex shrink-0 items-center gap-2">
                   {stake > 0 && (
-                    <span className="rounded-full bg-cherry px-2 text-xs leading-5 font-bold text-white tabular-nums">
+                    <span className="rounded-full bg-cherry px-2 text-xs leading-5 font-bold text-primary-foreground tabular-nums">
                       我押 {stones(stake)}
                     </span>
                   )}

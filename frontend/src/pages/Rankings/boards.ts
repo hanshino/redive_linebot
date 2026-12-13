@@ -15,6 +15,7 @@ import type {
   SupportMe,
   SupportRankRow,
 } from "@/types/api";
+import { stones } from "@/lib/format";
 
 export type BoardKey = "level" | "gacha" | "godStone" | "achievement" | "support";
 
@@ -55,8 +56,6 @@ export interface Mine {
   score: number;
   value: string;
 }
-
-const stones = (n: number) => `◆${n.toLocaleString()}`;
 
 // 同分同名次（1, 2, 2, 4）：跟後端算「我」的名次用同一套規則
 function competition<T>(rows: T[], score: (r: T) => number) {

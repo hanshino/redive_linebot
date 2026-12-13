@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+export { ago } from "@/lib/format";
 
 // 群組相關端點都要登入、要是成員；403 是預期中的狀態（不在群組），不跳回首頁。
 export const get = <T>(url: string, params?: object) =>
@@ -22,19 +23,6 @@ export const PERIODS = [
   { key: "30", label: "近 30 天" },
 ] as const;
 export type Period = (typeof PERIODS)[number]["key"];
-
-export function ago(ts: number | null | undefined, now = Date.now()) {
-  if (!ts) return "";
-  const min = Math.floor((now - ts) / 60_000);
-  if (!Number.isFinite(min) || min < 0) return "";
-  if (min < 1) return "剛剛";
-  if (min < 60) return `${min} 分鐘前`;
-  if (min < 24 * 60) return `${Math.floor(min / 60)} 小時前`;
-  if (min < 30 * 24 * 60) return `${Math.floor(min / 1440)} 天前`;
-  return new Intl.DateTimeFormat("zh-TW", { timeZone: "Asia/Taipei", dateStyle: "medium" }).format(
-    new Date(ts)
-  );
-}
 
 /** 表單輸入框（設定、指令編輯共用） */
 export const field =

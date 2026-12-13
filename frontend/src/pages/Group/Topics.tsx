@@ -18,7 +18,7 @@ export default function GroupTopics({ groupId }: { groupId: string }) {
   return (
     <section
       aria-labelledby="topics-h"
-      className="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
+      className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="topics-h" className="font-heading text-lg font-black">

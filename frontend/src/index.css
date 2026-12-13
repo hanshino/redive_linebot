@@ -37,6 +37,7 @@
   /* 店面專用色 */
   --color-custard: var(--custard);
   --shadow-pop: 0 12px 32px rgb(59 30 12 / 0.18);
+  --shadow-slip: 0 10px 24px rgb(0 0 0 / 0.28); /* 點單掛在深色舞台上 */
   --color-on-custard: var(--on-custard);
   --color-caramel: var(--caramel);
   --color-caramel-soft: var(--caramel-soft);
@@ -44,6 +45,7 @@
   --color-stamp-faded: var(--stamp-faded);
   --color-slot: var(--slot);
   --color-miyako: var(--miyako);
+  --color-on-miyako: var(--on-miyako);
   --color-stage: var(--stage);
   --color-stage-foreground: var(--stage-foreground);
   --color-currency: var(--currency);
@@ -131,6 +133,7 @@
   --stamp-faded: #e9c9cf;
   --slot: #fff1c9; /* 今天、下一件 */
   --miyako: #0f7c88;
+  --on-miyako: #ffffff;
   --stage: #3b1e0c;
   --stage-foreground: #fff4dc;
   --currency: #7a3e12;
@@ -171,6 +174,7 @@
   --stamp-faded: #5a2f35;
   --slot: rgb(244 197 66 / 0.14);
   --miyako: #3fc1cf;
+  --on-miyako: #0b2a2e;
   --stage: #5a3418;
   --currency: #f4c542;
   --currency-bg: rgb(244 197 66 / 0.12);

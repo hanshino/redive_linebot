@@ -51,7 +51,7 @@ export default function Battle({ groupId }: { groupId: string }) {
   return (
     <section
       aria-labelledby="battle-h"
-      className="grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
+      className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="battle-h" className="font-heading text-lg font-black">

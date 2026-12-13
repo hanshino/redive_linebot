@@ -48,7 +48,7 @@ export function PlayerAvatar({
   return (
     <Avatar className={cn("size-10 shrink-0", className)}>
       {player.pictureUrl && <AvatarImage src={player.pictureUrl} alt="" />}
-      <AvatarFallback className="bg-miyako font-heading font-bold text-white">
+      <AvatarFallback className="bg-miyako font-heading font-bold text-on-miyako">
         {player.displayName?.[0] ?? "#"}
       </AvatarFallback>
     </Avatar>

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { type RaceTicket, stones } from "./meta";
+import { signedStones } from "@/lib/format";
 
 const picksText = (t: RaceTicket) => t.picks.map(p => `${p.name} ${stones(p.amount)}`).join("、");
 
@@ -52,9 +53,9 @@ export default function Tickets({
               {
                 {
                   pending: "等開獎",
-                  won: `${t.back >= t.staked ? "+" : ""}${(t.back - t.staked).toLocaleString()}`,
+                  won: signedStones(t.back - t.staked),
                   refund: "退回",
-                  lost: `-${t.staked.toLocaleString()}`,
+                  lost: signedStones(-t.staked),
                 }[t.outcome]
               }
             </span>

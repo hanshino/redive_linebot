@@ -38,7 +38,7 @@ function MemberCard({ profile }: { profile: Profile | null }) {
     <div className="flex items-center gap-3 rounded-2xl bg-stage p-3 text-stage-foreground">
       <Avatar className="size-12 border-2 border-custard/60">
         <AvatarImage src={profile?.pictureUrl} alt="" />
-        <AvatarFallback className="bg-miyako font-heading text-lg font-black text-white">
+        <AvatarFallback className="bg-miyako font-heading text-lg font-black text-on-miyako">
           {profile?.displayName?.[0] ?? "布"}
         </AvatarFallback>
       </Avatar>
@@ -106,7 +106,7 @@ export default function AccountMenu() {
     >
       <Avatar className="size-11 border-2 border-on-custard">
         <AvatarImage src={profile?.pictureUrl} alt="" />
-        <AvatarFallback className="bg-miyako text-white">
+        <AvatarFallback className="bg-miyako text-on-miyako">
           {profile?.displayName?.[0] ?? "布"}
         </AvatarFallback>
       </Avatar>

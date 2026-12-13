@@ -1,9 +1,8 @@
 import api from "@/lib/api";
 import type { InventoryRow, MarketCharacter, PoolCharacter } from "@/types/api";
+export { stones as stoneText, ago, shortDate } from "@/lib/format";
 
 export const GOD_STONE = 999;
-
-export const stoneText = (n: number) => `◆${n.toLocaleString()}`;
 
 export const get = <T>(url: string, params?: Record<string, unknown>) =>
   api.get<T>(url, { params, skipForbiddenRedirect: true }).then(r => r.data);
@@ -59,22 +58,4 @@ export const posInt = (raw: string | null) => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-const TZ = "Asia/Taipei";
-
 /** ISO → 台北「12/5」 */
-export function shortDate(iso: string) {
-  return new Intl.DateTimeFormat("zh-TW", { timeZone: TZ, month: "numeric", day: "numeric" })
-    .format(new Date(iso))
-    .replace(/[月]/, "/")
-    .replace(/日/, "");
-}
-
-export function ago(iso: string, now = Date.now()) {
-  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (!Number.isFinite(min)) return "";
-  if (min < 1) return "剛剛";
-  if (min < 60) return `${min} 分鐘前`;
-  if (min < 24 * 60) return `${Math.floor(min / 60)} 小時前`;
-  if (min < 7 * 24 * 60) return `${Math.floor(min / 1440)} 天前`;
-  return shortDate(iso);
-}

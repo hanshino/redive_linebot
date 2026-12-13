@@ -12,6 +12,7 @@ import api from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import type { InventoryRow, PoolCharacter, ShopItem } from "@/types/api";
+import { stones as stoneText } from "@/lib/format";
 
 const GOD_STONE = 999;
 
@@ -30,8 +31,6 @@ const fetchChars = () =>
       .filter(c => c.itemId !== GOD_STONE)
       .map<Char>(c => ({ ...c, owned: owned.has(c.itemId), price: price.get(c.itemId) ?? null }));
   });
-
-const stoneText = (n: number) => `◆${n.toLocaleString()}`;
 
 function Tile({
   c,
@@ -64,7 +63,7 @@ function Tile({
           />
           {c.owned && (
             <CheckIcon
-              className="absolute right-1 bottom-1 size-5 rounded-full bg-cherry p-0.5 text-white"
+              className="absolute right-1 bottom-1 size-5 rounded-full bg-cherry p-0.5 text-primary-foreground"
               aria-hidden="true"
             />
           )}
@@ -72,7 +71,7 @@ function Tile({
             <span
               className={cn(
                 "absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums",
-                canPay ? "bg-cherry text-white" : "bg-muted text-muted-foreground"
+                canPay ? "bg-cherry text-primary-foreground" : "bg-muted text-muted-foreground"
               )}
             >
               {stoneText(c.price)}

@@ -6,22 +6,12 @@ import useApiData from "@/hooks/useApiData";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { JankenBounty, JankenMatch, JankenMe, JankenRanking, JankenTier } from "@/types/api";
+import { ago, stones } from "@/lib/format";
 
 // 猜拳：段位之路（我在梯子的哪一階）＋懸賞告示板＋全服剛剛的對戰。
 // 對戰本身在 LINE 群組裡打，這頁是場外。
 
 const get = <T,>(url: string) => api.get<T>(url).then(r => r.data);
-const stones = (n: number) => `◆${n.toLocaleString()}`;
-
-function ago(iso: string, now: number) {
-  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
-  if (!Number.isFinite(min)) return "";
-  if (min < 1) return "剛剛";
-  if (min < 60) return `${min} 分鐘前`;
-  if (min < 24 * 60) return `${Math.floor(min / 60)} 小時前`;
-  return `${Math.floor(min / 1440)} 天前`;
-}
-
 // 每 30 秒重抓一次；失敗時留著上一次的資料
 function usePolled<T>(url: string) {
   const [data, setData] = useState<T | null>(null);
@@ -284,7 +274,7 @@ function Side({ s, align }: { s: JankenMatch["player1"]; align: "left" | "right"
       >
         <span className="truncate">{s.displayName}</span>
         {win && (
-          <span className="shrink-0 rounded-full bg-cherry px-1.5 text-[11px] leading-5 text-white">
+          <span className="shrink-0 rounded-full bg-cherry px-1.5 text-[11px] leading-5 text-primary-foreground">
             勝
           </span>
         )}
