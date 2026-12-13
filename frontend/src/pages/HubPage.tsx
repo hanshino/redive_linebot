@@ -54,7 +54,15 @@ function useGamesLive(enabled: boolean, loggedIn: boolean) {
     if (loggedIn)
       get<WorldBossStatus>("/api/world-boss/status")
         .then(s =>
-          put("/worldboss", s && !s.ended ? `${s.season.name}，第 ${s.cycleNo} 輪` : "現在休季中")
+          // ended：已過結束時間、還在結算，不是休季
+          put(
+            "/worldboss",
+            !s
+              ? "現在休季中"
+              : s.ended
+                ? `${s.season.name}結算中`
+                : `${s.season.name}，第 ${s.cycleNo} 輪`
+          )
         )
         .catch(() => {});
     return () => {
