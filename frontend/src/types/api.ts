@@ -1,5 +1,11 @@
 // 前端用到的後端回應形狀。後端是 CommonJS JavaScript，沒有共用型別，這裡手寫、只列前端真的讀的欄位。
 
+/** GET /api/manual：手冊裡會變的部分（別名在 Redis、轉蛋花費在 config） */
+export interface ManualInfo {
+  aliases: { alias: string; command: string }[];
+  gacha: { pickupCost: number; ensureCost: number };
+}
+
 export interface Profile {
   userId: string;
   displayName: string;

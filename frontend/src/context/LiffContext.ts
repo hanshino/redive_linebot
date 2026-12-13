@@ -6,7 +6,7 @@ export interface LiffContextValue {
   loggedIn: boolean;
   isAdmin: boolean;
   profile: Profile | null;
-  liffContext: { viewType?: string };
+  liffContext: { viewType?: string; type?: string };
   login: () => void;
   logout: () => void;
 }
