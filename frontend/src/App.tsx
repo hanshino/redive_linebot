@@ -30,6 +30,12 @@ import SponsorshipNew from "@/pages/Sponsorship/New";
 import SponsorshipPlayer from "@/pages/Sponsorship/Player";
 import SponsorshipRecord from "@/pages/Sponsorship/Record";
 import Trade from "@/pages/Trade";
+import AdminLayout from "@/pages/Admin/Layout";
+import AdminGacha from "@/pages/Admin/Gacha";
+import AdminGlobalOrders from "@/pages/Admin/GlobalOrders";
+import AdminMessages from "@/pages/Admin/Messages";
+import AdminCoupons from "@/pages/Admin/Coupons";
+import AdminWorldboss from "@/pages/Admin/Worldboss";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -117,17 +123,20 @@ export default function App() {
           <Route path="trade/*" element={<Navigate to="/trade/market" replace />} />
 
           <Route element={<RequireAdmin />}>
-            <Route path="admin/gacha-pool" element={<Rebuilding />} />
-            <Route path="admin/gacha-pool/new" element={<Rebuilding />} />
-            <Route path="admin/gacha-pool/:id/edit" element={<Rebuilding />} />
-            <Route path="admin/gacha-banner" element={<Rebuilding />} />
-            <Route path="admin/gacha-banner/new" element={<Rebuilding />} />
-            <Route path="admin/gacha-banner/:id/edit" element={<Rebuilding />} />
-            <Route path="admin/gacha-shop" element={<Rebuilding />} />
-            <Route path="admin/global-order" element={<Rebuilding />} />
-            <Route path="admin/messages" element={<Rebuilding />} />
-            <Route path="admin/coupons" element={<Rebuilding />} />
-            <Route path="admin/worldboss" element={<Rebuilding />} />
+            {/* 卡池／轉蛋活動／女神石商店是同一頁的三個分頁；/new、/:id/edit 打開編輯單 */}
+            <Route element={<AdminLayout />}>
+              <Route path="admin/gacha-pool" element={<AdminGacha tab="pool" />} />
+              <Route path="admin/gacha-pool/new" element={<AdminGacha tab="pool" />} />
+              <Route path="admin/gacha-pool/:id/edit" element={<AdminGacha tab="pool" />} />
+              <Route path="admin/gacha-banner" element={<AdminGacha tab="banner" />} />
+              <Route path="admin/gacha-banner/new" element={<AdminGacha tab="banner" />} />
+              <Route path="admin/gacha-banner/:id/edit" element={<AdminGacha tab="banner" />} />
+              <Route path="admin/gacha-shop" element={<AdminGacha tab="shop" />} />
+              <Route path="admin/global-order" element={<AdminGlobalOrders />} />
+              <Route path="admin/messages" element={<AdminMessages />} />
+              <Route path="admin/coupons" element={<AdminCoupons />} />
+              <Route path="admin/worldboss" element={<AdminWorldboss />} />
+            </Route>
           </Route>
           {/* 固定路徑 new / players/:id 排在 :id 之前 */}
           <Route element={<RequireSponsorshipOwner />}>

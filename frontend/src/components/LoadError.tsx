@@ -21,7 +21,7 @@ export default function LoadError({
     >
       <span>{message}</span>
       {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           重試
         </Button>
       )}
