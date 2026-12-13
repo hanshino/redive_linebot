@@ -243,3 +243,53 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 全頁載入的布丁（FullPageLoading）：只動 transform / opacity，減少動態時不動 */
+.pudding-jiggle {
+  transform-box: view-box;
+  transform-origin: 60px 94px;
+}
+.pudding-drip {
+  transform-box: view-box;
+  transform-origin: 70px 55px;
+  transform: scaleY(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pudding-jiggle {
+    animation: pudding-jiggle 1.6s ease-in-out infinite;
+  }
+  .pudding-drip {
+    animation: pudding-drip 3.2s ease-in infinite;
+  }
+}
+@keyframes pudding-jiggle {
+  0%,
+  60%,
+  100% {
+    transform: scale(1, 1);
+  }
+  15% {
+    transform: scale(1.08, 0.9);
+  }
+  30% {
+    transform: scale(0.95, 1.06);
+  }
+  45% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes pudding-drip {
+  0%,
+  35% {
+    opacity: 1;
+    transform: scaleY(0);
+  }
+  80% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
