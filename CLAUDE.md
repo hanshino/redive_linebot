@@ -91,6 +91,7 @@ cd app && yarn worker                         # cron scheduler (tasks.js + app/b
 cd app && yarn test -- path/to/file.test.js   # single test file
 cd app && yarn knex migrate:make <name>       # never hand-write a migration
 cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
+cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data (--remove to undo); local DB only
 ```
 
 ## LINE Webhook Flow

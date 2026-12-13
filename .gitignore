@@ -101,3 +101,4 @@ data
 
 # Local deepwork progress
 .slim/deepwork/
+app/scripts/.seed-local-manifest.json
