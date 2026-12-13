@@ -15,6 +15,7 @@ import {
 import useLiff from "@/context/useLiff";
 import { activeHub, canSee, hubs } from "@/nav";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 // 入口頁與首頁是「頂層」，不顯示返回鍵。
 const TOP_LEVEL = new Set(hubs.map(h => h.path));
@@ -30,7 +31,11 @@ const tabClass = (active: boolean) =>
 function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolean }) {
   const current = activeHub(pathname);
   return (
-    <NavigationMenu viewport={false} className="hidden md:flex">
+    <NavigationMenu
+      viewport={false}
+      className="hidden md:flex"
+      onValueChange={v => v && track("nav_open", { hub: v })}
+    >
       <NavigationMenuList className="gap-1">
         {hubs.map(hub =>
           hub.items.length === 0 ? (
@@ -43,7 +48,7 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
             </NavigationMenuItem>
           ) : (
             // 下拉面板以整排選單置中（不是對齊各自的按鈕），平板寬度下右邊的面板才不會超出畫面
-            <NavigationMenuItem key={hub.key} className="static">
+            <NavigationMenuItem key={hub.key} value={hub.key} className="static">
               <NavigationMenuTrigger
                 // 只用點擊開關：hover 開 + 點擊又關，會讓第一下點擊把選單關掉
                 onPointerMove={e => e.preventDefault()}

@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import liff from "@line/liff";
 import api from "@/lib/api";
 import FullPageLoading from "@/components/FullPageLoading";
+import { identify, track } from "@/lib/analytics";
 import { debugLog } from "@/lib/debugLogger";
 import { buildLiffRedirectUri, getLiffSize } from "@/lib/liffAuth";
 import { LiffContext, type LiffContextValue } from "./LiffContext";
@@ -98,6 +99,11 @@ export default function LiffProvider({ children }: { children: ReactNode }) {
         debugLog("LIFF_SDK_INIT", { success: true, isLoggedIn: liff.isLoggedIn() });
         try {
           setLiffCtx(liff.getContext() || {});
+          // 統計分群：LINE 裡開還是外部瀏覽器、LIFF 視窗大小（沒有個人資料）
+          identify({
+            client: liff.isInClient() ? "line" : "browser",
+            liffSize: liff.getContext()?.viewType ?? "none",
+          });
         } catch (err) {
           console.warn("Failed to get LIFF context:", err);
         }
@@ -105,6 +111,7 @@ export default function LiffProvider({ children }: { children: ReactNode }) {
       })
       .catch((err: unknown) => {
         debugLog("LIFF_SDK_INIT", { success: false, error: errMessage(err) });
+        track("liff_init_fail", { msg: errMessage(err).slice(0, 120) });
         console.warn("LIFF init failed:", err);
         return false;
       })

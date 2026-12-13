@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { track } from "@/lib/analytics";
 
 // 進站時 LIFF 初始化中的全頁等待：盤子上一顆會 Q 彈的布丁，焦糖沿著杯身慢慢流下來。
 // 等超過 2 秒才輪播店裡的話；減少動態時布丁不動（動畫寫在 index.css 的 motion-safe 區）。
@@ -15,9 +16,13 @@ export default function FullPageLoading() {
       setLine(0);
       tick = window.setInterval(() => setLine((i = (i + 1) % LINES.length)), 1800);
     }, 2000);
+    // 統計：載入畫面停超過 3 秒才記，看有多少人卡在進站
+    const shownAt = performance.now();
     return () => {
       window.clearTimeout(start);
       window.clearInterval(tick);
+      const ms = performance.now() - shownAt;
+      if (ms > 3000) track("slow_boot", { seconds: Math.round(ms / 1000) });
     };
   }, []);
 

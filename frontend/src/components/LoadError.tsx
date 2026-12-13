@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { page, track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 // 載入失敗：說明＋重試。失敗永遠跟「沒有資料」長得不一樣，也不給玩家看技術細節。
@@ -11,6 +13,7 @@ export default function LoadError({
   onRetry?: () => void;
   className?: string;
 }) {
+  useEffect(() => track("load_error", { page: page(), message }), [message]);
   return (
     <div
       role="alert"
@@ -21,7 +24,12 @@ export default function LoadError({
     >
       <span>{message}</span>
       {onRetry && (
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => (track("load_retry", { page: page() }), onRetry())}
+        >
           重試
         </Button>
       )}

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { page, track } from "@/lib/analytics";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -40,8 +41,20 @@ export default function ConfirmDialog({
   destructive = false,
   error,
 }: Props) {
+  // 統計：打開了幾次、幾次是使用者自己取消（成功後由上層關掉的不算取消）。
+  // 只記頁面，不記標題：標題裡可能有其他玩家的名字。
+  useEffect(() => {
+    if (open) track("confirm_open", { page: page() });
+  }, [open]);
   return (
-    <AlertDialog open={open} onOpenChange={o => !busy && onOpenChange(o)}>
+    <AlertDialog
+      open={open}
+      onOpenChange={o => {
+        if (busy) return;
+        if (!o) track("confirm_cancel", { page: page(), hadError: Boolean(error) });
+        onOpenChange(o);
+      }}
+    >
       <AlertDialogContent
         className="rounded-[20px] border-2 border-caramel outline-none"
         tabIndex={-1}

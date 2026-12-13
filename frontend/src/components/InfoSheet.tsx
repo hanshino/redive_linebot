@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { track } from "@/lib/analytics";
 import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +31,9 @@ export default function InfoSheet({
   className?: string;
 }) {
   const desktop = useDesktop();
+  useEffect(() => {
+    if (open) track("sheet_open", { name: description });
+  }, [open, description]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
