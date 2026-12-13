@@ -1,315 +1,356 @@
 ---
 name: 布丁機器人 (Pudding Bot)
-description: Princess Connect Re:Dive LINE bot — phone-first LIFF pages and LINE Flex cards in Miyako cyan and pudding caramel.
+description: Princess Connect Re:Dive LINE bot LIFF frontend, built as a neighbourhood pudding parlour. Custard shell, caramel ink and frames, milk-white ground, cherry stamps.
 colors:
-  miyako-cyan: "#007C89"
-  miyako-cyan-light: "#00ACC1"
-  miyako-cyan-deep: "#005F69"
-  pudding-caramel: "#B45309"
-  pudding-amber: "#F59E0B"
-  caramel-deep: "#92400E"
-  ink: "#1A2332"
-  ink-muted: "#5A6B7F"
-  mist: "#F5F7FA"
+  custard: "#F4C542"
+  custard-deep: "#D9A91F"
+  caramel: "#4A2410"
+  caramel-brown: "#7A3E12"
+  caramel-light: "#B8661F"
+  caramel-line: "#B98A5E"
+  caramel-soft: "#EAD9BA"
+  cherry: "#C81E3A"
+  cherry-deep: "#9E1229"
+  cherry-light: "#E5546B"
+  stamp-faded: "#E9C9CF"
+  slot: "#FFF1C9"
+  miyako: "#0F7C88"
+  ink: "#3B1E0C"
+  ink-muted: "#7A5A3E"
+  milk: "#FFF9EE"
   paper: "#FFFFFF"
-  surface-inset: "#EEF2F6"
-  cyan-hairline: "rgba(0, 172, 193, 0.12)"
-  error: "#DC2626"
-  success: "#15803D"
-  stage-night: "#0A1A2A"
-  stage-panel: "#12243A"
-  stage-raised: "#1A2E4A"
-  stage-button: "#2D4068"
-  stage-text: "#E8EEF4"
-  stage-text-muted: "#B0BEC5"
-  stage-accent: "#FBBF24"
-  night-cyan: "#26C6DA"
-  night-amber: "#FBBF24"
-  rarity-common: "#616161"
+  surface-subtle: "#FFF4DC"
+  surface-inset: "#F7EBD3"
+  stage: "#3B1E0C"
+  stage-text: "#FFF4DC"
+  stage-muted: "#E2C9A6"
+  error: "#B3261E"
+  warning: "#A15C00"
+  success: "#2E7D32"
+  rarity-common: "#6B5B4E"
   rarity-rare: "#5B4BC4"
   rarity-epic: "#8A6100"
   rarity-legendary: "#C2185B"
-  medal-gold: "#FFD700"
-  medal-silver: "#C0C0C0"
-  medal-bronze: "#CD7F32"
-  currency-bg: "#FFF7E6"
+  medal-gold: "#E3A400"
+  medal-silver: "#A7A9AC"
+  medal-bronze: "#B8733A"
 typography:
   headline:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
-    fontSize: "2.125rem"
-    fontWeight: 700
-    lineHeight: 1.235
-  title-page:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
+    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
     fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.334
   title:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
+    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.6
-  title-section:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
-    fontSize: "1rem"
+  stamp:
+    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontSize: "clamp(0.8rem, 3.6vw, 1rem)"
+    fontWeight: 900
+    lineHeight: 1
+    fontFeature: "\"tnum\""
+  button:
+    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontSize: "0.875rem"
     fontWeight: 700
     lineHeight: 1.75
   body:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
+    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
+    fontFeature: "\"tnum\""
   body-small:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
+    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
+    fontFeature: "\"tnum\""
   label:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
+    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.66
-  button:
-    fontFamily: "Roboto, \"Noto Sans TC\", \"Helvetica Neue\", Arial, sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 600
-    lineHeight: 1.75
+    fontFeature: "\"tnum\""
 rounded:
-  base: "12px"
-  lg: "24px"
-  hero: "36px"
+  base: "14px"
+  inset: "12px"
+  tile: "18px"
+  frame: "20px"
+  slip: "6px 6px 16px 16px"
   pill: "999px"
+  stamp: "50%"
 spacing:
   xs: "4px"
   sm: "8px"
-  section-gap: "14px"
+  sm-plus: "12px"
   md: "16px"
-  card-pad-wide: "20px"
   lg: "24px"
   touch-min: "44px"
+  row: "48px"
+  tile-min: "76px"
+  nav: "64px"
 components:
   button-primary:
-    backgroundColor: "{colors.miyako-cyan}"
+    backgroundColor: "{colors.cherry}"
     textColor: "{colors.paper}"
     typography: "{typography.button}"
-    rounded: "{rounded.base}"
+    rounded: "{rounded.pill}"
+    padding: "6px 20px"
     height: "{spacing.touch-min}"
   button-primary-hover:
-    backgroundColor: "{colors.miyako-cyan-deep}"
+    backgroundColor: "{colors.cherry-deep}"
     textColor: "{colors.paper}"
-  button-secondary:
-    backgroundColor: "{colors.pudding-caramel}"
-    textColor: "{colors.paper}"
+  button-outlined:
+    textColor: "{colors.cherry}"
     typography: "{typography.button}"
-    rounded: "{rounded.base}"
+    rounded: "{rounded.pill}"
+    padding: "6px 20px"
     height: "{spacing.touch-min}"
-  button-destructive:
-    backgroundColor: "{colors.error}"
-    textColor: "{colors.paper}"
-    typography: "{typography.button}"
-    rounded: "{rounded.base}"
-    height: "{spacing.touch-min}"
-  button-text:
-    textColor: "{colors.miyako-cyan}"
-    typography: "{typography.button}"
-    rounded: "{rounded.base}"
-    height: "{spacing.touch-min}"
-  section-card:
+  app-bar:
+    backgroundColor: "{colors.custard}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+  parlor-frame:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.base}"
-    padding: "16px"
-  page-hero:
-    backgroundColor: "{colors.miyako-cyan}"
-    textColor: "{colors.paper}"
-    typography: "{typography.title-page}"
-    rounded: "{rounded.hero}"
-    padding: "20px"
+    rounded: "{rounded.frame}"
+    padding: "{spacing.md}"
+  stamp-cell-signed:
+    textColor: "{colors.cherry}"
+    typography: "{typography.stamp}"
+    rounded: "{rounded.stamp}"
+  stamp-cell-makeup:
+    textColor: "{colors.caramel-brown}"
+    typography: "{typography.stamp}"
+    rounded: "{rounded.stamp}"
+  stamp-cell-today:
+    backgroundColor: "{colors.slot}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.stamp}"
+  order-slip:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.slip}"
+  order-row:
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    padding: "0 16px"
+    height: "{spacing.row}"
+  order-row-lit:
+    backgroundColor: "{colors.slot}"
+    textColor: "{colors.ink}"
+  menu-tile:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.tile}"
+    height: "{spacing.tile-min}"
+  menu-tile-stage:
+    backgroundColor: "{colors.stage}"
+    textColor: "{colors.stage-text}"
+    typography: "{typography.button}"
+    rounded: "{rounded.tile}"
+    height: "{spacing.tile-min}"
+  currency-chip:
+    backgroundColor: "{colors.caramel}"
+    textColor: "{colors.custard}"
+    typography: "{typography.button}"
+    rounded: "{rounded.pill}"
+    padding: "0 10px"
+    height: "32px"
   bottom-nav:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink-muted}"
     typography: "{typography.label}"
-    height: "56px"
+    height: "{spacing.nav}"
   bottom-nav-active:
-    textColor: "{colors.miyako-cyan}"
-  flex-stage-card:
-    backgroundColor: "{colors.stage-night}"
-    textColor: "{colors.stage-text}"
-  flex-stage-button:
-    backgroundColor: "{colors.stage-button}"
-    textColor: "{colors.stage-text}"
+    backgroundColor: "{colors.custard}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    width: "52px"
+    height: "30px"
 ---
 
 # Design System: 布丁機器人 (Pudding Bot)
 
 ## Overview
 
-**Creative North Star: "Miyako's Pudding Counter"**
+**Creative North Star: "The Neighbourhood Pudding Parlour"**
 
-Two surfaces, one identity. The LIFF pages and the LINE Flex cards both draw from Miyako's palette: her cyan hair carries the working color, and the caramel layer of a pudding carries the warm second voice. Light is the default world. Pages are white paper on a pale mist background with cyan hairlines; Flex cards are light bubbles. There is one exception: a single dark "stage" surface for cards that read as a game scene (world boss, janken duel, horse race), so battle moments feel like a different room in the same house.
+The LIFF frontend is a small pudding shop that players visit every day. The custard-yellow shop sign runs across the top. Inside, everything is written in deep caramel ink on milk-white paper. Sign-in is a monthly stamp card that fills with red, slightly crooked stamps. Today's tasks come on an order slip with a perforated top edge, and the next unfinished line is lit. Features are items on a menu board. Battle features (猜拳, 世界王, 賽馬) sit on a dark caramel stage, so they read as the back room where the fights happen. Miyako, the brand character, appears as the parlour mascot (cropped from `/banner.png`). Her cyan is used only for her and for the player's identity, never for an action.
 
-The system is an operating tool, not a showcase. It is phone-first inside LINE LIFF, dense but legible, written in zh-TW addressing the player as 你. Layout does the explaining: titles, numbers and state carry the meaning, and secondary labels or descriptions appear only when the layout alone cannot. Honesty beats tidiness: a failed load never masquerades as an empty list or a default value, and a missing star count renders nothing rather than a fake "1".
+This world replaces the earlier "Miyako's Pudding Counter" system (cyan working colour, white hairline cards, gradient page heroes, 12px radii), which is now an anti-reference. It also rejects the generic MUI dashboard: white cards with one accent, stat tiles and an icon grid. The parlour is a game space, not an admin console. Layout and objects do the explaining: a stamp says you signed in, a lit row says what to do next, and no caption has to repeat either.
 
-Accessibility is built into the tokens, not added later. Every `main` color passes 4.5:1 as text and under white button text; the brighter `light` shades are decoration only. Touch targets are at least 44px, text is at least 12px.
+**Scope (wave 1).** Only the app shell (top bar, bottom nav, theme) and the Home page are built in this world. Every other page inherits the new tokens through `theme/index.js`, but keeps its old layout and components (SectionCard, PageHero, DataGrid pages) until it is redesigned in a later wave. LINE Flex cards (`app/src/templates/common/theme.js`) still use the old cyan palette until a separate decision is made. That is a known divergence and is not part of this system.
 
 **Key Characteristics:**
-- Light Miyako cyan primary (text/fill) with a brighter cyan reserved for decoration, borders and charts.
-- Pudding caramel as the secondary voice: currency, sponsorship, race, god stones.
-- Flat white cards with cyan hairlines; lift only on cards that are actually clickable.
-- One dark stage surface, reserved for battle and arena Flex cards.
-- Failure, empty and loading are three visibly different states.
-- Destructive actions confirm with consequence text and land focus on cancel.
+- Custard shell (top bar, active nav pill, browser `theme-color`) that is identical in light and dark mode.
+- Caramel ink for text and 2px caramel frames around every parlour object. No shadows anywhere.
+- Cherry red is reserved for stamps, the primary action and the focus ring.
+- A monthly stamp card with deterministic hand-stamped rotation, and a stamp-landing animation on today's cell only.
+- An order slip with one task per row, unfinished tasks first, and the next one lit in slot yellow.
+- Menu tiles: paper for daily features, dark caramel stage for battle features.
+- Chiron GoRound TC rounded display face on Noto Sans TC body text, with tabular numbers throughout.
 
 ## Colors
 
-A cool cyan-and-mist working palette warmed by a single caramel accent, with game-semantic colors (rarity, medal, currency) kept in their own named slots.
+A warm, food-coloured palette: custard, caramel and milk carry the identity, cherry marks the action, and extra hues appear only for state and rarity.
 
 ### Primary
-- **Miyako Cyan** (`miyako-cyan`): the working color. Text links, contained primary buttons, selected nav items, focus outline, caret, info alerts. Passes 4.5:1 on paper and on mist.
-- **Miyako Hair Cyan** (`miyako-cyan-light`): decoration only. Hairlines and dividers (at 12% alpha as `cyan-hairline`), selection highlight (25% alpha), scrollbar thumb, chart strokes, the hover border and glow on interactive cards. Never text, never under white text.
-- **Deep Cyan** (`miyako-cyan-deep`): hover/pressed fill and the dark end of the PageHero gradient.
+- **Custard** (`custard`): the shop sign. AppBar background, the bottom-nav active pill, `<meta name="theme-color">` and the stage accent. The same in both modes. Text on it is always `ink`.
+- **Caramel** (`caramel`): strong ink for frames. It is the 2px border of every parlour object (stamp card, order slip, menu tile, announcement board, welcome panel), the dashed outline of today's slot, and the currency-chip ground. In dark mode, frames switch to custard.
+- **Caramel Brown** (`caramel-brown`): MUI `primary.main`. Menu-tile icons, the 補 (makeup) stamp, `currency.main` and the `info` tone. `caramel-light` → `caramel-brown` is the vertical EXP bar fill.
 
 ### Secondary
-- **Pudding Caramel** (`pudding-caramel`): the warm voice. Sponsorship tone of PageHero, currency (女神石) ink, base-star marks, race and god-stone feature accents. Also the `warning` color. Text-safe on white.
-- **Pudding Amber** (`pudding-amber`): decoration only (badges, fills behind dark ink, chart accents).
-- **Caramel Deep** (`caramel-deep`): hover/pressed and gradient end for the caramel tone.
+- **Cherry** (`cherry`): MUI `secondary.main`. Signed-in stamps, the contained primary button, the value of the lit order row, the 店內公告 megaphone, the `#抽` command in copy, the focus ring and the text caret. `cherry-deep` is used for hover and press.
+- **Stamp Faded** (`stamp-faded`): the ring of a missed day. A stamp that should have been there.
 
 ### Tertiary
-- **Rarity ladder** (`rarity-common` / `rarity-rare` / `rarity-epic` / `rarity-legendary`, labels 普通 / 稀有 / 史詩 / 傳說): achievement and loot rarity in LIFF, each paired with a pale background in `theme.palette.rarity`. Flex cards currently carry a different ladder in `RARITY` (common grey, rare blue, epic purple, legendary orange); the two are not reconciled, and neither should be changed to match the other without a decision.
-- **Medals** (`medal-gold` / `medal-silver` / `medal-bronze`): top-three ranks only, on leaderboards and race podiums.
-- **Currency** (`pudding-caramel` on `currency-bg`): every display of 女神石.
+- **Slot** (`slot`): pale custard for "today / next". Today's empty stamp cell, the "到群組輸入 #抽" hint, the lit order row and the mascot's backing. Also `currency.bg`.
+- **Miyako** (`miyako`): character identity only. Used as the avatar ground behind the player photo.
+- **Rarity ladder** (`rarity-common` / `rarity-rare` / `rarity-epic` / `rarity-legendary`, labelled 普通 / 稀有 / 史詩 / 傳說), each paired with a pale `bg` in `theme.palette.rarity`. **Medals** (`medal-gold` / `medal-silver` / `medal-bronze`) are for top three ranks only. These are game semantics carried into the new palette for inherited pages.
 
 ### Neutral
-- **Ink** (`ink`): primary text; also the AppBar text color.
-- **Muted Ink** (`ink-muted`): secondary text, inactive nav labels.
-- **Mist** (`mist`): page background and light `theme-color`; Flex `SURFACE.bgAlt`.
-- **Paper** (`paper`): cards, drawers, dialogs, bottom nav, Flex bubble default.
-- **Inset** (`surface-inset`): recessed wells inside cards (`theme.palette.surface.inset`).
-- **Stage Night family** (`stage-night`, `stage-panel`, `stage-raised`, `stage-button`, `stage-text`, `stage-text-muted`, `stage-accent`): the Flex `HERO_SURFACE`, mirrored by the LIFF dark mode background (`stage-night` / `stage-panel`).
+- **Ink** (`ink`): primary text, text on custard, and the stage ground (`stage` has the same value in light mode).
+- **Muted Ink** (`ink-muted`): secondary text, inactive nav labels, done order rows, unstamped day numbers.
+- **Milk** (`milk`): page background. It also shows through as the perforation holes on the order slip.
+- **Paper** (`paper`): the ground for frames, the bottom nav and dialogs.
+- **Caramel Line** (`caramel-line`): the default MUI Card border (3:1 on white, not text). Used by inherited pages. Parlour objects use `caramel`.
+- **Caramel Soft** (`caramel-soft`): dashed row dividers, future stamp rings, the bottom-nav top border, the drawer edge and the scrollbar thumb.
+- **Surface subtle / inset** (`surface-subtle`, `surface-inset`): the hover fill of an unlit order row, and the EXP bar track.
+- **Stage text / muted** (`stage-text`, `stage-muted`): text on the stage.
 
-### Dark mode (LIFF)
-Follows `prefers-color-scheme` with a saved override. Primary becomes `night-cyan`, secondary `night-amber`, both with dark contrast text; background is `stage-night`, paper `stage-panel`. Rarity, medal and currency have their own dark-tuned values in `darkTokens`.
+### Dark mode
+Follows `prefers-color-scheme` with a saved override. Ground `#1E130B`, paper `#2A1B10`, text `#FFF4DC` / `#CDB497`. Primary becomes custard (`#F4C542`, ink contrast text) and cherry becomes `#FF6B7F`. `parlor.caramel` maps to custard, so frames glow yellow on dark brown. Slot is custard at 14% alpha, and the stage lifts to `#5A3418` so it stays distinct from the ground. The custard shell does not change.
 
 ### Named Rules
-**The Main-Reads, Light-Decorates Rule.** `main` is the only shade allowed as text or under white text. `light` (`miyako-cyan-light`, `pudding-amber`) is for borders, charts and large decorative fills. If a color needs to be read, it is `main`.
+**The Shop Sign Rule.** Custard is the shell: top bar, active nav pill, theme-color. It is never a content-card fill, and text on it is always caramel ink. It looks the same in both modes because a shop sign does not change at night.
 
-**The Token-Only Rule.** No hex in components. LIFF pages read `theme.palette.*` (including `rarity`, `medal`, `currency`, `surface`); Flex templates import `SEMANTIC`, `SURFACE`, `HERO_SURFACE`, `FEATURE`, `RARITY`, `TINT`, `MEDAL`, `PRESTIGE`, `OVERLAY` from `app/src/templates/common/theme.js`. A new color goes into the token file first.
+**The Cherry Means Today Rule.** Cherry marks what you did today or what to do now: stamps, the one contained primary button per view, the lit row's value, focus. If two contained cherry buttons compete in one view, the lesser one goes `outlined` (as 補簽 does while today's stamp is still missing).
 
-**The One Stage Rule.** Flex cards are light by default. `HERO_SURFACE` is reserved for scenes: world boss, janken, race. A status, list or settings card never goes dark to look exciting.
+**The Miyako Is a Person Rule.** Cyan belongs to Miyako and to player identity (the avatar ground, character art). It is never a button, link, nav state or chart colour.
+
+**The Token-Only Rule.** Pages read `theme.palette.*`. Parlour elements read `theme.palette.parlor.*`, and game semantics read `rarity`, `medal`, `currency` and `surface`. Home and the shell carry no hard-coded hex. A new colour goes into `theme/index.js` first.
 
 ## Typography
 
-**Body Font:** Roboto, with Noto Sans TC for Chinese (then Helvetica Neue, Arial, sans-serif). Loaded from Google Fonts at 400 / 500 / 700.
-**Display Font:** none separate; hierarchy comes from weight and size within the same family.
+**Display Font:** Chiron GoRound TC (falling back to Noto Sans TC, system-ui), loaded at 400 / 700 / 900. It is a rounded Traditional Chinese face, the hand-painted shop lettering. It is used for h1–h6, buttons, stamp numerals, menu-tile labels, nav labels, the currency chip and order-row values.
+**Body Font:** Noto Sans TC (then system-ui, -apple-system), loaded at 400 / 500 / 700, for running text and row labels.
 
-**Character:** a plain, highly legible pairing where Noto Sans TC does most of the visible work; weight (600–700) carries hierarchy rather than a decorative face.
+**Character:** round and friendly at display sizes, plain and legible in body text. Weight carries the hierarchy: h1–h4 at 900, h5–h6 and buttons at 700. The body sets `font-variant-numeric: tabular-nums` globally.
 
 ### Hierarchy
-- **Headline** (700, 2.125rem): rare page-level headings (MUI h4).
-- **Page title** (700, 1.5rem): PageHero title (h5).
-- **Title** (600, 1.25rem): dialog titles, AccessDenied title (h6, set to 700 there).
-- **Section title** (700, 1rem): SectionCard heading (subtitle1, rendered as h2, or h3 when nested).
-- **Body** (400, 1rem) and **Body small** (400, 0.875rem): content; body small for card descriptions and hero subtitles.
-- **Label** (0.75rem): the smallest allowed size. Bottom-nav labels (700 when selected), captions, tabular numbers.
-- **Button** (600, 0.875rem, no uppercase): `textTransform: none` everywhere.
-
-LINE Flex uses LINE's named sizes: `xs` (13px) is the workhorse, `sm` for secondary lines, `md`–`xl` for titles and numbers, `xxl`/`3xl` only for hero figures. `xxs` is not used.
+- **Headline** (700, 1.5rem): the logged-out welcome title 歡迎光臨布丁屋 (h5 as h1).
+- **Title** (700, 1.25rem): section titles (N月集點卡, 今日點單, 菜單, 店內公告), the player name and the AppBar wordmark.
+- **Stamp** (900, clamp(0.8rem, 3.6vw, 1rem), tabular): the 布 / 補 glyph inside a stamped cell.
+- **Button** (700, 0.875rem, no uppercase): buttons, tile labels and chip numbers.
+- **Body** (400, 1rem) and **Body small** (400, 0.875rem): row labels, announcement text, the streak count.
+- **Label** (0.75rem): the smallest allowed size. Used for nav labels, the EXP caption and unstamped day numbers.
 
 ### Named Rules
-**The 12px Floor Rule.** No text below 12px (0.75rem) in LIFF, and nothing below Flex `xs` in cards.
+**The 12px Floor Rule.** No text below 12px (0.75rem) in LIFF. The stamp clamp floor (0.8rem) stays above it.
 
-**The Tabular Number Rule.** Counts, prices and star numbers use `font-variant-numeric: tabular-nums` so rows don't reflow as values change.
+**The Tabular Number Rule.** Counts, EXP, balances, streaks and day numbers are tabular, so values never shift as they change.
 
 ## Layout
 
-Phone-first inside the LIFF webview. Main content pads 16px on phones and 24px from `md` up. Under `sm`, a fixed 56px bottom navigation (plus `env(safe-area-inset-bottom)`) holds the four most-used destinations, and the main area reserves that height plus 16px so the last block is never covered. From `md` up a permanent 260px drawer replaces the temporary one (which is `min(260px, 86vw)` on phones). The AppBar is fixed and frosted.
+Phone-first inside the LIFF webview. Main content pads 16px on phones and 24px from `md` (900px) up. Under `sm` (600px), a fixed 64px bottom nav (plus `env(safe-area-inset-bottom)`) holds 首頁 / 簽到 / 市場 / 排行榜. The space it needs is exposed as `--bottom-nav-space` so content, snackbars and sticky bars can make room. The nav is hidden in LIFF `tall` / `compact` views. From `md` up, a permanent 260px drawer appears. Top-level paths show no back button, and neither does the first page entered from LINE.
 
-Spacing follows MUI's 8px unit. Cards pad 16px on phones and 20px from `sm`; inside a SectionCard, the title block and content stack 14px apart. Readable single-column pages cap around 640–760px. Section headers place an action on the right that wraps beneath the title on narrow screens.
+Home reads top to bottom: who you are → this month's stamp card → today's order slip → menu → announcements. From `md` up it splits into two columns (`380px | 1fr`, max 1120px). The player strip and stamp card sit in a left column that is sticky at 88px. Gaps are 16px on phones and 24px on desktop. Inside frames, 12px separates blocks.
 
-**The Thumb-Zone Rule.** Frequent destinations live in the bottom nav on phones; everything else stays in the drawer. The bottom nav holds four items, all reachable without first choosing a group.
+**The Next Line Lit Rule.** A to-do list has one task per row (48px min). Unfinished rows sort first, and only the next unfinished row gets the slot fill. List only items backed by real data. A row with no source is left out.
+
+**The Whole-Cell Rule.** Grids reflow by whole cells and never leave a half row. The stamp card has 8 fixed columns (31 days = 4 rows) and does not align to weekdays. The menu has 3 columns on phones and 9 from `lg` (1200px).
+
+**The Thumb-Zone Rule.** Frequent destinations live in the four-item bottom nav on phones, and none of them needs a group chosen first. Everything else goes in the drawer.
 
 ## Elevation & Depth
 
-Flat with hairlines at rest. Cards are white paper with a 1px cyan hairline (`cyan-hairline`) and no shadow; the AppBar is translucent white (85%) with a 12px backdrop blur and the same hairline below. Depth appears only as a response to state.
+Flat. No component casts a shadow: the AppBar sets `boxShadow: none`, Cards default to `elevation: 0`, and Paper drops MUI's overlay gradient. Depth comes from frames and grounds: 2px caramel outlines on paper over milk, and the darker stage ground for battle tiles.
 
 ### Shadow Vocabulary
-- **Interactive lift** (`box-shadow: 0 4px 20px rgba(0, 172, 193, 0.1)`, border to `rgba(0, 172, 193, 0.3)`, 0.2s ease-out): hover on a card that contains a `CardActionArea` or is marked `data-interactive`. Dark mode uses `0 4px 20px rgba(0, 0, 0, 0.35)`.
-- **Dark-mode button glow** (`box-shadow: 0 0 16px rgba(38, 198, 218, 0.35)`; amber `rgba(251, 191, 36, 0.35)` for secondary): hover on contained buttons in dark mode only.
-- **Focus ring** (`outline: 2px solid` primary main, offset 2px): every `:focus-visible`.
+- None. Hover and focus are carried by borders and outlines, never by lift.
+- **Focus ring** (`outline: 2px solid` cherry, offset 2px): every `:focus-visible`.
 
 ### Named Rules
-**The Only-Clickable-Lifts Rule.** A static information card never lifts on hover. A lift says "this is tappable"; giving it to static cards is a lie.
+**The Only-Clickable-Responds Rule.** Only interactive cards respond to hover: a Card that contains a `CardActionArea`, or that is marked `data-interactive`, darkens its border to `caramel` (custard in dark mode) over 0.2s. A static card never changes on hover.
 
 ## Shapes
 
-Gently rounded throughout. The base radius is 12px (cards, buttons, inputs, dialogs). Larger containers step up in multiples of it: 24px for inner panels, 36px for the PageHero and the AccessDenied panel. Status chips and counters are pills. Flex cards use LINE's `md`/`lg` corner radii for boxes and fully rounded pills for tags. Borders are 1px hairlines; there are no heavy outlines.
+Rounded and hand-made. The theme base radius is 14px. Parlour frames step up to 20px, menu tiles to 18px, and inner wells (the slot hint, announcement headline, mascot) to 12px. Buttons, chips and the nav pill are full pills (999px). Stamp cells are circles.
+
+Frames are 2px everywhere: solid caramel for objects, **dashed** caramel for "this is waiting for you" (today's cell, the #抽 hint), and 1px dashed `caramel-soft` between rows.
+
+The order slip is the one asymmetric shape: a tight 6px top and a soft 16px bottom. Its top border is replaced by a row of 4px perforation holes (a `radial-gradient` in the page ground, repeating every 12px).
+
+**The Hand-Stamped Rule.** A stamp is a 2px ring with a 900-weight glyph, rotated by a fixed per-day angle between -12° and 12° (`(day × 37) mod 25 − 12`). It looks hand-pressed but never jitters between renders. Cherry 布 means signed in, and caramel-brown 補 means a makeup sign-in.
 
 ## Components
 
 ### Buttons
-Confident, flat, sentence-case.
-- **Shape:** base radius (12px), weight 600, no uppercase.
-- **Primary:** Miyako cyan fill, white text; minimum height 44px wherever the button is a primary tap target.
-- **Secondary:** pudding caramel fill, white text, used for sponsorship and currency actions.
-- **Destructive:** error red fill with a verb label (「刪除」, not 「確認」).
-- **Text:** cyan text, no fill; the default for cancel and back.
-- **Hover / Focus:** deeper fill; 2px primary outline on focus-visible; dark mode adds a soft glow.
+Rounded pills in the shop's lettering.
+- **Shape:** 999px pill, 44px min height, 20px inline padding, Chiron GoRound TC 700, sentence case.
+- **Primary (contained secondary):** cherry fill, white text, `cherry-deep` on hover. One per view: 登入看你的集點卡, or 補簽 N 天 once today is stamped.
+- **Outlined:** 2px cherry border and cherry text (2px also on hover). The demoted action when a more important prompt shares the view.
+- **Focus:** 2px cherry outline, offset 2px.
 
-### Confirm Dialog (AlertDialog)
-- Description states the consequence (who is affected, whether it can be undone), with line breaks preserved.
-- `destructive`: confirm turns red and initial focus moves to 取消, so a stray Enter never executes.
-- `busy`: both buttons lock, the confirm label becomes 「處理中…」, and backdrop / Esc cannot close.
-- Action buttons are at least 44px high.
+### App Bar (shell)
+- Custard ground, ink text, no shadow. The wordmark 布丁機器人 is a 700 title. Icon buttons are 44×44. Login shows as icon-only below `sm` and icon plus label above.
 
-### Load Error
-- An error Alert with a plain-language message (default 「資料載入失敗，請檢查網路後再試一次。」) and a 44px 重試 button.
-- Render order is fixed: loading → skeleton, error → LoadError, empty → empty state, else content. No status codes or stacks shown to players.
+### Bottom Nav (shell)
+- Paper ground with a 2px `caramel-soft` top border and 64px height. Four icon-plus-label items. The selected item puts a 52×30 custard pill behind its icon, switches to ink and bolds its label, so the state never relies on colour alone. Labels are 0.75rem in the display face.
 
-### Cards / Containers (SectionCard)
-- **Corner Style:** 12px.
-- **Background:** paper, outlined with the cyan hairline.
-- **Shadow Strategy:** none; lifts only if interactive (see Elevation).
-- **Internal Padding:** 16px, 20px from `sm`.
-- **Structure:** section title (h2/h3), optional description only when the layout needs it, optional right-hand action that wraps.
+### Player Strip
+- A 60px avatar with a 3px custard ring on a `miyako` ground, the name (title) with a muted Lv.N, a 10px EXP bar (caramel gradient on `surface-inset`, `role="progressbar"`), the EXP caption, and the currency chip.
+- **Currency chip:** a 32px pill. Light mode uses a caramel ground with custard text and a diamond icon. Dark mode uses the currency-cream alpha ground.
+- **Logged out:** a framed welcome panel with the mascot bust, a headline and the cherry login button.
 
-### Page Hero
-- 135° gradient from the tone's `dark` to `main` (primary by default; secondary marks sponsorship), 36px radius, 20px/28px padding.
-- All text, HeroChips and HeroButtons use the tone's contrast text; HeroButtons are translucent (20% → 30% on hover), shadowless, 44px high.
+### Stamp Card (signature)
+- A 20px parlour frame. The header has the mascot face (40px), N月集點卡 and 連續 N 天. Below it is an 8-column grid of circular cells. States: signed (cherry ring + 布, rotated), makeup (caramel-brown ring + 補, rotated), today (dashed caramel ring on slot), missed (`stamp-faded` ring), future (`caramel-soft` ring). Each cell has an `aria-label` with the day and its state.
+- When today is unsigned, a dashed slot hint reads 「到群組輸入 #抽 蓋今天的章」 (sign-in happens in the group, never in LIFF). Below it sits a 補簽 button when days were missed.
+- **Motion:** `parlor-stamp`, 420ms `cubic-bezier(0.16, 1, 0.3, 1)`. It scales the stamp from 1.9 to 1, keeping its rotation. It runs only on today's freshly stamped cell and is disabled under `prefers-reduced-motion`.
 
-### Navigation
-- **Bottom nav (phones):** white paper, top hairline, 56px plus safe area, four icon+label items; the selected item is cyan and bold so it reads without color.
-- **Drawer:** 260px, hairline right border, grouped sections.
-- **AppBar:** frosted translucent white, hairline bottom.
+### Order Slip (signature)
+- A perforated-top paper slip with a 2px caramel frame on three sides. Rows are full-width links (48px min, 16px inline padding, 1px dashed `caramel-soft` top borders). Each row shows its label on the left and a display-face value plus a chevron on the right.
+- **Lit row:** slot ground, 700 label, cherry value. **Done row:** muted ink with a check icon, sorted last. **Hover:** `surface-subtle` (the lit row keeps slot).
 
-### Base Star
-- One star icon plus a number (★3), never a repeated row of stars, so width is fixed from 1★ to 6★. Caramel, 700, tabular numbers, `aria-label="基礎 N 星"`. Renders nothing when the value is missing.
+### Menu Tiles
+- 76px min, 18px radius, a 28px icon above a 700 display label. **Daily:** paper ground, caramel frame, caramel-brown icon. **Stage:** stage ground, custard frame and icon, `stage-text` label. Press scales to 0.97 over 0.15s. The battle tiles come first.
 
-### Access Denied
-- A centered 420px panel with a lock icon and title. Shows a 登入 button only when logged out; always offers 回到首頁. Replaces silent redirects.
+### Announcement Board
+- A parlour frame with a cherry megaphone and the 店內公告 title. The headline sits on a 12px slot well, and up to three older items collapse into flat accordions separated by dashed rows (48px min summary).
 
-### LINE Flex Cards
-- **Light bubbles (default):** `SURFACE.bg` paper with `SURFACE.text` ink; the header accent comes from `FEATURE.<feature>.main`; soft status chips come from `TINT.<hue>` (pale bg, matching border, dark ink).
-- **Stage bubbles:** `HERO_SURFACE` night background, raised panels, `bgButton` buttons, amber `textAccent` for the key figure. Only world boss, janken and race.
-- **Image-backed bubbles:** text on photos goes through `OVERLAY` scrims and on-color whites.
-- **Group context:** status cards that show the player's own state in groups (#我的狀態, daily gacha balance, XP history, janken rank rewards, achievements, prestige) are an intentional exception, recorded in `.impeccable/critique/ignore.md`. Every new group message still classifies each field as public or personal before design, per CLAUDE.md, and does not mix both by default.
+### State handling (product rules the build honours)
+- **Loading → error → empty → content**, always distinguishable. Each block has its own skeleton. Failures render `LoadError` (a plain zh-TW message plus a 44px 重試) and never an empty list or zeros. Empty says so plainly (目前沒有公告).
+- **Destructive confirm:** `AlertDialog` `destructive` turns the confirm button red with a verb label, puts the consequence in the description, and gives initial focus to 取消. (Not exercised on Home. Inherited unchanged.)
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use `main` shades (`miyako-cyan`, `pudding-caramel`) for any text or white-text fill, and keep `light` shades decorative.
-- **Do** take every color from `theme.palette.*` or `app/src/templates/common/theme.js`; add new colors to the token file first.
-- **Do** keep touch targets at least 44px high and text at least 12px (Flex: at least `xs`).
-- **Do** render failure with LoadError and a retry, distinct from the empty state.
-- **Do** confirm destructive actions with AlertDialog `destructive`, a verb label and consequence text, with focus on 取消.
-- **Do** let layout carry meaning: a title, a number and its state, with descriptions only where the layout cannot explain itself.
-- **Do** address the player as 你 in zh-TW copy.
-- **Do** keep Flex bubbles light unless the card is a battle or arena scene.
+- **Do** frame parlour objects with 2px solid `caramel` on `paper`, at a 20px radius for sections and 18px for tiles.
+- **Do** use cherry for stamps, the single contained primary action and the lit row's value, and demote a competing action to `outlined`.
+- **Do** keep the custard shell identical in light and dark, with `ink` text on it.
+- **Do** put battle features (猜拳, 世界王, 賽馬) on the `stage` ground with custard accents, and daily features on paper.
+- **Do** list one task per row, unfinished first, with only the next one lit in `slot`.
+- **Do** reflow grids by whole cells (stamp card 8 columns, menu 3 / 9).
+- **Do** keep touch targets at least 44px (rows 48px, tiles 76px, nav 64px) and text at least 12px.
+- **Do** render loading, error (LoadError + 重試) and empty as three different states.
+- **Do** confirm destructive actions with `AlertDialog destructive`, consequence text and focus on 取消.
+- **Do** address the player as 你 in zh-TW copy, and let objects (a stamp, a lit row) carry meaning without captions.
+- **Do** gate any animation behind `prefers-reduced-motion`.
 
 ### Don't:
-- **Don't** put white text on `miyako-cyan-light` (#00ACC1) or `pudding-amber` (#F59E0B); they fail 4.5:1.
-- **Don't** hard-code hex values in pages or templates.
-- **Don't** catch an error and show an empty list, 「尚無資料」, zeros or a default toggle state.
-- **Don't** give hover lift to static cards.
-- **Don't** add secondary labels, overline captions or explanatory sublines that repeat what the layout already shows.
-- **Don't** use `HERO_SURFACE` for non-scene cards.
-- **Don't** ship one-tap destructive actions.
+- **Don't** use Miyako cyan for buttons, links, nav state or charts. It belongs to character identity only.
+- **Don't** add shadows or hover lift. Depth here is frames and grounds.
+- **Don't** fill content cards with custard, or put white text on custard or slot.
+- **Don't** hard-code hex in pages. Read `theme.palette.parlor.*` and the other theme groups.
+- **Don't** bring back the old world: cyan working colour, 1px hairline cards, gradient PageHero banners, frosted app bars.
+- **Don't** build the generic dashboard: stat tiles, one-accent white cards, icon grids without frames.
+- **Don't** list a to-do row that no real data backs, or light more than one row.
+- **Don't** add secondary labels, eyebrow captions or explanatory sublines that repeat what the layout already shows.
+- **Don't** offer sign-in inside LIFF. Sign-in is `#抽` in the group, and LIFF only shows the card and makeup.
+- **Don't** catch an error and show an empty list, 「目前沒有…」, zeros or a default state.
