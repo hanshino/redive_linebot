@@ -44,16 +44,24 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
           ) : (
             <NavigationMenuItem key={hub.key}>
               <NavigationMenuTrigger
+                // 只用點擊開關：hover 開 + 點擊又關，會讓第一下點擊把選單關掉
+                onPointerMove={e => e.preventDefault()}
+                onPointerLeave={e => e.preventDefault()}
                 className={cn(
                   tabClass(current === hub.key),
                   // 選中時保留深色膠囊；bg-transparent 只給沒選中的，否則會蓋掉膠囊、字變隱形
-                  current !== hub.key && "bg-transparent",
-                  "data-open:bg-on-custard data-open:text-custard"
+                  current !== hub.key && "bg-transparent focus:bg-transparent",
+                  current === hub.key && "focus:bg-on-custard",
+                  // 蓋掉 shadcn 預設的 data-open / focus 淺底，不然卡士達字會變隱形
+                  "data-open:bg-on-custard data-open:text-custard data-open:hover:bg-on-custard data-open:focus:bg-on-custard"
                 )}
               >
                 {hub.label}
               </NavigationMenuTrigger>
-              <NavigationMenuContent className="rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-pop!">
+              <NavigationMenuContent
+                onPointerLeave={e => e.preventDefault()}
+                className="rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-pop!"
+              >
                 <ul className="grid w-[460px] grid-cols-2 gap-1">
                   {hub.items
                     .filter(i => canSee(i, { loggedIn }))
