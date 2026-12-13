@@ -113,6 +113,100 @@ export interface PoolCharacter {
   star: number;
 }
 
+export type GachaMode = "normal" | "pickup" | "ensure" | "europe";
+export type WorldBossMode = "standard" | "skill";
+export type Hand = "rock" | "paper" | "scissors";
+
+/** GET/PUT /api/auto-preference */
+export interface AutoPreference {
+  auto_daily_gacha: 0 | 1;
+  auto_daily_gacha_mode: GachaMode;
+  auto_janken_fate: 0 | 1;
+  auto_janken_fate_with_bet: 0 | 1;
+  /** 沒有偏好列時預設 1，沒訂閱也一樣，要搭配 entitlements 看 */
+  auto_world_boss: 0 | 1;
+  auto_world_boss_mode: WorldBossMode;
+  entitlements: {
+    auto_daily_gacha: boolean;
+    auto_janken_fate: boolean;
+    auto_janken_fate_with_bet: boolean;
+    auto_world_boss: boolean;
+  };
+  gacha_context: {
+    stone_balance: number;
+    daily_quota: { total: number; used: number; remaining: number };
+    costs: Record<GachaMode, number>;
+    europe_banner_active: boolean;
+  };
+  world_boss_context: {
+    daily_cost_limit: number;
+    standard_cost: number;
+    skill_cost: number;
+    skill_name: string;
+  } | null;
+}
+
+/** GET/PUT /api/auto-preference/match 與 /match-bet（cap 只有 match-bet） */
+export interface MatchPreference {
+  eligible: boolean;
+  enabled: boolean;
+  effective: boolean;
+  cap?: number;
+}
+
+export interface AutoMatchDetail {
+  result: "win" | "lose" | "draw";
+  choice: Hand;
+  opponentChoice: Hand;
+  settlement: {
+    betAmount: number;
+    fee: number;
+    eloChange: number | null;
+    streakBroken: number | null;
+    bountyWon: number;
+  };
+  opponent: { displayName: string; pictureUrl: string | null };
+}
+
+/** GET /api/janken/auto-match/today 與 history 的每一筆 */
+export interface AutoMatchDay {
+  run_date: string;
+  status: "completed" | "bye" | "failed" | "not_executed";
+  reason: string | null;
+  match: AutoMatchDetail | null;
+}
+
+/** GET /api/auto-history；run_date 是 DATE 序列化後的 ISO（台北午夜） */
+export type AutoHistoryItem =
+  | {
+      type: "gacha";
+      occurred_at: string;
+      status: "success" | "failed" | "skipped";
+      summary: {
+        run_date: string;
+        pulls_made: number;
+        error: string | null;
+        reward_summary: {
+          rareCount: Partial<Record<"1" | "2" | "3", number>>;
+          newCharactersCount: number;
+          mode_breakdown?: Partial<Record<GachaMode, number>>;
+          fallback_reason?: "europe_unavailable" | "insufficient_stone" | null;
+        } | null;
+      };
+    }
+  | {
+      type: "janken";
+      occurred_at: string;
+      status: "submitted";
+      summary: { match_id: string; role: "p1" | "p2"; choice: Hand };
+    }
+  | {
+      type: "worldboss";
+      occurred_at: string;
+      status: "success";
+      summary: { run_date: string; hits: number; skill_hits: number; cost_spent: number };
+    };
+
 /** GET /api/god-stone-shop（公開）；stock / limit 後端沒在用 */
 export interface ShopItem {
   id: number;

@@ -612,6 +612,34 @@ describe("AutoPreferenceController", () => {
       expect(calls).toContain("janken_auto_fate_log");
       expect(calls).not.toContain("auto_gacha_job_log");
     });
+
+    it("type=worldboss reads auto_world_boss_job_log and maps each night", async () => {
+      mysql.select.mockResolvedValueOnce([
+        {
+          run_date: "2026-12-12",
+          hits: 5,
+          skill_hits: 2,
+          cost_spent: 96,
+          created_at: "2026-12-12T15:30:00Z",
+        },
+      ]);
+      const res = mockRes();
+      await controller.api.getHistory(
+        { profile: { userId: "Uabc" }, query: { type: "worldboss" } },
+        res
+      );
+      const calls = mysql.mock.calls.map(c => c[0]);
+      expect(calls).toContain("auto_world_boss_job_log");
+      expect(calls).not.toContain("auto_gacha_job_log");
+      expect(res.json.mock.calls[0][0].items).toEqual([
+        {
+          type: "worldboss",
+          occurred_at: "2026-12-12T15:30:00Z",
+          status: "success",
+          summary: { run_date: "2026-12-12", hits: 5, skill_hits: 2, cost_spent: 96 },
+        },
+      ]);
+    });
   });
 
   describe("showAutoSettings (LINE command)", () => {

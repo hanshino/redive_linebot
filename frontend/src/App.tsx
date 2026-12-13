@@ -10,6 +10,7 @@ import RequireLogin from "@/components/RequireLogin";
 import Achievements from "@/pages/Achievements";
 import Collection from "@/pages/Collection";
 import Level from "@/pages/Level";
+import Auto from "@/pages/Auto";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -63,15 +64,15 @@ export default function App() {
           <Route path="source/:sourceId/customer/orders" element={<Rebuilding />} />
           <Route path="achievements" element={<AchievementsRoute />} />
           <Route path="xp-history/*" element={<Navigate to="/prestige" replace />} />
-          <Route path="auto/settings" element={<Rebuilding />} />
-          <Route path="auto/history" element={<Rebuilding />} />
-          <Route path="auto/match" element={<Rebuilding />} />
           <Route path="topics" element={<Rebuilding />} />
           {/* 簽到月曆併進首頁的集點聯；Bot 卡片的舊連結導到首頁並打開月曆 */}
           <Route path="signin" element={<Navigate to="/?stamps=1" replace />} />
           <Route element={<RequireLogin />}>
             <Route path="bag" element={<Collection />} />
             <Route path="prestige" element={<Level />} />
+            {/* 自動化三頁合成一頁；LINE「自動設定」指令連的是 /auto/settings */}
+            <Route path="auto/settings" element={<Auto />} />
+            <Route path="auto/*" element={<Navigate to="/auto/settings" replace />} />
           </Route>
           {/* 舊的一對一交易已淘汰：分享出去的舊連結導回市場 */}
           <Route path="trade/manage" element={<Navigate to="/trade/my-listings" replace />} />

@@ -61,7 +61,7 @@ v1 共 50 個網址（含 4 個轉址與 `/liff/:size/*`）。這份是給「哪
 - [x] 1. 首頁（含集點卡＋補簽）— 點單小票＋焦糖櫃檯，`GET /api/me/today`；`/signin` 轉到 `/?stamps=1`。待辦：`inventory (userId, itemId, createDTM)` 索引、女神石餘額只查一次
 - [x] 2. 說話等級（轉生＋經驗歷程＋說明）：A 布丁塔＋B 的單句小票；`/xp-history/*` 導回 `/prestige`；status 新增 `maxLevel`/`levelCapExp`/`history`/`builds`。未做：試煉進行中的 5 分鐘輪詢、30/90/365 天趨勢圖（熱度格只看 13 週）
 - [x] 3. 收藏（背包＋成就＋轉蛋商店）— A 收藏冊，但預設看「缺的」；商店價籤長在圖鑑上、抽屜裡直接換；`/achievements`（無 `?userId=`）與 `/gacha/exchange?exchangeId=` 導到 `/bag`；pool API 加 `star`。未做：後端兌換沒檢查 `is_enable`（舊問題）
-- [ ] 4. 自動化
+- [x] 4. 自動化 — A 今晚的班表：時間軸（隨時／21:00／23:30／23:50），每站是開關也是那晚結果，可翻前 6 晚；`/auto/*` 導到 `/auto/settings`。新表 `auto_world_boss_job_log`（cron 寫入，`/api/auto-history?type=worldboss`）
 - [ ] 5. 猜拳
 - [ ] 6. 世界王
 - [ ] 7. 賽馬

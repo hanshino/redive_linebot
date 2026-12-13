@@ -42,7 +42,15 @@ export default function ConfirmDialog({
 }: Props) {
   return (
     <AlertDialog open={open} onOpenChange={o => !busy && onOpenChange(o)}>
-      <AlertDialogContent className="rounded-[20px] border-2 border-caramel">
+      <AlertDialogContent
+        className="rounded-[20px] border-2 border-caramel outline-none"
+        tabIndex={-1}
+        // 預設會把焦點放在「取消」並畫出焦點框，看起來像出錯；改成放在整個對話框上
+        onOpenAutoFocus={e => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="font-heading text-xl">{title}</AlertDialogTitle>
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}

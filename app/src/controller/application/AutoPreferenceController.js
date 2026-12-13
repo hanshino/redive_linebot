@@ -415,6 +415,27 @@ exports.api.getHistory = async (req, res) => {
       }
     }
 
+    if (type === "all" || type === "worldboss") {
+      const bossRows = await mysql("auto_world_boss_job_log")
+        .where({ user_id: userId })
+        .orderBy("created_at", "desc")
+        .limit(limit)
+        .select("run_date", "hits", "skill_hits", "cost_spent", "created_at");
+      for (const r of bossRows) {
+        rows.push({
+          type: "worldboss",
+          occurred_at: r.created_at,
+          status: "success",
+          summary: {
+            run_date: r.run_date,
+            hits: r.hits,
+            skill_hits: r.skill_hits,
+            cost_spent: r.cost_spent,
+          },
+        });
+      }
+    }
+
     rows.sort((a, b) => {
       const ta = new Date(a.occurred_at).getTime();
       const tb = new Date(b.occurred_at).getTime();

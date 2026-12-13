@@ -26,4 +26,10 @@ api.interceptors.response.use(
   }
 );
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    skipForbiddenRedirect?: boolean;
+  }
+}
+
 export default api;

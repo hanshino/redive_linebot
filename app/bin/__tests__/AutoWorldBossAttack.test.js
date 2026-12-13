@@ -119,6 +119,34 @@ describe("AutoWorldBossAttack.attackForUser", () => {
     AttackService.autoAttack.mockResolvedValue({ result: {} });
   });
 
+  it("logs tonight's hits, skill hits and spent quota once the user is done", async () => {
+    mysql.raw.mockClear();
+    AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 8 });
+    BattleService.getRemainingDailyCost
+      .mockResolvedValueOnce({ remaining: 25 })
+      .mockResolvedValueOnce({ remaining: 17 })
+      .mockResolvedValueOnce({ remaining: 7 });
+
+    await AutoWorldBossAttack.attackForUser(
+      { user_id: "Uworld", auto_world_boss_mode: "skill" },
+      SEASON_ID,
+      counters()
+    );
+
+    expect(mysql.raw).toHaveBeenCalledTimes(1);
+    const [sql, params] = mysql.raw.mock.calls[0];
+    expect(sql).toContain("auto_world_boss_job_log");
+    expect(params[0]).toBe("Uworld");
+    expect(params.slice(2)).toEqual([2, 2, 16]);
+  });
+
+  it("writes no log row when nothing was attacked", async () => {
+    mysql.raw.mockClear();
+    BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 3 });
+    await AutoWorldBossAttack.attackForUser(target, SEASON_ID, counters());
+    expect(mysql.raw).not.toHaveBeenCalled();
+  });
+
   it("skips a user who is no longer eligible when re-checked right before attacking", async () => {
     SubscriptionService.hasEffect.mockResolvedValue(false);
     const c = counters();
