@@ -1,6 +1,12 @@
 const request = require("supertest");
 const createApp = require("../helpers/createApp");
 
+// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// tests only check routing, so the caller is a group admin.
+jest.mock("../../src/service/GroupAccessService", () => ({
+  resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
+}));
+
 jest.mock("../../src/controller/application/CustomerOrder", () => ({
   api: {
     fetchCustomerOrders: jest.fn((req, res) => res.json({ orders: [] })),
