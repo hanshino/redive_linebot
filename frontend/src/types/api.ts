@@ -112,11 +112,122 @@ export interface PoolCharacter {
   name: string;
 }
 
+export type RestrictionMeta = { type: string; value?: number } | null;
+export type RewardMeta = { type: string; value?: number } | null;
+export interface Trial {
+  id: number;
+  slug: string;
+  star: number;
+  displayName: string;
+  description: string | null;
+  requiredExp: number;
+  restrictionMeta: RestrictionMeta;
+  rewardMeta: RewardMeta;
+}
+export interface Blessing {
+  id: number;
+  slug: string;
+  displayName: string;
+  description: string | null;
+}
+
+/** GET /api/prestige/status */
 export interface PrestigeStatus {
+  prestigeCount: number;
+  awakened: boolean;
   currentLevel: number;
+  /** 累積經驗（不是這一級的） */
   currentExp: number;
-  prestigeCount?: number;
-  awakened?: boolean;
+  maxLevel: number;
+  /** 升到最高等級要的累積經驗 */
+  levelCapExp: number | null;
+  /** 每次轉生用掉哪道試煉、選了哪個祝福，舊到新 */
+  history: {
+    prestigeCount: number;
+    trialStar: number | null;
+    trialName: string | null;
+    blessingId: number;
+    blessingName: string | null;
+  }[];
+  /** 覺醒後解鎖的祝福組合成就 key */
+  builds: string[];
+  canPrestige: boolean;
+  activeTrial: (Trial & { progress: number; startedAt: string; expiresAt: string }) | null;
+  /** 還沒通過的試煉（含進行中那道） */
+  availableTrials: Trial[];
+  availableBlessings: Blessing[];
+  ownedBlessingDetails: Blessing[];
+  passedTrials: { id: number; star: number; displayName: string }[];
+  unconsumedTrialIds: number[];
+  hasUnconsumedPassedTrial: boolean;
+}
+
+/** GET /api/me/xp-summary */
+export interface XpSummary {
+  today: {
+    date: string;
+    raw_exp: number;
+    effective_exp: number;
+    alchemy_exp: number;
+    alchemy_stones: number;
+    msg_count: number;
+    tier: 1 | 2 | 3;
+    tier1_upper: number;
+    tier2_upper: number;
+  };
+}
+
+/** GET /api/me/xp-events 的一筆：一句話的經驗明細 */
+export interface XpEvent {
+  id: number;
+  ts: string;
+  group_id: string | null;
+  raw_exp: number;
+  effective_exp: number;
+  cooldown_rate: number | null;
+  group_bonus: number | null;
+  /** null = 早於明細紀錄的舊資料 */
+  base_xp: number | null;
+  blessing1_mult: number | null;
+  honeymoon_mult: number | null;
+  diminish_factor: number | null;
+  trial_mult: number | null;
+  permanent_mult: number | null;
+  weather_protected: boolean;
+  modifiers: {
+    active_trial_star?: number | null;
+    catchup_mult?: number;
+    weather?: { name: string; category: string; effects: Record<string, unknown> };
+  };
+}
+
+/** GET /api/me/xp-daily 的一天（沒說話的日子不會出現） */
+export interface XpDay {
+  date: string;
+  raw_exp: number;
+  effective_exp: number;
+  msg_count: number;
+}
+
+/** GET /api/me/chat-weather/today */
+export interface WeatherToday {
+  weather: {
+    name: string;
+    category: "buff" | "debuff" | string;
+    flavor_text: string | null;
+    effects: Record<string, unknown>;
+    protection_name: string | null;
+    protection_cost: number | null;
+  } | null;
+  protection: { protection_name: string } | null;
+  god_stone_balance: number;
+  purchase_enabled: boolean;
+}
+
+/** GET /api/guilds */
+export interface GuildSummary {
+  groupId: string;
+  groupName: string;
 }
 
 export interface WorldBossMe {

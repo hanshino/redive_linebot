@@ -9,6 +9,7 @@ import Rebuilding from "@/pages/Rebuilding";
 import RequireLogin from "@/components/RequireLogin";
 import Achievements from "@/pages/Achievements";
 import Bag from "@/pages/Bag";
+import Level from "@/pages/Level";
 
 // 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們。還沒重寫的先掛 <Rebuilding />。
 // 清單與進度：docs/plans/frontend-v2.md
@@ -46,9 +47,7 @@ export default function App() {
           <Route path="panel/group/battle/:week?/:boss?" element={<Rebuilding />} />
           <Route path="source/:sourceId/customer/orders" element={<Rebuilding />} />
           <Route path="achievements" element={<Achievements />} />
-          <Route path="prestige" element={<Rebuilding />} />
-          <Route path="xp-history" element={<Rebuilding />} />
-          <Route path="xp-history/about" element={<Rebuilding />} />
+          <Route path="xp-history/*" element={<Navigate to="/prestige" replace />} />
           <Route path="auto/settings" element={<Rebuilding />} />
           <Route path="auto/history" element={<Rebuilding />} />
           <Route path="auto/match" element={<Rebuilding />} />
@@ -57,6 +56,7 @@ export default function App() {
           <Route path="signin" element={<Navigate to="/?stamps=1" replace />} />
           <Route element={<RequireLogin />}>
             <Route path="bag" element={<Bag />} />
+            <Route path="prestige" element={<Level />} />
           </Route>
           {/* 舊的一對一交易已淘汰：分享出去的舊連結導回市場 */}
           <Route path="trade/manage" element={<Navigate to="/trade/my-listings" replace />} />

@@ -4,22 +4,15 @@ import { toast } from "sonner";
 import { Medal } from "lucide-react";
 import ArtSlot from "@/components/ArtSlot";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import InfoSheet from "@/components/InfoSheet";
 import LoadError from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
 import api from "@/lib/api";
 import { taipeiToday } from "@/lib/date";
 import { errorText } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 import type { SigninMonth, TodayPayload } from "@/types/api";
 import Counter from "./Counter";
 import StampCalendar, { StampStrip } from "./StampCalendar";
@@ -182,10 +175,10 @@ export default function Home() {
                   : "已進入最後一階"}
               </p>
               <Link
-                to="/xp-history"
+                to="/prestige"
                 className="mt-2 inline-block text-xs text-custard underline-offset-4 hover:underline"
               >
-                經驗歷程
+                說話等級
               </Link>
             </section>
           )}
@@ -264,20 +257,17 @@ export default function Home() {
       </div>
 
       {s && (
-        <Sheet open={stampsOpen} onOpenChange={setStamps}>
-          <SheetContent
-            side="bottom"
-            className={cn("max-h-[90dvh] overflow-y-auto rounded-t-3xl px-4 pb-6")}
-          >
-            <SheetHeader className="px-0">
-              <SheetTitle className="font-heading text-xl">
-                {Number(s.month.slice(5, 7))} 月集點卡
-              </SheetTitle>
-              <SheetDescription>簽到請到群組輸入 #抽，已連續 {s.stats.streak} 天</SheetDescription>
-            </SheetHeader>
-            <StampCalendar d={s} onChange={data => raw && setMakeup({ base: raw, data })} />
-          </SheetContent>
-        </Sheet>
+        <InfoSheet
+          open={stampsOpen}
+          onOpenChange={setStamps}
+          title={`${Number(s.month.slice(5, 7))} 月集點卡`}
+          description="這個月的簽到月曆與補簽"
+        >
+          <p className="mb-3 text-sm text-muted-foreground">
+            簽到請到群組輸入 #抽，已連續 {s.stats.streak} 天
+          </p>
+          <StampCalendar d={s} onChange={data => raw && setMakeup({ base: raw, data })} />
+        </InfoSheet>
       )}
 
       {w && (

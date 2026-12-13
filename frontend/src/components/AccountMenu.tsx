@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
   BookOpenIcon,
@@ -25,6 +25,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import useLiff from "@/context/useLiff";
+import useDesktop from "@/hooks/useDesktop";
 import { useColorMode, toggleColorMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { adminLinks, externalLinks } from "@/nav";
@@ -32,16 +33,6 @@ import type { Profile } from "@/types/api";
 
 // 帳號選單：桌機是頭像下的下拉，手機是從底部滑出的抽屜（右上角單手按不到，下拉又會蓋住內容）。
 // 只放「跟我這個帳號有關」的事；管理功能收成一項，外部連結縮成最底下一排小字。
-
-const desktop = window.matchMedia("(min-width: 768px)");
-const useDesktop = () =>
-  useSyncExternalStore(
-    l => {
-      desktop.addEventListener("change", l);
-      return () => desktop.removeEventListener("change", l);
-    },
-    () => desktop.matches
-  );
 
 function MemberCard({ profile }: { profile: Profile | null }) {
   return (

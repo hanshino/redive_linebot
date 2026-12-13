@@ -9,6 +9,8 @@ const UserPrestigeTrial = require("../model/application/UserPrestigeTrial");
 const PrestigeBlessing = require("../model/application/PrestigeBlessing");
 const UserBlessing = require("../model/application/UserBlessing");
 const UserPrestigeHistory = require("../model/application/UserPrestigeHistory");
+const ChatExpUnit = require("../model/application/ChatExpUnit");
+const { MAX_LEVEL } = require("../../seeds/ChatExpUnitSeeder");
 const TrialEnter = require("../templates/application/Prestige/TrialEnter");
 
 const LineClient = getClient("line");
@@ -347,10 +349,11 @@ async function prestige(userId, blessingId) {
 }
 
 async function getPrestigeStatus(userId) {
-  const [row, allTrials, allBlessings] = await Promise.all([
+  const [row, allTrials, allBlessings, expRows] = await Promise.all([
     ChatUserData.findByUserId(userId),
     PrestigeTrial.all(),
     PrestigeBlessing.all(),
+    ChatExpUnit.all(),
   ]);
 
   const prestigeCount = row?.prestige_count ?? 0;
@@ -454,12 +457,31 @@ async function getPrestigeStatus(userId) {
     })
     .filter(Boolean);
 
+  // One entry per completed prestige, oldest first: which trial it consumed and which
+  // blessing it took. Trials can be cleared in any star order, so floor N != star N.
+  const history = historyRows.map(h => {
+    const t = allTrials.find(x => x.id === h.trial_id);
+    const b = allBlessings.find(x => x.id === h.blessing_id);
+    return {
+      prestigeCount: h.prestige_count_after,
+      trialStar: t?.star ?? null,
+      trialName: t?.display_name ?? null,
+      blessingId: h.blessing_id,
+      blessingName: b?.display_name ?? null,
+      prestigedAt: h.prestiged_at ?? null,
+    };
+  });
+
   return {
     userId,
     prestigeCount,
     awakened,
     currentLevel,
     currentExp,
+    maxLevel: MAX_LEVEL,
+    levelCapExp: ChatExpUnit.getTotalExpForLevel(MAX_LEVEL, expRows),
+    history,
+    builds: awakened ? evaluateBuildAchievementKeys(ownedBlessings) : [],
     canPrestige,
     activeTrial,
     availableTrials,

@@ -46,7 +46,7 @@ Must keep every URL: LIFF deep links and Flex cards point at them (`/liff/:size/
 - [ ] `/groups`, `/group/:groupId/record`, `/group/:groupId/config`, `/group/:groupId/battle`
 - [ ] `/panel/manual`, `/panel/group/battle/control`, `/panel/group/battle/:week?/:boss?`
 - [ ] `/source/:sourceId/customer/orders`
-- [ ] `/achievements`, `/prestige`, `/xp-history`, `/xp-history/about`
+- [ ] `/achievements`, `/prestige`, `/xp-history`, `/xp-history/about`（`/prestige` 已改為說話等級頁，`/xp-history/*` 導回它）
 - [ ] `/auto/settings`, `/auto/history`, `/auto/match`
 - [ ] `/topics`
 - [x] `/signin` → 併進首頁集點聯（`/?stamps=1`）

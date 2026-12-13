@@ -7,6 +7,7 @@ const chatUserState = require("../../src/util/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const redis = require("../../src/util/redis");
 const AchievementEngine = require("../../src/service/AchievementEngine");
+const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
 
 describe("PrestigeService.startTrial", () => {
   beforeEach(() => {
@@ -801,6 +802,7 @@ describe("PrestigeService.prestige", () => {
 describe("PrestigeService.getPrestigeStatus", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(ChatExpUnit, "all").mockResolvedValue([{ unit_level: 100, total_exp: 130000 }]);
   });
 
   it("returns fresh-user shape when chat_user_data is missing", async () => {
@@ -897,11 +899,26 @@ describe("PrestigeService.getPrestigeStatus", () => {
     ]);
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1]);
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([
-      { prestige_count_after: 1, trial_id: 1 },
+      { prestige_count_after: 1, trial_id: 1, blessing_id: 1 },
       { prestige_count_after: 2, trial_id: 2 },
     ]);
 
     const status = await PrestigeService.getPrestigeStatus("Upart");
+    expect(status.levelCapExp).toBe(130000);
+    expect(status.history).toEqual([
+      expect.objectContaining({
+        prestigeCount: 1,
+        trialStar: 1,
+        trialName: "啟程",
+        blessingName: "語言天賦",
+      }),
+      expect.objectContaining({
+        prestigeCount: 2,
+        trialStar: 2,
+        trialName: "刻苦",
+        blessingName: null,
+      }),
+    ]);
     expect(status.availableTrials.map(t => t.id)).toEqual([3]);
     expect(status.availableBlessings.map(b => b.id)).toEqual([4]);
     expect(status.passedTrialIds).toEqual([1, 2]);

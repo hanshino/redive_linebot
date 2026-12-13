@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Progress } from "@/components/ui/progress";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import InfoSheet from "@/components/InfoSheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AccessDenied from "@/components/AccessDenied";
@@ -93,7 +87,7 @@ function Detail({ a, rate }: { a: Achievement; rate?: number }) {
   const r = rarityOf(a.rarity);
   const hidden = masked(a);
   return (
-    <div className="grid gap-4 px-4 pb-6">
+    <div className="grid gap-4">
       <div className="flex items-center gap-4">
         <Medal a={a} size="lg" />
         <div className="grid gap-1">
@@ -259,24 +253,14 @@ export default function Achievements() {
         </ul>
       )}
 
-      <Sheet open={open !== null} onOpenChange={o => !o && setOpen(null)}>
-        <SheetContent
-          side="bottom"
-          className="mx-auto max-w-lg rounded-t-[24px] border-2 border-b-0 border-caramel"
-        >
-          {open && (
-            <>
-              <SheetHeader>
-                <SheetTitle className="font-heading text-xl">
-                  {masked(open) ? "???" : open.name}
-                </SheetTitle>
-                <SheetDescription className="sr-only">成就詳情</SheetDescription>
-              </SheetHeader>
-              <Detail a={open} rate={rates.get(open.id)} />
-            </>
-          )}
-        </SheetContent>
-      </Sheet>
+      <InfoSheet
+        open={open !== null}
+        onOpenChange={o => !o && setOpen(null)}
+        title={open ? (masked(open) ? "???" : open.name) : ""}
+        description="成就詳情"
+      >
+        {open && <Detail a={open} rate={rates.get(open.id)} />}
+      </InfoSheet>
     </>
   );
 }

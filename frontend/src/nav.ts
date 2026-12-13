@@ -11,7 +11,6 @@ import {
   StampIcon,
   MedalIcon,
   SparklesIcon,
-  ChartLineIcon,
   BackpackIcon,
   BotIcon,
   ShoppingBasketIcon,
@@ -62,8 +61,7 @@ export const hubs: Hub[] = [
     items: [
       { label: "簽到月曆", path: "/signin", icon: StampIcon, auth: "user" },
       { label: "成就", path: "/achievements", icon: MedalIcon, auth: "user" },
-      { label: "轉生之路", path: "/prestige", icon: SparklesIcon, auth: "user" },
-      { label: "經驗歷程", path: "/xp-history", icon: ChartLineIcon, auth: "user" },
+      { label: "說話等級", path: "/prestige", icon: SparklesIcon, auth: "user" },
       { label: "背包", path: "/bag", icon: BackpackIcon, auth: "user" },
       { label: "自動化", path: "/auto/settings", icon: BotIcon, auth: "user", also: ["/auto/"] },
     ],
