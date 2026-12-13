@@ -21,6 +21,19 @@ exports.fetchGuildInfoByUser = userId => {
     .where({ userId, status: 1 });
 };
 
+/**
+ * 用戶目前是否在群組內（guild_members.Status = 1）
+ * @param {String} guildId
+ * @param {String} userId
+ * @returns {Promise<Boolean>}
+ */
+exports.isActiveMember = async (guildId, userId) => {
+  const row = await mysql("guild_members")
+    .where({ GuildId: guildId, UserId: userId, Status: 1 })
+    .first("ID");
+  return Boolean(row);
+};
+
 exports.fetchGuildMembers = guildId => {
   return mysql.select(["guildId", "userId"]).from("guild_members").where({ guildId, status: 1 });
 };

@@ -1,6 +1,12 @@
 const request = require("supertest");
 const createApp = require("../helpers/createApp");
 
+// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// tests only check routing, so the caller is a group admin.
+jest.mock("../../src/service/GroupAccessService", () => ({
+  resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
+}));
+
 // The query module is the single source of truth (service/topic/query); the
 // endpoints must delegate to it, never reimplement the SQL.
 jest.mock("../../src/service/topic/query", () => ({

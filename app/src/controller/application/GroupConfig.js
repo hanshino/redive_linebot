@@ -9,6 +9,17 @@ function GroupConfigException(message, code) {
   this.name = "GroupConfig";
 }
 
+/**
+ * A Discord webhook URL is a bearer credential (anyone holding it can post to
+ * the channel). Keep the webhook id so the UI can tell it is set, drop the token.
+ * @param {String|null} url
+ */
+function maskWebhook(url) {
+  if (!url) return url;
+  const match = /^(https:\/\/[^/]+\/api\/webhooks\/\d+\/)/.exec(url);
+  return match ? `${match[1]}****` : "****";
+}
+
 function isPicture(url) {
   return /^https:.*?(jpg|jpeg|tiff|png)$/i.test(url);
 }
@@ -75,6 +86,8 @@ exports.switchConfig = (groupId, name, status) => {
   return GroupConfigModel.writeConfig(groupId, name, status);
 };
 
+exports.maskWebhook = maskWebhook;
+
 exports.api = {};
 exports.api.switchConfig = async (req, res) => {
   try {
@@ -105,7 +118,8 @@ exports.api.fetchConfig = async (req, res) => {
     ]);
     res.json({
       GroupConfig,
-      DiscordWebhook,
+      // Only people who can manage the group see the real URL.
+      DiscordWebhook: req.groupAccess?.admin ? DiscordWebhook : maskWebhook(DiscordWebhook),
       WelcomeMessage,
       Sender,
     });
