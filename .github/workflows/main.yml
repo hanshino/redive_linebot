@@ -69,11 +69,30 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/hanshino/redive_frontend:buildcache
           cache-to: type=registry,ref=ghcr.io/hanshino/redive_frontend:buildcache,mode=max
 
-  # There is no CD: the EC2 host (~/stack) pulls and restarts manually.
-  # Portainer, which the old deploy job talked to, is not deployed on the
-  # new machine. This job only fires once both images are pushed — GitHub
-  # Actions skips a job when any of its `needs` fails, so a failed build
-  # never sends a false "done" notification.
+  # Ask the EC2 host to deploy now instead of waiting for its 5-minute timer.
+  # The host's deploy webhook (deploy_hook.py, shared with genbu) only touches a
+  # trigger file that starts stack-deploy.service — compose pull + up of the
+  # published :latest images — so a leaked secret can at most redeploy what is
+  # already on GHCR. Signature: HMAC-SHA256(secret, "<timestamp>.<body>").
+  # The timer stays as the fallback, so a missing secret or a failed call only
+  # means the old ≤5 min delay. Runs only after both images are pushed.
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - name: Trigger host deploy
+        env:
+          HOOK_SECRET: ${{ secrets.DEPLOY_HOOK_SECRET }}
+        run: |
+          if [ -z "$HOOK_SECRET" ]; then echo "no DEPLOY_HOOK_SECRET, the host timer will pick this up"; exit 0; fi
+          ts=$(date +%s)
+          body="{\"repo\":\"redive\",\"commit\":\"$GITHUB_SHA\",\"run\":\"$GITHUB_RUN_ID\"}"
+          sig=$(printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$HOOK_SECRET" -r | cut -d' ' -f1)
+          curl -fsS --max-time 20 -X POST https://genbu.hanshino.dev/hooks/deploy \
+            -H "Content-Type: application/json" -H "X-Hook-Timestamp: $ts" -H "X-Hook-Signature: $sig" --data "$body"
+
+  # Fires only once both images are pushed — GitHub Actions skips a job when
+  # any of its `needs` fails, so a failed build never sends a false notification.
   notify:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
@@ -83,4 +102,4 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
         uses: Ilshidur/action-discord@master
         with:
-          args: "{{ EVENT_PAYLOAD.repository.full_name }} main image 已發佈至 GHCR；這不代表部署成功，主機 timer 可能在後續拉取。planned maintenance 前請先暫停 timer。"
+          args: "{{ EVENT_PAYLOAD.repository.full_name }} main image 已發佈至 GHCR，並已通知主機部署（失敗時由主機 timer 在 5 分鐘內補上）。planned maintenance 前請先暫停 timer 與 stack-deploy.path。"
