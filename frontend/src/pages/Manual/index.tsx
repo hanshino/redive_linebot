@@ -77,6 +77,8 @@ export default function Manual() {
   const shown = sections.filter(s => (topic === "all" || topic === s.key) && s.hits.length > 0);
   const showAlias = (topic === "all" || topic === "alias") && aliasHits.length > 0;
   const total = shown.reduce((n, s) => n + s.hits.length, 0) + (showAlias ? aliasHits.length : 0);
+  // 選了分類卻找不到時，告訴他其他分類有幾筆
+  const allTotal = sections.reduce((n, s) => n + s.hits.length, 0) + aliasHits.length;
 
   const chips = [
     { key: "all" as Topic, label: "全部" },
@@ -200,16 +202,20 @@ export default function Manual() {
           {total === 0 && !(info.loading && topic === "alias") && (
             <div className="grid justify-items-center gap-3 rounded-[20px] border-2 border-dashed border-caramel-soft px-4 py-8 text-center">
               <p className="font-heading font-bold">
-                {query ? `找不到「${query}」` : "這一類沒有指令"}
+                {query
+                  ? topic !== "all" && allTotal > 0
+                    ? `這一類找不到「${query}」`
+                    : `找不到「${query}」`
+                  : "這一類沒有指令"}
               </p>
               <Button
                 variant="outline"
                 onClick={() => {
-                  setQ("");
+                  if (!(query && allTotal > 0)) setQ("");
                   setTopic("all");
                 }}
               >
-                看全部指令
+                {query && topic !== "all" && allTotal > 0 ? `看全部 ${allTotal} 筆` : "看全部指令"}
               </Button>
             </div>
           )}

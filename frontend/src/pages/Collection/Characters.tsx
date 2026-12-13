@@ -286,7 +286,9 @@ export default function Characters({
           {filter === "owned"
             ? "還沒有角色，到群組 #抽 試試手氣"
             : filter === "buyable"
-              ? "商店賣的你都有了"
+              ? chars.some(c => c.price !== null)
+                ? "商店賣的你都有了"
+                : "商店現在沒有賣角色"
               : "全部收齊了！"}
         </p>
       ) : (

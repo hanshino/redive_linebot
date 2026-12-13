@@ -66,7 +66,7 @@ export function matchSummary(day: AutoMatchDay): { chip: string; text: string; w
     "failed:result_unavailable": ["暫無資料", "結算資料暫時讀不到，晚點再看"],
     "not_executed:run_not_executed": ["沒跑", "這次沒有執行配對，不會補跑"],
     "not_executed:not_in_run": ["沒排入", "這次沒有排入配對"],
-    "not_executed:not_participating": ["沒開", "開啟後下一個 21:00 就會配對"],
+    "not_executed:not_participating": ["沒參加", "那晚自動配對沒開"],
   };
   const [chip, text] = map[key] ?? ["未知", "目前無法顯示這一場的狀態"];
   return { chip, text };

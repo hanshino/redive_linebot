@@ -186,6 +186,7 @@ function Form({
               </span>
               <Input
                 id="trade-price"
+                aria-label="價格"
                 inputMode="numeric"
                 autoComplete="off"
                 value={raw}

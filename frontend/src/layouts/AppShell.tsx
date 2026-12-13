@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { motion } from "motion/react";
 import { ArrowLeftIcon } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
@@ -113,7 +113,7 @@ function BottomTabs({ pathname }: { pathname: string }) {
           const active = current === hub.key;
           return (
             <li key={hub.key}>
-              <NavLink
+              <Link
                 to={hub.path}
                 aria-current={active ? "page" : undefined}
                 className={cn(
@@ -136,7 +136,7 @@ function BottomTabs({ pathname }: { pathname: string }) {
                   />
                 </span>
                 {hub.label}
-              </NavLink>
+              </Link>
             </li>
           );
         })}

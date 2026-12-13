@@ -44,7 +44,10 @@ function useGamesLive(enabled: boolean, loggedIn: boolean) {
         put(
           "/race",
           {
-            betting: `第 ${r.id} 屆下注中`,
+            betting:
+              r.betting_end_at && Date.parse(r.betting_end_at) <= Date.now()
+                ? `第 ${r.id} 屆準備起跑`
+                : `第 ${r.id} 屆下注中`,
             running: `第 ${r.id} 屆比賽中`,
             finished: `第 ${r.id} 屆已結束`,
           }[r.status]

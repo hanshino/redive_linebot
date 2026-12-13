@@ -225,6 +225,7 @@ function FormStep({
             </span>
             <input
               id={ids.amount}
+              aria-label="金額"
               inputMode="decimal"
               autoComplete="off"
               value={form.amount}
@@ -297,7 +298,11 @@ function FormStep({
         <div className="grid gap-3 border-t-2 border-dashed border-caramel-soft pt-4">
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
             <span className="font-heading font-bold">附送訂閱卡序號</span>
-            <Switch checked={form.issue} onCheckedChange={v => set("issue", v)} />
+            <Switch
+              aria-label="附送訂閱卡序號"
+              checked={form.issue}
+              onCheckedChange={v => set("issue", v)}
+            />
           </label>
           {form.issue && (
             <>

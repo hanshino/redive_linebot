@@ -198,7 +198,7 @@ export default function StampCalendar({
           <dd
             className={cn("text-right font-heading font-bold", !affordable && "text-destructive")}
           >
-            {Math.max(d.godStoneBalance - d.makeupCost, 0).toLocaleString()}
+            {affordable ? (d.godStoneBalance - d.makeupCost).toLocaleString() : "不夠"}
           </dd>
         </dl>
       </ConfirmDialog>
