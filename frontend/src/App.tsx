@@ -13,7 +13,6 @@ import RequireAdmin from "@/components/RequireAdmin";
 import RequireSponsorshipOwner from "@/components/RequireSponsorshipOwner";
 import Home from "@/pages/Home";
 import HubPage from "@/pages/HubPage";
-import Rebuilding from "@/pages/Rebuilding";
 import RequireLogin from "@/components/RequireLogin";
 import Achievements from "@/pages/Achievements";
 import Collection from "@/pages/Collection";
@@ -79,7 +78,7 @@ function ToGroups() {
   return <Navigate to={`/groups${search}`} replace />;
 }
 
-// 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們。還沒重寫的先掛 <Rebuilding />。
+// 每個 v1 網址都要留著：Flex 卡與 LIFF 深連結指向它們（合併的頁面用 Navigate 轉過去，query 照帶）。
 // 清單與進度：docs/plans/frontend-v2.md
 export default function App() {
   return (
@@ -101,7 +100,8 @@ export default function App() {
           <Route path="race/bet" element={<ToRace />} />
           <Route path="race/:raceId?" element={<Race />} />
           <Route path="gacha/exchange" element={<ToCollection />} />
-          <Route path="equipment" element={<Rebuilding />} />
+          {/* 裝備沒有取得途徑，先不做頁面；舊連結導到收藏 */}
+          <Route path="equipment" element={<Navigate to="/bag" replace />} />
           <Route path="groups" element={<Groups />} />
           {/* 一個群組一頁：record（發言）／topics／orders／config／battle 是分頁，舊網址就是分頁本身 */}
           <Route path="group/:groupId/:section?" element={<GroupRoom />} />
