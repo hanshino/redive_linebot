@@ -11,6 +11,7 @@ import Achievements from "@/pages/Achievements";
 import Collection from "@/pages/Collection";
 import Level from "@/pages/Level";
 import Auto from "@/pages/Auto";
+import Janken from "@/pages/Janken";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -42,7 +43,7 @@ export default function App() {
           <Route path="community" element={<HubPage hubKey="community" />} />
 
           <Route path="rankings" element={<Rebuilding />} />
-          <Route path="janken" element={<Rebuilding />} />
+          <Route path="janken" element={<Janken />} />
           <Route path="worldboss" element={<Rebuilding />} />
           <Route path="race" element={<Rebuilding />} />
           <Route path="race/bet" element={<Rebuilding />} />

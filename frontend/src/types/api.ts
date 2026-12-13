@@ -168,6 +168,56 @@ export interface AutoMatchDetail {
   opponent: { displayName: string; pictureUrl: string | null };
 }
 
+export interface JankenTier {
+  key: string;
+  name: string;
+  minElo: number;
+}
+
+/** GET /api/janken/me */
+export interface JankenMe {
+  seasonId: number | null;
+  tiers: JankenTier[];
+  rating: {
+    elo: number;
+    tierKey: string;
+    rankLabel: string;
+    serverRank: number;
+    winCount: number;
+    loseCount: number;
+    drawCount: number;
+    streak: number;
+    maxStreak: number;
+    bounty: number;
+  } | null;
+}
+
+/** GET /api/janken/bounties 的每一筆 */
+export interface JankenBounty {
+  displayName: string;
+  rankLabel: string;
+  streak: number;
+  bounty: number;
+}
+
+interface JankenSide {
+  displayName: string;
+  choice: string;
+  result: "win" | "lose" | "draw";
+}
+
+/** GET /api/janken/recent-matches 的每一筆 */
+export interface JankenMatch {
+  id: string;
+  player1: JankenSide;
+  player2: JankenSide;
+  betAmount: number;
+  eloChange: number;
+  streakBroken: number | null;
+  bountyWon: number | null;
+  createdAt: string;
+}
+
 /** GET /api/janken/auto-match/today 與 history 的每一筆 */
 export interface AutoMatchDay {
   run_date: string;

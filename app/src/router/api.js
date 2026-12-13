@@ -420,6 +420,8 @@ const JankenAutoMatchController = require("../controller/application/JankenAutoM
 
 router.get("/janken/rankings", JankenController.api.rankings);
 router.get("/janken/recent-matches", JankenController.api.recentMatches);
+router.get("/janken/me", verifyToken, JankenController.api.me);
+router.get("/janken/bounties", JankenController.api.bounties);
 router.use("/janken/auto-match", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
