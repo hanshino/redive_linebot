@@ -3,8 +3,7 @@ import { Link } from "react-router";
 import {
   BookOpenIcon,
   ChevronRightIcon,
-  ExternalLinkIcon,
-  HeartHandshakeIcon,
+  InfoIcon,
   LogInIcon,
   LogOutIcon,
   MoonIcon,
@@ -28,11 +27,11 @@ import useLiff from "@/context/useLiff";
 import useDesktop from "@/hooks/useDesktop";
 import { useColorMode, toggleColorMode } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { adminLinks, externalLinks } from "@/nav";
+import { adminLinks } from "@/nav";
 import type { Profile } from "@/types/api";
 
 // 帳號選單：桌機是頭像下的下拉，手機是從底部滑出的抽屜（右上角單手按不到，下拉又會蓋住內容）。
-// 只放「跟我這個帳號有關」的事；管理功能收成一項，外部連結縮成最底下一排小字。
+// 只放「跟我這個帳號有關」的事；管理功能收成一項，外部連結與贊助帳本收進「關於布丁屋」（/about）。
 
 function MemberCard({ profile }: { profile: Profile | null }) {
   return (
@@ -50,27 +49,6 @@ function MemberCard({ profile }: { profile: Profile | null }) {
         <p className="text-xs text-stage-foreground/70">布丁屋會員</p>
       </div>
     </div>
-  );
-}
-
-function ExternalRow() {
-  return (
-    <ul className="flex flex-wrap gap-x-3 gap-y-1 px-2 pt-1 text-xs text-muted-foreground">
-      {externalLinks.map(l => (
-        <li key={l.url}>
-          <a
-            href={l.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-8 items-center gap-1 rounded hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {l.label}
-            <ExternalLinkIcon className="size-3" aria-hidden="true" />
-            <span className="sr-only">（另開新視窗）</span>
-          </a>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -117,7 +95,6 @@ export default function AccountMenu() {
       </Button>
     );
   }
-  const owner = profile?.canManageSponsorship === true;
   const dark = mode === "dark";
 
   const trigger = (
@@ -181,19 +158,16 @@ export default function AccountMenu() {
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             )}
-            {owner && (
-              <DropdownMenuItem asChild className={row}>
-                <Link to="/owner/sponsorships">
-                  <HeartHandshakeIcon /> 贊助管理
-                </Link>
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem asChild className={row}>
+              <Link to="/about">
+                <InfoIcon /> 關於布丁屋
+              </Link>
+            </DropdownMenuItem>
           </div>
           <DropdownMenuSeparator className="my-2" />
           <DropdownMenuItem onSelect={logout} className={row}>
             <LogOutIcon /> 登出
           </DropdownMenuItem>
-          <ExternalRow />
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -254,15 +228,9 @@ export default function AccountMenu() {
                 </ul>
               </details>
             )}
-            {owner && (
-              <SheetRow
-                onNavigate={() => setSheetOpen(false)}
-                to="/owner/sponsorships"
-                icon={<HeartHandshakeIcon />}
-              >
-                贊助管理
-              </SheetRow>
-            )}
+            <SheetRow onNavigate={() => setSheetOpen(false)} to="/about" icon={<InfoIcon />}>
+              關於布丁屋
+            </SheetRow>
           </nav>
           <hr className="border-caramel-soft" />
           <button
@@ -274,7 +242,6 @@ export default function AccountMenu() {
           >
             <LogOutIcon className="size-5" aria-hidden="true" /> 登出
           </button>
-          <ExternalRow />
         </SheetContent>
       </Sheet>
     </>

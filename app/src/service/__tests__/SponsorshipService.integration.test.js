@@ -482,6 +482,37 @@ describe("amounts and timestamps", () => {
     expect(summary.sponsorships.map(s => s.amount).sort()).toEqual(["0.10", "0.20", "1000000.01"]);
   });
 
+  it("overview totals match plain SQL aggregates, and list rows carry the player", async () => {
+    const operator = operatorId();
+    await SponsorshipService.create(
+      newInput({
+        user_id: users.c,
+        amount: "12.34",
+        card_key: null,
+        card_count: 0,
+        received_at: new Date().toISOString(),
+      }),
+      crypto.randomUUID(),
+      operator
+    );
+    const [agg] = await mysql("sponsorship").select(
+      mysql.raw("COUNT(*) AS c"),
+      mysql.raw("COALESCE(SUM(amount), 0) AS total"),
+      mysql.raw("SUM(user_id IS NULL) AS unbound")
+    );
+    const overview = await SponsorshipService.overview();
+    expect(overview.count).toBe(Number(agg.c));
+    expect(overview.unboundCount).toBe(Number(agg.unbound || 0));
+    expect(Number(overview.totalAmount)).toBeCloseTo(Number(agg.total), 2);
+    expect(overview.totalAmount).toMatch(/^\d+\.\d{2}$/);
+    // 剛建的這筆入帳時間就是現在，一定算進本月
+    expect(Number(overview.monthAmount)).toBeGreaterThanOrEqual(12.34);
+
+    const { items } = await SponsorshipService.list({ page: 1, perPage: 100 });
+    const mine = items.find(i => i.userId === users.c);
+    expect(mine.player).toMatchObject({ id: users.c });
+  });
+
   it("received_at round-trips as the same UTC instant across the +08:00 day boundary", async () => {
     const cases = [
       // UTC 23:30 → 台北隔日 07:30

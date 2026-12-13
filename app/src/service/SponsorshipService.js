@@ -368,9 +368,10 @@ async function getPlayerSummary(userId) {
   const id = normalizeUserId(userId);
   if (id === null) throw fail("INVALID_USER_ID");
 
-  const [sumRow, sponsorships] = await Promise.all([
+  const [sumRow, sponsorships, players] = await Promise.all([
     Sponsorship.sumAmountByUser(id),
     Sponsorship.listByUser(id),
+    UserModel.findDisplayByIds([id]),
   ]);
 
   const ids = sponsorships.map(s => s.id);
@@ -388,6 +389,7 @@ async function getPlayerSummary(userId) {
 
   return {
     userId: id,
+    player: players.get(id) || null,
     totalAmount: sumRow && sumRow.total ? String(sumRow.total) : "0.00",
     currency: CURRENCY,
     sponsorships: sponsorships.map(s => ({
@@ -395,6 +397,52 @@ async function getPlayerSummary(userId) {
       coupons: couponsBySponsorship.get(s.id) || [],
     })),
   };
+}
+
+/**
+ * 幫贊助紀錄補上玩家顯示資訊（一次批次查詢）。未綁定或查無 → player: null。
+ * @param {Object[]} items shapeSponsorship 後的物件
+ */
+async function attachPlayers(items) {
+  const players = await UserModel.findDisplayByIds(items.map(i => i.userId));
+  return items.map(i => ({ ...i, player: players.get(i.userId) || null }));
+}
+
+/**
+ * 台北時間本月 1 日 00:00 的 Date（DB 連線以 +08:00 序列化，見 util/mysql.js）。
+ * @param {Date} [now]
+ */
+function taipeiMonthStart(now = new Date()) {
+  const TAIPEI_OFFSET_MS = 8 * 3600 * 1000;
+  const local = new Date(now.getTime() + TAIPEI_OFFSET_MS);
+  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - TAIPEI_OFFSET_MS);
+}
+
+/**
+ * 帳本總覽：累計、本月、筆數、未綁定筆數。金額一律字串（decimal 不過浮點）。
+ * @param {Date} [now]
+ */
+async function overview(now) {
+  const row = await Sponsorship.overview(taipeiMonthStart(now));
+  return {
+    totalAmount: normalizeSum(row.total),
+    monthAmount: normalizeSum(row.month),
+    count: Number(row.c || 0),
+    unboundCount: Number(row.unbound || 0),
+    currency: CURRENCY,
+  };
+}
+
+function normalizeSum(raw) {
+  if (raw === null || raw === undefined) return "0.00";
+  return normalizeAmountString(String(raw));
+}
+
+// DB 回的 decimal 字串（"1500"、"1500.5"、"0"）補成兩位小數；不檢查正數。
+function normalizeAmountString(raw) {
+  const [rawInt, rawDec = ""] = raw.split(".");
+  const intPart = rawInt.replace(/^0+(?=\d)/, "") || "0";
+  return `${intPart}.${(rawDec + "00").slice(0, 2)}`;
 }
 
 /**
@@ -407,7 +455,7 @@ async function list({ type, bound, page = 1, perPage = 20 } = {}) {
     Sponsorship.countSearch({ type, bound }),
   ]);
   return {
-    items: rows.map(shapeSponsorship),
+    items: await attachPlayers(rows.map(shapeSponsorship)),
     page,
     perPage,
     total,
@@ -426,8 +474,9 @@ async function detail(id) {
     .where({ sponsorship_id: id })
     .select("serial_number", "status", "used_at", "used_by");
 
+  const [shaped] = await attachPlayers([shapeSponsorship(sponsorship)]);
   return {
-    ...shapeSponsorship(sponsorship),
+    ...shaped,
     coupons: coupons.map(c => ({
       serialNumber: c.serial_number,
       status: c.status,
@@ -480,6 +529,8 @@ module.exports = {
   bind,
   getPlayerSummary,
   list,
+  overview,
+  taipeiMonthStart,
   detail,
   listCards,
   shapeSponsorship,

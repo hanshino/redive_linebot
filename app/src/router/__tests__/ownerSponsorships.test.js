@@ -14,6 +14,7 @@ jest.mock("../../service/SponsorshipService", () => ({
   bind: jest.fn(),
   getPlayerSummary: jest.fn(),
   listCards: jest.fn().mockResolvedValue([]),
+  overview: jest.fn().mockResolvedValue({ totalAmount: "0.00", count: 0 }),
   shapeSponsorship: jest.fn(row => row),
 }));
 jest.mock("../../model/application/UserModel", () => ({ search: jest.fn().mockResolvedValue([]) }));
@@ -59,6 +60,7 @@ const ENDPOINTS = [
   { method: "get", path: "/api/owner/sponsorships/players" },
   { method: "get", path: "/api/owner/sponsorships/players/42/summary" },
   { method: "get", path: "/api/owner/sponsorships/cards" },
+  { method: "get", path: "/api/owner/sponsorships/overview" },
   { method: "get", path: "/api/owner/sponsorships" },
   { method: "get", path: "/api/owner/sponsorships/1" },
 ];
@@ -154,6 +156,19 @@ describe("本人放行", () => {
       .set("Cookie", "redive_session=tok");
 
     expect(res.status).toBe(200);
+  });
+
+  it("GET /overview is its own route, not swallowed by /:id", async () => {
+    AuthSessionService.getSession.mockResolvedValue({ userId: OWNER_ID });
+    const SponsorshipService = require("../../service/SponsorshipService");
+
+    const res = await request(app)
+      .get("/api/owner/sponsorships/overview")
+      .set("Cookie", "redive_session=tok");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ totalAmount: "0.00", count: 0 });
+    expect(SponsorshipService.detail).not.toHaveBeenCalled();
   });
 
   it("responses carry Cache-Control: no-store", async () => {
