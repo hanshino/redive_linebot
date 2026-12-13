@@ -1,9 +1,13 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ChevronRightIcon } from "lucide-react";
 import useLiff from "@/context/useLiff";
 import { canSee, hubs, type HubKey } from "@/nav";
 import ArtSlot from "@/components/ArtSlot";
 import type { ArtName } from "@/art";
+import api from "@/lib/api";
+import { stones } from "@/lib/format";
+import type { JankenBounty, RaceDetail, WorldBossStatus } from "@/types/api";
 
 type SectionHub = Exclude<HubKey, "home">;
 const HUB_ART: Record<SectionHub, ArtName> = {
@@ -13,12 +17,60 @@ const HUB_ART: Record<SectionHub, ArtName> = {
   community: "hubCommunity",
 };
 
+const get = <T,>(url: string) => api.get<T>(url, { skipForbiddenRedirect: true }).then(r => r.data);
+
+// 遊戲大廳：每個遊戲底下一行「全服現在怎樣」，抓不到就不顯示
+function useGamesLive(enabled: boolean, loggedIn: boolean) {
+  const [live, setLive] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    const put = (path: string, text: string | null) =>
+      alive && text && setLive(l => ({ ...l, [path]: text }));
+    get<JankenBounty[]>("/api/janken/bounties")
+      .then(b =>
+        put(
+          "/janken",
+          b.length
+            ? `${b.length} 人身上有懸賞，最高 ${stones(Math.max(...b.map(x => x.bounty)))}`
+            : null
+        )
+      )
+      .catch(() => {});
+    get<RaceDetail | { race: null }>("/api/race/current")
+      .then(d => {
+        const r = d.race;
+        if (!r) return;
+        put(
+          "/race",
+          {
+            betting: `第 ${r.id} 屆下注中`,
+            running: `第 ${r.id} 屆比賽中`,
+            finished: `第 ${r.id} 屆已結束`,
+          }[r.status]
+        );
+      })
+      .catch(() => {});
+    if (loggedIn)
+      get<WorldBossStatus>("/api/world-boss/status")
+        .then(s =>
+          put("/worldboss", s && !s.ended ? `${s.season.name}，第 ${s.cycleNo} 輪` : "現在休季中")
+        )
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [enabled, loggedIn]);
+  return live;
+}
+
 // 入口頁：手機點底部分頁進來，看到這一類的所有功能。
 export default function HubPage({ hubKey }: { hubKey: SectionHub }) {
   const { loggedIn, login } = useLiff();
   const hub = hubs.find(h => h.key === hubKey)!;
   const visible = hub.items.filter(i => canSee(i, { loggedIn }));
   const hidden = hub.items.length - visible.length;
+  const live = useGamesLive(hubKey === "games", loggedIn);
 
   return (
     <section aria-labelledby="hub-heading" className="mx-auto max-w-2xl">
@@ -39,7 +91,12 @@ export default function HubPage({ hubKey }: { hubKey: SectionHub }) {
               className="flex min-h-16 items-center gap-3 rounded-[18px] border-2 border-caramel bg-card px-4 transition-colors hover:bg-slot active:scale-[0.99]"
             >
               <item.icon className="size-6 text-currency" aria-hidden="true" />
-              <span className="flex-1 font-heading text-base font-bold">{item.label}</span>
+              <span className="grid flex-1 py-2">
+                <span className="font-heading text-base font-bold">{item.label}</span>
+                {live[item.path] && (
+                  <span className="text-sm text-muted-foreground">{live[item.path]}</span>
+                )}
+              </span>
               <ChevronRightIcon className="size-5 opacity-50" aria-hidden="true" />
             </Link>
           </li>
