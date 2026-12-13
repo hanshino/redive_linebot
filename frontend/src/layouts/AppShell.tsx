@@ -42,7 +42,8 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
               </NavigationMenuLink>
             </NavigationMenuItem>
           ) : (
-            <NavigationMenuItem key={hub.key}>
+            // 下拉面板以整排選單置中（不是對齊各自的按鈕），平板寬度下右邊的面板才不會超出畫面
+            <NavigationMenuItem key={hub.key} className="static">
               <NavigationMenuTrigger
                 // 只用點擊開關：hover 開 + 點擊又關，會讓第一下點擊把選單關掉
                 onPointerMove={e => e.preventDefault()}
@@ -62,7 +63,7 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
               </NavigationMenuTrigger>
               <NavigationMenuContent
                 onPointerLeave={e => e.preventDefault()}
-                className="rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-pop!"
+                className="left-1/2! -ml-[244px] rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-pop!"
               >
                 <ul className="grid w-[460px] grid-cols-2 gap-1">
                   {hub.items
