@@ -62,6 +62,27 @@ class Sponsorship extends base {
   }
 
   /**
+   * 帳本總覽：累計金額、筆數、未綁定筆數、某時間點之後的金額（本月）。一次查詢、金額交給 DB 加總。
+   * @param {Date} since 本月起點
+   */
+  async overview(since) {
+    const row = await this.qb()
+      .select(
+        this.connection.raw("COALESCE(SUM(amount), 0) AS total"),
+        this.connection.raw("COUNT(*) AS c"),
+        this.connection.raw(
+          "COALESCE(SUM(CASE WHEN user_id IS NULL THEN 1 ELSE 0 END), 0) AS unbound"
+        ),
+        this.connection.raw(
+          "COALESCE(SUM(CASE WHEN received_at >= ? THEN amount ELSE 0 END), 0) AS month",
+          [since]
+        )
+      )
+      .first();
+    return row || {};
+  }
+
+  /**
    * 補綁交易內用：鎖住該筆贊助再檢查/更新 user_id，避免併發補綁互相覆蓋。
    * @param {Number} id
    * @param {import("knex").Knex.Transaction} trx

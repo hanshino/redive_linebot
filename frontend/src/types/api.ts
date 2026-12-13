@@ -488,3 +488,82 @@ export interface TodayPayload {
   }[];
   tomorrow: string[];
 }
+
+// ---- 贊助帳本（/api/owner/sponsorships*，僅擁有者）----
+
+export interface SponsorPlayer {
+  /** user 表的數字 id（不是 LINE userId） */
+  id: number;
+  displayName: string | null;
+  pictureUrl: string | null;
+}
+
+/** GET /api/owner/sponsorships/players?q= */
+export interface SponsorPlayerHit extends SponsorPlayer {
+  userId: string;
+}
+
+export interface Sponsorship {
+  id: number;
+  type: "new" | "history";
+  userId: number | null;
+  /** 兩位小數的字串，不經浮點 */
+  amount: string;
+  receivedAt: string;
+  paymentMethod: string | null;
+  externalRef: string | null;
+  note: string | null;
+  cardKey: string | null;
+  cardCount: number;
+  boundAt: string | null;
+  createdAt: string;
+  player?: SponsorPlayer | null;
+}
+
+export interface SponsorCoupon {
+  serialNumber: string;
+  /** 0 未使用、1 已使用 */
+  status: number;
+  usedAt: string | null;
+}
+
+export interface SponsorshipDetail extends Sponsorship {
+  coupons: SponsorCoupon[];
+}
+
+export interface SponsorshipPage {
+  items: Sponsorship[];
+  page: number;
+  perPage: number;
+  total: number;
+}
+
+/** GET /api/owner/sponsorships/overview */
+export interface SponsorshipOverview {
+  totalAmount: string;
+  monthAmount: string;
+  count: number;
+  unboundCount: number;
+}
+
+/** GET /api/owner/sponsorships/players/:id/summary */
+export interface SponsorPlayerSummary {
+  userId: number;
+  player: SponsorPlayer | null;
+  totalAmount: string;
+  sponsorships: SponsorshipDetail[];
+}
+
+export interface SubscribeCardOption {
+  key: string;
+  name: string;
+  price: number;
+  duration: number;
+}
+
+/** POST /api/owner/sponsorships */
+export interface SponsorshipCreated {
+  created: boolean;
+  sponsorship: Sponsorship;
+  serialNumbers: string[];
+}

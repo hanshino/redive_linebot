@@ -68,6 +68,29 @@ exports.findById = async id => {
 };
 
 /**
+ * 依資料庫編號批次取顯示資訊（贊助後台列表用），回 Map<id, {id, displayName, pictureUrl}>。
+ * 一批 id 一次查詢；查無的 id 不在 Map 裡。
+ * @param {Number[]} ids
+ */
+exports.findDisplayByIds = async ids => {
+  const unique = [...new Set(ids.filter(id => Number.isInteger(id) && id > 0))];
+  if (!unique.length) return new Map();
+  const rows = await mysql(USER_TABLE)
+    .whereIn("id", unique)
+    .select("id", "display_name", "picture_url");
+  return new Map(
+    rows.map(row => [
+      row.id,
+      {
+        id: row.id,
+        displayName: row.display_name?.trim() || null,
+        pictureUrl: row.picture_url || null,
+      },
+    ])
+  );
+};
+
+/**
  * 玩家搜尋：platform_id 精確比對 OR display_name 模糊比對，供贊助後台選人用。
  * 手動跳脫 LIKE 萬用字元，避免呼叫端傳入 `%`/`_` 造成非預期的大量比對。
  *

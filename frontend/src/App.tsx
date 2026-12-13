@@ -12,6 +12,11 @@ import Collection from "@/pages/Collection";
 import Level from "@/pages/Level";
 import Auto from "@/pages/Auto";
 import Janken from "@/pages/Janken";
+import About from "@/pages/About";
+import SponsorshipLedger from "@/pages/Sponsorship";
+import SponsorshipNew from "@/pages/Sponsorship/New";
+import SponsorshipPlayer from "@/pages/Sponsorship/Player";
+import SponsorshipRecord from "@/pages/Sponsorship/Record";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -66,6 +71,7 @@ export default function App() {
           <Route path="achievements" element={<AchievementsRoute />} />
           <Route path="xp-history/*" element={<Navigate to="/prestige" replace />} />
           <Route path="topics" element={<Rebuilding />} />
+          <Route path="about" element={<About />} />
           {/* 簽到月曆併進首頁的集點聯；Bot 卡片的舊連結導到首頁並打開月曆 */}
           <Route path="signin" element={<Navigate to="/?stamps=1" replace />} />
           <Route element={<RequireLogin />}>
@@ -94,10 +100,10 @@ export default function App() {
           </Route>
           {/* 固定路徑 new / players/:id 排在 :id 之前 */}
           <Route element={<RequireSponsorshipOwner />}>
-            <Route path="owner/sponsorships" element={<Rebuilding />} />
-            <Route path="owner/sponsorships/new" element={<Rebuilding />} />
-            <Route path="owner/sponsorships/players/:id" element={<Rebuilding />} />
-            <Route path="owner/sponsorships/:id" element={<Rebuilding />} />
+            <Route path="owner/sponsorships" element={<SponsorshipLedger />} />
+            <Route path="owner/sponsorships/new" element={<SponsorshipNew />} />
+            <Route path="owner/sponsorships/players/:id" element={<SponsorshipPlayer />} />
+            <Route path="owner/sponsorships/:id" element={<SponsorshipRecord />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

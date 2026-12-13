@@ -10,6 +10,7 @@ jest.mock("../../model/application/Sponsorship", () => ({
   search: jest.fn(),
   countSearch: jest.fn(),
   lockById: jest.fn(),
+  overview: jest.fn(),
 }));
 
 jest.mock("../../model/application/SponsorshipAudit", () => ({
@@ -23,6 +24,7 @@ jest.mock("../../model/application/SubscribeCard", () => ({
 
 jest.mock("../../model/application/UserModel", () => ({
   findById: jest.fn(),
+  findDisplayByIds: jest.fn(),
 }));
 
 jest.mock("../SubscribeCardCouponService", () => ({
@@ -465,5 +467,84 @@ describe("補綁（bind）：狀態機", () => {
     await expect(Service.bind(10, "abc", "Uowner")).rejects.toMatchObject({
       code: "INVALID_USER_ID",
     });
+  });
+});
+
+describe("帳本總覽（overview）", () => {
+  it("本月起點是台北時間 1 日 00:00（跨 UTC 月界也對）", () => {
+    // UTC 11/30 17:00 = 台北 12/01 01:00 → 本月是 12 月
+    expect(Service.taipeiMonthStart(new Date("2026-11-30T17:00:00Z")).toISOString()).toBe(
+      "2026-11-30T16:00:00.000Z"
+    );
+    // UTC 11/30 15:00 = 台北 11/30 23:00 → 本月還是 11 月
+    expect(Service.taipeiMonthStart(new Date("2026-11-30T15:00:00Z")).toISOString()).toBe(
+      "2026-10-31T16:00:00.000Z"
+    );
+  });
+
+  it("金額補成兩位小數字串、筆數轉數字，並把本月起點傳給 model", async () => {
+    Sponsorship.overview.mockResolvedValue({ total: "1500.5", month: "0", c: 3, unbound: "1" });
+
+    const result = await Service.overview(new Date("2026-12-13T04:00:00Z"));
+
+    expect(result).toEqual({
+      totalAmount: "1500.50",
+      monthAmount: "0.00",
+      count: 3,
+      unboundCount: 1,
+      currency: "TWD",
+    });
+    expect(Sponsorship.overview).toHaveBeenCalledWith(new Date("2026-11-30T16:00:00Z"));
+  });
+
+  it("空帳本回零值而不是 null", async () => {
+    Sponsorship.overview.mockResolvedValue({ total: null, month: null, c: 0, unbound: null });
+
+    await expect(Service.overview()).resolves.toMatchObject({
+      totalAmount: "0.00",
+      monthAmount: "0.00",
+      count: 0,
+      unboundCount: 0,
+    });
+  });
+});
+
+describe("列表／詳情／玩家頁帶出玩家顯示資訊", () => {
+  const mockCoupons = rows => require("../../util/mysql").select.mockResolvedValueOnce(rows);
+  const row = (id, userId) => ({ ...VALID_NEW_INPUT, id, user_id: userId, amount: "100.00" });
+  const ALICE = { id: 42, displayName: "Alice", pictureUrl: null };
+
+  beforeEach(() => {
+    UserModel.findDisplayByIds.mockResolvedValue(new Map([[42, ALICE]]));
+  });
+
+  it("list：已綁定的帶 player，未綁定或查無的是 null，只查一次", async () => {
+    Sponsorship.search.mockResolvedValue([row(1, 42), row(2, null), row(3, 77)]);
+    Sponsorship.countSearch.mockResolvedValue(3);
+
+    const { items } = await Service.list({ page: 1, perPage: 20 });
+
+    expect(items.map(i => i.player)).toEqual([ALICE, null, null]);
+    expect(UserModel.findDisplayByIds).toHaveBeenCalledTimes(1);
+    expect(UserModel.findDisplayByIds).toHaveBeenCalledWith([42, null, 77]);
+  });
+
+  it("detail：帶 player", async () => {
+    Sponsorship.find.mockResolvedValue(row(1, 42));
+    mockCoupons([]);
+
+    const item = await Service.detail(1);
+
+    expect(item.player).toEqual(ALICE);
+  });
+
+  it("getPlayerSummary：頂層帶 player", async () => {
+    Sponsorship.sumAmountByUser.mockResolvedValue({ total: "100.00" });
+    Sponsorship.listByUser.mockResolvedValue([]);
+
+    const summary = await Service.getPlayerSummary(42);
+
+    expect(summary.player).toEqual(ALICE);
+    expect(summary.sponsorships).toEqual([]);
   });
 });
