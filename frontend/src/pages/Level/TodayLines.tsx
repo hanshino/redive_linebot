@@ -39,6 +39,9 @@ function fold(events: XpEvent[]): Fold[] {
   return out;
 }
 
+// 手機上 40 幾句會把下面的熱度格推到很遠，先列最近幾筆
+const SHOW = 8;
+
 const groupLabel = (id: string | null, names: Map<string, string>) =>
   id ? (names.get(id) ?? "已離開的群組") : "群組";
 
@@ -50,8 +53,10 @@ export default function TodayLines({
   guilds: GuildSummary[];
 }) {
   const [open, setOpen] = useState<Fold | null>(null);
+  const [all, setAll] = useState(false);
   const names = new Map(guilds.map(g => [g.groupId, g.groupName]));
   const folds = fold(events);
+  const shown = all ? folds : folds.slice(0, SHOW);
 
   return (
     <section aria-labelledby="lines-h" className="rounded-3xl bg-card p-4 text-card-foreground">
@@ -62,7 +67,7 @@ export default function TodayLines({
         <p className="py-3 text-sm text-muted-foreground">今天還沒說話。</p>
       ) : (
         <ul className="divide-y divide-caramel-soft/60">
-          {folds.map(f => {
+          {shown.map(f => {
             const eff = f.events.reduce((s, e) => s + e.effective_exp, 0);
             return (
               <li key={f.key}>
@@ -85,6 +90,15 @@ export default function TodayLines({
             );
           })}
         </ul>
+      )}
+      {folds.length > SHOW && (
+        <button
+          type="button"
+          onClick={() => setAll(a => !a)}
+          className="mt-1 min-h-11 w-full rounded-lg text-sm font-bold text-muted-foreground transition-colors hover:bg-slot/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-slot"
+        >
+          {all ? "收起來" : `看全部 ${folds.length} 筆`}
+        </button>
       )}
       <InfoSheet
         open={open != null}

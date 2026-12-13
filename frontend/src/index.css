@@ -206,6 +206,12 @@
   body {
     overflow-x: clip;
   }
+  /* html 是捲動容器（overflow-x: clip 讓 body 的 overflow 不會傳到 viewport），
+     Radix 只鎖 body 會鎖不住：捲軸還在，body 又多補一條捲軸寬的 margin，
+     抽屜和畫面右緣之間就空出一條。連 html 一起鎖，捲軸收掉，補償的 margin 剛好接住版面。 */
+  html:has(body[data-scroll-locked]) {
+    overflow: hidden;
+  }
   body {
     @apply bg-background text-foreground;
     caret-color: var(--cherry);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import api from "@/lib/api";
@@ -7,7 +8,8 @@ import { cn } from "@/lib/utils";
 import type { WeatherToday, XpSummary } from "@/types/api";
 import { weatherEffectTexts } from "./meta";
 
-// 今天的杯子：原始經驗倒進杯子，杯上兩條虛線是遞減的分界（第一階滿速、第二階 3 成、第三階 3%）。
+// 今天的杯子：原始經驗倒進布丁杯。三層是三段遞減（濃卡士達滿速、淡卡士達 3 成、奶泡 3%），
+// 杯底一層焦糖；超過杯子容量就從杯口溢出來。
 
 const PROTECT_ERRORS: Record<string, string> = {
   INSUFFICIENT_STONE: "女神石不夠。",
@@ -31,31 +33,12 @@ interface Props {
 }
 
 export default function Cup({ t, weather, onWeatherChanged }: Props) {
-  const capacity = t.tier2_upper * 1.3;
-  const fill = Math.min(1, t.raw_exp / capacity);
-  const over = t.raw_exp > capacity;
   const alchemy = t.alchemy_exp > 0;
 
   return (
     <section aria-labelledby="cup-h" className="rounded-3xl bg-card p-4 text-card-foreground">
-      <div className="flex items-end gap-4">
-        <div
-          aria-hidden="true"
-          className="relative h-36 w-20 shrink-0 overflow-hidden rounded-b-[24px] border-[3px] border-t-0 border-caramel bg-background"
-        >
-          <div
-            className="absolute inset-x-0 bottom-0 bg-gradient-to-b from-custard to-[color-mix(in_srgb,var(--custard),var(--currency)_30%)]"
-            style={{ height: `${fill * 100}%` }}
-          />
-          {[t.tier1_upper, t.tier2_upper].map(v => (
-            <div
-              key={v}
-              className="absolute inset-x-0 border-t-2 border-dashed border-caramel/70"
-              style={{ bottom: `${(v / capacity) * 100}%` }}
-            />
-          ))}
-          {over && <div className="absolute inset-x-0 top-0 h-1.5 bg-cherry/70" />}
-        </div>
+      <div className="flex items-end gap-3">
+        <PuddingCup t={t} />
         <div className="min-w-0 flex-1">
           <h2 id="cup-h" className="font-heading font-black">
             今天的杯子
@@ -73,8 +56,7 @@ export default function Cup({ t, weather, onWeatherChanged }: Props) {
           )}
           <p className="text-sm">{tierLine(t)}</p>
           <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-            原始 {t.raw_exp.toLocaleString()}，{t.msg_count.toLocaleString()} 句。虛線在{" "}
-            {t.tier1_upper.toLocaleString()} 和 {t.tier2_upper.toLocaleString()}
+            原始 {t.raw_exp.toLocaleString()}，{t.msg_count.toLocaleString()} 句
           </p>
           {alchemy && (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -144,6 +126,95 @@ function WeatherRow({ w, onChanged }: { w: WeatherToday; onChanged: () => void }
           女神石餘額 ◆{w.god_stone_balance.toLocaleString()}
         </p>
       </ConfirmDialog>
+    </div>
+  );
+}
+
+// 杯子容量取第二條線再多 3 成，讓第三層有空間顯示
+function PuddingCup({ t }: { t: XpSummary["today"] }) {
+  const capacity = t.tier2_upper * 1.3;
+  const fill = Math.min(1, t.raw_exp / capacity);
+  const over = t.raw_exp > capacity;
+  const lines = [t.tier1_upper / capacity, t.tier2_upper / capacity];
+  const layers = [
+    {
+      from: 0,
+      to: lines[0],
+      cls: "bg-[color-mix(in_oklab,var(--custard),var(--currency)_38%)]",
+      label: "滿速",
+    },
+    { from: lines[0], to: lines[1], cls: "bg-custard", label: "3 成" },
+    {
+      from: lines[1],
+      to: 1,
+      cls: "bg-[color-mix(in_oklab,var(--custard)_35%,var(--background))]",
+      label: "3%",
+    },
+  ];
+  const ease = [0.22, 1, 0.36, 1] as const;
+  // MotionConfig 的 reducedMotion 只關 transform，clipPath 要自己關
+  const still = useReducedMotion();
+
+  return (
+    <div aria-hidden="true" className="flex shrink-0 items-stretch gap-1.5">
+      <div className="relative h-44 w-24">
+        {/* 溢出來的奶泡 */}
+        {over && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.9, duration: 0.4 }}
+            className="absolute -top-2 -right-1 -left-1 z-10 h-4 rounded-full bg-[color-mix(in_oklab,var(--custard)_35%,var(--background))]"
+          />
+        )}
+        <div className="absolute inset-0 overflow-hidden rounded-t-md rounded-b-[28px] border-[3px] border-t-0 border-caramel bg-background">
+          <motion.div
+            className="absolute inset-0"
+            initial={still ? false : { clipPath: "inset(100% 0 0 0)" }}
+            animate={{ clipPath: `inset(${(1 - fill) * 100}% 0 0 0)` }}
+            transition={{ duration: 0.9, ease }}
+          >
+            {layers.map(l => (
+              <div
+                key={l.label}
+                className={cn("absolute inset-x-0", l.cls)}
+                style={{ bottom: `${l.from * 100}%`, height: `${(l.to - l.from) * 100}%` }}
+              />
+            ))}
+            {/* 杯底焦糖 */}
+            <div className="absolute inset-x-0 bottom-0 h-3 bg-caramel" />
+          </motion.div>
+          {/* 液面的弧 */}
+          {fill > 0.02 && !over && (
+            <motion.div
+              className="absolute inset-x-1 h-2 rounded-[50%] bg-background/45"
+              style={{ bottom: `calc(${fill * 100}% - 4px)` }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.8, duration: 0.3 }}
+            />
+          )}
+          {lines.map(v => (
+            <div
+              key={v}
+              className="absolute inset-x-0 border-t-2 border-dashed border-caramel/45"
+              style={{ bottom: `${v * 100}%` }}
+            />
+          ))}
+        </div>
+      </div>
+      {/* 每一層的名字標在杯子旁邊 */}
+      <div className="relative w-8 text-[11px] leading-none font-bold text-muted-foreground">
+        {layers.map(l => (
+          <span
+            key={l.label}
+            className="absolute left-0 -translate-y-1/2 whitespace-nowrap"
+            style={{ bottom: `${((l.from + l.to) / 2) * 100}%` }}
+          >
+            {l.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
