@@ -27,7 +27,7 @@
 // trusts whatever order the DB query already returned and never re-sorts
 // client-side (name resolution, rank numbering, JSON shape).
 jest.mock("../../../model/application/UserModel", () => ({
-  getDisplayNames: jest.fn(),
+  getProfiles: jest.fn(),
 }));
 
 const realKnex = require("knex")({ client: "mysql2" }); // unconnected; SQL compile only
@@ -113,7 +113,7 @@ describe("ChatLevelController.api.queryRank", () => {
 
   it("builds the documented ORDER BY clause exactly (real, unconnected knex compile — the actual SQL contract)", async () => {
     const capture = stubMysqlWithRealSql([]);
-    UserModel.getDisplayNames.mockResolvedValue(new Map());
+    UserModel.getProfiles.mockResolvedValue(new Map());
 
     await ChatLevelController.api.queryRank({}, createRes());
 
@@ -257,10 +257,10 @@ describe("ChatLevelController.api.queryRank", () => {
     const rowA = { user_id: A, current_level: 100, current_exp: 999999, prestige_count: 5 };
     const rowB = { user_id: B, current_level: 100, current_exp: 999999, prestige_count: 5 };
     stubMysql({ rankRows: [rowA, rowB] });
-    UserModel.getDisplayNames.mockResolvedValue(
+    UserModel.getProfiles.mockResolvedValue(
       new Map([
-        [A, "First"],
-        [B, "Second"],
+        [A, { displayName: "First", pictureUrl: null }],
+        [B, { displayName: "Second", pictureUrl: null }],
       ])
     );
 
@@ -276,25 +276,25 @@ describe("ChatLevelController.api.queryRank", () => {
     expect(res.body[1].awakened).toBe(true);
   });
 
-  it("resolves all displayNames via a single UserModel.getDisplayNames call, not per-row LINE lookups", async () => {
+  it("resolves all displayNames via a single UserModel.getProfiles call, not per-row LINE lookups", async () => {
     stubMysql({
       rankRows: [
         { user_id: A, current_level: 50, current_exp: 100, prestige_count: 0 },
         { user_id: B, current_level: 40, current_exp: 90, prestige_count: 0 },
       ],
     });
-    UserModel.getDisplayNames.mockResolvedValue(
+    UserModel.getProfiles.mockResolvedValue(
       new Map([
-        [A, "Alice"],
-        [B, "Bob"],
+        [A, { displayName: "Alice", pictureUrl: null }],
+        [B, { displayName: "Bob", pictureUrl: null }],
       ])
     );
 
     const res = createRes();
     await ChatLevelController.api.queryRank({}, res);
 
-    expect(UserModel.getDisplayNames).toHaveBeenCalledTimes(1);
-    expect(UserModel.getDisplayNames).toHaveBeenCalledWith([A, B]);
+    expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
+    expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
     expect(res.body.map(r => r.displayName)).toEqual(["Alice", "Bob"]);
   });
 
@@ -306,7 +306,7 @@ describe("ChatLevelController.api.queryRank", () => {
       ],
     });
     // A missing entirely, B present but empty string.
-    UserModel.getDisplayNames.mockResolvedValue(new Map([[B, ""]]));
+    UserModel.getProfiles.mockResolvedValue(new Map([[B, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
     await expect(ChatLevelController.api.queryRank({}, res)).resolves.toBeUndefined();
@@ -315,7 +315,7 @@ describe("ChatLevelController.api.queryRank", () => {
     expect(res.body.map(r => r.displayName)).toEqual(["未知1", "未知2"]);
   });
 
-  it("returns [] and skips both blessing lookup and getDisplayNames when there are no ranked rows", async () => {
+  it("returns [] and skips both blessing lookup and getProfiles when there are no ranked rows", async () => {
     const { blessingQuery } = stubMysql({ rankRows: [] });
 
     const res = createRes();
@@ -323,6 +323,6 @@ describe("ChatLevelController.api.queryRank", () => {
 
     expect(res.body).toEqual([]);
     expect(blessingQuery.whereIn).not.toHaveBeenCalled();
-    expect(UserModel.getDisplayNames).not.toHaveBeenCalled();
+    expect(UserModel.getProfiles).not.toHaveBeenCalled();
   });
 });

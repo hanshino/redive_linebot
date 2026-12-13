@@ -413,6 +413,9 @@ router.get("/support-rankings", SupportRankingController.getRankings);
 router.get("/support-rankings/me", verifyToken, SupportRankingController.getMe);
 router.put("/support-rankings/me", verifyToken, SupportRankingController.putMe);
 
+const RankingController = require("../controller/application/RankingController");
+router.get("/rankings/me", verifyToken, RankingController.getMe);
+
 router.get("/announcements/:page", AnnounceController.api.queryData);
 
 const JankenController = require("../controller/application/JankenController");

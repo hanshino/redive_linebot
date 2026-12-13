@@ -440,8 +440,17 @@ async function showGachaRank(req, res) {
   try {
     let { type } = req.params;
     let rankDatas = await GachaModel.getCollectedRank({ type: parseInt(type) });
+    // 名字沿用 model 的快取；頭像從 user 表補（一次查詢）
+    const profiles = await UserModel.getProfiles(rankDatas.map(data => data.userId));
 
-    res.json(rankDatas);
+    // 公開 API 不回 LINE userId
+    res.json(
+      rankDatas.map(data => ({
+        displayName: data.displayName,
+        cnt: data.cnt,
+        pictureUrl: profiles.get(data.userId)?.pictureUrl || null,
+      }))
+    );
   } catch (e) {
     if (!(e instanceof GachaException)) throw e;
     res.status(400).json({ message: e.message });
@@ -459,10 +468,12 @@ async function showGodStoneRank(req, res) {
     const userIds = rankData.map(data => data.userId);
     // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
     // one LINE profile fetch per ranked user.
-    const nameByUserId = await UserModel.getDisplayNames(userIds);
+    const profiles = await UserModel.getProfiles(userIds);
+    // 公開 API 不回 LINE userId
     const result = rankData.map((data, index) => ({
-      ...data,
-      displayName: nameByUserId.get(data.userId) || `未知${index + 1}`,
+      amount: data.amount,
+      displayName: profiles.get(data.userId)?.displayName || `未知${index + 1}`,
+      pictureUrl: profiles.get(data.userId)?.pictureUrl || null,
     }));
 
     res.json(result);

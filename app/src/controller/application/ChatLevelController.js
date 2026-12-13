@@ -600,10 +600,11 @@ exports.api.queryRank = async (req, res) => {
 
   // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
   // one LINE profile fetch per ranked user.
-  const nameByUserId = await UserModel.getDisplayNames(userIds);
+  const profileByUserId = await UserModel.getProfiles(userIds);
 
   const result = rows.map((row, index) => {
-    const displayName = nameByUserId.get(row.user_id) || `未知${index + 1}`;
+    const profile = profileByUserId.get(row.user_id);
+    const displayName = profile?.displayName || `未知${index + 1}`;
 
     const ownedBlessingIds = blessingMap[row.user_id] || [];
     const buildKeys = evaluateBuildAchievementKeys(ownedBlessingIds);
@@ -621,6 +622,7 @@ exports.api.queryRank = async (req, res) => {
       blessingIds: ownedBlessingIds,
       buildTag,
       displayName,
+      pictureUrl: profile?.pictureUrl || null,
     };
   });
 
