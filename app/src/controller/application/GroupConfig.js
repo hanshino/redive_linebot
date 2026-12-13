@@ -20,6 +20,19 @@ function maskWebhook(url) {
   return match ? `${match[1]}****` : "****";
 }
 
+/**
+ * Only real Discord webhook URLs may be saved or tested: the server POSTs to
+ * whatever it is given, so anything else would make it an open relay. The
+ * masked value ("…/****") the API hands to non-admins fails this check too.
+ * @param {unknown} url
+ */
+function isDiscordWebhook(url) {
+  return (
+    typeof url === "string" &&
+    /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)
+  );
+}
+
 function isPicture(url) {
   return /^https:.*?(jpg|jpeg|tiff|png)$/i.test(url);
 }
@@ -87,6 +100,7 @@ exports.switchConfig = (groupId, name, status) => {
 };
 
 exports.maskWebhook = maskWebhook;
+exports.isDiscordWebhook = isDiscordWebhook;
 
 exports.api = {};
 exports.api.switchConfig = async (req, res) => {
@@ -139,6 +153,9 @@ exports.api.setDiscordWebhook = async (req, res) => {
     const { groupId } = req.params;
     const { webhook } = req.body;
     if (!verifyGroupId(groupId)) throw new GroupConfigException("Invalid groupId", 1);
+    if (!isDiscordWebhook(webhook)) {
+      return res.status(400).json({ code: "invalid_webhook", message: "invalid webhook" });
+    }
 
     await GroupConfigModel.setDiscordWebhook(groupId, webhook);
     discord.webhook.send(webhook, {

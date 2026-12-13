@@ -94,13 +94,25 @@ exports.showSigninList = async (context, { match }) => {
 
 exports.api = {};
 
+/**
+ * 月份參數：YYYYMM 指定年月；1-12 是今年的那個月；其他一律當本月。
+ * @param {String} raw
+ */
+function parseSignMonth(raw) {
+  const now = new Date();
+  const ym = /^(\d{4})(\d{2})$/.exec(raw || "");
+  const [year, month] = ym ? [Number(ym[1]), Number(ym[2])] : [now.getFullYear(), parseInt(raw)];
+  if (month >= 1 && month <= 12) return { year, month };
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
 exports.api.showSigninList = async (req, res) => {
-  let { month, guildId } = req.params;
-  month = parseInt(month) || new Date().getMonth() + 1;
+  const { guildId } = req.params;
+  const { year, month } = parseSignMonth(req.params.month);
 
   let [memberDatas, signinList] = await Promise.all([
     GuildModel.fetchGuildMembers(guildId),
-    BattleModel.getMonthFinishList(guildId, month),
+    BattleModel.getMonthFinishList(guildId, month, year),
   ]);
 
   let result = arrangeMonthFinishList(memberDatas, signinList);
@@ -132,8 +144,12 @@ function arrangeMonthFinishList(memberDatas, signinList) {
 
   signinList.forEach(list => {
     let idx = memberIds.indexOf(list.userId);
-    list.createDTM.setHours(list.createDTM.getHours() - 5);
-    result[idx].signDates.push(list.createDTM.getDate());
+    // 回報後才離開群組的人不在成員名單裡，略過
+    if (idx === -1) return;
+    const date = new Date(list.createDTM);
+    date.setHours(date.getHours() - 5);
+    const day = date.getDate();
+    if (!result[idx].signDates.includes(day)) result[idx].signDates.push(day);
   });
 
   return result;
