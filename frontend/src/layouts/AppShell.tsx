@@ -1,25 +1,9 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { motion } from "motion/react";
-import {
-  ArrowLeftIcon,
-  ExternalLinkIcon,
-  LogInIcon,
-  LogOutIcon,
-  MoonIcon,
-  SunIcon,
-} from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 import { Toaster } from "@/components/ui/sonner";
+import AccountMenu from "@/components/AccountMenu";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -29,8 +13,7 @@ import {
   NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
 import useLiff from "@/context/useLiff";
-import { useColorMode, toggleColorMode } from "@/lib/theme";
-import { activeHub, adminLinks, canSee, externalLinks, hubs } from "@/nav";
+import { activeHub, canSee, hubs } from "@/nav";
 import { cn } from "@/lib/utils";
 
 // 入口頁與首頁是「頂層」，不顯示返回鍵。
@@ -39,7 +22,9 @@ const TOP_LEVEL = new Set(hubs.map(h => h.path));
 const tabClass = (active: boolean) =>
   cn(
     "inline-flex h-10 items-center rounded-full px-4 font-heading text-[15px] font-bold transition-colors",
-    active ? "bg-on-custard text-custard" : "text-on-custard hover:bg-on-custard/10"
+    active
+      ? "bg-on-custard text-custard"
+      : "text-on-custard hover:bg-on-custard/10 active:bg-on-custard/20"
   );
 
 function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolean }) {
@@ -68,7 +53,7 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
               >
                 {hub.label}
               </NavigationMenuTrigger>
-              <NavigationMenuContent className="rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-[0_12px_32px_rgb(59_30_12/0.18)]!">
+              <NavigationMenuContent className="rounded-[18px]! border-2 border-caramel bg-card! p-3 shadow-pop!">
                 <ul className="grid w-[460px] grid-cols-2 gap-1">
                   {hub.items
                     .filter(i => canSee(i, { loggedIn }))
@@ -105,84 +90,6 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
         )}
       </NavigationMenuList>
     </NavigationMenu>
-  );
-}
-
-function AccountMenu() {
-  const { ready, loggedIn, isAdmin, profile, login, logout } = useLiff();
-  const mode = useColorMode();
-  if (!ready) return null;
-  if (!loggedIn) {
-    return (
-      <Button
-        size="sm"
-        onClick={login}
-        className="bg-on-custard text-custard hover:bg-on-custard/90"
-      >
-        <LogInIcon data-icon="inline-start" /> 登入
-      </Button>
-    );
-  }
-  const owner = profile?.canManageSponsorship === true;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button className="rounded-full outline-offset-2" aria-label="帳號選單">
-          <Avatar className="size-10 border-2 border-on-custard">
-            <AvatarImage src={profile?.pictureUrl} alt="" />
-            <AvatarFallback className="bg-miyako text-white">
-              {profile?.displayName?.[0] ?? "布"}
-            </AvatarFallback>
-          </Avatar>
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56 rounded-2xl border-2 border-caramel">
-        <DropdownMenuLabel className="font-heading">
-          {profile?.displayName ?? "冒險者"}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/panel/manual">使用手冊</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={toggleColorMode}>
-          {mode === "dark" ? <SunIcon /> : <MoonIcon />}
-          {mode === "dark" ? "淺色模式" : "深色模式"}
-        </DropdownMenuItem>
-        {isAdmin && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="text-xs text-muted-foreground">
-                管理員
-              </DropdownMenuLabel>
-              {adminLinks.map(l => (
-                <DropdownMenuItem key={l.path} asChild>
-                  <Link to={l.path}>{l.label}</Link>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-          </>
-        )}
-        {owner && (
-          <DropdownMenuItem asChild>
-            <Link to="/owner/sponsorships">贊助管理</Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuSeparator />
-        {externalLinks.map(l => (
-          <DropdownMenuItem key={l.url} asChild>
-            <a href={l.url} target="_blank" rel="noopener noreferrer">
-              {l.label}
-              <ExternalLinkIcon className="ml-auto opacity-60" aria-label="另開新視窗" />
-            </a>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={logout}>
-          <LogOutIcon /> 登出
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

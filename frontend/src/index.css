@@ -36,6 +36,7 @@
 
   /* 店面專用色 */
   --color-custard: var(--custard);
+  --shadow-pop: 0 12px 32px rgb(59 30 12 / 0.18);
   --color-on-custard: var(--on-custard);
   --color-caramel: var(--caramel);
   --color-caramel-soft: var(--caramel-soft);
@@ -211,5 +212,16 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/* 系統開了「減少動態」：shadcn 元件的 animate-in/out、轉場一律瞬間完成（motion 函式庫另由 MotionConfig 處理） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
