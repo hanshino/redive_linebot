@@ -35,7 +35,6 @@ describe("XpHistory Bubble", () => {
       summary: baseSummary,
       groupName: "夜貓子閒聊",
       liffUri: "https://liff.line.me/2000-xp-history/xp-history",
-      prestigeLiffUri: "https://liff.line.me/2000-prestige/prestige",
     });
     expect(out).toHaveProperty("altText");
     expect(out).toHaveProperty("contents");
@@ -46,7 +45,7 @@ describe("XpHistory Bubble", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.today.tier = 2;
     summary.today.raw_exp = 840;
-    const out = Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" });
+    const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
     const text = JSON.stringify(out.contents);
     expect(text).toMatch(/遞減第 2 階/);
   });
@@ -55,14 +54,14 @@ describe("XpHistory Bubble", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.today.tier = 3;
     summary.today.raw_exp = 1540;
-    const out = Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" });
+    const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
     expect(JSON.stringify(out.contents)).toMatch(/遞減第 3 階/);
   });
 
   test("active trial → header pill shows ⚔ ★N 試煉中", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.today.active_trial_star = 5;
-    const out = Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" });
+    const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
     expect(JSON.stringify(out.contents)).toMatch(/★5 試煉中/);
   });
 
@@ -74,14 +73,14 @@ describe("XpHistory Bubble", () => {
     summary.last_event.diminish_factor = null;
     summary.last_event.trial_mult = null;
     summary.last_event.permanent_mult = null;
-    const out = Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" });
+    const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
     expect(JSON.stringify(out.contents)).toMatch(/舊版資料/);
   });
 
   test("no last event → renders empty-state placeholder", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.last_event = null;
-    const out = Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" });
+    const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
     expect(JSON.stringify(out.contents)).toMatch(/今日尚無|還沒|尚未/);
   });
 
@@ -89,10 +88,12 @@ describe("XpHistory Bubble", () => {
     const out = Bubble.build({
       summary: baseSummary,
       groupName: null,
-      liffUri: "https://liff.line.me/X/xp-history",
-      prestigeLiffUri: "https://liff.line.me/Y/prestige",
+      liffUri: "https://liff.line.me/X/prestige",
     });
-    expect(JSON.stringify(out.contents)).toContain("https://liff.line.me/X/xp-history");
+    const json = JSON.stringify(out.contents);
+    expect(json).toContain("https://liff.line.me/X/prestige");
+    // v2 merged the history and prestige pages, so the card has a single link
+    expect(json.match(/"type":"uri"/g)).toHaveLength(1);
   });
 });
 
@@ -110,9 +111,7 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
     return s;
   };
   const render = summary =>
-    JSON.stringify(
-      Bubble.build({ summary, groupName: null, liffUri: "u", prestigeLiffUri: "p" }).contents
-    );
+    JSON.stringify(Bubble.build({ summary, groupName: null, liffUri: "u" }).contents);
 
   test("headline is the stone count, not a bare 0", () => {
     const text = render(alchemyDay());
@@ -176,7 +175,6 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
       summary: alchemyDay(),
       groupName: null,
       liffUri: "u",
-      prestigeLiffUri: "p",
     }).contents;
     const bar = contents.body.contents[0].contents[2].contents[0];
     const filled = bar.contents.filter(s => s.backgroundColor !== "#FFFFFF44");

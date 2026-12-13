@@ -854,7 +854,7 @@ function buildFlag({ scenario, prestigeCount, activeTrial, readyTrial, atMaxLeve
  * @param {Object|null} input.readyTrial      { star, display_name } - passed but not consumed
  * @param {Array} input.ownedBlessings        [{slug, display_name}]
  * @param {String} input.liffUri              LIFF base /prestige
- * @param {String} input.liffUriSummary       LIFF /prestige?view=summary (awakened)
+ * @param {String} [input.liffUriSummary]     optional override for the awakened CTA (defaults to liffUri)
  * @returns {{altText: String, contents: Object}}
  */
 function build(input) {

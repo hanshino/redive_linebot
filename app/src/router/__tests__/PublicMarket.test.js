@@ -92,8 +92,8 @@ describe("PublicMarket 接線", () => {
       expect(uri).not.toContain("PLACEHOLDER");
     });
     expect(uris[0]).toContain("/trade/market");
-    expect(uris[1]).toContain("/trade/sell");
-    expect(uris[2]).toContain("/trade/buy");
+    expect(uris[1]).toContain("/trade/market?post=sell");
+    expect(uris[2]).toContain("/trade/market?post=buy");
   });
 
   it("配額文案講明是買賣合計，玩家才不會以為兩種各 10 筆", () => {

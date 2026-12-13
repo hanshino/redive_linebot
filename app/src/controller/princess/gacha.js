@@ -65,7 +65,7 @@ async function userCooldown(userId) {
  */
 async function showGachaBag(context) {
   if (context.state.guildConfig.Gacha === "N") return;
-  const bagUri = commonTemplate.getLiffUri("tall", "/Bag");
+  const bagUri = commonTemplate.getLiffUri("tall", "/bag");
   const bubble = commonTemplate.genActionBubble({
     icon: "🎁",
     title: "轉蛋包包",

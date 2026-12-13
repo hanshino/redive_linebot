@@ -3,7 +3,7 @@ const { DefaultLogger } = require("../../util/Logger");
 const { getLiffUri } = require("../../templates/common");
 const { generateWeatherBubble } = require("../../templates/application/Weather");
 
-const XP_HISTORY_LIFF_PATH = "/xp-history";
+const XP_HISTORY_LIFF_PATH = "/prestige";
 
 exports.showToday = async context => {
   const { userId } = context.event.source;

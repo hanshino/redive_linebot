@@ -641,7 +641,7 @@ function ruleSection(title, items) {
 
 function generateFooter(raceData) {
   const isBetting = raceData.status === "betting";
-  const liffUrl = isBetting ? getLiffUri("tall", "/race/bet") : getLiffUri("full", "/race");
+  const liffUrl = isBetting ? getLiffUri("tall", "/race") : getLiffUri("full", "/race");
 
   return {
     type: "box",

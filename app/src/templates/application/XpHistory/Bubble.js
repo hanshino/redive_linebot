@@ -432,7 +432,7 @@ function buildHeader(today) {
   };
 }
 
-function build({ summary, groupName, liffUri, prestigeLiffUri }) {
+function build({ summary, groupName, liffUri }) {
   const lastEventBlock = {
     type: "box",
     layout: "vertical",
@@ -469,16 +469,6 @@ function build({ summary, groupName, liffUri, prestigeLiffUri }) {
             align: "center",
           },
         ],
-      },
-      {
-        type: "text",
-        text: "→ 轉生狀態",
-        size: "xs",
-        color: COLORS.cyanStart,
-        weight: "bold",
-        align: "center",
-        margin: "sm",
-        action: { type: "uri", label: "轉生狀態", uri: prestigeLiffUri },
       },
     ],
   };

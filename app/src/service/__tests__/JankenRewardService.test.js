@@ -91,8 +91,10 @@ function yesterdayLocal() {
   d.setHours(12, 0, 0, 0);
   return d;
 }
+// Local calendar date, matching yesterdayLocal(); toISOString() is UTC and lands on the
+// day before between 00:00 and 08:00 in Taipei, which made these tests fail overnight.
 function yesterdayDateString() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
+  const d = yesterdayLocal();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
