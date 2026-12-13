@@ -539,3 +539,91 @@ export interface MyRanks {
   godStone: MyRank | null;
   achievement: MyRank | null;
 }
+
+// ── 賽馬（蘭德索爾盃）/api/race ──
+
+export type RaceStatus = "betting" | "running" | "finished";
+
+export interface RaceInfo {
+  id: number;
+  status: RaceStatus;
+  round: number;
+  winner_runner_id: number | null;
+  betting_end_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface RaceRunner {
+  id: number;
+  lane: number;
+  position: number;
+  stamina: number;
+  /** stunned：被絆腳索絆住，下一回合原地不動 */
+  status: "normal" | "stunned" | "slowed";
+  character_name: string;
+  avatar_url: string | null;
+}
+
+export interface RaceEventRow {
+  id: number;
+  round: number;
+  event_type: string;
+  description: string;
+}
+
+export interface RaceOdds {
+  runnerId: number;
+  /** MySQL SUM，可能是字串 */
+  pool: number | string;
+}
+
+export interface RaceSettlement {
+  totalPool: number;
+  prizePool: number;
+  winnerPool: number;
+  feeRate: number;
+  /** 押中冠軍的人每 1 顆拿回幾顆；沒人押中是 null（全數退回） */
+  multiplier: string | null;
+}
+
+/** GET /api/race/:raceId；GET /api/race/current 沒有比賽時只回 { race: null } */
+export interface RaceDetail {
+  race: RaceInfo;
+  trackLength: number;
+  runners: RaceRunner[];
+  events: RaceEventRow[];
+  odds: RaceOdds[];
+  /** 只有 /current 有 */
+  betRules?: { minAmount: number; maxAmount: number; feeRate: number };
+  /** 已結束才有 */
+  settlement?: RaceSettlement;
+  betStats?: { totalBets: number; totalBettors: number; winnerBets: number };
+}
+
+/** GET /api/race/history */
+export interface RaceHistoryItem {
+  id: number;
+  round: number;
+  finished_at: string;
+  winner_name: string;
+  winner_avatar: string | null;
+}
+
+/** GET /api/race/current/my-bets（登入） */
+export interface RaceMyBet {
+  id: number;
+  race_id: number;
+  runner_id: number;
+  amount: number;
+  /** null = 還沒結算；0 = 沒押中 */
+  payout: number | null;
+}
+
+/** GET /api/race/my-history（登入） */
+export interface RaceBetHistoryItem extends RaceMyBet {
+  character_name: string;
+  race_status: RaceStatus;
+  winner_runner_id: number | null;
+  finished_at: string | null;
+}
