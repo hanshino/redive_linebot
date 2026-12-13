@@ -111,7 +111,7 @@ function BottomTabs({ pathname }: { pathname: string }) {
       aria-label="主選單"
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-caramel-soft bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <ul className="grid h-16 grid-cols-5">
+      <ul className="grid h-16 auto-cols-fr grid-flow-col">
         {hubs.map(hub => {
           const active = current === hub.key;
           return (

@@ -9,7 +9,7 @@ import api from "@/lib/api";
 import { stones } from "@/lib/format";
 import type { JankenBounty, RaceDetail, WorldBossStatus } from "@/types/api";
 
-type SectionHub = Exclude<HubKey, "home">;
+type SectionHub = Exclude<HubKey, "home" | "rankings">;
 const HUB_ART: Record<SectionHub, ArtName> = {
   games: "hubGames",
   me: "hubMe",

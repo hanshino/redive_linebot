@@ -28,14 +28,14 @@ export interface NavItem {
   also?: string[];
 }
 
-export type HubKey = "home" | "games" | "me" | "trading" | "community";
+export type HubKey = "home" | "games" | "rankings" | "me" | "trading" | "community";
 
 export interface Hub extends Omit<NavItem, "auth"> {
   key: HubKey;
   items: NavItem[];
 }
 
-// 五個入口：手機底部分頁、桌機頂部分頁＋下拉都用這份。
+// 六個入口：手機底部分頁、桌機頂部分頁＋下拉都用這份。
 // `also`：屬於這一項的子頁路徑前綴，讓子頁也點亮它。
 export const hubs: Hub[] = [
   { key: "home", label: "首頁", path: "/", icon: HomeIcon, items: [] },
@@ -50,6 +50,7 @@ export const hubs: Hub[] = [
       { label: "蘭德索爾盃", path: "/race", icon: TrophyIcon },
     ],
   },
+  { key: "rankings", label: "排行", path: "/rankings", icon: ListOrderedIcon, items: [] },
   {
     key: "me",
     label: "我的",
@@ -90,7 +91,6 @@ export const hubs: Hub[] = [
     path: "/community",
     icon: UsersRoundIcon,
     items: [
-      { label: "排行榜", path: "/rankings", icon: ListOrderedIcon },
       {
         label: "我的群組",
         path: "/groups",

@@ -81,7 +81,7 @@ export default function Level() {
               )}
             </div>
             <div className="flex items-center gap-1">
-              {/* 排行榜放在「群組」選單底下，這裡給一條捷徑（預設就是說話等級分頁） */}
+              {/* 排行榜預設就是說話等級分頁 */}
               <Button
                 asChild
                 variant="ghost"
