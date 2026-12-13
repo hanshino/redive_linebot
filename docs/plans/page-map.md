@@ -65,7 +65,7 @@ v1 共 50 個網址（含 4 個轉址與 `/liff/:size/*`）。這份是給「哪
 - [x] 5. 猜拳 — A 段位之路＋C 的懸賞：段位卡＋梯子（還差幾分升段）、懸賞單、剛剛的對戰（30 秒輪詢）；新 API `GET /api/janken/me`（登入）、`GET /api/janken/bounties`（公開）。前 20 名排行留在本頁（「要先決定的事」第 3 點）。未做：舊的 rankings／seasons／today-reward 端點沒有前端呼叫者
 - [ ] 6. 世界王
 - [ ] 7. 賽馬
-- [ ] 8. 交易所
+- [x] 8. 交易所 — 價目板：一隻角色一列（最低售價｜最高收購），點開是那隻角色的買賣簿（直接買下／賣給他／自己掛一張）；掛賣、收購、單張掛單都是抽屜，開哪層寫在 query（`?characterId=` / `?post=sell|buy` / `?listing=` / `?orderType=`）；「我的掛單」是分頁（掛著的／結束的，收購預扣總額）。`/trade/sell`、`/trade/buy`、`/trade/listings/:id` 導到 `/trade/market`（query 照帶）。新 API `GET /api/public-market/recent-trades?itemId=`（剛成交＋定價參考，不帶買賣雙方），掛單回應加 `headImage`。未做：舊 1 對 1 交易紀錄（`GET /api/trades`）不再顯示；交易所仍需登入（端點都是 verifyToken）
 - [ ] 9. 排行榜
 - [ ] 10. 群組（列表＋單一群組頁）— 依身分顯示，需先完成第 15 項
 - [ ] 11. 使用手冊

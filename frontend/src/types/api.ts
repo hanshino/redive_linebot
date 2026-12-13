@@ -488,3 +488,85 @@ export interface TodayPayload {
   }[];
   tomorrow: string[];
 }
+
+export type OrderType = "sell" | "buy";
+
+/** GET /api/public-market/summary */
+export interface MarketSummary {
+  balance: number;
+  myOpenCount: number;
+  maxOpen: number;
+  totalOpenCount: number;
+  feePercent: number;
+}
+
+/** GET /api/public-market/characters?orderType= */
+export interface MarketCharacter {
+  itemId: number;
+  orderType: OrderType;
+  name: string;
+  star: number;
+  headImage: string;
+  listingCount: number;
+  /** 賣單：最低售價；收購單：最高收購價 */
+  bestPrice: number;
+}
+
+export type ListingStatus = "open" | "sold" | "cancelled" | "invalid";
+
+/** 掛單（各端點欄位略有不同：開放中的單沒有對手方） */
+export interface MarketListing {
+  id: number;
+  itemId: number;
+  orderType: OrderType;
+  name: string;
+  star: number;
+  headImage: string | null;
+  price: number;
+  fee: number;
+  netProceeds: number;
+  status?: ListingStatus;
+  sellerId?: string | null;
+  sellerName?: string | null;
+  buyerId?: string | null;
+  buyerName?: string | null;
+  /** 這張單是不是我發的 */
+  mine?: boolean;
+  createdAt: string;
+  soldAt?: string | null;
+  closedAt?: string | null;
+  refundedAmount?: number;
+}
+
+/** GET /api/public-market/my-listings 的 closed */
+export interface ClosedListing extends MarketListing {
+  role: "seller" | "buyer";
+  counterpartyId: string | null;
+  counterpartyName: string | null;
+}
+
+/** GET /api/public-market/listings/:id */
+export interface ListingDetail extends MarketListing {
+  status: ListingStatus;
+  viewer: {
+    balance: number;
+    ownsCharacter: boolean;
+    isSeller: boolean;
+    isRequester: boolean;
+    canBuy: boolean;
+    canFulfill: boolean;
+    blockReason: string | null;
+  };
+}
+
+/** GET /api/public-market/recent-trades */
+export interface RecentTrade {
+  id: number;
+  itemId: number;
+  orderType: OrderType;
+  name: string;
+  star: number;
+  headImage: string | null;
+  price: number;
+  soldAt: string;
+}
