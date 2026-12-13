@@ -87,6 +87,29 @@ class GachaBanner extends Base {
   }
 
   /**
+   * 列出全部 banner 並一次附上各自的 characterIds（後台列表用，避免 N+1）
+   * @param {Object} options 傳給 all() 的排序等選項
+   * @returns {Promise<Array>}
+   */
+  async allWithCharacterIds(options = {}) {
+    const banners = await this.all(options);
+    if (banners.length === 0) return [];
+
+    const chars = await this.connection("gacha_banner_characters")
+      .whereIn(
+        "banner_id",
+        banners.map(b => b.id)
+      )
+      .select("banner_id", "character_id");
+
+    const charMap = {};
+    for (const c of chars) {
+      (charMap[c.banner_id] ||= []).push(c.character_id);
+    }
+    return banners.map(b => ({ ...b, characterIds: charMap[b.id] || [] }));
+  }
+
+  /**
    * 取得 banner 詳情（含關聯角色）
    * @param {Number} id
    * @returns {Promise<Object|null>}

@@ -1,11 +1,11 @@
 const GachaBanner = require("../../model/princess/GachaBanner");
 
 /**
- * 取得所有 banner 列表
+ * 取得所有 banner 列表（含 characterIds，後台列表直接顯示主打角色）
  */
 async function listBanners(req, res) {
   try {
-    const banners = await GachaBanner.all({
+    const banners = await GachaBanner.allWithCharacterIds({
       order: [{ column: "start_at", direction: "desc" }],
     });
     res.json(banners);
