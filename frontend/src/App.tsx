@@ -12,6 +12,7 @@ import Collection from "@/pages/Collection";
 import Level from "@/pages/Level";
 import Auto from "@/pages/Auto";
 import Janken from "@/pages/Janken";
+import Manual from "@/pages/Manual";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -59,7 +60,7 @@ export default function App() {
           <Route path="group/:groupId/record" element={<Rebuilding />} />
           <Route path="group/:groupId/config" element={<Rebuilding />} />
           <Route path="group/:groupId/battle" element={<Rebuilding />} />
-          <Route path="panel/manual" element={<Rebuilding />} />
+          <Route path="panel/manual" element={<Manual />} />
           <Route path="panel/group/battle/control" element={<Rebuilding />} />
           <Route path="panel/group/battle/:week?/:boss?" element={<Rebuilding />} />
           <Route path="source/:sourceId/customer/orders" element={<Rebuilding />} />
