@@ -189,6 +189,11 @@
 }
 
 @layer base {
+  /* 換成透明圖：保留框線與底色當佔位，不顯示破圖 icon */
+  img[data-broken] {
+    content: url("data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==");
+    background-color: var(--slot);
+  }
   * {
     @apply border-border outline-ring/50;
   }
