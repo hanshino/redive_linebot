@@ -117,7 +117,7 @@ export default function Manual() {
     <div className="mx-auto max-w-2xl lg:max-w-5xl">
       <PageHeader title="使用手冊" art="manual" />
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
-        <div className="sticky top-16 z-30 -mx-4 grid grid-cols-[minmax(0,1fr)] gap-3 bg-background px-4 pt-4 pb-3 md:-mx-6 md:px-6 lg:top-24 lg:mx-0 lg:px-0 lg:pt-0">
+        <div className="sticky top-0 z-30 md:top-16 -mx-4 grid grid-cols-[minmax(0,1fr)] gap-3 bg-background px-4 pt-4 pb-3 md:-mx-6 md:px-6 lg:top-24 lg:mx-0 lg:px-0 lg:pt-0">
           <div className="relative">
             <SearchIcon
               aria-hidden="true"

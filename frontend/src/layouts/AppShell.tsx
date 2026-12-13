@@ -51,9 +51,11 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
                   tabClass(current === hub.key),
                   // 選中時保留深色膠囊；bg-transparent 只給沒選中的，否則會蓋掉膠囊、字變隱形
                   current !== hub.key && "bg-transparent focus:bg-transparent",
-                  current === hub.key && "focus:bg-on-custard",
-                  // 蓋掉 shadcn 預設的 data-open / focus 淺底，不然卡士達字會變隱形
-                  "data-open:bg-on-custard data-open:text-custard data-open:hover:bg-on-custard data-open:focus:bg-on-custard"
+                  // 打開的選單和目前所在的分頁要分得出來：目前分頁維持深色膠囊，
+                  // 只是打開的用淺色底（shadcn 預設的 data-open 淺底會讓卡士達字變隱形，一併蓋掉）
+                  current === hub.key
+                    ? "focus:bg-on-custard data-open:bg-on-custard data-open:text-custard data-open:hover:bg-on-custard data-open:focus:bg-on-custard"
+                    : "data-open:bg-on-custard/15 data-open:hover:bg-on-custard/15 data-open:focus:bg-on-custard/15"
                 )}
               >
                 {hub.label}
@@ -159,7 +161,8 @@ export default function AppShell() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 bg-custard text-on-custard">
+      {/* 手機已經有底部分頁，頂欄跟著捲走，把高度讓給內容；平板以上才黏在頂端 */}
+      <header className="relative z-40 bg-custard text-on-custard md:sticky md:top-0">
         {/* 店面遮雨棚的波浪下緣 */}
         <div
           aria-hidden="true"
