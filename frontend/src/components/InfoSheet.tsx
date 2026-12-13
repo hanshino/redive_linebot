@@ -37,7 +37,7 @@ export default function InfoSheet({
         showCloseButton={false}
         onOpenAutoFocus={e => e.preventDefault()}
         className={cn(
-          "gap-0 overflow-y-auto",
+          "gap-0 overflow-y-auto outline-none",
           desktop
             ? "w-full sm:max-w-md"
             : "max-h-[85dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]"

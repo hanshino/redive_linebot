@@ -110,6 +110,18 @@ export interface PoolCharacter {
   itemId: number;
   headImage: string;
   name: string;
+  star: number;
+}
+
+/** GET /api/god-stone-shop（公開）；stock / limit 後端沒在用 */
+export interface ShopItem {
+  id: number;
+  itemId: number;
+  price: number;
+  isEnable: number;
+  name: string;
+  headImage: string;
+  star: string;
 }
 
 export type RestrictionMeta = { type: string; value?: number } | null;

@@ -228,7 +228,10 @@ export default function Home() {
               <ul className="grid gap-3">
                 {near.map(a => (
                   <li key={a.key}>
-                    <Link to="/achievements" className="flex items-center gap-3 hover:text-custard">
+                    <Link
+                      to="/bag?tab=achievements"
+                      className="flex items-center gap-3 hover:text-custard"
+                    >
                       <span
                         aria-hidden="true"
                         className="grid size-10 shrink-0 place-items-center rounded-full bg-stage-foreground/10 text-xl"

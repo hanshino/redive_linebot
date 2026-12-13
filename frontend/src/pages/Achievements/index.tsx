@@ -3,7 +3,21 @@ import { useSearchParams } from "react-router";
 import { Progress } from "@/components/ui/progress";
 import InfoSheet from "@/components/InfoSheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  CalendarCheckIcon,
+  CircleHelpIcon,
+  CrownIcon,
+  FlameIcon,
+  GiftIcon,
+  HandIcon,
+  MedalIcon,
+  MessageCircleIcon,
+  StoreIcon,
+  TrophyIcon,
+  UsersIcon,
+  type LucideIcon,
+} from "lucide-react";
+import FilterChips from "@/components/FilterChips";
 import AccessDenied from "@/components/AccessDenied";
 import LoadError from "@/components/LoadError";
 import PageHeader from "@/components/PageHeader";
@@ -17,11 +31,24 @@ import type { Achievement, AchievementStat, AchievementSummary } from "@/types/a
 
 // 隱藏成就未解鎖時，名稱與圖示都不能露（後端照樣送真名，只能前端遮）
 const masked = (a: Achievement) => a.type === "hidden" && !a.isUnlocked;
+// 圖示照類別給（DB 的 emoji 在各平台長得不一樣，也可能顯示成方框）
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  chat: MessageCircleIcon,
+  gacha: GiftIcon,
+  janken: HandIcon,
+  world_boss: FlameIcon,
+  social: UsersIcon,
+  subscribe: CrownIcon,
+  signin: CalendarCheckIcon,
+  race: TrophyIcon,
+  market: StoreIcon,
+};
 const pct = (a: Achievement) =>
   a.target_value > 0 ? Math.min((a.currentValue / a.target_value) * 100, 100) : 0;
 
 function Medal({ a, size = "md" }: { a: Achievement; size?: "md" | "lg" }) {
   const r = rarityOf(a.rarity);
+  const Icon = masked(a) ? CircleHelpIcon : (CATEGORY_ICONS[a.category_key] ?? MedalIcon);
   return (
     <span
       aria-hidden="true"
@@ -34,7 +61,7 @@ function Medal({ a, size = "md" }: { a: Achievement; size?: "md" | "lg" }) {
         !a.isUnlocked && "opacity-60"
       )}
     >
-      {masked(a) ? "?" : a.icon || "🏅"}
+      <Icon className={size === "md" ? "size-6" : "size-9"} />
     </span>
   );
 }
@@ -54,7 +81,7 @@ function AchievementCard({
       type="button"
       onClick={onOpen}
       className={cn(
-        "flex h-full w-full flex-col items-center gap-2 rounded-[18px] border-2 bg-card p-3 text-center transition-[transform,background-color] hover:bg-slot active:scale-[0.98]",
+        "flex h-full w-full flex-col items-center gap-2 rounded-[18px] border-2 bg-card p-3 text-center outline-none focus-visible:ring-3 focus-visible:ring-ring/50 transition-[transform,background-color] hover:bg-slot active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         a.isUnlocked ? r.border : "border-caramel-soft"
       )}
     >
@@ -149,10 +176,11 @@ function Detail({ a, rate }: { a: Achievement; rate?: number }) {
 }
 
 // 成就：可以看自己的，也能用 ?userId= 看別人的（後端不需登入）。
-export default function Achievements() {
+// embedded：嵌在收藏頁的「成就」分頁，只看自己、不畫頁首。
+export default function Achievements({ embedded = false }: { embedded?: boolean }) {
   const [params] = useSearchParams();
   const { loggedIn, profile } = useLiff();
-  const userId = params.get("userId") || profile?.userId || null;
+  const userId = (!embedded && params.get("userId")) || profile?.userId || null;
   const [tab, setTab] = useState("all");
   const [open, setOpen] = useState<Achievement | null>(null);
 
@@ -167,8 +195,8 @@ export default function Achievements() {
   );
 
   useEffect(() => {
-    document.title = "成就";
-  }, []);
+    if (!embedded) document.title = "成就";
+  }, [embedded]);
 
   const rates = useMemo(
     () => new Map((data.data?.stats ?? []).map(s => [s.achievement_id, Number(s.unlock_rate)])),
@@ -180,7 +208,7 @@ export default function Achievements() {
   if (data.loading) {
     return (
       <>
-        <PageHeader title="成就" art="pageAchievements" />
+        {!embedded && <PageHeader title="成就" art="pageAchievements" />}
         <Skeleton className="mb-4 h-10 rounded-full" />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {Array.from({ length: 10 }, (_, i) => (
@@ -193,51 +221,70 @@ export default function Achievements() {
   if (!data.data) {
     return (
       <>
-        <PageHeader title="成就" art="pageAchievements" />
+        {!embedded && <PageHeader title="成就" art="pageAchievements" />}
         <LoadError message="無法載入成就資料，請檢查網路後再試一次。" onRetry={data.reload} />
       </>
     );
   }
 
   const { summary } = data.data;
-  const others = params.get("userId") && params.get("userId") !== profile?.userId;
-  const list =
+  const others = !embedded && params.get("userId") && params.get("userId") !== profile?.userId;
+  const picked =
     tab === "all"
       ? summary.categories.flatMap(c => c.achievements)
       : (summary.categories.find(c => c.key === tab)?.achievements ?? []);
+  // 看自己的：沒解鎖的排前面（快到手的先），已解鎖的放最後；看別人的維持原本順序
+  const rank = (a: Achievement) => (a.isUnlocked ? 2 : masked(a) ? 1 : 0);
+  const list = others
+    ? picked
+    : [...picked].sort((x, y) => rank(x) - rank(y) || (rank(x) === 0 ? pct(y) - pct(x) : 0));
 
   return (
     <>
-      <PageHeader
-        title={others && summary.profile ? `${summary.profile.displayName} 的成就` : "成就"}
-        art="pageAchievements"
-      >
-        <span className="font-heading text-base font-bold text-foreground">
-          {summary.unlocked} / {summary.total}
-        </span>{" "}
-        已解鎖
-      </PageHeader>
-      <Progress
-        value={Math.min(summary.percentage, 100)}
-        className="mb-4 h-2.5 md:mb-6"
-        aria-label={`完成 ${summary.percentage}%`}
-      />
+      {!embedded && (
+        <PageHeader
+          title={others && summary.profile ? `${summary.profile.displayName} 的成就` : "成就"}
+          art="pageAchievements"
+        />
+      )}
+      <div className="mb-4 grid gap-1.5">
+        <p className="text-sm text-muted-foreground">
+          解鎖了{" "}
+          <span className="font-heading text-base font-bold text-foreground">
+            {summary.unlocked}
+          </span>{" "}
+          / {summary.total} 個
+        </p>
+        <Progress
+          value={Math.min(summary.percentage, 100)}
+          className="h-2.5"
+          aria-label={`完成 ${summary.percentage}%`}
+        />
+      </div>
 
-      <Tabs value={tab} onValueChange={setTab} className="mb-4">
-        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-          <TabsList className="w-max">
-            <TabsTrigger value="all">全部</TabsTrigger>
-            {summary.categories.map(c => (
-              <TabsTrigger key={c.key} value={c.key}>
-                <span aria-hidden="true">{c.icon}</span> {c.name}
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {c.unlocked}/{c.total}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-      </Tabs>
+      <div className="mb-4">
+        <FilterChips
+          label="成就分類"
+          value={tab}
+          onChange={setTab}
+          chips={[
+            { key: "all", label: "全部" },
+            ...summary.categories.map(c => {
+              const Icon = CATEGORY_ICONS[c.key] ?? MedalIcon;
+              return {
+                key: c.key,
+                label: (
+                  <>
+                    <Icon className="size-4" aria-hidden="true" />
+                    {c.name}
+                  </>
+                ),
+                count: `${c.unlocked}/${c.total}`,
+              };
+            }),
+          ]}
+        />
+      </div>
 
       {list.length === 0 ? (
         <p className="rounded-[18px] border-2 border-dashed border-caramel-soft p-8 text-center text-muted-foreground">

@@ -7,9 +7,7 @@ import {
   HandIcon,
   FlameIcon,
   TrophyIcon,
-  StoreIcon,
   StampIcon,
-  MedalIcon,
   SparklesIcon,
   BackpackIcon,
   BotIcon,
@@ -50,7 +48,6 @@ export const hubs: Hub[] = [
       { label: "猜拳競技場", path: "/janken", icon: HandIcon },
       { label: "世界王", path: "/worldboss", icon: FlameIcon },
       { label: "蘭德索爾盃", path: "/race", icon: TrophyIcon },
-      { label: "轉蛋商店", path: "/gacha/exchange", icon: StoreIcon, auth: "user" },
     ],
   },
   {
@@ -60,9 +57,8 @@ export const hubs: Hub[] = [
     icon: UserRoundIcon,
     items: [
       { label: "簽到月曆", path: "/signin", icon: StampIcon, auth: "user" },
-      { label: "成就", path: "/achievements", icon: MedalIcon, auth: "user" },
       { label: "說話等級", path: "/prestige", icon: SparklesIcon, auth: "user" },
-      { label: "背包", path: "/bag", icon: BackpackIcon, auth: "user" },
+      { label: "收藏", path: "/bag", icon: BackpackIcon, auth: "user", also: ["/achievements"] },
       { label: "自動化", path: "/auto/settings", icon: BotIcon, auth: "user", also: ["/auto/"] },
     ],
   },

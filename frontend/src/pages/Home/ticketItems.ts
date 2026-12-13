@@ -152,7 +152,7 @@ export function buildItems(t: TodayPayload, now: Date): TicketItem[] {
         label: `「${a.name}」快解鎖`,
         sub: `還差 ${(a.target - a.current).toLocaleString()}`,
         value: `${Math.min(99, Math.floor((a.current / a.target) * 100))}%`,
-        action: { kind: "link", to: "/achievements" },
+        action: { kind: "link", to: "/bag?tab=achievements" },
       });
   }
 
