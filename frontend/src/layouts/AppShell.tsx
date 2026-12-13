@@ -143,8 +143,11 @@ export default function AppShell() {
   const { loggedIn, liffContext } = useLiff();
   // LIFF tall / compact 視窗是從聊天室開來做單一件事，不放底部分頁。
   const compact = liffContext?.viewType && liffContext.viewType !== "full";
-  // key 為 "default" 代表進站第一頁（從聊天室點進來），沒有站內上一頁，navigate(-1) 會跳出 LIFF。
-  const canGoBack = key !== "default" && !TOP_LEVEL.has(pathname);
+  // React Router 把站內堆疊位置記在 history.state.idx；0 代表沒有站內上一頁（從聊天室點進來，
+  // 或之後只做過 replace 導覽）。只看 location.key 會在 replace 之後誤判，navigate(-1) 會跳出 LIFF。
+  // key 列在這裡讓每次導覽都重新讀一次。
+  const idx = key ? ((window.history.state as { idx?: number } | null)?.idx ?? 0) : 0;
+  const canGoBack = idx > 0 && !TOP_LEVEL.has(pathname);
 
   return (
     <div className="min-h-dvh">
