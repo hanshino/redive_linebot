@@ -55,6 +55,7 @@
   --color-rarity-1: var(--rarity-1);
   --color-rarity-2: var(--rarity-2);
   --color-rarity-3: var(--rarity-3);
+  --color-on-rarity: var(--on-rarity);
   --color-medal-1: var(--medal-1);
   --color-medal-2: var(--medal-2);
   --color-medal-3: var(--medal-3);
@@ -143,6 +144,7 @@
   --rarity-1: #5b4bc4;
   --rarity-2: #8a6100;
   --rarity-3: #c2185b;
+  --on-rarity: #ffffff;
   --medal-1: #e3a400;
   --medal-2: #a7a9ac;
   --medal-3: #b8733a;
@@ -179,6 +181,7 @@
   --currency: #f4c542;
   --currency-bg: rgb(244 197 66 / 0.12);
   --success: #7bd88f;
+  --on-rarity: #1e130b;
   --rarity-0: #cdbba9;
   --rarity-1: #b3a8ff;
   --rarity-2: #f2c14e;

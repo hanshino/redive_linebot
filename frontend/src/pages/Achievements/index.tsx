@@ -90,7 +90,7 @@ function AchievementCard({
         {masked(a) ? "???" : a.name}
       </span>
       {a.isUnlocked ? (
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold text-white", r.bg)}>
+        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold text-on-rarity", r.bg)}>
           {r.label}
         </span>
       ) : masked(a) ? (
@@ -119,7 +119,10 @@ function Detail({ a, rate }: { a: Achievement; rate?: number }) {
         <Medal a={a} size="lg" />
         <div className="grid gap-1">
           <span
-            className={cn("w-fit rounded-full px-2.5 py-0.5 text-xs font-bold text-white", r.bg)}
+            className={cn(
+              "w-fit rounded-full px-2.5 py-0.5 text-xs font-bold text-on-rarity",
+              r.bg
+            )}
           >
             {r.label}
           </span>
