@@ -81,10 +81,7 @@ export default function Orders({ sourceId, canEdit }: { sourceId: string; canEdi
   if (!rows) return <LoadError message="指令清單載入失敗。" onRetry={fetched.reload} />;
 
   return (
-    <section
-      aria-labelledby="orders-h"
-      className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
-    >
+    <section aria-labelledby="orders-h" className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="orders-h" className="font-heading text-lg font-black">
           自訂指令{" "}

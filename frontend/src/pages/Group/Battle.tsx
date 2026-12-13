@@ -49,10 +49,7 @@ export default function Battle({ groupId }: { groupId: string }) {
   const rows = Array.isArray(signs.data) ? signs.data : null;
 
   return (
-    <section
-      aria-labelledby="battle-h"
-      className="mx-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-3"
-    >
+    <section aria-labelledby="battle-h" className="grid w-full grid-cols-[minmax(0,1fr)] gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="battle-h" className="font-heading text-lg font-black">
           三刀回報
