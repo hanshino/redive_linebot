@@ -19,6 +19,7 @@ exports.getPool = async (_, res) => {
     itemId: item.ID,
     headImage: item.headImage,
     name: item.Name,
+    star: Number(item.star),
   }));
 
   res.json(princessCharacters);

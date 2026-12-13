@@ -68,14 +68,17 @@ exports.getFinishList = async (guildId, objDate) => {
 /**
  * 取得該月份簽到表
  * @param {String} guildId
- * @param {Number} month
+ * @param {Number} month 1-12
+ * @param {Number} [year] 省略時不限年份（舊行為）
  */
-exports.getMonthFinishList = (guildId, month) => {
-  return mysql
+exports.getMonthFinishList = (guildId, month, year) => {
+  const query = mysql
     .select(["userId", "createDTM"])
     .from("guild_battle_finish")
     .where({ guildId })
     .whereRaw("month(createDTM) = ?", [month]);
+  if (year) query.whereRaw("year(createDTM) = ?", [year]);
+  return query;
 };
 
 /**

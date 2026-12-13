@@ -59,12 +59,53 @@ exports.getDisplayNames = async platformIds => {
 };
 
 /**
+ * 批次取顯示名稱＋頭像，回 Map<platformId, {displayName, pictureUrl}>（排行榜用）。
+ * 跟 getDisplayNames 一樣是一次查詢；查無的 id 不在 Map 裡，空字串一律 null。
+ */
+exports.getProfiles = async platformIds => {
+  const ids = [...new Set(platformIds.filter(id => typeof id === "string" && id))];
+  if (!ids.length) return new Map();
+  const rows = await mysql(USER_TABLE)
+    .whereIn("platform_id", ids)
+    .select("platform_id", "display_name", "picture_url");
+  return new Map(
+    rows.map(row => [
+      row.platform_id,
+      { displayName: row.display_name?.trim() || null, pictureUrl: row.picture_url || null },
+    ])
+  );
+};
+
+/**
  * 依資料庫編號查找使用者（sponsorship 後台用：user_id 是 int PK，不是 platformId）。
  * @param {Number} id
  * @returns {Promise<?Object>} 原始資料列（含 id / platform_id / display_name）
  */
 exports.findById = async id => {
   return mysql(USER_TABLE).where({ id }).first();
+};
+
+/**
+ * 依資料庫編號批次取顯示資訊（贊助後台列表用），回 Map<id, {id, displayName, pictureUrl}>。
+ * 一批 id 一次查詢；查無的 id 不在 Map 裡。
+ * @param {Number[]} ids
+ */
+exports.findDisplayByIds = async ids => {
+  const unique = [...new Set(ids.filter(id => Number.isInteger(id) && id > 0))];
+  if (!unique.length) return new Map();
+  const rows = await mysql(USER_TABLE)
+    .whereIn("id", unique)
+    .select("id", "display_name", "picture_url");
+  return new Map(
+    rows.map(row => [
+      row.id,
+      {
+        id: row.id,
+        displayName: row.display_name?.trim() || null,
+        pictureUrl: row.picture_url || null,
+      },
+    ])
+  );
 };
 
 /**

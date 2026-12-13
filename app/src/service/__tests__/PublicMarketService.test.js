@@ -16,6 +16,7 @@ jest.mock("../../model/application/PublicMarket", () => ({
   getOpenListingsByItemId: jest.fn(),
   getOpenCharacters: jest.fn(),
   getClosedListingsByUser: jest.fn(),
+  getRecentSold: jest.fn(),
   markSold: jest.fn(),
   markFulfilled: jest.fn(),
   markClosed: jest.fn(),
@@ -1552,5 +1553,42 @@ describe("trade_complete 成就結算", () => {
 
       expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("最近成交", () => {
+  it("整成定價參考的形狀，不帶買賣雙方", async () => {
+    PublicMarketModel.getRecentSold.mockResolvedValue([
+      {
+        id: "9",
+        itemId: "7",
+        orderType: "BUY",
+        sellerId: SELLER,
+        buyerId: BUYER,
+        name: "佩可",
+        star: "3",
+        headImage: "https://img/7.png",
+        price: "1200",
+        fee: "60",
+        status: "sold",
+        soldAt: "2026-12-01T00:00:00.000Z",
+      },
+    ]);
+
+    const rows = await Service.getRecentTrades({ itemId: 7 });
+
+    expect(PublicMarketModel.getRecentSold).toHaveBeenCalledWith({ itemId: 7, limit: 20 });
+    expect(rows).toEqual([
+      {
+        id: 9,
+        itemId: 7,
+        orderType: "buy",
+        name: "佩可",
+        star: 3,
+        headImage: "https://img/7.png",
+        price: 1200,
+        soldAt: "2026-12-01T00:00:00.000Z",
+      },
+    ]);
   });
 });

@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "chiron goround tc",
+        "createdAt": "2026-12-13T09:23:19.695Z",
+        "reason": "Replacement world (pudding parlour) display face; DESIGN.md is rewritten at finish"
+      }
+    ]
+  }
+}

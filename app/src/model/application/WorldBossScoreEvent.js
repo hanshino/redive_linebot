@@ -82,6 +82,22 @@ exports.seasonRanking = async function (seasonId, limit, trx) {
   return withCompetitionRank(await rankingQuery(db, seasonId).limit(limit));
 };
 
+/**
+ * 某個分數在賽季中的名次（competition ranking，與 seasonRanking 一致）：比它高分的玩家數 + 1。
+ * 用 DECIMAL 比較，避免 BIGINT 加總被轉成 double 後失準。
+ */
+exports.seasonRankOf = async function (seasonId, totalScore, trx) {
+  const db = trx || mysql;
+  const score = canonicalUnsignedInteger(totalScore);
+  const above = db(TABLE)
+    .where({ season_id: seasonId })
+    .groupBy("beneficiary_user_id")
+    .havingRaw("SUM(??) > CAST(? AS DECIMAL(65, 0))", ["points", score])
+    .select("beneficiary_user_id");
+  const row = await db.from(above.as("above")).count({ count: "*" }).first();
+  return Number(row.count) + 1;
+};
+
 exports.seasonRankingAll = async function (seasonId, trx) {
   const db = trx || mysql;
   return withCompetitionRank(await rankingQuery(db, seasonId));

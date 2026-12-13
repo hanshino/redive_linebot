@@ -218,7 +218,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
           action: {
             type: "uri",
             label: "我要掛賣單",
-            uri: getLiffUri("full", "/trade/sell"),
+            uri: getLiffUri("full", "/trade/market?post=sell"),
           },
         },
         {
@@ -228,7 +228,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
           action: {
             type: "uri",
             label: "我要發收購單",
-            uri: getLiffUri("full", "/trade/buy"),
+            uri: getLiffUri("full", "/trade/market?post=buy"),
           },
         },
       ],

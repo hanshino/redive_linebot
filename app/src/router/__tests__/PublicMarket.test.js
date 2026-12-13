@@ -9,6 +9,7 @@ jest.mock("../../service/PublicMarketService", () => {
     cancelListing: jest.fn(),
     getOpenCharacters: jest.fn(),
     getListingsByItemId: jest.fn(),
+    getRecentTrades: jest.fn(),
   };
 });
 
@@ -35,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("PublicMarket 接線", () => {
-  it("router 掛上全部 9 條路徑", () => {
+  it("router 掛上全部 10 條路徑", () => {
     const routes = routerModule.router.stack
       .filter(l => l.route)
       .map(l => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`);
@@ -43,6 +44,7 @@ describe("PublicMarket 接線", () => {
     expect(routes).toEqual([
       "GET /public-market/summary",
       "GET /public-market/characters",
+      "GET /public-market/recent-trades",
       "GET /public-market/listings",
       "GET /public-market/my-listings",
       "GET /public-market/listings/:id",
@@ -90,8 +92,8 @@ describe("PublicMarket 接線", () => {
       expect(uri).not.toContain("PLACEHOLDER");
     });
     expect(uris[0]).toContain("/trade/market");
-    expect(uris[1]).toContain("/trade/sell");
-    expect(uris[2]).toContain("/trade/buy");
+    expect(uris[1]).toContain("/trade/market?post=sell");
+    expect(uris[2]).toContain("/trade/market?post=buy");
   });
 
   it("配額文案講明是買賣合計，玩家才不會以為兩種各 10 筆", () => {
@@ -417,5 +419,22 @@ describe("購買 / 履約回應欄位白名單", () => {
     expect(res.status).toBe(404);
     expect(PublicMarketService.purchase).not.toHaveBeenCalled();
     expect(PublicMarketService.fulfill).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /recent-trades", () => {
+  it("帶 itemId 只看該角色", async () => {
+    PublicMarketService.getRecentTrades.mockResolvedValue([{ id: 1, itemId: 7, price: 300 }]);
+    const res = await request(createApp()).get("/api/public-market/recent-trades?itemId=7");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: 1, itemId: 7, price: 300 }]);
+    expect(PublicMarketService.getRecentTrades).toHaveBeenCalledWith({ itemId: 7 });
+  });
+
+  it("itemId 亂填當作沒填，不回 400", async () => {
+    PublicMarketService.getRecentTrades.mockResolvedValue([]);
+    const res = await request(createApp()).get("/api/public-market/recent-trades?itemId=abc");
+    expect(res.status).toBe(200);
+    expect(PublicMarketService.getRecentTrades).toHaveBeenCalledWith({ itemId: undefined });
   });
 });

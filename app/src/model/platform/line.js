@@ -113,11 +113,11 @@ exports.getGroupSpeakRank = groupId => {
       { leftTS: "LeftDTM" },
       "speakTimes",
       { lastSpeakTS: "LastSpeakDTM" },
-      { textCnt: "MessageRecord.MR_TEXT" },
-      { imageCnt: "MessageRecord.MR_IMAGE" },
-      { stickerCnt: "MessageRecord.MR_STICKER" },
-      { videoCnt: "MessageRecord.MR_VIDEO" },
-      { unsendCnt: "MessageRecord.MR_UNSEND" },
+      { textCnt: "message_record.MR_TEXT" },
+      { imageCnt: "message_record.MR_IMAGE" },
+      { stickerCnt: "message_record.MR_STICKER" },
+      { videoCnt: "message_record.MR_VIDEO" },
+      { unsendCnt: "message_record.MR_UNSEND" },
     ])
     .where({ GuildId: groupId })
     .orderBy("SpeakTimes", "DESC");

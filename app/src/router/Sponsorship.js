@@ -118,6 +118,14 @@ router.get("/owner/sponsorships/cards", async (req, res) => {
   }
 });
 
+router.get("/owner/sponsorships/overview", async (req, res) => {
+  try {
+    res.json(await SponsorshipService.overview());
+  } catch (error) {
+    respondError(res, error);
+  }
+});
+
 router.get("/owner/sponsorships", async (req, res) => {
   try {
     const { type, bound } = req.query;

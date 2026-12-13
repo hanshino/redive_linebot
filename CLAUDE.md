@@ -70,14 +70,14 @@ Command routing in `OrderBased` composes routers from every domain controller (g
 
 ### Socket.IO
 
-`app/src/util/connection.js` constructs the shared Express `server`, wraps it in `http`, and attaches `io` to the same port. Frontend connects through the Vite proxy in dev, through Traefik in prod.
+`app/src/util/connection.js` constructs the shared Express `server`, wraps it in `http`, and attaches `io` to the same port. Frontend connects through the Vite proxy in dev, through Caddy in prod.
 
 ## Frontend (frontend/) Internals
 
 - Bundler: **Vite 8** (not CRA). No test runner is configured — Jest tests exist only in `app/` (`__tests__/` dirs alongside services/controllers/bin).
-- Entry: `frontend/src/main.jsx` → `App.jsx`; pages under `src/pages/`.
+- v2 stack (branch `feat/pudding-parlor`): TypeScript + Tailwind v4 + shadcn/ui (Radix) + motion + React Router 8. Entry `frontend/src/main.tsx` → `App.tsx`; pages under `src/pages/`. `yarn build` runs `tsc --noEmit` first. Plan and route checklist: `docs/plans/frontend-v2.md`.
 - Auth uses LINE LIFF (`@line/liff`) — pages assume a LIFF context, and LIFF endpoint URLs are kept in sync by `make cf-tunnel` in dev.
-- Progressive redesign toward MUI card layouts is in progress; see memory for which pages are done.
+- Design system: `DESIGN.md` (布丁屋集點卡). Illustration slots and AI art prompts: `frontend/src/art.ts`, `docs/art-direction.md`.
 - UI copy: avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
 
 ## Common Commands
@@ -91,6 +91,7 @@ cd app && yarn worker                         # cron scheduler (tasks.js + app/b
 cd app && yarn test -- path/to/file.test.js   # single test file
 cd app && yarn knex migrate:make <name>       # never hand-write a migration
 cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
+cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data (--remove to undo); local DB only
 ```
 
 ## LINE Webhook Flow
@@ -107,7 +108,7 @@ cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
 
 ## Code Style
 
-- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/.eslintrc.js`, `app/.prettierrc`). Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
+- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/eslint.config.js`, `app/.prettierrc`). Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
 - CommonJS throughout the backend (`require` / `module.exports`). Frontend is ESM (`"type": "module"`).
 
 ## Environment
@@ -119,4 +120,4 @@ Copy `.env.example` to root `.env`. Required: `LINE_ACCESS_TOKEN`, `LINE_CHANNEL
 - `app/config/default.json` — game logic constants, external link URLs, color palette; read via `require("config").get(...)`.
 - `app/config/crontab.config.js` — cron schedule → `app/bin/<Script>.js` mapping (edit here when adding background jobs).
 - `docker-compose.yml` — infra only. No longer mounts any SQL init; schema is bootstrapped purely by knex.
-- `docker-compose.traefik.yml` — production service + Traefik routing labels. Not used locally.
+- `docker-compose.traefik.yml` — stale Traefik + Portainer-era compose; not used by production (which runs Caddy from `~/stack` on the host) or locally. Kept only as the canonical list of bot path prefixes — see Production above.

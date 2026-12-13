@@ -124,7 +124,7 @@ exports.genShopItem = function ({ itemId, image, name, price, star }) {
           ],
           action: {
             type: "uri",
-            uri: `${common.getLiffUri("full")}/gacha/exchange?exchangeId=${itemId}`,
+            uri: `${common.getLiffUri("full")}/bag?exchangeId=${itemId}`,
           },
           paddingTop: "lg",
         },

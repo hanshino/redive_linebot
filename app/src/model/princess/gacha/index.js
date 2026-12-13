@@ -78,7 +78,7 @@ exports.deleteData = id => {
  */
 exports.getPrincessCharacter = () => {
   return mysql
-    .select(["ID", { headImage: "HeadImage_Url" }, "Name"])
+    .select(["ID", { headImage: "HeadImage_Url" }, "Name", { star: "Star" }])
     .from(this.table)
     .where({ Is_Princess: 1 });
 };

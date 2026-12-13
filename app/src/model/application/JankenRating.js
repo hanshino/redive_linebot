@@ -141,6 +141,28 @@ exports.getTopRankings = async function (limit = 20) {
     .limit(limit);
 };
 
+exports.getBountyBoard = async function (limit = 12) {
+  const subquery = mysql("user")
+    .select("platform_id")
+    .max("display_name as display_name")
+    .groupBy("platform_id")
+    .as("u");
+
+  return mysql(TABLE)
+    .select(
+      `${TABLE}.user_id`,
+      `${TABLE}.elo`,
+      `${TABLE}.streak`,
+      `${TABLE}.bounty`,
+      "u.display_name"
+    )
+    .leftJoin(subquery, "u.platform_id", "=", `${TABLE}.user_id`)
+    .where("bounty", ">", 0)
+    .orderBy("bounty", "desc")
+    .orderBy("streak", "desc")
+    .limit(limit);
+};
+
 exports.getTopByElo = async function (limit = 50, trx) {
   const db = trx || mysql;
   return db(TABLE).orderBy("elo", "desc").orderBy("win_count", "desc").limit(limit);

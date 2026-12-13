@@ -8,12 +8,14 @@ const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHis
 const chatUserState = require("../../src/util/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const redis = require("../../src/util/redis");
+const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
 
 describe("PrestigeService — full lifecycle integration", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(chatUserState, "invalidate").mockResolvedValue(1);
     jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
+    jest.spyOn(ChatExpUnit, "all").mockResolvedValue([{ unit_level: 100, total_exp: 130000 }]);
   });
 
   const TRIAL_DEPARTURE = {

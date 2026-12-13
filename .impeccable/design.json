@@ -1,326 +1,492 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-30T07:08:27.622027Z",
+  "generatedAt": "2026-12-13T09:35:15.487Z",
   "title": "Design System: 布丁機器人 (Pudding Bot)",
   "extensions": {
     "colorMeta": {
-      "miyako-cyan": {
+      "custard": {
         "role": "primary",
-        "displayName": "Miyako Cyan",
-        "canonical": "#007C89",
+        "displayName": "Custard",
+        "canonical": "#F4C542",
         "tonalRamp": [
-          "#00363C",
-          "#004E56",
-          "#005F69",
-          "#007C89",
-          "#00ACC1",
-          "#4DD0E1",
-          "#B2EBF2",
-          "#E0F7FA"
-        ]
+          "#3D2C05",
+          "#6B4E0A",
+          "#A07812",
+          "#D9A91F",
+          "#F4C542",
+          "#F8D77A",
+          "#FBE7AE",
+          "#FFF6DD"
+        ],
+        "dark": "#F4C542"
       },
-      "miyako-cyan-light": {
+      "custard-deep": {
         "role": "primary",
-        "displayName": "Miyako Hair Cyan",
-        "canonical": "#00ACC1",
+        "displayName": "Custard Deep",
+        "canonical": "#D9A91F",
         "tonalRamp": [
-          "#00363C",
-          "#004E56",
-          "#005F69",
-          "#007C89",
-          "#00ACC1",
-          "#4DD0E1",
-          "#B2EBF2",
-          "#E0F7FA"
-        ]
+          "#3D2C05",
+          "#6B4E0A",
+          "#A07812",
+          "#D9A91F",
+          "#F4C542",
+          "#F8D77A",
+          "#FBE7AE",
+          "#FFF6DD"
+        ],
+        "dark": "#D9A91F"
       },
-      "miyako-cyan-deep": {
+      "caramel": {
         "role": "primary",
-        "displayName": "Deep Cyan",
-        "canonical": "#005F69"
-      },
-      "pudding-caramel": {
-        "role": "secondary",
-        "displayName": "Pudding Caramel",
-        "canonical": "#B45309",
+        "displayName": "Caramel",
+        "canonical": "#4A2410",
         "tonalRamp": [
-          "#3A2800",
-          "#7A4A12",
-          "#92400E",
-          "#B45309",
-          "#F59E0B",
-          "#FBBF24",
-          "#FCD34D",
-          "#FFF7E6"
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
+        ],
+        "dark": "#F4C542 (frames switch to custard)"
+      },
+      "caramel-brown": {
+        "role": "primary",
+        "displayName": "Caramel Brown",
+        "canonical": "#7A3E12",
+        "tonalRamp": [
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
+        ],
+        "dark": "#F4C542 (primary.main)"
+      },
+      "caramel-light": {
+        "role": "primary",
+        "displayName": "Caramel Light",
+        "canonical": "#B8661F",
+        "tonalRamp": [
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
         ]
       },
-      "pudding-amber": {
-        "role": "secondary",
-        "displayName": "Pudding Amber",
-        "canonical": "#F59E0B",
+      "caramel-line": {
+        "role": "neutral",
+        "displayName": "Caramel Line",
+        "canonical": "#B98A5E",
         "tonalRamp": [
-          "#3A2800",
-          "#7A4A12",
-          "#92400E",
-          "#B45309",
-          "#F59E0B",
-          "#FBBF24",
-          "#FCD34D",
-          "#FFF7E6"
-        ]
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
+        ],
+        "dark": "#7A5634"
       },
-      "caramel-deep": {
+      "caramel-soft": {
+        "role": "neutral",
+        "displayName": "Caramel Soft",
+        "canonical": "#EAD9BA",
+        "tonalRamp": [
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
+        ],
+        "dark": "#4A3220"
+      },
+      "cherry": {
         "role": "secondary",
-        "displayName": "Caramel Deep",
-        "canonical": "#92400E"
+        "displayName": "Cherry",
+        "canonical": "#C81E3A",
+        "tonalRamp": [
+          "#3A0812",
+          "#6E0F20",
+          "#9E1229",
+          "#C81E3A",
+          "#E5546B",
+          "#F08A9A",
+          "#E9C9CF",
+          "#FCEBEE"
+        ],
+        "dark": "#FF6B7F"
+      },
+      "cherry-deep": {
+        "role": "secondary",
+        "displayName": "Cherry Deep",
+        "canonical": "#9E1229",
+        "tonalRamp": [
+          "#3A0812",
+          "#6E0F20",
+          "#9E1229",
+          "#C81E3A",
+          "#E5546B",
+          "#F08A9A",
+          "#E9C9CF",
+          "#FCEBEE"
+        ],
+        "dark": "#E04A60"
+      },
+      "cherry-light": {
+        "role": "secondary",
+        "displayName": "Cherry Light",
+        "canonical": "#E5546B",
+        "tonalRamp": [
+          "#3A0812",
+          "#6E0F20",
+          "#9E1229",
+          "#C81E3A",
+          "#E5546B",
+          "#F08A9A",
+          "#E9C9CF",
+          "#FCEBEE"
+        ],
+        "dark": "#FF94A3"
+      },
+      "stamp-faded": {
+        "role": "secondary",
+        "displayName": "Stamp Faded",
+        "canonical": "#E9C9CF",
+        "tonalRamp": [
+          "#3A0812",
+          "#6E0F20",
+          "#9E1229",
+          "#C81E3A",
+          "#E5546B",
+          "#F08A9A",
+          "#E9C9CF",
+          "#FCEBEE"
+        ],
+        "dark": "#5A2F35"
+      },
+      "slot": {
+        "role": "tertiary",
+        "displayName": "Slot",
+        "canonical": "#FFF1C9",
+        "tonalRamp": [
+          "#3D2C05",
+          "#6B4E0A",
+          "#A07812",
+          "#D9A91F",
+          "#F4C542",
+          "#F8D77A",
+          "#FBE7AE",
+          "#FFF6DD"
+        ],
+        "dark": "rgba(244, 197, 66, 0.14)"
+      },
+      "miyako": {
+        "role": "tertiary",
+        "displayName": "Miyako",
+        "canonical": "#0F7C88",
+        "tonalRamp": [
+          "#06343A",
+          "#0A5961",
+          "#0F7C88",
+          "#2A9AA6",
+          "#3FC1CF",
+          "#7FD6DF",
+          "#BCEBF0",
+          "#E6F7F9"
+        ],
+        "dark": "#3FC1CF"
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "#1A2332",
+        "displayName": "Caramel Ink",
+        "canonical": "#3B1E0C",
         "tonalRamp": [
-          "#1A2332",
-          "#3A4A5E",
-          "#5A6B7F",
-          "#8DA4BE",
-          "#BDBDBD",
-          "#E0E0E0",
-          "#EEF2F6",
-          "#F5F7FA"
-        ]
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#FFF4DC"
       },
       "ink-muted": {
         "role": "neutral",
         "displayName": "Muted Ink",
-        "canonical": "#5A6B7F",
+        "canonical": "#7A5A3E",
         "tonalRamp": [
-          "#1A2332",
-          "#3A4A5E",
-          "#5A6B7F",
-          "#8DA4BE",
-          "#BDBDBD",
-          "#E0E0E0",
-          "#EEF2F6",
-          "#F5F7FA"
-        ]
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#CDB497"
       },
-      "mist": {
+      "milk": {
         "role": "neutral",
-        "displayName": "Mist",
-        "canonical": "#F5F7FA"
+        "displayName": "Milk",
+        "canonical": "#FFF9EE",
+        "tonalRamp": [
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#1E130B"
       },
       "paper": {
         "role": "neutral",
         "displayName": "Paper",
-        "canonical": "#FFFFFF"
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#2A1B10"
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Surface Subtle",
+        "canonical": "#FFF4DC",
+        "tonalRamp": [
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#24170D"
       },
       "surface-inset": {
         "role": "neutral",
-        "displayName": "Inset",
-        "canonical": "#EEF2F6"
-      },
-      "cyan-hairline": {
-        "role": "neutral",
-        "displayName": "Cyan Hairline",
-        "canonical": "rgba(0, 172, 193, 0.12)"
-      },
-      "error": {
-        "role": "neutral",
-        "displayName": "Error Red",
-        "canonical": "#DC2626"
-      },
-      "success": {
-        "role": "neutral",
-        "displayName": "Success Green",
-        "canonical": "#15803D"
-      },
-      "stage-night": {
-        "role": "neutral",
-        "displayName": "Stage Night",
-        "canonical": "#0A1A2A",
+        "displayName": "Surface Inset",
+        "canonical": "#F7EBD3",
         "tonalRamp": [
-          "#0A1A2A",
-          "#0E1E30",
-          "#12243A",
-          "#173049",
-          "#1A2E4A",
-          "#2D4068",
-          "#B0BEC5",
-          "#E8EEF4"
-        ]
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#33220F"
       },
-      "stage-panel": {
+      "stage": {
         "role": "neutral",
-        "displayName": "Stage Panel",
-        "canonical": "#12243A",
+        "displayName": "Stage",
+        "canonical": "#3B1E0C",
         "tonalRamp": [
-          "#0A1A2A",
-          "#0E1E30",
-          "#12243A",
-          "#173049",
-          "#1A2E4A",
-          "#2D4068",
-          "#B0BEC5",
-          "#E8EEF4"
-        ]
-      },
-      "stage-raised": {
-        "role": "neutral",
-        "displayName": "Stage Raised",
-        "canonical": "#1A2E4A",
-        "tonalRamp": [
-          "#0A1A2A",
-          "#0E1E30",
-          "#12243A",
-          "#173049",
-          "#1A2E4A",
-          "#2D4068",
-          "#B0BEC5",
-          "#E8EEF4"
-        ]
-      },
-      "stage-button": {
-        "role": "neutral",
-        "displayName": "Stage Button",
-        "canonical": "#2D4068",
-        "tonalRamp": [
-          "#0A1A2A",
-          "#0E1E30",
-          "#12243A",
-          "#173049",
-          "#1A2E4A",
-          "#2D4068",
-          "#B0BEC5",
-          "#E8EEF4"
-        ]
+          "#2A1407",
+          "#3B1E0C",
+          "#4A2410",
+          "#7A3E12",
+          "#B8661F",
+          "#B98A5E",
+          "#EAD9BA",
+          "#FFF4DC"
+        ],
+        "dark": "#5A3418"
       },
       "stage-text": {
         "role": "neutral",
         "displayName": "Stage Text",
-        "canonical": "#E8EEF4"
+        "canonical": "#FFF4DC",
+        "tonalRamp": [
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#FFF4DC"
       },
-      "stage-text-muted": {
+      "stage-muted": {
         "role": "neutral",
-        "displayName": "Stage Muted Text",
-        "canonical": "#B0BEC5"
+        "displayName": "Stage Muted",
+        "canonical": "#E2C9A6",
+        "tonalRamp": [
+          "#3B1E0C",
+          "#7A5A3E",
+          "#CDB497",
+          "#E2C9A6",
+          "#F7EBD3",
+          "#FFF4DC",
+          "#FFF9EE",
+          "#FFFFFF"
+        ],
+        "dark": "#E2C9A6"
       },
-      "stage-accent": {
-        "role": "tertiary",
-        "displayName": "Stage Amber",
-        "canonical": "#FBBF24"
+      "error": {
+        "role": "neutral",
+        "displayName": "Error",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#3A0812",
+          "#6E0F20",
+          "#9E1229",
+          "#C81E3A",
+          "#E5546B",
+          "#F08A9A",
+          "#E9C9CF",
+          "#FCEBEE"
+        ],
+        "dark": "#FF8A80"
       },
-      "night-cyan": {
-        "role": "primary",
-        "displayName": "Night Cyan (dark mode primary)",
-        "canonical": "#26C6DA"
+      "warning": {
+        "role": "neutral",
+        "displayName": "Warning",
+        "canonical": "#A15C00",
+        "tonalRamp": [
+          "#3D2C05",
+          "#6B4E0A",
+          "#A07812",
+          "#D9A91F",
+          "#F4C542",
+          "#F8D77A",
+          "#FBE7AE",
+          "#FFF6DD"
+        ],
+        "dark": "#F4C542"
       },
-      "night-amber": {
-        "role": "secondary",
-        "displayName": "Night Amber (dark mode secondary)",
-        "canonical": "#FBBF24"
+      "success": {
+        "role": "neutral",
+        "displayName": "Success",
+        "canonical": "#2E7D32",
+        "dark": "#7BD88F"
       },
       "rarity-common": {
         "role": "tertiary",
         "displayName": "普通 Common",
-        "canonical": "#616161"
+        "canonical": "#6B5B4E",
+        "dark": "#CDBBA9"
       },
       "rarity-rare": {
         "role": "tertiary",
         "displayName": "稀有 Rare",
-        "canonical": "#5B4BC4"
+        "canonical": "#5B4BC4",
+        "dark": "#B3A8FF"
       },
       "rarity-epic": {
         "role": "tertiary",
         "displayName": "史詩 Epic",
-        "canonical": "#8A6100"
+        "canonical": "#8A6100",
+        "dark": "#F2C14E"
       },
       "rarity-legendary": {
         "role": "tertiary",
         "displayName": "傳說 Legendary",
-        "canonical": "#C2185B"
+        "canonical": "#C2185B",
+        "dark": "#FF8FB8"
       },
       "medal-gold": {
         "role": "tertiary",
         "displayName": "Gold Medal",
-        "canonical": "#FFD700"
+        "canonical": "#E3A400",
+        "dark": "#E3B341"
       },
       "medal-silver": {
         "role": "tertiary",
         "displayName": "Silver Medal",
-        "canonical": "#C0C0C0"
+        "canonical": "#A7A9AC",
+        "dark": "#B5B5B5"
       },
       "medal-bronze": {
         "role": "tertiary",
         "displayName": "Bronze Medal",
-        "canonical": "#CD7F32"
-      },
-      "currency-bg": {
-        "role": "tertiary",
-        "displayName": "Currency Cream",
-        "canonical": "#FFF7E6"
+        "canonical": "#B8733A",
+        "dark": "#C08350"
       }
     },
     "typographyMeta": {
       "headline": {
         "displayName": "Headline",
-        "purpose": "Rare page-level headings (MUI h4)."
-      },
-      "title-page": {
-        "displayName": "Page title",
-        "purpose": "PageHero title (h5)."
+        "purpose": "Logged-out welcome title (h5 as h1)."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Dialog titles (h6)."
+        "purpose": "Section titles, player name, AppBar wordmark (h6)."
       },
-      "title-section": {
-        "displayName": "Section title",
-        "purpose": "SectionCard heading (subtitle1 as h2/h3)."
-      },
-      "body": {
-        "displayName": "Body",
-        "purpose": "Content text."
-      },
-      "body-small": {
-        "displayName": "Body small",
-        "purpose": "Card descriptions, hero subtitles."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Smallest allowed size; nav labels, captions."
+      "stamp": {
+        "displayName": "Stamp",
+        "purpose": "布 / 補 glyph inside a stamped cell."
       },
       "button": {
         "displayName": "Button",
-        "purpose": "Sentence-case button labels, weight 600."
+        "purpose": "Buttons, menu-tile labels, nav labels, chip and row values; display face 700."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Row labels and running text."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Announcement text, streak count, tile label size."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Smallest allowed size (12px): nav labels, EXP caption, unstamped day numbers."
       }
     },
-    "shadows": [
-      {
-        "name": "interactive-lift",
-        "value": "0 4px 20px rgba(0, 172, 193, 0.1)",
-        "purpose": "Hover on clickable cards only (light mode), with border to rgba(0,172,193,0.3)."
-      },
-      {
-        "name": "interactive-lift-dark",
-        "value": "0 4px 20px rgba(0, 0, 0, 0.35)",
-        "purpose": "Hover on clickable cards (dark mode)."
-      },
-      {
-        "name": "button-glow-dark-primary",
-        "value": "0 0 16px rgba(38, 198, 218, 0.35)",
-        "purpose": "Dark-mode contained primary hover."
-      },
-      {
-        "name": "button-glow-dark-secondary",
-        "value": "0 0 16px rgba(251, 191, 36, 0.35)",
-        "purpose": "Dark-mode contained secondary hover."
-      }
-    ],
+    "shadows": [],
     "motion": [
       {
-        "name": "card-state",
-        "value": "border-color 0.2s ease-out, box-shadow 0.2s ease-out",
-        "purpose": "Interactive card hover transition."
+        "name": "parlor-stamp",
+        "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Stamp lands (scale 1.9 → 0.92 → 1, rotation kept) on today's freshly stamped cell only; none under prefers-reduced-motion."
+      },
+      {
+        "name": "frame-state",
+        "value": "border-color 0.2s ease-out",
+        "purpose": "Interactive card / tile border change on hover."
+      },
+      {
+        "name": "tile-press",
+        "value": "transform 0.15s ease-out, scale(0.97)",
+        "purpose": "Menu tile :active."
+      },
+      {
+        "name": "nav-pill",
+        "value": "background-color 0.2s ease-out",
+        "purpose": "Bottom-nav active pill fill."
       }
     ],
     "breakpoints": [
@@ -331,21 +497,47 @@
       {
         "name": "md",
         "value": "900px"
+      },
+      {
+        "name": "lg",
+        "value": "1200px"
       }
     ],
     "focus": {
-      "value": "outline: 2px solid #007C89; outline-offset: 2px",
-      "dark": "outline: 2px solid #26C6DA; outline-offset: 2px",
+      "value": "outline: 2px solid #C81E3A; outline-offset: 2px",
+      "dark": "outline: 2px solid #FF6B7F; outline-offset: 2px",
       "purpose": "Every :focus-visible (CssBaseline)."
     },
     "selection": {
-      "light": "rgba(0, 172, 193, 0.25)",
-      "dark": "rgba(38, 198, 218, 0.3)"
+      "light": "rgba(244, 197, 66, 0.45)",
+      "dark": "rgba(244, 197, 66, 0.45)"
     },
-    "appBar": {
-      "background": "rgba(255, 255, 255, 0.85)",
-      "backdropFilter": "blur(12px)",
-      "borderBottom": "1px solid rgba(0, 172, 193, 0.12)"
+    "frames": {
+      "width": "2px",
+      "solid": "parlour objects (caramel; custard in dark)",
+      "dashed": "waiting state (today cell, #抽 hint)",
+      "rowDivider": "1px dashed caramel-soft",
+      "defaultCard": "2px solid caramel-line"
+    },
+    "perforation": {
+      "value": "radial-gradient(circle at 6px 0, <page ground> 4px, transparent 4.5px) 0 0 / 12px 8px repeat-x",
+      "purpose": "Order slip top edge."
+    },
+    "stampRotation": {
+      "value": "((day * 37) % 25) - 12 deg",
+      "purpose": "Deterministic hand-stamped tilt."
+    },
+    "layout": {
+      "homeMax": "1120px",
+      "homeColumns": "380px minmax(0, 1fr) from md",
+      "stickyTop": "88px",
+      "drawer": "260px (md+ permanent; min(260px, 86vw) temporary)",
+      "bottomNavSpace": "--bottom-nav-space = calc(64px + env(safe-area-inset-bottom)) below sm"
+    },
+    "scope": {
+      "built": "Shell (theme, AppBar, BottomNav) and Home, wave 1",
+      "inherited": "All other pages inherit tokens only; redesign pending",
+      "divergence": "LINE Flex cards (app/src/templates/common/theme.js) still on the old cyan palette pending a separate decision"
     }
   },
   "components": [
@@ -353,165 +545,168 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Main action; 44px tap target, sentence case.",
-      "html": "<button class=\"ds-btn-primary\">送出</button>",
-      "css": ".ds-btn-primary{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:#007C89;color:#fff;border:none;border-radius:12px;min-height:44px;padding:6px 16px;font-weight:600;font-size:.875rem;transition:background .2s}.ds-btn-primary:hover{background:#005F69}.ds-btn-primary:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
+      "description": "Cherry contained pill; one per view.",
+      "html": "<button class=\"ds-btn\">補簽 3 天</button>",
+      "css": ".ds-btn{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;background:#C81E3A;color:#fff;border:none;border-radius:999px;min-height:44px;padding:6px 20px;font-weight:700;font-size:.875rem;cursor:pointer;transition:background .2s}.ds-btn:hover{background:#9E1229}.ds-btn:active{transform:scale(.98)}.ds-btn:focus-visible{outline:2px solid #C81E3A;outline-offset:2px}"
     },
     {
-      "name": "Secondary Button",
+      "name": "Outlined Button",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Sponsorship and currency actions.",
-      "html": "<button class=\"ds-btn-secondary\">贊助</button>",
-      "css": ".ds-btn-secondary{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:#B45309;color:#fff;border:none;border-radius:12px;min-height:44px;padding:6px 16px;font-weight:600;font-size:.875rem;transition:background .2s}.ds-btn-secondary:hover{background:#92400E}.ds-btn-secondary:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
+      "refersTo": "button-outlined",
+      "description": "Demoted action when a stronger prompt shares the view.",
+      "html": "<button class=\"ds-btn-o\">補簽 3 天</button>",
+      "css": ".ds-btn-o{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;background:transparent;color:#C81E3A;border:2px solid #C81E3A;border-radius:999px;min-height:44px;padding:4px 18px;font-weight:700;font-size:.875rem;cursor:pointer;transition:background .2s}.ds-btn-o:hover{background:rgba(200,30,58,.06)}.ds-btn-o:active{background:rgba(200,30,58,.12)}.ds-btn-o:focus-visible{outline:2px solid #C81E3A;outline-offset:2px}"
     },
     {
-      "name": "Text Button",
-      "kind": "button",
-      "refersTo": "button-text",
-      "description": "Cancel, back and low-emphasis actions.",
-      "html": "<button class=\"ds-btn-text\">取消</button>",
-      "css": ".ds-btn-text{font-family:Roboto, \"Noto Sans TC\", sans-serif;font-size:.875rem}.ds-btn-text{background:none;border:none;color:#007C89;font-weight:600;min-height:44px;padding:6px 12px;border-radius:12px}.ds-btn-text:hover{background:rgba(0,124,137,.08)}.ds-btn-text:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
-    },
-    {
-      "name": "Destructive Confirm",
-      "kind": "custom",
-      "refersTo": "button-destructive",
-      "description": "AlertDialog destructive: consequence text, verb label, initial focus on cancel.",
-      "html": "<div class=\"ds-dialog\"><h2>刪除指令？</h2><p>群組成員將無法再使用這個指令，刪除後無法復原。</p><div class=\"ds-dialog-actions\"><button class=\"ds-btn-text\" autofocus>取消</button><button class=\"ds-btn-danger\">刪除</button></div></div>",
-      "css": ".ds-dialog{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:#fff;border-radius:12px;padding:16px 24px;max-width:360px;color:#1A2332;box-shadow:0 11px 15px rgba(0,0,0,.2)}.ds-dialog h2{font-size:1.25rem;font-weight:600;margin:0 0 8px}.ds-dialog p{color:#5A6B7F;font-size:1rem;margin:0 0 16px}.ds-dialog-actions{display:flex;justify-content:flex-end;gap:8px}.ds-btn-danger{background:#DC2626;color:#fff;border:none;font-weight:600;min-height:44px;padding:6px 16px;border-radius:12px}.ds-btn-danger:hover{background:#B91C1C}.ds-btn-danger:focus-visible{outline:2px solid #007C89;outline-offset:2px}.ds-btn-text{background:none;border:none;color:#007C89;font-weight:600;min-height:44px;padding:6px 12px;border-radius:12px}.ds-btn-text:hover{background:rgba(0,124,137,.08)}.ds-btn-text:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
-    },
-    {
-      "name": "Section Card",
-      "kind": "card",
-      "refersTo": "section-card",
-      "description": "Default page section container; flat with a cyan hairline.",
-      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><h2>每日簽到</h2><button class=\"ds-btn-text\">補簽</button></div><p class=\"ds-num\">連續 12 天</p></section>",
-      "css": ".ds-card{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:#fff;border:1px solid rgba(0,172,193,.12);border-radius:12px;padding:16px;color:#1A2332;max-width:360px}.ds-card-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}.ds-card h2{font-size:1rem;font-weight:700;margin:0}.ds-num{font-variant-numeric:tabular-nums;margin:0}.ds-btn-text{background:none;border:none;color:#007C89;font-weight:600;min-height:44px;padding:6px 12px;border-radius:12px}.ds-btn-text:hover{background:rgba(0,124,137,.08)}.ds-btn-text:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
-    },
-    {
-      "name": "Interactive Card",
-      "kind": "card",
-      "refersTo": "section-card",
-      "description": "Only clickable cards lift on hover.",
-      "html": "<a class=\"ds-card-link\" href=\"#\">市場</a>",
-      "css": ".ds-card-link{font-family:Roboto, \"Noto Sans TC\", sans-serif;display:block;background:#fff;border:1px solid rgba(0,172,193,.12);border-radius:12px;padding:16px;color:#1A2332;text-decoration:none;font-weight:700;max-width:360px;transition:border-color .2s ease-out,box-shadow .2s ease-out}.ds-card-link:hover{border-color:rgba(0,172,193,.3);box-shadow:0 4px 20px rgba(0,172,193,.1)}.ds-card-link:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
-    },
-    {
-      "name": "Load Error",
-      "kind": "custom",
-      "refersTo": "error",
-      "description": "Failure state with retry, never shown as empty.",
-      "html": "<div class=\"ds-alert\" role=\"alert\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M11 15h2v2h-2zm0-8h2v6h-2zm1-5C6.47 2 2 6.5 2 12a10 10 0 1 0 10-10zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z\"/></svg><span>資料載入失敗，請檢查網路後再試一次。</span><button>重試</button></div>",
-      "css": ".ds-alert{font-family:Roboto, \"Noto Sans TC\", sans-serif;display:flex;align-items:center;gap:12px;background:#FDEDED;color:#5F2120;border-radius:12px;padding:6px 16px;font-size:.875rem;max-width:420px}.ds-alert svg{color:#DC2626;flex-shrink:0}.ds-alert span{flex:1}.ds-alert button{background:none;border:none;color:inherit;font-weight:600;min-height:44px;padding:4px 10px;border-radius:12px}.ds-alert button:hover{background:rgba(0,0,0,.06)}.ds-alert button:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
-    },
-    {
-      "name": "Page Hero",
-      "kind": "custom",
-      "refersTo": "page-hero",
-      "description": "Page header gradient; primary tone by default, caramel tone marks sponsorship.",
-      "html": "<header class=\"ds-hero\"><h1>轉蛋池管理</h1><span class=\"ds-hero-chip\">128 名角色</span><button class=\"ds-hero-btn\">新增角色</button></header>",
-      "css": ".ds-hero{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:linear-gradient(135deg,#005F69 0%,#007C89 100%);color:#fff;border-radius:36px;padding:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}.ds-hero h1{font-size:1.5rem;font-weight:700;margin:0;flex:1;min-width:160px}.ds-hero-chip{background:rgba(255,255,255,.2);border-radius:999px;padding:3px 10px;font-size:.8125rem}.ds-hero-btn{background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:12px;min-height:44px;padding:6px 16px;font-weight:600}.ds-hero-btn:hover{background:rgba(255,255,255,.3)}.ds-hero-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+      "name": "App Bar",
+      "kind": "nav",
+      "refersTo": "app-bar",
+      "description": "Custard shop sign, same in both modes, no shadow.",
+      "html": "<header class=\"ds-bar\"><button class=\"ds-ib\" aria-label=\"開啟選單\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M3 18h18v-2H3zm0-5h18v-2H3zm0-7v2h18V6z\"/></svg></button><span class=\"ds-bar-t\">布丁機器人</span></header>",
+      "css": ".ds-bar{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;display:flex;align-items:center;gap:4px;height:56px;padding:0 8px;background:#F4C542;color:#3B1E0C;max-width:390px}.ds-bar-t{font-size:1.25rem;font-weight:700;flex:1}.ds-ib{width:44px;height:44px;border:none;background:none;color:inherit;border-radius:50%;display:grid;place-items:center;cursor:pointer}.ds-ib:hover{background:rgba(59,30,12,.08)}.ds-ib:active{background:rgba(59,30,12,.16)}.ds-ib:focus-visible{outline:2px solid #C81E3A;outline-offset:2px}"
     },
     {
       "name": "Bottom Nav",
       "kind": "nav",
       "refersTo": "bottom-nav",
-      "description": "Phone-only, four destinations; selected is cyan and bold.",
-      "html": "<nav class=\"ds-bnav\" aria-label=\"常用功能\"><a class=\"on\" href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z\"/></svg>首頁</a><a href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V8h14z\"/></svg>簽到</a><a href=\"#\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M7.5 21H2V9h5.5zm7.25-18h-5.5v18h5.5zM22 11h-5.5v10H22z\"/></svg>排行榜</a></nav>",
-      "css": ".ds-bnav{font-family:Roboto, \"Noto Sans TC\", sans-serif;display:flex;height:56px;background:#fff;border-top:1px solid rgba(0,172,193,.12);max-width:390px}.ds-bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#5A6B7F;text-decoration:none;font-size:.75rem}.ds-bnav a.on{color:#007C89;font-weight:700}.ds-bnav a:hover{color:#007C89}.ds-bnav a:focus-visible{outline:2px solid #007C89;outline-offset:-2px}"
+      "description": "Phone-only, four destinations; custard pill behind the active icon plus bold label.",
+      "html": "<nav class=\"ds-bnav\" aria-label=\"常用功能\"><a class=\"on\" href=\"#\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z\"/></svg></span>首頁</a><a href=\"#\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M16.53 11.06 15.47 10l-4.88 4.88-2.12-2.12-1.06 1.06L10.59 17zM19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2m0 16H5V8h14z\"/></svg></span>簽到</a><a href=\"#\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"m17.21 9-4.38-6.56a1 1 0 0 0-1.66 0L6.79 9H2c-.55 0-1 .45-1 1l.04.27 2.54 9.27c.23.84 1 1.46 1.92 1.46h13c.92 0 1.69-.62 1.93-1.46l2.54-9.27L23 10c0-.55-.45-1-1-1zM9 9l3-4.4L15 9z\"/></svg></span>市場</a><a href=\"#\"><span class=\"ds-pill\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M7.5 21H2V9h5.5zm7.25-18h-5.5v18h5.5zM22 11h-5.5v10H22z\"/></svg></span>排行榜</a></nav>",
+      "css": ".ds-bnav{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;display:flex;height:64px;background:#fff;border-top:2px solid #EAD9BA;max-width:390px}.ds-bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#7A5A3E;text-decoration:none;font-size:.75rem}.ds-pill{width:52px;height:30px;border-radius:999px;display:grid;place-items:center;transition:background-color .2s ease-out}.ds-bnav a:hover .ds-pill{background:#FFF4DC}.ds-bnav a.on{color:#3B1E0C;font-weight:700}.ds-bnav a.on .ds-pill{background:#F4C542;color:#3B1E0C}.ds-bnav a:focus-visible{outline:2px solid #C81E3A;outline-offset:-2px}"
     },
     {
-      "name": "Base Star",
+      "name": "Stamp Card",
+      "kind": "card",
+      "refersTo": "parlor-frame",
+      "description": "Monthly stamp card: 8-column circular cells, rotated cherry stamps, dashed today slot.",
+      "html": "<section class=\"ds-stamp\"><div class=\"ds-stamp-h\"><h2>12月集點卡</h2><span>連續 3 天</span></div><div class=\"ds-grid\" role=\"list\"><span role=\"listitem\" class=\"ds-c ds-s\" style=\"--r:0deg\">布</span><span role=\"listitem\" class=\"ds-c ds-s\" style=\"--r:12deg\">布</span><span role=\"listitem\" class=\"ds-c ds-m\" style=\"--r:-1deg\">補</span><span role=\"listitem\" class=\"ds-c ds-x\" style=\"--r:11deg\">4</span><span role=\"listitem\" class=\"ds-c ds-s\" style=\"--r:-2deg\">布</span><span role=\"listitem\" class=\"ds-c ds-s\" style=\"--r:10deg\">布</span><span role=\"listitem\" class=\"ds-c ds-s\" style=\"--r:-3deg\">布</span><span role=\"listitem\" class=\"ds-c ds-t\" style=\"--r:9deg\">8</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:-4deg\">9</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:8deg\">10</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:-5deg\">11</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:7deg\">12</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:-6deg\">13</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:6deg\">14</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:-7deg\">15</span><span role=\"listitem\" class=\"ds-c ds-f\" style=\"--r:5deg\">16</span></div><div class=\"ds-hint\">到群組輸入 <b>#抽</b> 蓋今天的章</div></section>",
+      "css": ".ds-stamp{font-family:\"Noto Sans TC\",system-ui,sans-serif;background:#fff;color:#3B1E0C;border:2px solid #4A2410;border-radius:20px;padding:16px;max-width:360px}.ds-stamp-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-variant-numeric:tabular-nums;font-size:.875rem}.ds-stamp-h h2{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;font-size:1.25rem;font-weight:700;margin:0}.ds-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.ds-c{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:.75rem;font-variant-numeric:tabular-nums;border:2px solid #EAD9BA;color:#7A5A3E}.ds-s,.ds-m{font-weight:900;font-size:1rem;transform:rotate(var(--r))}.ds-s{border-color:#C81E3A;color:#C81E3A}.ds-m{border-color:#7A3E12;color:#7A3E12}.ds-x{border-color:#E9C9CF}.ds-t{border:2px dashed #4A2410;background:#FFF1C9;color:#3B1E0C;font-weight:700}.ds-hint{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;margin-top:12px;padding:10px 12px;border-radius:12px;border:2px dashed #4A2410;background:#FFF1C9;font-weight:700}.ds-hint b{color:#C81E3A;font-weight:900}"
+    },
+    {
+      "name": "Order Slip",
+      "kind": "custom",
+      "refersTo": "order-slip",
+      "description": "Perforated slip; one task per row, unfinished first, next one lit.",
+      "html": "<section class=\"ds-slip\"><h2>今日點單</h2><ul><li><a class=\"lit\" href=\"#\"><span>世界王出刀</span><span class=\"v\">剩 3<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z\"/></svg></span></a></li><li><a class=\"done\" href=\"#\"><span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z\"/></svg>每日簽到</span><span class=\"v\">已蓋章<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z\"/></svg></span></a></li></ul></section>",
+      "css": ".ds-slip{font-family:\"Noto Sans TC\",system-ui,sans-serif;background:#fff radial-gradient(circle at 6px 0,#FFF9EE 4px,transparent 4.5px) 0 0/12px 8px repeat-x;border:2px solid #4A2410;border-top:none;border-radius:6px 6px 16px 16px;padding:12px 0 4px;color:#3B1E0C;max-width:420px}.ds-slip h2{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;font-size:1.25rem;font-weight:700;margin:0;padding:0 16px 4px}.ds-slip ul{list-style:none;margin:0;padding:0}.ds-slip a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-top:1px dashed #EAD9BA;color:inherit;text-decoration:none}.ds-slip a span{display:flex;align-items:center;gap:8px}.ds-slip a:hover{background:#FFF4DC}.ds-slip a:active{background:#F7EBD3}.ds-slip a.lit,.ds-slip a.lit:hover{background:#FFF1C9;font-weight:700}.ds-slip a.lit .v{color:#C81E3A}.ds-slip a.done{color:#7A5A3E}.ds-slip .v{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;font-weight:700}.ds-slip .v svg{opacity:.6}.ds-slip a:focus-visible{outline:2px solid #C81E3A;outline-offset:-2px}"
+    },
+    {
+      "name": "Menu Tiles",
+      "kind": "custom",
+      "refersTo": "menu-tile",
+      "description": "Daily features on paper, battle features on the caramel stage; whole-cell grid.",
+      "html": "<nav class=\"ds-menu\"><a class=\"stage\" href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67M11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8\"/></svg><span>世界王</span></a><a href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M20 4H4v2h16zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6zm-9 4H6v-4h6z\"/></svg><span>轉蛋商店</span></a><a href=\"#\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"m17.21 9-4.38-6.56a1 1 0 0 0-1.66 0L6.79 9H2c-.55 0-1 .45-1 1l.04.27 2.54 9.27c.23.84 1 1.46 1.92 1.46h13c.92 0 1.69-.62 1.93-1.46l2.54-9.27L23 10c0-.55-.45-1-1-1zM9 9l3-4.4L15 9z\"/></svg><span>交易市場</span></a></nav>",
+      "css": ".ds-menu{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px}.ds-menu a{display:grid;justify-items:center;align-content:center;gap:6px;min-height:76px;border-radius:18px;border:2px solid #4A2410;background:#fff;color:#3B1E0C;text-decoration:none;font-weight:700;font-size:.875rem;transition:border-color .2s ease-out,transform .15s ease-out}.ds-menu a svg{color:#7A3E12}.ds-menu a.stage{background:#3B1E0C;border-color:#F4C542;color:#FFF4DC}.ds-menu a.stage svg{color:#F4C542}.ds-menu a:hover{background:#FFF4DC}.ds-menu a.stage:hover{background:#4A2410}.ds-menu a:active{transform:scale(.97)}.ds-menu a:focus-visible{outline:2px solid #C81E3A;outline-offset:2px}"
+    },
+    {
+      "name": "Currency Chip",
       "kind": "chip",
-      "refersTo": "pudding-caramel",
-      "description": "Star + number, fixed width, aria-labelled.",
-      "html": "<span class=\"ds-star\" role=\"img\" aria-label=\"基礎 3 星\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z\"/></svg>3</span>",
-      "css": ".ds-star{font-family:Roboto, \"Noto Sans TC\", sans-serif;display:inline-flex;align-items:center;gap:1px;color:#B45309;font-weight:700;font-size:12px;line-height:1;font-variant-numeric:tabular-nums}"
+      "refersTo": "currency-chip",
+      "description": "女神石 balance in the player strip; caramel pill, custard numerals.",
+      "html": "<span class=\"ds-coin\" aria-label=\"女神石 12,400\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M19 3H5L2 9l10 12L22 9zM9.62 8l1.5-3h1.76l1.5 3zM11 10v6.68L5.44 10zm2 0h5.56L13 16.68zm6.26-2h-2.65l-1.5-3h2.65zM6.24 5h2.65l-1.5 3H4.74z\"/></svg>12,400</span>",
+      "css": ".ds-coin{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px;border-radius:999px;background:#4A2410;color:#F4C542;font-weight:700;font-size:.875rem;font-variant-numeric:tabular-nums}"
     },
     {
-      "name": "Flex Stage Card",
-      "kind": "card",
-      "refersTo": "flex-stage-card",
-      "description": "Dark HERO_SURFACE bubble, battle/arena scenes only (world boss, janken, race).",
-      "html": "<div class=\"ds-stage\"><div class=\"ds-stage-title\">世界王</div><div class=\"ds-stage-fig\">72%</div><button class=\"ds-stage-btn\">參戰</button></div>",
-      "css": ".ds-stage{font-family:Roboto, \"Noto Sans TC\", sans-serif;background:#0A1A2A;color:#E8EEF4;border-radius:12px;padding:16px;max-width:300px}.ds-stage-title{font-size:13px;color:#B0BEC5}.ds-stage-fig{font-size:29px;font-weight:700;color:#FBBF24;margin:4px 0 12px;font-variant-numeric:tabular-nums}.ds-stage-btn{width:100%;min-height:44px;background:#2D4068;color:#E8EEF4;border:none;border-radius:8px;font-weight:700}.ds-stage-btn:hover{background:#1A2E4A}.ds-stage-btn:focus-visible{outline:2px solid #26C6DA;outline-offset:2px}"
-    },
-    {
-      "name": "Access Denied",
-      "kind": "card",
-      "refersTo": null,
-      "description": "Centered 420px panel replacing silent redirects; 登入 only when logged out, always 回到首頁.",
-      "html": "<div class=\"ds-denied\" role=\"alert\"><svg width=\"48\" height=\"48\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM8.9 6c0-1.71 1.39-3.1 3.1-3.1s3.1 1.39 3.1 3.1v2H8.9V6zM18 20H6V10h12v10z\"/></svg><h1>需要管理員權限</h1><p>請先登入。</p><button class=\"ds-denied-primary\">登入</button><a class=\"ds-denied-text\" href=\"#\">回到首頁</a></div>",
-      "css": ".ds-denied{font-family:Roboto, \"Noto Sans TC\", sans-serif;max-width:420px;background:#fff;border:1px solid rgba(0,172,193,.12);border-radius:36px;padding:24px;text-align:center;color:#1A2332;display:flex;flex-direction:column;align-items:stretch}.ds-denied svg{align-self:center;color:rgba(26,35,50,.38)}.ds-denied h1{font-size:1.25rem;font-weight:700;margin:8px 0 0}.ds-denied p{font-size:.875rem;color:#5A6B7F;margin:8px 0 24px}.ds-denied-primary{background:#007C89;color:#fff;border:none;border-radius:12px;min-height:44px;font-weight:600;margin-bottom:8px}.ds-denied-primary:hover{background:#005F69}.ds-denied-text{color:#007C89;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:12px;text-decoration:none}.ds-denied-text:hover{background:rgba(0,124,137,.08)}.ds-denied a:focus-visible,.ds-denied button:focus-visible{outline:2px solid #007C89;outline-offset:2px}"
+      "name": "Load Error",
+      "kind": "custom",
+      "refersTo": "error",
+      "description": "Failure with retry; never shown as empty.",
+      "html": "<div class=\"ds-err\" role=\"alert\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M11 15h2v2h-2zm0-8h2v6h-2zm1-5C6.47 2 2 6.5 2 12a10 10 0 1 0 10-10m0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16\"/></svg><span>集點卡載入失敗，請稍後再試。</span><button>重試</button></div>",
+      "css": ".ds-err{font-family:\"Noto Sans TC\",system-ui,sans-serif;display:flex;align-items:center;gap:12px;background:rgba(179,38,30,.12);color:#3B1E0C;border-radius:14px;padding:6px 16px;font-size:.875rem;max-width:420px}.ds-err svg{color:#B3261E;flex-shrink:0}.ds-err span{flex:1}.ds-err button{font-family:\"Chiron GoRound TC\",\"Noto Sans TC\",system-ui,sans-serif;background:none;border:none;color:inherit;font-weight:700;min-height:44px;padding:4px 10px;border-radius:999px;cursor:pointer}.ds-err button:hover{background:rgba(59,30,12,.06)}.ds-err button:active{background:rgba(59,30,12,.12)}.ds-err button:focus-visible{outline:2px solid #C81E3A;outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "Miyako's Pudding Counter",
-    "overview": "Two surfaces, one identity. The LIFF pages and the LINE Flex cards both draw from Miyako's palette: her cyan hair carries the working color, and the caramel layer of a pudding carries the warm second voice. Light is the default world. Pages are white paper on a pale mist background with cyan hairlines; Flex cards are light bubbles. There is one exception: a single dark \"stage\" surface for cards that read as a game scene (world boss, janken duel, horse race), so battle moments feel like a different room in the same house.\n\nThe system is an operating tool, not a showcase. It is phone-first inside LINE LIFF, dense but legible, written in zh-TW addressing the player as 你. Layout does the explaining: titles, numbers and state carry the meaning, and secondary labels or descriptions appear only when the layout alone cannot. Honesty beats tidiness: a failed load never masquerades as an empty list or a default value, and a missing star count renders nothing rather than a fake \"1\".\n\nAccessibility is built into the tokens, not added later. Every `main` color passes 4.5:1 as text and under white button text; the brighter `light` shades are decoration only. Touch targets are at least 44px, text is at least 12px.",
+    "northStar": "The Neighbourhood Pudding Parlour",
+    "overview": "The LIFF frontend is a small pudding shop that players visit every day. The custard-yellow shop sign runs across the top. Inside, everything is written in deep caramel ink on milk-white paper. Sign-in is a monthly stamp card that fills with red, slightly crooked stamps. Today's tasks come on an order slip with a perforated top edge, and the next unfinished line is lit. Features are items on a menu board. Battle features (猜拳, 世界王, 賽馬) sit on a dark caramel stage, so they read as the back room where the fights happen. Miyako, the brand character, appears as the parlour mascot (cropped from `/banner.png`). Her cyan is used only for her and for the player's identity, never for an action.\n\nThis world replaces the earlier \"Miyako's Pudding Counter\" system (cyan working colour, white hairline cards, gradient page heroes, 12px radii), which is now an anti-reference. It also rejects the generic MUI dashboard: white cards with one accent, stat tiles and an icon grid. The parlour is a game space, not an admin console. Layout and objects do the explaining: a stamp says you signed in, a lit row says what to do next, and no caption has to repeat either.\n\n**Scope (wave 1).** Only the app shell (top bar, bottom nav, theme) and the Home page are built in this world. Every other page inherits the new tokens through `theme/index.js`, but keeps its old layout and components (SectionCard, PageHero, DataGrid pages) until it is redesigned in a later wave. LINE Flex cards (`app/src/templates/common/theme.js`) still use the old cyan palette until a separate decision is made. That is a known divergence and is not part of this system.",
     "keyCharacteristics": [
-      "Light Miyako cyan primary (text/fill) with a brighter cyan reserved for decoration, borders and charts.",
-      "Pudding caramel as the secondary voice: currency, sponsorship, race, god stones.",
-      "Flat white cards with cyan hairlines; lift only on cards that are actually clickable.",
-      "One dark stage surface, reserved for battle and arena Flex cards.",
-      "Failure, empty and loading are three visibly different states.",
-      "Destructive actions confirm with consequence text and land focus on cancel."
+      "Custard shell (top bar, active nav pill, browser `theme-color`) that is identical in light and dark mode.",
+      "Caramel ink for text and 2px caramel frames around every parlour object. No shadows anywhere.",
+      "Cherry red is reserved for stamps, the primary action and the focus ring.",
+      "A monthly stamp card with deterministic hand-stamped rotation, and a stamp-landing animation on today's cell only.",
+      "An order slip with one task per row, unfinished tasks first, and the next one lit in slot yellow.",
+      "Menu tiles: paper for daily features, dark caramel stage for battle features.",
+      "Chiron GoRound TC rounded display face on Noto Sans TC body text, with tabular numbers throughout."
     ],
     "rules": [
       {
-        "name": "The Main-Reads, Light-Decorates Rule",
-        "body": "`main` is the only shade allowed as text or under white text. `light` (`miyako-cyan-light`, `pudding-amber`) is for borders, charts and large decorative fills. If a color needs to be read, it is `main`.",
+        "name": "The Shop Sign Rule",
+        "body": "Custard is the shell: top bar, active nav pill, theme-color. It is never a content-card fill, and text on it is always caramel ink. It looks the same in both modes because a shop sign does not change at night.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cherry Means Today Rule",
+        "body": "Cherry marks what you did today or what to do now: stamps, the one contained primary button per view, the lit row's value, focus. If two contained cherry buttons compete in one view, the lesser one goes `outlined` (as 補簽 does while today's stamp is still missing).",
+        "section": "colors"
+      },
+      {
+        "name": "The Miyako Is a Person Rule",
+        "body": "Cyan belongs to Miyako and to player identity (the avatar ground, character art). It is never a button, link, nav state or chart colour.",
         "section": "colors"
       },
       {
         "name": "The Token-Only Rule",
-        "body": "No hex in components. LIFF pages read `theme.palette.*` (including `rarity`, `medal`, `currency`, `surface`); Flex templates import `SEMANTIC`, `SURFACE`, `HERO_SURFACE`, `FEATURE`, `RARITY`, `TINT`, `MEDAL`, `PRESTIGE`, `OVERLAY` from `app/src/templates/common/theme.js`. A new color goes into the token file first.",
-        "section": "colors"
-      },
-      {
-        "name": "The One Stage Rule",
-        "body": "Flex cards are light by default. `HERO_SURFACE` is reserved for scenes: world boss, janken, race. A status, list or settings card never goes dark to look exciting.",
+        "body": "Pages read `theme.palette.*`. Parlour elements read `theme.palette.parlor.*`, and game semantics read `rarity`, `medal`, `currency` and `surface`. Home and the shell carry no hard-coded hex. A new colour goes into `theme/index.js` first.",
         "section": "colors"
       },
       {
         "name": "The 12px Floor Rule",
-        "body": "No text below 12px (0.75rem) in LIFF, and nothing below Flex `xs` in cards.",
+        "body": "No text below 12px (0.75rem) in LIFF. The stamp clamp floor (0.8rem) stays above it.",
         "section": "typography"
       },
       {
         "name": "The Tabular Number Rule",
-        "body": "Counts, prices and star numbers use `font-variant-numeric: tabular-nums` so rows don't reflow as values change.",
+        "body": "Counts, EXP, balances, streaks and day numbers are tabular, so values never shift as they change.",
         "section": "typography"
       },
       {
-        "name": "The Thumb-Zone Rule",
-        "body": "Frequent destinations live in the bottom nav on phones; everything else stays in the drawer. The bottom nav holds four items, all reachable without first choosing a group.",
+        "name": "The Next Line Lit Rule",
+        "body": "A to-do list has one task per row (48px min). Unfinished rows sort first, and only the next unfinished row gets the slot fill. List only items backed by real data. A row with no source is left out.",
         "section": "layout"
       },
       {
-        "name": "The Only-Clickable-Lifts Rule",
-        "body": "A static information card never lifts on hover. A lift says \"this is tappable\"; giving it to static cards is a lie.",
+        "name": "The Whole-Cell Rule",
+        "body": "Grids reflow by whole cells and never leave a half row. The stamp card has 8 fixed columns (31 days = 4 rows) and does not align to weekdays. The menu has 3 columns on phones and 9 from `lg` (1200px).",
+        "section": "layout"
+      },
+      {
+        "name": "The Thumb-Zone Rule",
+        "body": "Frequent destinations live in the four-item bottom nav on phones, and none of them needs a group chosen first. Everything else goes in the drawer.",
+        "section": "layout"
+      },
+      {
+        "name": "The Only-Clickable-Responds Rule",
+        "body": "Only interactive cards respond to hover: a Card that contains a `CardActionArea`, or that is marked `data-interactive`, darkens its border to `caramel` (custard in dark mode) over 0.2s. A static card never changes on hover.",
         "section": "elevation"
+      },
+      {
+        "name": "The Hand-Stamped Rule",
+        "body": "A stamp is a 2px ring with a 900-weight glyph, rotated by a fixed per-day angle between -12° and 12° (`(day × 37) mod 25 − 12`). It looks hand-pressed but never jitters between renders. Cherry 布 means signed in, and caramel-brown 補 means a makeup sign-in.",
+        "section": "shapes"
       }
     ],
     "dos": [
-      "Do use `main` shades (`miyako-cyan`, `pudding-caramel`) for any text or white-text fill, and keep `light` shades decorative.",
-      "Do take every color from `theme.palette.*` or `app/src/templates/common/theme.js`; add new colors to the token file first.",
-      "Do keep touch targets at least 44px high and text at least 12px (Flex: at least `xs`).",
-      "Do render failure with LoadError and a retry, distinct from the empty state.",
-      "Do confirm destructive actions with AlertDialog `destructive`, a verb label and consequence text, with focus on 取消.",
-      "Do let layout carry meaning: a title, a number and its state, with descriptions only where the layout cannot explain itself.",
-      "Do address the player as 你 in zh-TW copy.",
-      "Do keep Flex bubbles light unless the card is a battle or arena scene."
+      "Do frame parlour objects with 2px solid `caramel` on `paper`, at a 20px radius for sections and 18px for tiles.",
+      "Do use cherry for stamps, the single contained primary action and the lit row's value, and demote a competing action to `outlined`.",
+      "Do keep the custard shell identical in light and dark, with `ink` text on it.",
+      "Do put battle features (猜拳, 世界王, 賽馬) on the `stage` ground with custard accents, and daily features on paper.",
+      "Do list one task per row, unfinished first, with only the next one lit in `slot`.",
+      "Do reflow grids by whole cells (stamp card 8 columns, menu 3 / 9).",
+      "Do keep touch targets at least 44px (rows 48px, tiles 76px, nav 64px) and text at least 12px.",
+      "Do render loading, error (LoadError + 重試) and empty as three different states.",
+      "Do confirm destructive actions with `AlertDialog destructive`, consequence text and focus on 取消.",
+      "Do address the player as 你 in zh-TW copy, and let objects (a stamp, a lit row) carry meaning without captions.",
+      "Do gate any animation behind `prefers-reduced-motion`."
     ],
     "donts": [
-      "Don't put white text on `miyako-cyan-light` (#00ACC1) or `pudding-amber` (#F59E0B); they fail 4.5:1.",
-      "Don't hard-code hex values in pages or templates.",
-      "Don't catch an error and show an empty list, 「尚無資料」, zeros or a default toggle state.",
-      "Don't give hover lift to static cards.",
-      "Don't add secondary labels, overline captions or explanatory sublines that repeat what the layout already shows.",
-      "Don't use `HERO_SURFACE` for non-scene cards.",
-      "Don't ship one-tap destructive actions."
+      "Don't use Miyako cyan for buttons, links, nav state or charts. It belongs to character identity only.",
+      "Don't add shadows or hover lift. Depth here is frames and grounds.",
+      "Don't fill content cards with custard, or put white text on custard or slot.",
+      "Don't hard-code hex in pages. Read `theme.palette.parlor.*` and the other theme groups.",
+      "Don't bring back the old world: cyan working colour, 1px hairline cards, gradient PageHero banners, frosted app bars.",
+      "Don't build the generic dashboard: stat tiles, one-accent white cards, icon grids without frames.",
+      "Don't list a to-do row that no real data backs, or light more than one row.",
+      "Don't add secondary labels, eyebrow captions or explanatory sublines that repeat what the layout already shows.",
+      "Don't offer sign-in inside LIFF. Sign-in is `#抽` in the group, and LIFF only shows the card and makeup.",
+      "Don't catch an error and show an empty list, 「目前沒有…」, zeros or a default state."
     ]
   }
 }

@@ -746,6 +746,36 @@ describe("WorldBossSeasonService CRUD and opening", () => {
     }
     expect(userQueries).toHaveLength(1);
   });
+
+  test("ranks the caller like the board and has no rank without a score", async () => {
+    const fixture = await createActiveFixture({ label: "user_rank" });
+    await addContributions(fixture.seasonId, fixture.roundId, [
+      { userId: owned("rank_a"), damages: [500] },
+      { userId: owned("rank_b"), damages: [400] },
+    ]);
+    const service = createSeasonService({ activeSlot: ACTIVE_SLOT, clock: () => now });
+
+    await expect(service.getUserRank(fixture.seasonId, "400")).resolves.toBe(2);
+    await expect(service.getUserRank(fixture.seasonId, "0")).resolves.toBeNull();
+    await expect(service.getUserRank(fixture.seasonId, null)).resolves.toBeNull();
+  });
+
+  test("lists configured reward tiers with title names resolved", async () => {
+    const service = createSeasonService({ activeSlot: ACTIVE_SLOT, clock: () => now });
+    const config = require("config");
+    const configured = config.get("worldboss.season_rewards");
+    const titles = await mysql("titles").whereIn("key", worldBossTitleKeys).select("key", "name");
+    const nameByKey = new Map(titles.map(row => [row.key, row.name]));
+
+    await expect(service.getRewardTiers()).resolves.toEqual(
+      configured.map(tier => ({
+        minRank: Number(tier.min_rank),
+        maxRank: Number(tier.max_rank),
+        stone: Number(tier.stone),
+        titleName: tier.title_key ? nameByKey.get(tier.title_key) || null : null,
+      }))
+    );
+  });
 });
 
 describe("WorldBossSeasonService settlement", () => {

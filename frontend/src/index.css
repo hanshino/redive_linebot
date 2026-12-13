@@ -1,36 +1,295 @@
-*,
-*::before,
-*::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* 布丁屋：卡士達外殼、焦糖字與框、牛奶白底、櫻桃紅蓋章。宮子青只給角色身分。 */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Noto Sans TC", system-ui, -apple-system, sans-serif;
+  --font-heading: "Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* 店面專用色 */
+  --color-custard: var(--custard);
+  --shadow-pop: 0 12px 32px rgb(59 30 12 / 0.18);
+  --shadow-slip: 0 10px 24px rgb(0 0 0 / 0.28); /* 點單掛在深色舞台上 */
+  --color-on-custard: var(--on-custard);
+  --color-caramel: var(--caramel);
+  --color-caramel-soft: var(--caramel-soft);
+  --color-cherry: var(--cherry);
+  --color-stamp-faded: var(--stamp-faded);
+  --color-slot: var(--slot);
+  --color-miyako: var(--miyako);
+  --color-on-miyako: var(--on-miyako);
+  --color-stage: var(--stage);
+  --color-stage-foreground: var(--stage-foreground);
+  --color-currency: var(--currency);
+  --color-currency-bg: var(--currency-bg);
+  --color-success: var(--success);
+  --color-rarity-0: var(--rarity-0);
+  --color-rarity-1: var(--rarity-1);
+  --color-rarity-2: var(--rarity-2);
+  --color-rarity-3: var(--rarity-3);
+  --color-on-rarity: var(--on-rarity);
+  --color-medal-1: var(--medal-1);
+  --color-medal-2: var(--medal-2);
+  --color-medal-3: var(--medal-3);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  @keyframes art-drift {
+    to {
+      background-position: 28px 0;
+    }
+  }
+  @keyframes awning-sway {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(1.5px);
+    }
+  }
+
+  --animate-stamp: stamp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.9) rotate(var(--stamp-rot, 0deg));
+    }
+    60% {
+      opacity: 1;
+      transform: scale(0.92) rotate(var(--stamp-rot, 0deg));
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(var(--stamp-rot, 0deg));
+    }
+  }
 }
 
-body {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+:root {
+  --radius: 0.875rem;
+  --background: #fff9ee;
+  --foreground: #3b1e0c;
+  --card: #ffffff;
+  --card-foreground: #3b1e0c;
+  --popover: #ffffff;
+  --popover-foreground: #3b1e0c;
+  --primary: #c81e3a; /* 櫻桃紅：印章與唯一主要動作 */
+  --primary-foreground: #ffffff;
+  --secondary: #fff1c9;
+  --secondary-foreground: #3b1e0c;
+  --muted: #f7ebd3;
+  --muted-foreground: #7a5a3e;
+  --accent: #fff1c9;
+  --accent-foreground: #3b1e0c;
+  --destructive: #b3261e;
+  --border: #b98a5e; /* 一般框線，對白底 3:1 */
+  --input: #b98a5e;
+  --ring: #c81e3a;
+  --chart-1: #c81e3a;
+  --chart-2: #7a3e12;
+  --chart-3: #f4c542;
+  --chart-4: #0f7c88;
+  --chart-5: #b98a5e;
+
+  --custard: #f4c542;
+  --on-custard: #3b1e0c;
+  --caramel: #4a2410; /* 強框線 */
+  --caramel-soft: #ead9ba;
+  --cherry: #c81e3a;
+  --stamp-faded: #e9c9cf;
+  --slot: #fff1c9; /* 今天、下一件 */
+  --miyako: #0f7c88;
+  --on-miyako: #ffffff;
+  --stage: #3b1e0c;
+  --stage-foreground: #fff4dc;
+  --currency: #7a3e12;
+  --currency-bg: #fff1c9;
+  --success: #2e7d32;
+  --rarity-0: #6b5b4e;
+  --rarity-1: #5b4bc4;
+  --rarity-2: #8a6100;
+  --rarity-3: #c2185b;
+  --on-rarity: #ffffff;
+  --medal-1: #e3a400;
+  --medal-2: #a7a9ac;
+  --medal-3: #b8733a;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.dark {
+  --background: #1e130b;
+  --foreground: #fff4dc;
+  --card: #2a1b10;
+  --card-foreground: #fff4dc;
+  --popover: #2a1b10;
+  --popover-foreground: #fff4dc;
+  --primary: #ff6b7f;
+  --primary-foreground: #2a0a10;
+  --secondary: rgb(244 197 66 / 0.14);
+  --secondary-foreground: #fff4dc;
+  --muted: #33220f;
+  --muted-foreground: #cdb497;
+  --accent: rgb(244 197 66 / 0.14);
+  --accent-foreground: #fff4dc;
+  --destructive: #ff8a80;
+  --border: #7a5634;
+  --input: #7a5634;
+  --ring: #ff6b7f;
+
+  --caramel: #f4c542;
+  --caramel-soft: #4a3220;
+  --cherry: #ff6b7f;
+  --stamp-faded: #5a2f35;
+  --slot: rgb(244 197 66 / 0.14);
+  --miyako: #3fc1cf;
+  --on-miyako: #0b2a2e;
+  --stage: #5a3418;
+  --currency: #f4c542;
+  --currency-bg: rgb(244 197 66 / 0.12);
+  --success: #7bd88f;
+  --on-rarity: #1e130b;
+  --rarity-0: #cdbba9;
+  --rarity-1: #b3a8ff;
+  --rarity-2: #f2c14e;
+  --rarity-3: #ff8fb8;
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
+@layer base {
+  /* 換成透明圖：保留框線與底色當佔位，不顯示破圖 icon */
+  img[data-broken] {
+    content: url("data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==");
+    background-color: var(--slot);
+  }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    font-variant-numeric: tabular-nums;
+    scrollbar-color: var(--caramel-soft) transparent;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  /* html 是捲動容器（overflow-x: clip 讓 body 的 overflow 不會傳到 viewport），
+     Radix 只鎖 body 會鎖不住：捲軸還在，body 又多補一條捲軸寬的 margin，
+     抽屜和畫面右緣之間就空出一條。連 html 一起鎖，捲軸收掉，補償的 margin 剛好接住版面。 */
+  html:has(body[data-scroll-locked]) {
+    overflow: hidden;
+  }
+  body {
+    @apply bg-background text-foreground;
+    caret-color: var(--cherry);
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+    text-wrap: balance;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--custard) 45%, transparent);
+    color: var(--foreground);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 172, 193, 0.3);
-  border-radius: 4px;
+/* 系統開了「減少動態」：shadcn 元件的 animate-in/out、轉場一律瞬間完成（motion 函式庫另由 MotionConfig 處理） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 172, 193, 0.5);
+/* 全頁載入的布丁（FullPageLoading）：只動 transform / opacity，減少動態時不動 */
+.pudding-jiggle {
+  transform-box: view-box;
+  transform-origin: 60px 94px;
 }
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(0, 172, 193, 0.3) transparent;
+.pudding-drip {
+  transform-box: view-box;
+  transform-origin: 70px 55px;
+  transform: scaleY(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pudding-jiggle {
+    animation: pudding-jiggle 1.6s ease-in-out infinite;
+  }
+  .pudding-drip {
+    animation: pudding-drip 3.2s ease-in infinite;
+  }
+}
+@keyframes pudding-jiggle {
+  0%,
+  60%,
+  100% {
+    transform: scale(1, 1);
+  }
+  15% {
+    transform: scale(1.08, 0.9);
+  }
+  30% {
+    transform: scale(0.95, 1.06);
+  }
+  45% {
+    transform: scale(1.03, 0.97);
+  }
+}
+@keyframes pudding-drip {
+  0%,
+  35% {
+    opacity: 1;
+    transform: scaleY(0);
+  }
+  80% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
 }

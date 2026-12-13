@@ -35,9 +35,17 @@ exports.api.getGuildSummary = async (req, res) => {
  */
 async function getGuildListByUser(userId) {
   var GuildInfo = await GuildModel.fetchGuildInfoByUser(userId);
-  var groupIds = GuildInfo.map(info => info.groupId);
-  var results = await Promise.allSettled(groupIds.map(line.getGroupSummary));
+  var results = await Promise.allSettled(GuildInfo.map(info => line.getGroupSummary(info.groupId)));
+  // 帶上我在這群的發言數與最後發言時間；最近有說話的群排前面
   return results
-    .filter(r => r.status === "fulfilled" && r.value.message === undefined)
-    .map(r => r.value);
+    .map((r, i) => ({ r, info: GuildInfo[i] }))
+    .filter(({ r }) => r.status === "fulfilled" && r.value.message === undefined)
+    .map(({ r, info }) => ({
+      ...r.value,
+      speakTimes: Number(info.speakTimes) || 0,
+      lastSpeakTS: info.lastSpeakDTM ? new Date(info.lastSpeakDTM).getTime() : null,
+    }))
+    .sort((a, b) => (b.lastSpeakTS ?? 0) - (a.lastSpeakTS ?? 0));
 }
+
+exports.getGuildListByUser = getGuildListByUser;

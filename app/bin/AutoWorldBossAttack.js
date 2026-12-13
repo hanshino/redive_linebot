@@ -3,6 +3,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 const config = require("config");
+const moment = require("moment");
 const mysql = require("../src/util/mysql");
 const { DefaultLogger } = require("../src/util/Logger");
 const SubscriptionService = require("../src/service/SubscriptionService");
@@ -150,6 +151,8 @@ async function attackForUser(target, seasonId, counters) {
   // 遠大於 1，這個上限只是防止任何未預期的 0-cost 情境造成無限迴圈。
   const dailyLimit = config.get("worldboss.daily_cost_limit");
   let hitsThisUser = 0;
+  let skillHits = 0;
+  let costSpent = 0;
 
   for (let i = 0; i < dailyLimit; i++) {
     let daily;
@@ -188,6 +191,8 @@ async function attackForUser(target, seasonId, counters) {
         await AttackService.autoAttack({ userId, roundId: targetRound.id, attackType });
         attackSucceeded = true;
         hitsThisUser += 1;
+        if (attackType === "skill") skillHits += 1;
+        costSpent += attackType === "skill" ? skillCost : standardCost;
         counters.hits += 1;
         break;
       } catch (err) {
@@ -216,12 +221,36 @@ async function attackForUser(target, seasonId, counters) {
     if (abortSignal === "DAILY_LIMIT_EXCEEDED" || !attackSucceeded) break;
   }
 
-  if (hitsThisUser > 0) counters.usersAttacked += 1;
-  else counters.usersSkipped += 1;
+  if (hitsThisUser > 0) {
+    counters.usersAttacked += 1;
+    await impl
+      .logRun(userId, { hits: hitsThisUser, skillHits, costSpent })
+      .catch(err =>
+        DefaultLogger.error(
+          `[AutoWorldBossAttack] log write failed for ${userId}: ${err && err.message}`
+        )
+      );
+  } else counters.usersSkipped += 1;
   return { abortBatch: false };
 }
 
-const impl = { loadTargets, attackForUser, pickLowestHpRound };
+/**
+ * 記錄今晚替這位玩家打了幾刀，給 LIFF 自動化頁顯示。同一天重跑只會花掉剩下的額度，
+ * 所以用累加而不是覆蓋。run_date 與 AutoGacha 一樣用 worker 的本地日期。
+ */
+async function logRun(userId, { hits, skillHits, costSpent }) {
+  await mysql.raw(
+    `INSERT INTO auto_world_boss_job_log (user_id, run_date, hits, skill_hits, cost_spent)
+     VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       hits = hits + VALUES(hits),
+       skill_hits = skill_hits + VALUES(skill_hits),
+       cost_spent = cost_spent + VALUES(cost_spent)`,
+    [userId, moment().format("YYYY-MM-DD"), hits, skillHits, costSpent]
+  );
+}
+
+const impl = { loadTargets, attackForUser, pickLowestHpRound, logRun };
 
 module.exports = main;
 module.exports.impl = impl;

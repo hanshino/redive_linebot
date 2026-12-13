@@ -65,8 +65,9 @@ function resolveActiveTrialStar(activeTrialId, allTrials) {
 const { resolveTierUppers } = require("../../service/chatXp/diminishTier");
 const { todayUtc8 } = require("../../util/date");
 
-const XP_HISTORY_LIFF_PATH = "/xp-history";
-const SIGNIN_LIFF_PATH = "/signin";
+// v2 合併了頁面：經驗歷程併進說話等級，簽到月曆是首頁的抽屜（舊網址仍有轉址，給舊卡片用）
+const XP_HISTORY_LIFF_PATH = "/prestige";
+const SIGNIN_LIFF_PATH = "/?stamps=1";
 
 // 未暫停在前、暫停在後；同組內依此排序（其餘 key 排最後）。
 const SUBSCRIPTION_RANK = { month_plus: 0, month: 1, season: 2 };
@@ -469,7 +470,6 @@ exports.showPrestigeStatus = async context => {
       .map(b => ({ slug: b.slug, display_name: b.display_name }));
 
     const liffUri = commonTemplate.getLiffUri("full", "/prestige");
-    const liffUriSummary = `${liffUri}?view=summary`;
 
     const flex = PrestigeStatusTemplate.build({
       displayName,
@@ -487,7 +487,6 @@ exports.showPrestigeStatus = async context => {
       readyTrial,
       ownedBlessings,
       liffUri,
-      liffUriSummary,
     });
 
     context.replyFlex(flex.altText, flex.contents);
@@ -518,8 +517,7 @@ exports.showXpHistory = async context => {
     }
 
     const liffUri = commonTemplate.getLiffUri("full", XP_HISTORY_LIFF_PATH);
-    const prestigeLiffUri = commonTemplate.getLiffUri("full", "/prestige");
-    const flex = XpHistoryBubble.build({ summary, groupName, liffUri, prestigeLiffUri });
+    const flex = XpHistoryBubble.build({ summary, groupName, liffUri });
     context.replyFlex(flex.altText, flex.contents);
   } catch (e) {
     console.error(e);
@@ -600,10 +598,11 @@ exports.api.queryRank = async (req, res) => {
 
   // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
   // one LINE profile fetch per ranked user.
-  const nameByUserId = await UserModel.getDisplayNames(userIds);
+  const profileByUserId = await UserModel.getProfiles(userIds);
 
   const result = rows.map((row, index) => {
-    const displayName = nameByUserId.get(row.user_id) || `未知${index + 1}`;
+    const profile = profileByUserId.get(row.user_id);
+    const displayName = profile?.displayName || `未知${index + 1}`;
 
     const ownedBlessingIds = blessingMap[row.user_id] || [];
     const buildKeys = evaluateBuildAchievementKeys(ownedBlessingIds);
@@ -621,6 +620,7 @@ exports.api.queryRank = async (req, res) => {
       blessingIds: ownedBlessingIds,
       buildTag,
       displayName,
+      pictureUrl: profile?.pictureUrl || null,
     };
   });
 

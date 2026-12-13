@@ -7,6 +7,8 @@ const { verifyToken } = require("../middleware/validation");
 const config = require("config");
 
 const trackLength = config.get("minigame.race.trackLength");
+const { minAmount, maxAmount, feeRate } = config.get("minigame.race.bet");
+const betRules = { minAmount, maxAmount, feeRate };
 
 function asyncHandler(fn) {
   return (req, res, next) => fn(req, res, next).catch(next);
@@ -29,8 +31,11 @@ router.get(
       return res.json({ race: null });
     }
 
-    const details = await RaceService.getRaceDetails(targetRace.id);
-    res.json({ race: targetRace, trackLength, ...details });
+    const [details, settled] = await Promise.all([
+      RaceService.getRaceDetails(targetRace.id),
+      RaceService.getSettlement(targetRace),
+    ]);
+    res.json({ race: targetRace, trackLength, betRules, ...details, ...settled });
   })
 );
 
@@ -111,48 +116,11 @@ router.get(
     const raceData = await race.find(raceId);
     if (!raceData) return res.status(404).json({ error: "Race not found" });
 
-    const details = await RaceService.getRaceDetails(raceId);
-    const result = { race: raceData, trackLength, ...details };
-
-    // Add settlement summary for finished races
-    if (raceData.status === "finished" && raceData.winner_runner_id) {
-      const [totalPool, winnerPool, betStats] = await Promise.all([
-        raceBet.getTotalPool(raceId),
-        raceBet.knex
-          .where({ race_id: raceId, runner_id: raceData.winner_runner_id })
-          .sum({ total: "amount" })
-          .first()
-          .then(r => Number(r?.total) || 0),
-        raceBet.knex
-          .where("race_id", raceId)
-          .select(
-            raceBet.connection.raw("COUNT(*) as totalBets"),
-            raceBet.connection.raw("COUNT(DISTINCT user_id) as totalBettors"),
-            raceBet.connection.raw("SUM(CASE WHEN runner_id = ? THEN 1 ELSE 0 END) as winnerBets", [
-              raceData.winner_runner_id,
-            ])
-          )
-          .first(),
-      ]);
-
-      const feeRate = config.get("minigame.race.bet.feeRate");
-      const prizePool = Math.floor(totalPool * (1 - feeRate));
-
-      result.settlement = {
-        totalPool,
-        prizePool,
-        winnerPool,
-        feeRate,
-        multiplier: winnerPool > 0 ? (prizePool / winnerPool).toFixed(2) : null,
-      };
-      result.betStats = {
-        totalBets: Number(betStats.totalBets),
-        totalBettors: Number(betStats.totalBettors),
-        winnerBets: Number(betStats.winnerBets),
-      };
-    }
-
-    res.json(result);
+    const [details, settled] = await Promise.all([
+      RaceService.getRaceDetails(raceId),
+      RaceService.getSettlement(raceData),
+    ]);
+    res.json({ race: raceData, trackLength, ...details, ...settled });
   })
 );
 

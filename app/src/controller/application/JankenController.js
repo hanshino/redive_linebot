@@ -2,6 +2,7 @@
 const { Context, getClient } = require("../../lib/bot");
 const { text } = require("../../lib/bot");
 const get = require("lodash/get");
+const config = require("config");
 const i18n = require("../../util/i18n");
 const LineClient = getClient("line");
 const jankenTemplate = require("../../templates/application/Janken");
@@ -587,6 +588,59 @@ exports.api.rankings = async (req, res) => {
   } catch (err) {
     console.error("[Janken Rankings API]", err);
     res.status(500).json({ message: "Failed to fetch rankings" });
+  }
+};
+
+exports.api.me = async (req, res) => {
+  try {
+    const { userId } = req.profile;
+    const [rating, season] = await Promise.all([
+      JankenRating.find(userId),
+      JankenSeason.getActive(),
+    ]);
+    const tiers = config.get("minigame.janken.elo.tiers").map(t => ({
+      key: t.key,
+      name: t.name,
+      minElo: t.minElo,
+    }));
+    if (!rating) return res.json({ seasonId: season ? season.id : null, tiers, rating: null });
+
+    res.json({
+      seasonId: season ? season.id : null,
+      tiers,
+      rating: {
+        elo: rating.elo,
+        tierKey: JankenRating.getRankTier(rating.elo),
+        rankLabel: JankenRating.getRankLabel(rating.elo),
+        serverRank: await JankenRating.getServerRank(userId),
+        winCount: rating.win_count,
+        loseCount: rating.lose_count,
+        drawCount: rating.draw_count,
+        streak: rating.streak,
+        maxStreak: rating.max_streak,
+        bounty: rating.bounty,
+      },
+    });
+  } catch (err) {
+    console.error("[Janken Me API]", err);
+    res.status(500).json({ message: "Failed to fetch rating" });
+  }
+};
+
+exports.api.bounties = async (req, res) => {
+  try {
+    const rows = await JankenRating.getBountyBoard(12);
+    res.json(
+      rows.map(r => ({
+        displayName: r.display_name || "神秘玩家",
+        rankLabel: JankenRating.getRankLabel(r.elo),
+        streak: r.streak,
+        bounty: r.bounty,
+      }))
+    );
+  } catch (err) {
+    console.error("[Janken Bounties API]", err);
+    res.status(500).json({ message: "Failed to fetch bounties" });
   }
 };
 

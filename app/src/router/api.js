@@ -14,6 +14,7 @@ const {
   verifyPrivilege,
   verifyId,
   verifyLineGroupId,
+  verifyLineUserId,
   isSponsorshipOwner,
 } = require("../middleware/validation");
 const gacha = require("../controller/princess/gacha");
@@ -37,8 +38,11 @@ const { router: MarketRouter } = require("./Market");
 const { router: PublicMarketRouter } = require("./PublicMarket");
 const { router: SponsorshipRouter } = require("./Sponsorship");
 const { getProfile } = require("../handler/Profile");
+const { requireGroupAccess, requireSourceAccess } = require("../middleware/groupAccess");
+const GroupAccessService = require("../service/GroupAccessService");
 const moment = require("moment");
 const XpHistoryService = require("../service/XpHistoryService");
+const TodayService = require("../service/TodayService");
 const { todayUtc8 } = require("../util/date");
 
 router.use(require("./auth"));
@@ -140,6 +144,15 @@ router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherControll
 router.get("/me/signins", verifyToken, SigninController.apiGetCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninController.apiMakeup);
 
+router.get("/me/today", verifyToken, async (req, res) => {
+  try {
+    res.json(await TodayService.build(req.profile.userId));
+  } catch (e) {
+    console.error("[me/today]", e);
+    res.status(500).json({ error: "internal_error" });
+  }
+});
+
 router.get("/liff-ids", (req, res) => {
   const { size } = req.query || "full";
   let liffId = "";
@@ -161,18 +174,39 @@ router.get("/liff-ids", (req, res) => {
   res.json({ id: liffId });
 });
 
-router.get("/groups/:groupId/speak-rank", GroupRecordController.getRankDatas);
+/**
+ * 目前登入者在這個群組的身分，供群組頁切換成員／管理員畫面
+ */
+router.get(
+  "/groups/:groupId/me",
+  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  verifyToken,
+  async (req, res) => {
+    res.json(await GroupAccessService.resolve(req.params.groupId, req.profile.userId));
+  }
+);
+
+router.get(
+  "/groups/:groupId/speak-rank",
+  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  verifyToken,
+  requireGroupAccess("member"),
+  GroupRecordController.getRankDatas
+);
 
 /** Customer Orders */
 router.get(
   "/sources/:sourceId/custom-orders",
   (req, res, next) => verifyId(req.params.sourceId, res, next),
+  verifyToken,
+  requireSourceAccess("member"),
   CustomerOrderController.api.fetchCustomerOrders
 );
 router.post(
   "/sources/:sourceId/custom-orders",
   (req, res, next) => verifyId(req.params.sourceId, res, next),
   verifyToken,
+  requireSourceAccess("admin"),
   CustomerOrderController.api.insertOrder
 );
 
@@ -183,6 +217,7 @@ router.put(
   "/sources/:sourceId/custom-orders",
   (req, res, next) => verifyId(req.params.sourceId, res, next),
   verifyToken,
+  requireSourceAccess("admin"),
   CustomerOrderController.api.updateOrder
 );
 
@@ -193,6 +228,7 @@ router.put(
   "/sources/:sourceId/custom-orders/:orderKey/status",
   (req, res, next) => verifyId(req.params.sourceId, res, next),
   verifyToken,
+  requireSourceAccess("admin"),
   CustomerOrderController.api.setCustomerOrderStatus
 );
 /** Customer Orders */
@@ -204,6 +240,7 @@ router.put(
   "/groups/:groupId/sender",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("admin"),
   GroupConfigController.api.setSender
 );
 
@@ -214,6 +251,7 @@ router.put(
   "/groups/:groupId/features/:name/:status",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("admin"),
   GroupConfigController.api.switchConfig
 );
 
@@ -224,6 +262,7 @@ router.post(
   "/groups/:groupId/discord-webhook",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("admin"),
   GroupConfigController.api.setDiscordWebhook
 );
 
@@ -234,6 +273,7 @@ router.post(
   "/groups/:groupId/welcome-message",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("admin"),
   GroupConfigController.api.setWelcomeMessage
 );
 
@@ -244,13 +284,17 @@ router.delete(
   "/groups/:groupId/discord-webhook",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("admin"),
   GroupConfigController.api.removeDiscordWebhook
 );
 
 /**
  * 綁定群組 Discord Webhook
  */
-router.post("/discord/webhook-test", (req, res) => {
+router.post("/discord/webhook-test", verifyToken, (req, res) => {
+  if (!GroupConfigController.isDiscordWebhook(req.body.webhook)) {
+    return res.status(400).json({ code: "invalid_webhook", message: "invalid webhook" });
+  }
   webhook
     .test(req.body.webhook)
     .then(isSuccess => res.status(isSuccess ? 200 : 403).send(""))
@@ -263,7 +307,13 @@ router.post("/discord/webhook-test", (req, res) => {
 /**
  * 取得群組設定
  */
-router.get("/groups/:groupId/config", GroupConfigController.api.fetchConfig);
+router.get(
+  "/groups/:groupId/config",
+  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  verifyToken,
+  requireGroupAccess("member"),
+  GroupConfigController.api.fetchConfig
+);
 
 /**
  * 群組設定檔
@@ -363,6 +413,7 @@ router.get(
   "/guilds/:guildId",
   (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
   verifyToken,
+  requireGroupAccess("member", "guildId"),
   GuildController.api.getGuildSummary
 );
 
@@ -372,6 +423,8 @@ router.get(
 router.get(
   "/guilds/:guildId/battle-signs/months/:month",
   (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
+  verifyToken,
+  requireGroupAccess("member", "guildId"),
   GuildBattleController.api.showSigninList
 );
 
@@ -382,6 +435,7 @@ router.get(
   "/guilds/:guildId/battle-config",
   (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
   verifyToken,
+  requireGroupAccess("member", "guildId"),
   GuildBattleController.api.getGuildBattleConfig
 );
 
@@ -389,6 +443,7 @@ router.put(
   "/guilds/:guildId/battle-config",
   (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
   verifyToken,
+  requireGroupAccess("admin", "guildId"),
   GuildBattleController.api.updateGuildBattleConfig
 );
 
@@ -403,13 +458,21 @@ router.get("/support-rankings", SupportRankingController.getRankings);
 router.get("/support-rankings/me", verifyToken, SupportRankingController.getMe);
 router.put("/support-rankings/me", verifyToken, SupportRankingController.putMe);
 
+const RankingController = require("../controller/application/RankingController");
+router.get("/rankings/me", verifyToken, RankingController.getMe);
+
 router.get("/announcements/:page", AnnounceController.api.queryData);
+
+const ManualController = require("../controller/application/ManualController");
+router.get("/manual", ManualController.api.show);
 
 const JankenController = require("../controller/application/JankenController");
 const JankenAutoMatchController = require("../controller/application/JankenAutoMatchController");
 
 router.get("/janken/rankings", JankenController.api.rankings);
 router.get("/janken/recent-matches", JankenController.api.recentMatches);
+router.get("/janken/me", verifyToken, JankenController.api.me);
+router.get("/janken/bounties", JankenController.api.bounties);
 router.use("/janken/auto-match", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
@@ -427,9 +490,18 @@ const AchievementController = require("../controller/application/AchievementCont
 
 router.get("/achievements", AchievementController.api.getAll);
 router.get("/achievements/rankings", AchievementController.api.getRanking);
-router.get("/achievements/user/:userId", AchievementController.api.getUserAchievements);
+/**
+ * 刻意公開：v1/v2 成就頁支援 ?userId= 看別人的收藏。回應只走
+ * AchievementEngine.getUserSummary → achievementPublicView 的 allowlist
+ * （不含 condition / notify_message / eligibility 名單；未解鎖的不給 description），
+ * 外加暱稱與頭像——都是排行榜上本來就公開的東西。
+ */
+router.get(
+  "/achievements/user/:userId",
+  (req, res, next) => verifyLineUserId(req.params.userId, res, next),
+  AchievementController.api.getUserAchievements
+);
 router.get("/achievements/stats", AchievementController.api.getStats);
-router.get("/titles/user/:userId", AchievementController.api.getUserTitles);
 
 /**
  * 訂閱者自動行為偏好 / 歷史
@@ -488,6 +560,7 @@ router.get(
   "/topic/group/:groupId",
   (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
   verifyToken,
+  requireGroupAccess("member"),
   async (req, res) => {
     try {
       const days = clampTopicDays(req.query.days);

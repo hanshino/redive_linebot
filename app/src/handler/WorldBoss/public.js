@@ -1,9 +1,11 @@
+const config = require("config");
 const SeasonService = require("../../service/WorldBossSeasonService");
 const BattleService = require("../../service/WorldBossBattleService");
 const AttackService = require("../../service/WorldBossAttackService");
 const WorldBossRoundEffect = require("../../model/application/WorldBossRoundEffect");
 const UserModel = require("../../model/application/UserModel");
 const MinigameService = require("../../service/MinigameService");
+const EquipmentService = require("../../service/EquipmentService");
 const { canonicalPositiveInteger, canonicalUnsignedInteger } = require("../../util/decimalInteger");
 const { toApiDto, respondError, fail, parseLeaderboardLimit } = require(".");
 
@@ -14,6 +16,7 @@ const GROUP_ID = /^C[0-9a-f]{32}$/;
 // ponytail: fixed newest-50 window instead of a pagination route. The board only ever
 // shows "who took my effects lately"; add a cursor route when someone asks to scroll.
 const EFFECT_HISTORY_LIMIT = 50;
+const COOLDOWN_SECONDS = config.get("worldboss.attack_cooldown_seconds");
 
 function activeSeasonId(status) {
   return status && status.season ? canonicalPositiveInteger(status.season.id) : null;
@@ -128,8 +131,11 @@ exports.leaderboard = async function (req, res) {
     const limit = parseLeaderboardLimit(req.query.limit);
     const status = await SeasonService.getBattleStatus();
     const seasonId = activeSeasonId(status);
-    const rows = seasonId ? await SeasonService.getRanking(seasonId, limit) : [];
-    res.json(toApiDto({ seasonId, rows: rows.map(leaderboardRow) }));
+    const [rows, tiers] = await Promise.all([
+      seasonId ? SeasonService.getRanking(seasonId, limit) : [],
+      SeasonService.getRewardTiers(),
+    ]);
+    res.json(toApiDto({ seasonId, rows: rows.map(leaderboardRow), tiers }));
   } catch (error) {
     respondError(res, error);
   }
@@ -149,12 +155,14 @@ exports.me = async function (req, res) {
     const seasonId = activeSeasonId(status);
     let current = null;
     if (seasonId) {
-      const [stats, daily, effects, progress] = await Promise.all([
+      const [stats, daily, effects, progress, bonuses] = await Promise.all([
         SeasonService.getUserSeasonStats(seasonId, userId),
         BattleService.getRemainingDailyCost(userId),
         effectHistory(seasonId, userId),
         MinigameService.findByUserId(userId),
+        EquipmentService.getEquipmentBonuses(userId),
       ]);
+      const ranking = await SeasonService.getUserRank(seasonId, stats.totalScore);
       current = {
         seasonId: stats.seasonId,
         totalScore: stats.totalScore,
@@ -163,6 +171,13 @@ exports.me = async function (req, res) {
         daily,
         jobKey: progress ? progress.job_key : "adventurer",
         level: progress?.level ?? 1,
+        ranking,
+        // Same numbers the attack will charge (equipment cost_reduction included).
+        costs: AttackService.resolveCosts(
+          progress || { job_key: "adventurer", level: 1 },
+          bonuses || {}
+        ),
+        cooldownSeconds: COOLDOWN_SECONDS,
         effects,
       };
     }
