@@ -167,7 +167,8 @@ function PuddingCup({ t }: { t: XpSummary["today"] }) {
             className="absolute -top-2 -right-1 -left-1 z-10 h-4 rounded-full bg-[color-mix(in_oklab,var(--custard)_35%,var(--background))]"
           />
         )}
-        <div className="absolute inset-0 overflow-hidden rounded-t-md rounded-b-[28px] border-[3px] border-t-0 border-caramel bg-background">
+        {/* 液體鋪滿整個杯子、杯框疊在上面蓋住邊緣，液體和杯壁之間才不會透出縫 */}
+        <div className="absolute inset-0 overflow-hidden rounded-t-md rounded-b-[28px] bg-background">
           <motion.div
             className="absolute inset-0"
             initial={still ? false : { clipPath: "inset(100% 0 0 0)" }}
@@ -184,15 +185,29 @@ function PuddingCup({ t }: { t: XpSummary["today"] }) {
             {/* 杯底焦糖 */}
             <div className="absolute inset-x-0 bottom-0 h-3 bg-caramel" />
           </motion.div>
-          {/* 液面的弧 */}
+          {/* 液面的浪：杯子空的顏色畫成波浪，壓在液面上一直往左流；減少動態時停住 */}
           {fill > 0.02 && !over && (
-            <motion.div
-              className="absolute inset-x-1 h-2 rounded-[50%] bg-background/45"
+            <div
+              className="absolute inset-x-0 h-2"
               style={{ bottom: `calc(${fill * 100}% - 4px)` }}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8, duration: 0.3 }}
-            />
+            >
+              {[
+                { d: 2.6, o: "opacity-100", y: 0 },
+                { d: 4.2, o: "opacity-50", y: 1 },
+              ].map(w => (
+                <motion.svg
+                  key={w.d}
+                  viewBox="0 0 200 8"
+                  preserveAspectRatio="none"
+                  className={cn("absolute top-0 left-0 h-full w-[200%] fill-background", w.o)}
+                  style={{ top: w.y }}
+                  animate={still ? undefined : { x: ["0%", "-50%"] }}
+                  transition={{ duration: w.d, ease: "linear", repeat: Infinity }}
+                >
+                  <path d="M0 4 Q25 0 50 4 T100 4 T150 4 T200 4 V0 H0 Z" />
+                </motion.svg>
+              ))}
+            </div>
           )}
           {lines.map(v => (
             <div
@@ -202,6 +217,7 @@ function PuddingCup({ t }: { t: XpSummary["today"] }) {
             />
           ))}
         </div>
+        <div className="pointer-events-none absolute inset-0 rounded-t-md rounded-b-[28px] border-[3px] border-t-0 border-caramel" />
       </div>
       {/* 每一層的名字標在杯子旁邊 */}
       <div className="relative w-8 text-[11px] leading-none font-bold text-muted-foreground">
