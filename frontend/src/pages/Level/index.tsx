@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CircleHelpIcon, SproutIcon } from "lucide-react";
+import { Link } from "react-router";
+import { CircleHelpIcon, ListOrderedIcon, SproutIcon } from "lucide-react";
 import LoadError from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import InfoSheet from "@/components/InfoSheet";
@@ -79,15 +80,28 @@ export default function Level() {
                 </p>
               )}
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="經驗怎麼算"
-              onClick={() => setHelp(true)}
-              className="text-custard hover:bg-stage-foreground/10 hover:text-custard active:bg-stage-foreground/15"
-            >
-              <CircleHelpIcon />
-            </Button>
+            <div className="flex items-center gap-1">
+              {/* 排行榜放在「群組」選單底下，這裡給一條捷徑（預設就是說話等級分頁） */}
+              <Button
+                asChild
+                variant="ghost"
+                className="min-h-11 text-custard hover:bg-stage-foreground/10 hover:text-custard active:bg-stage-foreground/15"
+              >
+                <Link to="/rankings">
+                  <ListOrderedIcon aria-hidden="true" />
+                  排行
+                </Link>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="經驗怎麼算"
+                onClick={() => setHelp(true)}
+                className="text-custard hover:bg-stage-foreground/10 hover:text-custard active:bg-stage-foreground/15"
+              >
+                <CircleHelpIcon />
+              </Button>
+            </div>
           </header>
           {status.loading && <Skeleton className="h-96 rounded-3xl bg-stage-foreground/10" />}
           {status.error && (
