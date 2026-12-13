@@ -75,6 +75,7 @@ function resolveCosts(progress, bonuses) {
     standardCost: Math.max(1, STANDARD_ATTACK_BASE_COST - costReduction),
     skillCost: Math.max(1, character.skillOne.cost - costReduction),
     skillName: character.skillOne.name,
+    skillDescription: character.skillOne.description,
   };
 }
 

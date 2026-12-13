@@ -256,6 +256,48 @@ describe("World Boss v2 models", () => {
     ).rejects.toMatchObject({ code: "ER_DUP_ENTRY" });
   });
 
+  test("ranks a score like the leaderboard: competition rank, exact beyond 2^53", async () => {
+    const seasonId = await createSeason({ name: `${prefix}rankof-season` });
+    const roster = await createRoster(seasonId, await createBosses("rankof"));
+    const [round] = await createCycle(seasonId, roster, 1);
+    const big = "9007199254740993";
+    const users = [
+      [`${prefix}rk-a`, big],
+      [`${prefix}rk-b`, "9007199254740992"],
+      [`${prefix}rk-c`, "500"],
+      [`${prefix}rk-d`, "500"],
+      [`${prefix}rk-e`, "100"],
+    ];
+    for (const [userId, points] of users) {
+      const [contributionId] = await mysql("world_boss_contribution").insert({
+        season_id: seasonId,
+        round_id: round.id,
+        user_id: userId,
+        damage: 1,
+        cost: 1,
+      });
+      await mysql("world_boss_score_event").insert({
+        season_id: seasonId,
+        round_id: round.id,
+        contribution_id: contributionId,
+        effect_id: null,
+        beneficiary_user_id: userId,
+        kind: "direct",
+        points,
+      });
+    }
+
+    const board = await WorldBossScoreEvent.seasonRanking(seasonId, 10);
+    for (const row of board) {
+      await expect(WorldBossScoreEvent.seasonRankOf(seasonId, row.total_score)).resolves.toBe(
+        row.ranking
+      );
+    }
+    await expect(WorldBossScoreEvent.seasonRankOf(seasonId, "9007199254740992")).resolves.toBe(2);
+    await expect(WorldBossScoreEvent.seasonRankOf(seasonId, "500")).resolves.toBe(3);
+    await expect(WorldBossScoreEvent.seasonRankOf(seasonId, "100")).resolves.toBe(5);
+  });
+
   test("aggregates season contribution damage per user without ranking it", async () => {
     const seasonId = await createSeason({ name: `${prefix}ranking-season` });
     const roster = await createRoster(seasonId, await createBosses("ranking"));
