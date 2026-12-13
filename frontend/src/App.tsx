@@ -1,4 +1,12 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useSearchParams } from "react-router";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import AppShell from "@/layouts/AppShell";
 import LiffLayout from "@/layouts/LiffLayout";
 import RequireAdmin from "@/components/RequireAdmin";
@@ -21,6 +29,7 @@ import SponsorshipLedger from "@/pages/Sponsorship";
 import SponsorshipNew from "@/pages/Sponsorship/New";
 import SponsorshipPlayer from "@/pages/Sponsorship/Player";
 import SponsorshipRecord from "@/pages/Sponsorship/Record";
+import Trade from "@/pages/Trade";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -29,6 +38,17 @@ function ToCollection({ tab }: { tab?: string }) {
   if (tab) q.set("tab", tab);
   const s = q.toString();
   return <Navigate to={`/bag${s ? `?${s}` : ""}`} replace />;
+}
+
+// 交易所只剩一頁：掛賣／收購／單張掛單改成抽屜，用查詢參數打開（Bot 卡片的 ?characterId= 等照帶）
+function ToTrade({ post }: { post?: "sell" | "buy" }) {
+  const { search } = useLocation();
+  const { id } = useParams();
+  const q = new URLSearchParams(search);
+  if (post) q.set("post", post);
+  if (id) q.set("listing", id);
+  const s = q.toString();
+  return <Navigate to={`/trade/market${s ? `?${s}` : ""}`} replace />;
 }
 
 // 帶 ?userId= 是看別人的成就，留在獨立頁；看自己的就去收藏頁
@@ -66,11 +86,6 @@ export default function App() {
           <Route path="race/:raceId?" element={<Race />} />
           <Route path="gacha/exchange" element={<ToCollection />} />
           <Route path="equipment" element={<Rebuilding />} />
-          <Route path="trade/market" element={<Rebuilding />} />
-          <Route path="trade/sell" element={<Rebuilding />} />
-          <Route path="trade/buy" element={<Rebuilding />} />
-          <Route path="trade/my-listings" element={<Rebuilding />} />
-          <Route path="trade/listings/:id" element={<Rebuilding />} />
           <Route path="groups" element={<Rebuilding />} />
           <Route path="group/:groupId/record" element={<Rebuilding />} />
           <Route path="group/:groupId/config" element={<Rebuilding />} />
@@ -91,7 +106,12 @@ export default function App() {
             {/* 自動化三頁合成一頁；LINE「自動設定」指令連的是 /auto/settings */}
             <Route path="auto/settings" element={<Auto />} />
             <Route path="auto/*" element={<Navigate to="/auto/settings" replace />} />
+            <Route path="trade/market" element={<Trade />} />
+            <Route path="trade/my-listings" element={<Trade />} />
           </Route>
+          <Route path="trade/sell" element={<ToTrade post="sell" />} />
+          <Route path="trade/buy" element={<ToTrade post="buy" />} />
+          <Route path="trade/listings/:id" element={<ToTrade />} />
           {/* 舊的一對一交易已淘汰：分享出去的舊連結導回市場 */}
           <Route path="trade/manage" element={<Navigate to="/trade/my-listings" replace />} />
           <Route path="trade/*" element={<Navigate to="/trade/market" replace />} />

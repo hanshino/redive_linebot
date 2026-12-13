@@ -66,6 +66,16 @@ router.get(
   })
 );
 
+router.get(
+  "/public-market/recent-trades",
+  verifyToken,
+  asyncHandler(async (req, res) => {
+    // itemId 可省略（看全部）；亂填就當成沒填，讀取端不噴 400。
+    const itemId = parseId(req.query.itemId) || undefined;
+    res.json(await PublicMarketService.getRecentTrades({ itemId }));
+  })
+);
+
 // 注意順序：/listings/:id 必須排在 /listings 之後才不會吃掉字面路徑，
 // 但兩者 method 不同（GET /listings 需要 itemId query），仍明確分開宣告。
 router.get(

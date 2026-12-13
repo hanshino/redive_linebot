@@ -146,6 +146,22 @@ class PublicMarket extends base {
   }
 
   /**
+   * 最近成交（兩個方向都算），給前端當定價參考。不帶任何玩家欄位以外的資訊。
+   * @param {Object} [param0]
+   * @param {Number} [param0.itemId] 只看某角色
+   * @param {Number} [param0.limit]
+   */
+  getRecentSold({ itemId, limit = 20 } = {}) {
+    const query = this.selectWithName()
+      .where({ [`${this.table}.status`]: "sold" })
+      .orderBy("sold_at", "desc")
+      .orderBy(`${this.table}.id`, "desc")
+      .limit(limit);
+    if (itemId) query.where({ [`${this.table}.item_id`]: itemId });
+    return query;
+  }
+
+  /**
    * 發布者目前的開放掛單數 —— 賣單與收購單「合計」，上限是共用的。
    *
    * 刻意「不」加 FOR UPDATE。這個 where 是跨兩支索引的 OR，加鎖會變成範圍鎖甚至全表掃描，

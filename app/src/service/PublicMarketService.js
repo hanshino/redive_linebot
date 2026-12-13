@@ -163,6 +163,7 @@ function shapeListing(row, { viewerId, names = {} } = {}) {
     orderType,
     name: row.name,
     star: baseStarOf(row),
+    headImage: row.headImage || null,
     price,
     fee: Number(row.fee),
     netProceeds: price - Number(row.fee),
@@ -256,6 +257,26 @@ async function getListingsByItemId(itemId, viewerId, orderType = SELL) {
     delete listing.status;
     return listing;
   });
+}
+
+/**
+ * 最近成交：角色、價格、方向、時間。不帶買賣雙方 —— 這是定價參考，不是誰跟誰交易的紀錄。
+ * @param {Object} [param0]
+ * @param {Number} [param0.itemId] 只看某角色
+ * @param {Number} [param0.limit]
+ */
+async function getRecentTrades({ itemId, limit = 20 } = {}) {
+  const rows = await PublicMarketModel.getRecentSold({ itemId, limit });
+  return rows.map(row => ({
+    id: Number(row.id),
+    itemId: Number(row.itemId),
+    orderType: normalizeOrderType(row.orderType),
+    name: row.name,
+    star: baseStarOf(row),
+    headImage: row.headImage || null,
+    price: Number(row.price),
+    soldAt: row.soldAt,
+  }));
 }
 
 /**
@@ -934,6 +955,7 @@ module.exports = {
   getSummary,
   getOpenCharacters,
   getListingsByItemId,
+  getRecentTrades,
   getListingDetail,
   createListing,
   cancelListing,

@@ -133,7 +133,7 @@ function Detail({
 
       {c.owned ? (
         <Button asChild variant="outline" className="min-h-11">
-          <Link to="/trade/sell">拿去交易所掛賣</Link>
+          <Link to={`/trade/sell?characterId=${c.itemId}`}>拿去交易所掛賣</Link>
         </Button>
       ) : c.price === null ? (
         <div className="grid gap-3">

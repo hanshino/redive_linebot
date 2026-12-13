@@ -65,7 +65,7 @@ v1 共 50 個網址（含 4 個轉址與 `/liff/:size/*`）。這份是給「哪
 - [x] 5. 猜拳 — A 段位之路＋C 的懸賞：段位卡＋梯子（還差幾分升段）、懸賞單、剛剛的對戰（30 秒輪詢）；新 API `GET /api/janken/me`（登入）、`GET /api/janken/bounties`（公開）。前 20 名排行留在本頁（「要先決定的事」第 3 點）。未做：舊的 rankings／seasons／today-reward 端點沒有前端呼叫者
 - [x] 6. 世界王 — 討伐板：五王一排（擊破蓋章）、選王出手、出手小票（傷害／得分／接到或留下的鼓舞旗、封印／升級），右欄「我這一季」＋排名直接分進獎勵段（1／2–3／4–10／11–50 名各拿多少）、接力紀錄抽屜；狀態 20 秒輪詢。`/me` 加 `ranking`/`costs`/`cooldownSeconds`，`/leaderboard` 加 `tiers`。未做：訪客看不到戰況（端點仍全部要登入）、王沒設圖時用插圖位
 - [x] 7. 賽馬 — 一頁賽場：跑道即下注鈕（下注單是確認框，含快速金額、全押、贏了約拿回多少）、單屆結果是抽屜（`/race/:raceId` 共用同頁）、賽況、我的下注（一屆一列算盈虧）、歷屆冠軍；`/race/bet` 轉到 `/race`（帶 query）。API：`GET /api/race/current` 加 `betRules` 與已結束時的 `settlement`／`betStats`（結算抽到 `RaceService.getSettlement`）。未做：賽馬沒有排名資料，本頁不放排行
-- [ ] 8. 交易所
+- [x] 8. 交易所 — 價目板：一隻角色一列（最低售價｜最高收購），點開是那隻角色的買賣簿（直接買下／賣給他／自己掛一張）；掛賣、收購、單張掛單都是抽屜，開哪層寫在 query（`?characterId=` / `?post=sell|buy` / `?listing=` / `?orderType=`）；「我的掛單」是分頁（掛著的／結束的，收購預扣總額）。`/trade/sell`、`/trade/buy`、`/trade/listings/:id` 導到 `/trade/market`（query 照帶）。新 API `GET /api/public-market/recent-trades?itemId=`（剛成交＋定價參考，不帶買賣雙方），掛單回應加 `headImage`。未做：舊 1 對 1 交易紀錄（`GET /api/trades`）不再顯示；交易所仍需登入（端點都是 verifyToken）
 - [x] 9. 排行榜 — 布丁頒獎台：五個累積榜（等級／收集／女神石／成就／支持）一頁切換，前三名站在高低不同的布丁台上、4–10 名接在下面，「你排第 N 名」號碼牌（上榜時那一列點亮）；桌機左欄是各榜冠軍一覽。`?tab=level|gacha|godStone|achievement|support` 直接開該榜。新 API `GET /api/rankings/me`（登入，四榜名次，同分並列）；四個榜單 API 加 `pictureUrl`、拿掉公開回應裡的 LINE userId，成就榜改為一次查 user 表（不再逐列打 LINE）。猜拳／世界王／賽馬只留入口。未做：舊版等級榜可展開的祝福清單
 - [ ] 10. 群組（列表＋單一群組頁）— 依身分顯示，需先完成第 15 項
 - [x] 11. 使用手冊 — 可搜尋的指令本：照功能分 10 類（轉蛋、猜拳、世界王、賽跑、女神石與交易、說話等級、群組、自訂指令、聊天與其他、管理員限管理員），寫法照 `app.js` OrderBased 與各 controller router，{必填}／[選填] 用虛線框；從聊天室開啟時點一下直接傳送，否則複製。新 API `GET /api/manual`（Redis 別名＋轉蛋花費）。未做：指令表是前端靜態資料，改 router 要一起改 `pages/Manual/commands.ts`
