@@ -15,6 +15,7 @@ import Janken from "@/pages/Janken";
 import Manual from "@/pages/Manual";
 import Rankings from "@/pages/Rankings";
 import Race from "@/pages/Race";
+import Worldboss from "@/pages/Worldboss";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -54,7 +55,7 @@ export default function App() {
           {/* ?tab=level|gacha|godStone|achievement|support 直接打開該榜 */}
           <Route path="rankings" element={<Rankings />} />
           <Route path="janken" element={<Janken />} />
-          <Route path="worldboss" element={<Rebuilding />} />
+          <Route path="worldboss" element={<Worldboss />} />
           {/* 單屆結果是賽場頁上的抽屜，/race 與 /race/:raceId 共用同一個元件 */}
           <Route path="race/bet" element={<ToRace />} />
           <Route path="race/:raceId?" element={<Race />} />

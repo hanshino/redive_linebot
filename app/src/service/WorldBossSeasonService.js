@@ -306,6 +306,27 @@ function createSeasonService({ activeSlot = 1, clock = () => new Date(), hooks =
     return { seasonId: canonicalUnsignedInteger(seasonId), totalScore, score, damage };
   }
 
+  /** 自己的名次；還沒有分數就是 null（不在榜上）。 */
+  async function getUserRank(seasonId, totalScore) {
+    if (!totalScore || canonicalUnsignedInteger(totalScore) === "0") return null;
+    return WorldBossScoreEvent.seasonRankOf(seasonId, totalScore);
+  }
+
+  /** 賽季名次獎勵（設定檔），附上稱號名稱給前台顯示。 */
+  async function getRewardTiers() {
+    const keys = SEASON_REWARDS.map(tier => tier.title_key).filter(Boolean);
+    const titles = keys.length
+      ? await mysql("titles").whereIn("key", keys).select("key", "name")
+      : [];
+    const nameByKey = new Map(titles.map(title => [title.key, title.name]));
+    return SEASON_REWARDS.map(tier => ({
+      minRank: Number(tier.min_rank),
+      maxRank: Number(tier.max_rank),
+      stone: Number(tier.stone),
+      titleName: tier.title_key ? nameByKey.get(tier.title_key) || null : null,
+    }));
+  }
+
   async function getLatestSettledResult(userId) {
     return WorldBossSeasonReward.findLatestSettledByUser(userId);
   }
@@ -417,6 +438,8 @@ function createSeasonService({ activeSlot = 1, clock = () => new Date(), hooks =
     getRanking,
     getUserTotalDamage,
     getUserSeasonStats,
+    getUserRank,
+    getRewardTiers,
     getLatestSettledResult,
     settleSeason,
     settleExpiredSeasons,

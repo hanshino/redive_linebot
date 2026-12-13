@@ -14,11 +14,17 @@ jest.mock("../../../service/WorldBossSeasonService", () => ({
   getRanking: jest.fn(),
   getUserSeasonStats: jest.fn(),
   getLatestSettledResult: jest.fn(),
+  getUserRank: jest.fn(),
+  getRewardTiers: jest.fn(),
 }));
 jest.mock("../../../service/WorldBossBattleService", () => ({
   getRemainingDailyCost: jest.fn(),
 }));
-jest.mock("../../../service/WorldBossAttackService", () => ({ attack: jest.fn() }));
+jest.mock("../../../service/WorldBossAttackService", () => ({
+  attack: jest.fn(),
+  resolveCosts: jest.fn(),
+}));
+jest.mock("../../../service/EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
 jest.mock("../../../service/MinigameService", () => ({ findByUserId: jest.fn() }));
 jest.mock("../../../model/application/WorldBossRoundEffect", () => ({
   listSeasonHistoryBySource: jest.fn(),
@@ -30,6 +36,7 @@ const SeasonService = require("../../../service/WorldBossSeasonService");
 const BattleService = require("../../../service/WorldBossBattleService");
 const AttackService = require("../../../service/WorldBossAttackService");
 const MinigameService = require("../../../service/MinigameService");
+const EquipmentService = require("../../../service/EquipmentService");
 const WorldBossRoundEffect = require("../../../model/application/WorldBossRoundEffect");
 const UserModel = require("../../../model/application/UserModel");
 const express = require("express");
@@ -165,6 +172,12 @@ const effectHistoryRows = [
   },
 ];
 
+const rewardTiers = [
+  { minRank: 1, maxRank: 1, stone: 100, titleName: "殲滅之王" },
+  { minRank: 2, maxRank: 3, stone: 60, titleName: null },
+];
+const costs = { standardCost: 8, skillCost: 6, skillName: "奮力揮擊", skillDescription: "說明" };
+
 const displayNames = { Utaker: "接棒者", Usource: "留效果的人" };
 
 beforeEach(() => {
@@ -185,6 +198,10 @@ beforeEach(() => {
   SeasonService.getLatestSettledResult.mockResolvedValue(latestReward);
   BattleService.getRemainingDailyCost.mockResolvedValue({ limit: 100, used: 20, remaining: 80 });
   SeasonService.getUserSeasonStats.mockResolvedValue(seasonStats);
+  SeasonService.getUserRank.mockResolvedValue(4);
+  SeasonService.getRewardTiers.mockResolvedValue(rewardTiers);
+  EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 2 });
+  AttackService.resolveCosts.mockReturnValue(costs);
   WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(effectHistoryRows);
   WorldBossRoundEffect.listSeasonHistoryByConsumer.mockResolvedValue([]);
   // Shaped like the real `minigame_level` row (see MinigameLevel.findByUserId): a bare
@@ -505,6 +522,7 @@ describe("World Boss public handlers", () => {
     expect(res.json).toHaveBeenCalledWith({
       seasonId: "8",
       rows: [{ user_id: "Uone", display_name: "玩家甲", total_score: "500", ranking: 1 }],
+      tiers: rewardTiers,
     });
   });
 
@@ -543,6 +561,7 @@ describe("World Boss public handlers", () => {
     expect(res.json).toHaveBeenCalledWith({
       seasonId: "8",
       rows: [{ user_id: "Uone", display_name: null, total_score: "500", ranking: 1 }],
+      tiers: rewardTiers,
     });
   });
 
@@ -566,7 +585,7 @@ describe("World Boss public handlers", () => {
     await publicHandler.leaderboard(request(), res);
 
     expect(SeasonService.getRanking).not.toHaveBeenCalled();
-    expect(res.json).toHaveBeenCalledWith({ seasonId: null, rows: [] });
+    expect(res.json).toHaveBeenCalledWith({ seasonId: null, rows: [], tiers: rewardTiers });
   });
 
   it("returns latest reward even when there is no active season", async () => {
@@ -597,6 +616,7 @@ describe("World Boss public handlers", () => {
     expect(leaderboardRes.json).toHaveBeenCalledWith({
       seasonId: "8",
       rows: [{ user_id: "Uone", display_name: "玩家甲", total_score: "500", ranking: 1 }],
+      tiers: rewardTiers,
     });
 
     const meRes = response();
@@ -606,6 +626,38 @@ describe("World Boss public handlers", () => {
       seasonId: "8",
       totalScore: "700",
     });
+  });
+
+  it("adds the caller's rank, equipment-aware attack costs and the cooldown to me", async () => {
+    const res = response();
+
+    await publicHandler.me(request({ userId: "Ume" }), res);
+
+    expect(SeasonService.getUserRank).toHaveBeenCalledWith("8", "700");
+    expect(EquipmentService.getEquipmentBonuses).toHaveBeenCalledWith("Ume");
+    expect(AttackService.resolveCosts).toHaveBeenCalledWith(
+      { job_key: "adventurer", level: 42 },
+      { cost_reduction: 2 }
+    );
+    expect(res.json.mock.calls[0][0].current).toMatchObject({
+      ranking: 4,
+      costs,
+      cooldownSeconds: 5,
+    });
+  });
+
+  it("falls back to an adventurer for costs and keeps a null rank for a new player", async () => {
+    MinigameService.findByUserId.mockResolvedValue(null);
+    SeasonService.getUserRank.mockResolvedValue(null);
+    const res = response();
+
+    await publicHandler.me(request({ userId: "Ume" }), res);
+
+    expect(AttackService.resolveCosts).toHaveBeenCalledWith(
+      { job_key: "adventurer", level: 1 },
+      { cost_reduction: 2 }
+    );
+    expect(res.json.mock.calls[0][0].current.ranking).toBeNull();
   });
 
   it("returns the full score breakdown and damage stats for the caller", async () => {
@@ -624,6 +676,9 @@ describe("World Boss public handlers", () => {
       daily: { limit: 100, used: 20, remaining: 80 },
       jobKey: "adventurer",
       level: 42,
+      ranking: 4,
+      costs,
+      cooldownSeconds: 5,
       effects: {
         left: [
           {
@@ -832,6 +887,7 @@ describe("World Boss public handlers", () => {
     expect(leaderboardRes.json).toHaveBeenCalledWith({
       seasonId: exactSeasonId,
       rows: [{ user_id: "Uone", display_name: "玩家甲", total_score: "500", ranking: 1 }],
+      tiers: rewardTiers,
     });
 
     const meRes = response();
@@ -877,6 +933,7 @@ describe("World Boss public handlers", () => {
         { user_id: "Uexact", display_name: null, total_score: "9007199254740993", ranking: 1 },
         { user_id: "Ulower", display_name: null, total_score: "9007199254740992", ranking: 2 },
       ],
+      tiers: rewardTiers,
     });
 
     const meRes = response();

@@ -405,9 +405,110 @@ export interface GuildSummary {
   groupName: string;
 }
 
+// 世界王（/api/world-boss/*，全部要登入）。BIGINT 一律是十進位字串。
+export interface WorldBossRound {
+  id: string | number;
+  cycle_no: number;
+  position: number;
+  name: string;
+  image: string | null;
+  description: string | null;
+  max_hp: string;
+  current_hp: string;
+  cleared_at: string | null;
+  pending_effects: { banner: number; seal: number };
+}
+
+/** GET /api/world-boss/status — 沒有進行中的賽季時是 null */
+export type WorldBossStatus = {
+  season: { id: string | number; name: string; announcement: string | null; end_time: string };
+  cycleNo: number;
+  rounds: WorldBossRound[];
+  /** 已過結束時間、還沒結算 */
+  ended: boolean;
+} | null;
+
+export interface WorldBossReward {
+  seasonId: string;
+  seasonName: string;
+  ranking: number;
+  totalScore: string | null;
+  stoneAmount: number;
+  titleName: string | null;
+  settledAt: string | null;
+}
+
+export interface WorldBossEffectLeft {
+  effectId: string;
+  type: "banner" | "seal";
+  value: string;
+  createdAt: string | null;
+  consumedAt: string | null;
+  consumedBy: { userId: string; displayName: string | null } | null;
+  expired: boolean;
+}
+
+export interface WorldBossEffectTaken {
+  effectId: string;
+  type: "banner" | "seal";
+  value: string;
+  takenAt: string | null;
+  source: { userId: string; displayName: string | null };
+}
+
+/** GET /api/world-boss/me */
 export interface WorldBossMe {
-  /** 沒開季時不存在 */
-  current?: { daily?: { remaining: number } };
+  /** 沒開季時是 null */
+  current: {
+    seasonId: string;
+    totalScore: string;
+    score: { direct: string; assist: string; relay: string };
+    daily: { limit: number; used: number; remaining: number };
+    jobKey: string;
+    level: number;
+    /** 還沒出手是 null */
+    ranking: number | null;
+    costs: { standardCost: number; skillCost: number; skillName: string; skillDescription: string };
+    cooldownSeconds: number;
+    effects: { left: WorldBossEffectLeft[]; taken: WorldBossEffectTaken[] };
+  } | null;
+  latestReward: WorldBossReward | null;
+}
+
+/** GET /api/world-boss/leaderboard */
+export interface WorldBossLeaderboard {
+  seasonId: string | null;
+  rows: { user_id: string; display_name: string | null; total_score: string; ranking: number }[];
+  tiers: { minRank: number; maxRank: number; stone: number; titleName: string | null }[];
+}
+
+/** POST /api/world-boss/attack */
+export interface WorldBossAttackResult {
+  attack: {
+    roundId: string;
+    attackType: "standard" | "skill";
+    rawDamage: string;
+    effectDamage: string;
+    effectiveDamage: string;
+    overkillDamage: string;
+    scoreGained: { direct: string; assist: string; relay: string };
+    consumedEffect: {
+      type: "banner" | "seal";
+      value: string;
+      sourceUserId: string;
+      sourceDisplayName: string | null;
+    } | null;
+    createdEffect: { type: "banner" | "seal"; value: string } | null;
+    cleared: boolean;
+    cycleAdvanced: boolean;
+    attackedCycleNo: number;
+    boss: { position: number; name: string };
+    levelResult: { levelUp: boolean; newLevel: number } | null;
+    seasonTotalScore: string;
+    daily: { limit: number; used: number; remaining: number };
+  };
+  announcementQueued: boolean;
+  status: WorldBossStatus;
 }
 
 export interface Announcement {
