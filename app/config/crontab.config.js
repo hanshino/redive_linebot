@@ -50,13 +50,6 @@ module.exports = [
     require_path: "./bin/ChatExpEventsPrune",
   },
   {
-    name: "Topic Daily Prune",
-    description: "drop topic_daily rows older than 90 days (word-cloud retention)",
-    period: ["0", "0", "3", "*", "*", "*"],
-    immediate: false,
-    require_path: "./bin/TopicDailyPrune",
-  },
-  {
     name: "Daily Ration",
     description: "daily ration for subscribers",
     period: ["10", "*/10", "*", "*", "*", "*"],
