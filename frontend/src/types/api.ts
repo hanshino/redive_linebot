@@ -961,6 +961,53 @@ export interface ListingDetail extends MarketListing {
   };
 }
 
+export type RecapHighlightKey = "chat" | "gacha" | "janken" | "signin" | "achievements" | "race";
+
+/** GET /api/me/recap：bin/YearRecapBuild.js 預先算好的年度回顧，沒有資料的段落不會出現 */
+export interface Recap {
+  year: number;
+  chat?: {
+    messages: number;
+    activeDays: number;
+    longestStreak: number;
+    /** YYYY-MM-DD */
+    peakDate: string;
+    peakMessages: number;
+    percentile: number;
+    /** 凌晨 2–5 點有發言的天數；來源只保留 30 天 */
+    lateNights?: number;
+  };
+  keywords?: { keyword: string; count: number }[];
+  gacha?: {
+    pulls: number;
+    rainbow: number;
+    rainbowRate: number;
+    percentile: number;
+    /** 抽滿 100 抽才有 */
+    luckPercentile?: number;
+    favorite?: { name: string; image: string; count: number };
+  };
+  janken?: {
+    matches: number;
+    wins: number;
+    loses: number;
+    draws: number;
+    maxStreak: number;
+    favoriteChoice?: "rock" | "paper" | "scissors";
+    nemesis?: { name: string | null; matches: number };
+    percentile: number;
+  };
+  signin?: { days: number; makeup: number; percentile: number };
+  achievements?: {
+    unlocked: number;
+    rarest?: { name: string; icon: string; owners: number };
+    percentile: number;
+  };
+  prestige?: { count: number };
+  race?: { bets: number; hits: number; maxPayout: number; net: number; percentile: number };
+  highlight: { key: RecapHighlightKey; percentile: number };
+}
+
 /** GET /api/public-market/recent-trades */
 export interface RecentTrade {
   id: number;

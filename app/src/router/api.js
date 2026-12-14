@@ -25,6 +25,7 @@ const ChatLevelController = require("../controller/application/ChatLevelControll
 const AnnounceController = require("../controller/application/AnnounceController");
 const WeatherController = require("../controller/application/WeatherController");
 const SigninController = require("../controller/application/SigninController");
+const YearRecapController = require("../controller/application/YearRecapController");
 const SupportRankingController = require("../controller/application/SupportRankingController");
 const { api: GodStoneShopRouter } = require("../controller/princess/GodStoneShop");
 const AdminModel = require("../model/application/Admin");
@@ -152,6 +153,8 @@ router.get("/me/today", verifyToken, async (req, res) => {
     res.status(500).json({ error: "internal_error" });
   }
 });
+
+router.get("/me/recap", verifyToken, YearRecapController.apiGetLatest);
 
 router.get("/liff-ids", (req, res) => {
   const { size } = req.query || "full";
