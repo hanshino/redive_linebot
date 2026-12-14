@@ -143,4 +143,24 @@ describe("YearRecapBuild", () => {
     raw.signin = [{ user_id: "lurker", days: 3, makeup: 0 }];
     expect(assemble(raw).size).toBe(0);
   });
+
+  test("assemble ranks only among users who get a recap", () => {
+    const raw = emptyRaw();
+    raw.gacha = [
+      { user_id: "G1", pulls: 10, rainbow: 1 },
+      { user_id: "G2", pulls: 20, rainbow: 1 },
+    ];
+    const unlock = (user_id, n) =>
+      Array.from({ length: n }, (_, i) => ({ user_id, achievement_id: i + 1 }));
+    raw.achievementUnlocks = [
+      ...unlock("G1", 2),
+      ...unlock("G2", 3),
+      // Dropped users with a single unlock must not lift everyone else's percentile.
+      ...["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8"].flatMap(id => unlock(id, 1)),
+    ];
+    const recaps = assemble(raw);
+    expect(recaps.size).toBe(2);
+    expect(recaps.get("G1").achievements.percentile).toBe(0);
+    expect(recaps.get("G2").achievements.percentile).toBe(50);
+  });
 });
