@@ -17,7 +17,7 @@ import type { Recap, RecapHighlightKey } from "@/types/api";
 
 // 年度回顧：限時動態式，一張卡一個主題，點右邊下一張、左邊上一張。
 // 數字全部來自後端預先算好的 payload；這裡只決定怎麼說。
-// 文案裡的 2026 迷因（那桌、ㄅ級分、蹲、嘟嘟嘟、留友看、金色記憶球）都集中在這個檔案，過氣了改這裡就好。
+// 文案裡的 2026 迷因（那桌、ㄅ級分、YBSG、尬電、牛肉麵、蹲、嘟嘟嘟、留友看、金色記憶球）都集中在這個檔案，過氣了改這裡就好。
 
 const TONE = {
   milk: "bg-background text-foreground",
@@ -57,6 +57,7 @@ const DEMO: Recap | null = import.meta.env.DEV
         peakDate: "2026-08-17",
         peakMessages: 312,
         percentile: 92,
+        lateNights: 9,
       },
       keywords: [
         { keyword: "布丁", count: 412 },
@@ -70,7 +71,7 @@ const DEMO: Recap | null = import.meta.env.DEV
         rainbow: 78,
         rainbowRate: 0.0333,
         percentile: 80,
-        luckPercentile: 71,
+        luckPercentile: 93,
         favorite: { name: "可可蘿", image: "", count: 6 },
       },
       janken: {
@@ -95,7 +96,18 @@ const DEMO: Recap | null = import.meta.env.DEV
     }
   : null;
 
-function Big({ lead, value, unit }: { lead: string; value: number; unit: string }) {
+function Big({
+  lead,
+  value,
+  unit,
+  note,
+}: {
+  lead: string;
+  value: number;
+  unit: string;
+  note?: string | false;
+}) {
+  const aside = value === 67 ? "阿公 67" : note;
   return (
     <div className="mt-4 grid gap-1">
       <p className="text-lg">{lead}</p>
@@ -104,7 +116,7 @@ function Big({ lead, value, unit }: { lead: string; value: number; unit: string 
           {n(value)}
         </span>
         <span className="text-2xl">{unit}</span>
-        {value === 67 && <span className="text-lg text-cherry">阿公 67</span>}
+        {aside && <span className="text-lg text-cherry">{aside}</span>}
       </p>
     </div>
   );
@@ -156,13 +168,13 @@ function Seal({
 }
 
 // 贏過一半以上的人才蓋章；前 10% 直接給ㄅ級分
-function Beat({ p, what = "" }: { p?: number; what?: string }) {
+function Beat({ p, what = "", top = "ㄅ級分" }: { p?: number; what?: string; top?: string }) {
   if (p === undefined || p < 50) return null;
   return (
     <Seal className="ml-auto">
       {p >= 90 ? (
         <>
-          <span className="text-[2rem] leading-none">ㄅ級分</span>
+          <span className="text-[2rem] leading-none">{top}</span>
           <span className="text-sm">
             {what}贏過 {p}%
           </span>
@@ -238,6 +250,11 @@ function buildCards(
           <Row label="最嗨的一天" end={`${n(chat.peakMessages)} 則`}>
             {peakDay(chat.peakDate)}
           </Row>
+          {!!chat.lateNights && (
+            <Row label={first ? "凌晨 4 點的牛肉麵 · 11 月中起" : "凌晨 4 點的牛肉麵"} end="">
+              {chat.lateNights} 天還醒著
+            </Row>
+          )}
           <Foot since={first && "5 月起"}>
             <Beat p={chat.percentile} />
           </Foot>
@@ -314,7 +331,7 @@ function buildCards(
             {gacha.luckPercentile === undefined ? (
               <Beat p={gacha.percentile} />
             ) : (
-              <Beat p={gacha.luckPercentile} what="歐氣" />
+              <Beat p={gacha.luckPercentile} what="歐氣" top="YBSG" />
             )}
           </Foot>
         </>
@@ -326,7 +343,12 @@ function buildCards(
       tone: "custard",
       body: (
         <>
-          <Big lead="這一年你出拳" value={janken.matches} unit="場" />
+          <Big
+            lead="這一年你出拳"
+            value={janken.matches}
+            unit="場"
+            note={janken.loses > janken.wins && "尬電"}
+          />
           <div className="grid gap-2">
             <div
               role="img"
@@ -421,7 +443,7 @@ function buildCards(
             <Tile label="命中">{race.hits} 次</Tile>
             <Tile label="最大派彩">{stones(race.maxPayout)}</Tile>
           </div>
-          <Row label="總收支" end="">
+          <Row label="總收支" end={race.net < 0 && "尬電"}>
             {signedStones(race.net)}
           </Row>
         </>

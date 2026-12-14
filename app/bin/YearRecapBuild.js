@@ -92,6 +92,11 @@ function assemble(raw) {
 
   for (const [userId, days] of groupByUser(raw.chatDays)) of(userId).chat = summarizeChat(days);
 
+  for (const l of raw.lateNights) {
+    const chat = recaps.get(l.user_id)?.chat;
+    if (chat) chat.lateNights = num(l.c);
+  }
+
   for (const [userId, rows] of groupByUser(raw.keywords)) {
     of(userId).keywords = rows.map(r => ({ keyword: r.keyword, count: num(r.c) }));
   }
@@ -210,6 +215,7 @@ async function fetchRaw(year) {
 
   const [
     chatDays,
+    lateNights,
     keywords,
     gacha,
     favorites,
@@ -227,6 +233,12 @@ async function fetchRaw(year) {
     rows(
       `SELECT user_id, DATE_FORMAT(date, '%Y-%m-%d') AS d, msg_count FROM chat_exp_daily
         WHERE date >= ? AND date < ? AND msg_count > 0 ORDER BY user_id, date`
+    ),
+    // chat_exp_events is pruned after 30 days, so this only ever covers the last month before the
+    // build. ts is a Taipei-local DATETIME.
+    rows(
+      `SELECT user_id, COUNT(DISTINCT DATE(ts)) AS c FROM chat_exp_events
+        WHERE ts >= ? AND ts < ? AND HOUR(ts) BETWEEN 2 AND 4 GROUP BY user_id`
     ),
     rows(
       `SELECT user_id, keyword, c FROM (
@@ -286,6 +298,7 @@ async function fetchRaw(year) {
 
   return {
     chatDays,
+    lateNights,
     keywords,
     gacha,
     favorites,

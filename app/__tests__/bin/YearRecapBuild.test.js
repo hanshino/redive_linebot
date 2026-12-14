@@ -3,6 +3,7 @@ const { assemble, summarizeChat, maxWinStreak, percentiles } = require("../../bi
 const day = (d, msg_count, user_id = "A") => ({ user_id, d, msg_count });
 const emptyRaw = () => ({
   chatDays: [],
+  lateNights: [],
   keywords: [],
   gacha: [],
   favorites: [],
@@ -58,6 +59,10 @@ describe("YearRecapBuild", () => {
     // A: light chatter, heavy and lucky gacha player. B: heavy chatter only.
     for (let i = 1; i <= 7; i++) raw.chatDays.push(day(`2026-06-0${i}`, 1, "A"));
     for (let i = 1; i <= 8; i++) raw.chatDays.push(day(`2026-06-0${i}`, 50, "B"));
+    raw.lateNights = [
+      { user_id: "A", c: "3" },
+      { user_id: "nobody", c: "9" },
+    ];
     raw.keywords = [{ user_id: "A", keyword: "布丁", c: "12" }];
     raw.gacha = [
       { user_id: "A", pulls: "200", rainbow: "10" },
@@ -95,7 +100,14 @@ describe("YearRecapBuild", () => {
     const recaps = assemble(raw);
     const a = recaps.get("A");
 
-    expect(a.chat).toMatchObject({ messages: 7, activeDays: 7, longestStreak: 7, percentile: 0 });
+    expect(a.chat).toMatchObject({
+      messages: 7,
+      activeDays: 7,
+      longestStreak: 7,
+      percentile: 0,
+      lateNights: 3,
+    });
+    expect(recaps.has("nobody")).toBe(false);
     expect(a.keywords).toEqual([{ keyword: "布丁", count: 12 }]);
     expect(a.gacha).toMatchObject({
       pulls: 200,

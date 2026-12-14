@@ -974,6 +974,8 @@ export interface Recap {
     peakDate: string;
     peakMessages: number;
     percentile: number;
+    /** 凌晨 2–5 點有發言的天數；來源只保留 30 天 */
+    lateNights?: number;
   };
   keywords?: { keyword: string; count: number }[];
   gacha?: {
