@@ -39,6 +39,7 @@ import Groups from "@/pages/Group";
 import GroupRoom from "@/pages/Group/Room";
 import SourceOrders from "@/pages/Group/SourceOrders";
 import Topics from "@/pages/Topics";
+import Recap from "@/pages/Recap";
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -85,6 +86,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/liff/:size/*" element={<LiffLayout />} />
+        {/* 年度回顧是全螢幕的限時動態，不套外框與底部分頁 */}
+        <Route path="recap" element={<Recap />} />
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
           <Route path="games" element={<HubPage hubKey="games" />} />

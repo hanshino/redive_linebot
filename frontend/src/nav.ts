@@ -15,6 +15,7 @@ import {
   TagIcon,
   CloudIcon,
   ListOrderedIcon,
+  PartyPopperIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,6 +63,7 @@ export const hubs: Hub[] = [
       { label: "說話等級", path: "/prestige", icon: SparklesIcon, auth: "user" },
       { label: "收藏", path: "/bag", icon: BackpackIcon, auth: "user", also: ["/achievements"] },
       { label: "自動化", path: "/auto/settings", icon: BotIcon, auth: "user", also: ["/auto/"] },
+      { label: "年度回顧", path: "/recap", icon: PartyPopperIcon, auth: "user" },
     ],
   },
   {
