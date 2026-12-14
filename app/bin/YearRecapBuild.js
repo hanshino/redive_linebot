@@ -163,6 +163,14 @@ function assemble(raw) {
     };
   }
 
+  // Drop low-activity users before ranking, so percentiles compare recap holders with each other
+  // rather than with everyone who ever unlocked one achievement.
+  for (const [userId, recap] of recaps) {
+    const eligible =
+      recap.chat?.activeDays >= MIN_CHAT_DAYS || recap.gacha || recap.janken || recap.race;
+    if (!eligible) recaps.delete(userId);
+  }
+
   const rank = (key, score, field = "percentile", eligible = () => true) => {
     const scores = new Map();
     for (const [userId, recap] of recaps) {
@@ -184,13 +192,7 @@ function assemble(raw) {
   rank("achievements", a => a.unlocked);
   rank("race", r => r.bets);
 
-  for (const [userId, recap] of recaps) {
-    const eligible =
-      recap.chat?.activeDays >= MIN_CHAT_DAYS || recap.gacha || recap.janken || recap.race;
-    if (!eligible) {
-      recaps.delete(userId);
-      continue;
-    }
+  for (const recap of recaps.values()) {
     const key = HIGHLIGHT_KEYS.filter(k => recap[k]).reduce((a, b) =>
       recap[b].percentile > recap[a].percentile ? b : a
     );
