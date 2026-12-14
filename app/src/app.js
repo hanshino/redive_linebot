@@ -19,6 +19,7 @@ const { GlobalOrderBase } = require("./controller/application/GlobalOrders");
 const { showOrderManager } = require("./templates/application/CustomerOrder/line");
 const ChatLevelController = require("./controller/application/ChatLevelController");
 const WeatherController = require("./controller/application/WeatherController");
+const YearRecapController = require("./controller/application/YearRecapController");
 const AdvertisementController = require("./controller/application/AdvertisementController");
 const GodStoneShopController = require("./controller/princess/GodStoneShop");
 const CharacterController = require("./controller/princess/character");
@@ -220,6 +221,7 @@ async function OrderBased(context, { next }) {
     text(/^[#!！]轉生狀態$/, ChatLevelController.showPrestigeStatus),
     text(/^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
     text(/^[#!！]今天天氣$/, WeatherController.showToday),
+    text(/^[/#.]年度回顧$/, YearRecapController.showEntry),
     text(["#轉生", "/轉生"], context => {
       const bubble = commonTemplate.genActionBubble({
         icon: "🪄",
