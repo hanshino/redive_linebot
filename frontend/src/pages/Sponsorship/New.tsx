@@ -151,7 +151,7 @@ function TypeChoice({
           className={cn(
             "min-h-12 rounded-2xl border-2 font-heading font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             value === k
-              ? "border-caramel bg-caramel text-custard dark:border-custard dark:bg-custard dark:text-on-custard"
+              ? "border-caramel bg-caramel text-miyako dark:border-miyako dark:bg-miyako dark:text-on-miyako"
               : "border-caramel-soft text-muted-foreground hover:border-caramel hover:text-foreground active:bg-muted"
           )}
         >

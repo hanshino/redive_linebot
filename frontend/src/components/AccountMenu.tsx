@@ -36,7 +36,7 @@ import type { Profile } from "@/types/api";
 function MemberCard({ profile }: { profile: Profile | null }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-stage p-3 text-stage-foreground">
-      <Avatar className="size-12 border-2 border-custard/60">
+      <Avatar className="size-12 border-2 border-miyako/60">
         <AvatarImage src={profile?.pictureUrl} alt="" />
         <AvatarFallback className="bg-miyako font-heading text-lg font-black text-on-miyako">
           {profile?.displayName?.[0] ?? "布"}
@@ -86,11 +86,7 @@ export default function AccountMenu() {
   if (!ready) return null;
   if (!loggedIn) {
     return (
-      <Button
-        size="sm"
-        onClick={login}
-        className="bg-on-custard text-custard hover:bg-on-custard/90"
-      >
+      <Button size="sm" onClick={login} className="bg-on-miyako text-miyako hover:bg-on-miyako/90">
         <LogInIcon data-icon="inline-start" /> 登入
       </Button>
     );
@@ -104,7 +100,7 @@ export default function AccountMenu() {
       onClick={isDesktop ? undefined : () => setSheetOpen(true)}
       className="rounded-full outline-offset-2 motion-safe:transition-transform motion-safe:active:scale-95"
     >
-      <Avatar className="size-11 border-2 border-on-custard">
+      <Avatar className="size-11 border-2 border-on-miyako">
         <AvatarImage src={profile?.pictureUrl} alt="" />
         <AvatarFallback className="bg-miyako text-on-miyako">
           {profile?.displayName?.[0] ?? "布"}

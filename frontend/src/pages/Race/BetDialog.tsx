@@ -143,7 +143,7 @@ export default function BetDialog({
                 className={cn(
                   "min-h-11 rounded-full border-2 px-3 text-sm font-bold tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40",
                   amount === n
-                    ? "border-caramel bg-caramel text-custard dark:border-custard dark:bg-custard dark:text-on-custard"
+                    ? "border-caramel bg-caramel text-miyako dark:border-miyako dark:bg-miyako dark:text-on-miyako"
                     : "border-caramel-soft hover:border-caramel"
                 )}
               >

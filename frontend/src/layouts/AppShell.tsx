@@ -24,8 +24,8 @@ const tabClass = (active: boolean) =>
   cn(
     "inline-flex h-10 items-center rounded-full px-4 font-heading text-[15px] font-bold transition-colors",
     active
-      ? "bg-on-custard text-custard"
-      : "text-on-custard hover:bg-on-custard/10 active:bg-on-custard/20"
+      ? "border-2 border-on-miyako bg-cream text-on-miyako"
+      : "border-2 border-transparent text-on-miyako hover:bg-cream/50 active:bg-cream/70"
   );
 
 function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolean }) {
@@ -55,13 +55,13 @@ function DesktopNav({ pathname, loggedIn }: { pathname: string; loggedIn: boolea
                 onPointerLeave={e => e.preventDefault()}
                 className={cn(
                   tabClass(current === hub.key),
-                  // 選中時保留深色膠囊；bg-transparent 只給沒選中的，否則會蓋掉膠囊、字變隱形
+                  // 選中時保留奶白膠囊；bg-transparent 只給沒選中的，否則會蓋掉膠囊、字變隱形
                   current !== hub.key && "bg-transparent focus:bg-transparent",
-                  // 打開的選單和目前所在的分頁要分得出來：目前分頁維持深色膠囊，
-                  // 只是打開的用淺色底（shadcn 預設的 data-open 淺底會讓卡士達字變隱形，一併蓋掉）
+                  // 打開的選單和目前所在的分頁要分得出來：目前分頁維持奶白膠囊加可可框，
+                  // 只是打開的用淺色底（蓋掉 shadcn 預設的 data-open 底色）
                   current === hub.key
-                    ? "focus:bg-on-custard data-open:bg-on-custard data-open:text-custard data-open:hover:bg-on-custard data-open:focus:bg-on-custard"
-                    : "data-open:bg-on-custard/15 data-open:hover:bg-on-custard/15 data-open:focus:bg-on-custard/15"
+                    ? "focus:bg-cream data-open:bg-cream data-open:text-on-miyako data-open:hover:bg-cream data-open:focus:bg-cream"
+                    : "data-open:bg-cream/60 data-open:hover:bg-cream/60 data-open:focus:bg-cream/60"
                 )}
               >
                 {hub.label}
@@ -135,11 +135,11 @@ function BottomTabs({ pathname }: { pathname: string }) {
                     <motion.span
                       layoutId="tab-pill"
                       transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                      className="absolute inset-0 rounded-full bg-custard"
+                      className="absolute inset-0 rounded-full bg-miyako"
                     />
                   )}
                   <hub.icon
-                    className={cn("relative size-5", active && "text-on-custard")}
+                    className={cn("relative size-5", active && "text-on-miyako")}
                     aria-hidden="true"
                   />
                 </span>
@@ -168,11 +168,11 @@ export default function AppShell() {
   return (
     <div className="min-h-dvh">
       {/* 手機已經有底部分頁，頂欄跟著捲走，把高度讓給內容；平板以上才黏在頂端 */}
-      <header className="relative z-40 bg-custard text-on-custard md:sticky md:top-0">
-        {/* 店面遮雨棚的波浪下緣 */}
+      <header className="relative z-40 bg-miyako text-on-miyako md:sticky md:top-0">
+        {/* 遮雨棚下緣：棚面純水藍讓標題好讀，藍白相間只在波浪垂簾，可可描邊讓白波浪在奶白紙面上也看得到 */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-full h-3 bg-[radial-gradient(circle_at_12px_0,var(--custard)_11px,transparent_11.5px)] bg-size-[24px_12px] bg-repeat-x motion-safe:animate-[awning-sway_4s_ease-in-out_infinite]"
+          className="pointer-events-none absolute inset-x-0 top-full h-3 bg-[radial-gradient(circle_at_12px_0,var(--miyako)_11px,transparent_11.5px),radial-gradient(circle_at_36px_0,var(--cream)_11px,transparent_11.5px)] bg-size-[48px_12px] bg-repeat-x drop-shadow-[0_1.5px_0_var(--on-miyako)] motion-safe:animate-[awning-sway_4s_ease-in-out_infinite]"
         />
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-3 md:gap-6 md:px-6">
           {canGoBack && (
@@ -181,7 +181,7 @@ export default function AppShell() {
               size="icon"
               onClick={() => navigate(-1)}
               aria-label="返回上一頁"
-              className="text-on-custard hover:bg-on-custard/10"
+              className="text-on-miyako hover:bg-on-miyako/10"
             >
               <ArrowLeftIcon className="size-5" />
             </Button>

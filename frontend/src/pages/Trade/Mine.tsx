@@ -24,7 +24,7 @@ function Kind({ label }: { label: "賣" | "買" | "收" }) {
         "rounded-full px-1.5 text-xs font-bold leading-5",
         buy
           ? "bg-slot text-foreground"
-          : "bg-caramel text-custard dark:bg-custard dark:text-on-custard"
+          : "bg-caramel text-miyako dark:bg-miyako dark:text-on-miyako"
       )}
     >
       {label}

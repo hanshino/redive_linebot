@@ -57,7 +57,7 @@ export default function HeatGrid({ days, today }: { days: XpDay[]; today: string
             aria-label={c.exp ? `${c.date}，${c.exp.toLocaleString()} XP` : `${c.date}，沒說話`}
             aria-pressed={sel === c.date}
             onClick={() => setSel(sel === c.date ? null : c.date)}
-            className={`aspect-square rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${LEVELS[level(c.exp)]} ${c.date === (sel ?? today) ? "outline-2 outline-offset-1 outline-cherry" : ""}`}
+            className={`aspect-square rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring ${LEVELS[level(c.exp)]} ${c.date === (sel ?? today) ? "outline-2 outline-offset-1 outline-ring" : ""}`}
           />
         ))}
       </div>

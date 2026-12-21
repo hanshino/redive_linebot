@@ -71,7 +71,7 @@ function Tile({
             <span
               className={cn(
                 "absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full px-1.5 text-[11px] font-bold whitespace-nowrap tabular-nums",
-                canPay ? "bg-cherry text-primary-foreground" : "bg-muted text-muted-foreground"
+                canPay ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
               )}
             >
               {stoneText(c.price)}

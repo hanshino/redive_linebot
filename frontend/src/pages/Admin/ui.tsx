@@ -267,7 +267,7 @@ export function Segmented<K extends string>({
               className={cn(
                 "min-h-10 flex-1 rounded-[10px] px-3 font-heading text-sm font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed",
                 on
-                  ? "bg-caramel text-custard dark:bg-custard dark:text-on-custard"
+                  ? "bg-caramel text-miyako dark:bg-miyako dark:text-on-miyako"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >

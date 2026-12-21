@@ -284,7 +284,7 @@ function OrderEditor({
                         className={cn(
                           "min-h-9 rounded-full px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
                           r.messageType === t
-                            ? "bg-caramel text-custard dark:bg-custard dark:text-on-custard"
+                            ? "bg-caramel text-miyako dark:bg-miyako dark:text-on-miyako"
                             : "text-muted-foreground hover:bg-muted"
                         )}
                       >

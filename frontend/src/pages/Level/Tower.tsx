@@ -467,7 +467,7 @@ function BlessingPicker({
               className={cn(
                 "grid gap-1 rounded-xl border-2 bg-card p-3 text-left text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-slot",
                 on
-                  ? "border-cherry shadow-[0_0_0_3px] shadow-cherry/20"
+                  ? "border-primary shadow-[0_0_0_3px] shadow-primary/20"
                   : "border-caramel-soft hover:border-caramel"
               )}
             >

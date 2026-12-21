@@ -46,7 +46,7 @@ export default function FilterChips<K extends string>({
                     ? "border-custard bg-custard text-on-custard"
                     : "border-stage-foreground/30 text-stage-foreground/80 hover:border-custard hover:text-custard active:bg-stage-foreground/10"
                   : on
-                    ? "border-caramel bg-caramel text-custard dark:border-custard dark:bg-custard dark:text-on-custard"
+                    ? "border-caramel bg-caramel text-miyako dark:border-miyako dark:bg-miyako dark:text-on-miyako"
                     : "border-caramel-soft text-muted-foreground hover:border-caramel hover:text-foreground"
               )}
             >
