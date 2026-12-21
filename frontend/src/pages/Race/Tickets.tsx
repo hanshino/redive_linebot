@@ -38,7 +38,7 @@ export default function Tickets({
           <button
             type="button"
             onClick={() => onOpen(t.raceId)}
-            className="grid min-h-12 w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2 py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-cherry"
+            className="grid min-h-12 w-full grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-2 py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
           >
             <span className="font-heading font-black text-muted-foreground tabular-nums">
               第 {t.raceId} 屆

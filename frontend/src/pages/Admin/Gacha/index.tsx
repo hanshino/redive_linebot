@@ -37,7 +37,7 @@ export default function AdminGacha({ tab }: { tab: GachaTab }) {
                 className={cn(
                   "inline-flex min-h-9 items-center rounded-full px-3.5 font-heading text-sm font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                   t.tab === tab
-                    ? "bg-caramel text-custard dark:bg-custard dark:text-on-custard"
+                    ? "bg-caramel text-miyako dark:bg-miyako dark:text-on-miyako"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >

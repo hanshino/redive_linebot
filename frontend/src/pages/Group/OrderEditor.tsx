@@ -338,7 +338,7 @@ function ReplyCard({
               className={cn(
                 "min-h-9 rounded-full border-2 px-3 text-xs font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 reply.messageType === t.key
-                  ? "border-caramel bg-caramel text-custard dark:text-on-custard"
+                  ? "border-caramel bg-caramel text-miyako dark:text-on-miyako"
                   : "border-caramel-soft text-muted-foreground hover:text-foreground"
               )}
             >

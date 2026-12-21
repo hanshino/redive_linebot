@@ -15,9 +15,10 @@ import { taipeiToday } from "@/lib/date";
 import { errorText } from "@/lib/errors";
 import type { SigninMonth, TodayPayload } from "@/types/api";
 import Counter from "./Counter";
+import Miyako, { type MiyakoMood } from "./Miyako";
 import StampCalendar, { StampStrip } from "./StampCalendar";
 import Ticket from "./Ticket";
-import { buildItems, isNear } from "./ticketItems";
+import { buildItems, isNear, taipeiHour } from "./ticketItems";
 
 const fetchToday = () => api.get<TodayPayload>("/api/me/today").then(r => r.data);
 
@@ -144,6 +145,9 @@ export default function Home() {
   const name = profile?.displayName ?? "冒險者";
   const near = t.nearAchievements.filter(isNear);
   const w = t.weather;
+  const hour = taipeiHour(new Date(tick));
+  const allDone = t.signin != null && !items.some(i => i.tone === "todo" && !i.optional);
+  const mood: MiyakoMood = allDone ? "done" : hour >= 23 || hour < 6 ? "night" : "busy";
 
   const purchase = async () => {
     setBusy(true);
@@ -167,6 +171,10 @@ export default function Home() {
       <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,440px)_300px] lg:justify-center lg:gap-8">
         <div className="grid gap-4">
           {t.me && <Counter me={t.me} name={name} pictureUrl={profile?.pictureUrl} now={t.now} />}
+          <Miyako
+            mood={mood}
+            className="order-last h-32 [--miyako-size:7.5rem] lg:order-none lg:h-60 lg:[--miyako-size:12.5rem]"
+          />
           {t.xp && (
             <section className="hidden rounded-2xl border border-custard/25 bg-stage-foreground/5 p-4 lg:block">
               <h2 className="font-heading font-black text-custard">今日經驗</h2>

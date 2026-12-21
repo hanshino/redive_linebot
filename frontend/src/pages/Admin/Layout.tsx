@@ -58,7 +58,7 @@ export default function AdminLayout() {
                     className={cn(
                       "flex min-h-10 items-center gap-2 rounded-full border-2 px-3.5 font-heading text-sm font-bold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:min-h-11 lg:rounded-xl",
                       on
-                        ? "border-caramel bg-caramel text-custard dark:border-custard dark:bg-custard dark:text-on-custard"
+                        ? "border-caramel bg-caramel text-miyako dark:border-miyako dark:bg-miyako dark:text-on-miyako"
                         : "border-caramel-soft text-muted-foreground hover:border-caramel hover:text-foreground lg:border-transparent"
                     )}
                   >

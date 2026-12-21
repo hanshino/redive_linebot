@@ -133,7 +133,7 @@ function SectionTabs({
               className={cn(
                 "flex min-h-10 w-full items-center justify-center rounded-full px-4 font-heading text-sm font-bold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 t.key === current
-                  ? "bg-caramel text-custard dark:text-on-custard"
+                  ? "bg-caramel text-miyako dark:text-on-miyako"
                   : "text-muted-foreground hover:text-foreground active:bg-muted"
               )}
             >

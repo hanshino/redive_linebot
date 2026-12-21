@@ -311,7 +311,7 @@ export default function Race() {
                   type="button"
                   onClick={() => setAllEvents(v => !v)}
                   aria-expanded={allEvents}
-                  className="min-h-11 justify-self-start rounded-full px-2 text-sm font-bold text-custard outline-none hover:underline focus-visible:ring-3 focus-visible:ring-cherry"
+                  className="min-h-11 justify-self-start rounded-full px-2 text-sm font-bold text-custard outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring"
                 >
                   {allEvents ? "收起" : `看全部 ${events.length} 則`}
                 </button>
@@ -362,7 +362,7 @@ export default function Race() {
                     <button
                       type="button"
                       onClick={() => navigate(`/race/${h.id}`)}
-                      className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-cherry"
+                      className="flex min-h-12 w-full items-center gap-3 py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring"
                     >
                       <span className="w-14 shrink-0 font-heading font-black text-muted-foreground tabular-nums">
                         第 {h.id} 屆

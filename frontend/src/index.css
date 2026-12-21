@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* 布丁屋：卡士達外殼、焦糖字與框、牛奶白底、櫻桃紅蓋章。宮子青只給角色身分。 */
+/* 宮子的幽靈布丁屋：水藍店棚、奶霜紙面、可可字與框、蜜橘主要動作、布丁黃獎勵、櫻桃紅蓋章、夜藍舞台。 */
 
 @custom-variant dark (&:is(.dark *));
 
@@ -36,7 +36,7 @@
 
   /* 店面專用色 */
   --color-custard: var(--custard);
-  --shadow-pop: 0 12px 32px rgb(59 30 12 / 0.18);
+  --shadow-pop: 0 12px 32px rgb(73 51 41 / 0.18);
   --shadow-slip: 0 10px 24px rgb(0 0 0 / 0.28); /* 點單掛在深色舞台上 */
   --color-on-custard: var(--on-custard);
   --color-caramel: var(--caramel);
@@ -46,6 +46,8 @@
   --color-slot: var(--slot);
   --color-miyako: var(--miyako);
   --color-on-miyako: var(--on-miyako);
+  --color-cream: var(--cream);
+  --color-starlight: var(--starlight);
   --color-stage: var(--stage);
   --color-stage-foreground: var(--stage-foreground);
   --color-currency: var(--currency);
@@ -71,6 +73,26 @@
   @keyframes art-drift {
     to {
       background-position: 28px 0;
+    }
+  }
+  @keyframes ghost-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes ghost-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scaleX(0.75);
+      opacity: 0.2;
     }
   }
   @keyframes awning-sway {
@@ -102,41 +124,43 @@
 
 :root {
   --radius: 0.875rem;
-  --background: #fff9ee;
-  --foreground: #3b1e0c;
+  --background: #fffaf2; /* 奶霜白 */
+  --foreground: #493329; /* 可可棕 */
   --card: #ffffff;
-  --card-foreground: #3b1e0c;
+  --card-foreground: #493329;
   --popover: #ffffff;
-  --popover-foreground: #3b1e0c;
-  --primary: #c81e3a; /* 櫻桃紅：印章與唯一主要動作 */
+  --popover-foreground: #493329;
+  --primary: #b84a18; /* 蜜橘：每個畫面唯一主要動作，白字 5.2:1 */
   --primary-foreground: #ffffff;
-  --secondary: #fff1c9;
-  --secondary-foreground: #3b1e0c;
-  --muted: #f7ebd3;
-  --muted-foreground: #7a5a3e;
-  --accent: #fff1c9;
-  --accent-foreground: #3b1e0c;
+  --secondary: #e5f5f7;
+  --secondary-foreground: #493329;
+  --muted: #f6ede2;
+  --muted-foreground: #76594b;
+  --accent: #e5f5f7; /* 幽靈淺藍：懸停、提示 */
+  --accent-foreground: #493329;
   --destructive: #b3261e;
-  --border: #b98a5e; /* 一般框線，對白底 3:1 */
-  --input: #b98a5e;
-  --ring: #c81e3a;
-  --chart-1: #c81e3a;
-  --chart-2: #7a3e12;
+  --border: #a88c7a; /* 一般框線，對白底 3:1 */
+  --input: #a88c7a;
+  --ring: #b84a18;
+  --chart-1: #b84a18;
+  --chart-2: #493329;
   --chart-3: #f4c542;
-  --chart-4: #0f7c88;
-  --chart-5: #b98a5e;
+  --chart-4: #3f8f9b;
+  --chart-5: #a58bcb;
 
-  --custard: #f4c542;
-  --on-custard: #3b1e0c;
-  --caramel: #4a2410; /* 強框線 */
-  --caramel-soft: #ead9ba;
-  --cherry: #c81e3a;
+  --miyako: #a8dde5; /* 宮子水藍：店棚、選中導覽，配深字 */
+  --on-miyako: #493329;
+  --cream: #fffaf2; /* 店棚上的奶白，深淺模式都不變 */
+  --custard: #f4c542; /* 布丁黃：貨幣、獎勵、舞台暖光 */
+  --on-custard: #493329;
+  --caramel: #493329; /* 手繪強框線 */
+  --caramel-soft: #e8dccf;
+  --cherry: #c81e3a; /* 櫻桃紅：簽到章、完售章、緊迫 */
   --stamp-faded: #e9c9cf;
-  --slot: #fff1c9; /* 今天、下一件 */
-  --miyako: #0f7c88;
-  --on-miyako: #ffffff;
-  --stage: #3b1e0c;
-  --stage-foreground: #fff4dc;
+  --slot: #e5f5f7; /* 下一件、今天 */
+  --starlight: #a58bcb; /* 淡紫：少量星光 */
+  --stage: #27283e; /* 幽靈夜藍 */
+  --stage-foreground: #fff4e2;
   --currency: #7a3e12;
   --currency-bg: #fff1c9;
   --success: #2e7d32;
@@ -150,38 +174,41 @@
   --medal-3: #b8733a;
 }
 
+/* 夜晚的幽靈小店：夜藍底、奶油字，店棚仍是水藍 */
 .dark {
-  --background: #1e130b;
-  --foreground: #fff4dc;
-  --card: #2a1b10;
-  --card-foreground: #fff4dc;
-  --popover: #2a1b10;
-  --popover-foreground: #fff4dc;
-  --primary: #ff6b7f;
-  --primary-foreground: #2a0a10;
-  --secondary: rgb(244 197 66 / 0.14);
-  --secondary-foreground: #fff4dc;
-  --muted: #33220f;
-  --muted-foreground: #cdb497;
-  --accent: rgb(244 197 66 / 0.14);
-  --accent-foreground: #fff4dc;
+  --background: #1a1b2e;
+  --foreground: #fff4e6;
+  --card: #24263d;
+  --card-foreground: #fff4e6;
+  --popover: #24263d;
+  --popover-foreground: #fff4e6;
+  --primary: #ff9a5c;
+  --primary-foreground: #2a1408;
+  --secondary: rgb(168 221 229 / 0.14);
+  --secondary-foreground: #fff4e6;
+  --muted: #2c2e48;
+  --muted-foreground: #b9b6cc;
+  --accent: rgb(168 221 229 / 0.14);
+  --accent-foreground: #fff4e6;
   --destructive: #ff8a80;
-  --border: #7a5634;
-  --input: #7a5634;
-  --ring: #ff6b7f;
+  --border: #6f7196;
+  --input: #6f7196;
+  --ring: #ff9a5c;
+  --chart-1: #ff9a5c;
+  --chart-2: #d8ccbe;
 
-  --caramel: #f4c542;
-  --caramel-soft: #4a3220;
+  --miyako: #a8dde5;
+  --caramel: #d8ccbe;
+  --caramel-soft: #383a58;
   --cherry: #ff6b7f;
-  --stamp-faded: #5a2f35;
-  --slot: rgb(244 197 66 / 0.14);
-  --miyako: #3fc1cf;
-  --on-miyako: #0b2a2e;
-  --stage: #5a3418;
+  --stamp-faded: #5a2f45;
+  --slot: rgb(168 221 229 / 0.16);
+  --starlight: #c7b3ec;
+  --stage: #2f3152;
   --currency: #f4c542;
   --currency-bg: rgb(244 197 66 / 0.12);
   --success: #7bd88f;
-  --on-rarity: #1e130b;
+  --on-rarity: #1a1b2e;
   --rarity-0: #cdbba9;
   --rarity-1: #b3a8ff;
   --rarity-2: #f2c14e;
@@ -214,7 +241,7 @@
   }
   body {
     @apply bg-background text-foreground;
-    caret-color: var(--cherry);
+    caret-color: var(--primary);
   }
   h1,
   h2,
@@ -224,7 +251,7 @@
     text-wrap: balance;
   }
   ::selection {
-    background: color-mix(in srgb, var(--custard) 45%, transparent);
+    background: color-mix(in srgb, var(--miyako) 60%, transparent);
     color: var(--foreground);
   }
   :focus-visible {

@@ -112,7 +112,7 @@ export default function Track({
                 type="button"
                 aria-label={`押 ${label}`}
                 onClick={() => onBet(r)}
-                className="flex w-full items-center gap-2 rounded-xl px-1.5 py-1 text-left outline-none hover:bg-stage-foreground/8 focus-visible:ring-3 focus-visible:ring-cherry active:bg-stage-foreground/12"
+                className="flex w-full items-center gap-2 rounded-xl px-1.5 py-1 text-left outline-none hover:bg-stage-foreground/8 focus-visible:ring-3 focus-visible:ring-ring active:bg-stage-foreground/12"
               >
                 {body}
               </button>

@@ -25,6 +25,44 @@ const defs = {
     size: "1200×400",
     brief: "看板娘雙手舉起蓋好章的點單小票歡呼，身邊撒著小布丁與彩帶，背景透明",
   },
+  // 首頁飄來飄去的宮子：同一個角色不同姿勢，人物置中、腳底對齊下緣，換姿勢時才不會跳
+  miyakoCarry: {
+    src: "/art/miyakoCarry.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief:
+      "宮子全身（參考 docs/art-preview/miyako-sheet.png），雙手端著一盤布丁飄著，身體微微前傾，背景透明",
+  },
+  miyakoWave: {
+    src: "/art/miyakoWave.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief: "宮子全身，一手揮手打招呼、笑開嘴露小虎牙，另一手抱著點單夾，背景透明",
+  },
+  miyakoStamp: {
+    src: "/art/miyakoStamp.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief: "宮子全身，雙手舉著大印章正要往下蓋，表情專注，背景透明",
+  },
+  miyakoPeek: {
+    src: "/art/miyakoPeek.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief: "宮子從畫面右側探頭，只露出頭、肩和一隻手，身體在畫面外，背景透明",
+  },
+  miyakoCheer: {
+    src: "/art/miyakoCheer.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief: "宮子全身，雙手高舉歡呼、閉眼大笑，身邊飄小布丁和星光，背景透明",
+  },
+  miyakoSleep: {
+    src: "/art/miyakoSleep.webp",
+    ratio: "1 / 1",
+    size: "512×512",
+    brief: "宮子縮成一團飄著打瞌睡，抱著布丁抱枕，頭上冒 zZ，背景透明",
+  },
   janken: tile("猜拳：兩隻手比出剪刀石頭布，深焦糖舞台聚光"),
   worldboss: tile("世界王：巨大魔獸剪影壓在舞台上，火光"),
   race: tile("蘭德索爾盃：奔跑的角色與終點旗，速度線"),

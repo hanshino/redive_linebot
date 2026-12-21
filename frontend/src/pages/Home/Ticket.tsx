@@ -43,7 +43,7 @@ function Row({
   const body = (
     <>
       {item.tone === "new" ? (
-        <Sparkles aria-hidden="true" className="size-5.5 shrink-0 text-miyako" />
+        <Sparkles aria-hidden="true" className="size-5.5 shrink-0 text-starlight" />
       ) : (
         <span
           aria-hidden="true"
