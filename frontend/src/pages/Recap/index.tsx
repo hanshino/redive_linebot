@@ -13,6 +13,7 @@ import api from "@/lib/api";
 import { signedStones, stones } from "@/lib/format";
 import { runLiffAction } from "@/lib/liffAuth";
 import { cn } from "@/lib/utils";
+import ArtSlot from "@/components/ArtSlot";
 import type { Recap, RecapHighlightKey } from "@/types/api";
 
 // 年度回顧：限時動態式，一張卡一個主題，點右邊下一張、左邊上一張。
@@ -158,7 +159,7 @@ function Seal({
     <div
       style={{ "--stamp-rot": `${tilt}deg`, transform: `rotate(${tilt}deg)` } as CSSProperties}
       className={cn(
-        "grid size-36 shrink-0 place-content-center justify-items-center gap-0.5 rounded-full border-[6px] border-double border-cherry text-center font-heading font-black text-cherry motion-safe:animate-stamp",
+        "grid size-36 shrink-0 place-content-center justify-items-center gap-0.5 rounded-full border-[6px] border-double border-cherry text-center font-heading font-black text-cherry motion-safe:animate-stamp motion-reduce:animate-stamp-fade",
         className
       )}
     >
@@ -673,7 +674,8 @@ export default function RecapPage() {
   if (recap.error) return <LoadError message="回顧載入失敗。" onRetry={recap.reload} />;
   if (!recap.data) {
     return (
-      <div className="grid min-h-dvh place-content-center justify-items-center gap-4 p-6 text-center">
+      <div className="grid min-h-dvh place-content-center justify-items-center gap-4 bg-background p-6 text-center">
+        <ArtSlot name="miyakoOven" label={false} className="h-48 w-auto bg-transparent" />
         <h1 className="font-heading text-2xl font-black">你的回顧還沒出爐</h1>
         <Button variant="outline" asChild>
           <Link to="/">回到首頁</Link>

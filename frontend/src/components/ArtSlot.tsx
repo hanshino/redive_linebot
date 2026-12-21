@@ -42,7 +42,14 @@ export default function ArtSlot({
         style={style}
       />
     ) : (
-      <img src={a.src} alt="" className={cn("object-cover", className)} style={style} />
+      <img
+        src={a.src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        className={cn("object-cover", className)}
+        style={style}
+      />
     );
   }
   return (

@@ -1,6 +1,8 @@
+import type { ArtName } from "@/art";
+import ArtSlot from "@/components/ArtSlot";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronRightIcon, FlameIcon, HandIcon, TrophyIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 import LoadError from "@/components/LoadError";
 import PageHeader from "@/components/PageHeader";
@@ -43,10 +45,10 @@ const fetchSupport = () =>
     supportRows(d.items ?? [])
   );
 
-const GAME_LINKS = [
-  { label: "猜拳", path: "/janken", icon: HandIcon },
-  { label: "世界王", path: "/worldboss", icon: FlameIcon },
-  { label: "蘭德索爾盃", path: "/race", icon: TrophyIcon },
+const GAME_LINKS: { label: string; path: string; art: ArtName }[] = [
+  { label: "猜拳", path: "/janken", art: "janken" },
+  { label: "世界王", path: "/worldboss", art: "worldboss" },
+  { label: "蘭德索爾盃", path: "/race", art: "race" },
 ];
 
 export default function Rankings() {
@@ -185,13 +187,13 @@ export default function Rankings() {
             <li key={g.path}>
               <Link
                 to={g.path}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.125rem] border-2 border-custard bg-stage px-2 py-2 font-heading text-sm font-bold text-stage-foreground transition-[transform,color] outline-none hover:text-custard focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-100 lg:flex-row lg:justify-start lg:gap-3 lg:px-3"
+                className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[1.125rem] border-2 border-caramel bg-card px-2 py-2 font-heading text-sm font-bold text-card-foreground transition-[transform,background-color] outline-none hover:bg-slot focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-100 lg:flex-row lg:justify-start lg:gap-3 lg:px-3"
               >
-                <g.icon aria-hidden="true" className="size-5 text-custard" />
+                <ArtSlot name={g.art} label={false} className="size-10 shrink-0 rounded-lg" />
                 <span className="lg:flex-1">{g.label}</span>
                 <ChevronRightIcon
                   aria-hidden="true"
-                  className="hidden size-4 text-custard lg:block"
+                  className="hidden size-4 opacity-50 lg:block"
                 />
               </Link>
             </li>

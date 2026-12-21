@@ -106,6 +106,13 @@
   }
 
   --animate-stamp: stamp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* 減少動態時蓋章改成淡入：章還是會「出現」，只是不縮放 */
+  --animate-stamp-fade: stamp-fade 200ms ease-out both;
+  @keyframes stamp-fade {
+    from {
+      opacity: 0;
+    }
+  }
   @keyframes stamp {
     0% {
       opacity: 0;
@@ -200,9 +207,9 @@
   --miyako: #a8dde5;
   --caramel: #d8ccbe;
   --caramel-soft: #383a58;
-  --cherry: #ff6b7f;
+  --cherry: #ff94a3; /* 在淺藍底（slot）上也要 4.5:1 */
   --stamp-faded: #5a2f45;
-  --slot: rgb(168 221 229 / 0.16);
+  --slot: rgb(168 221 229 / 0.14);
   --starlight: #c7b3ec;
   --stage: #2f3152;
   --currency: #f4c542;
@@ -242,6 +249,14 @@
   body {
     @apply bg-background text-foreground;
     caret-color: var(--primary);
+    /* 頂欄下方一層淡淡的水藍，往下融進紙面。只能寫在 body：html 一有背景，
+       body 的背景就不再傳到畫布，會蓋過舞台頁 -z-10 的夜藍底 */
+    background-image: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--miyako) 30%, var(--background)),
+      var(--background) 16rem
+    );
+    background-repeat: no-repeat;
   }
   h1,
   h2,
@@ -260,9 +275,10 @@
   }
 }
 
-/* 系統開了「減少動態」：shadcn 元件的 animate-in/out、轉場一律瞬間完成（motion 函式庫另由 MotionConfig 處理） */
+/* 系統開了「減少動態」：shadcn 元件的 animate-in/out、轉場一律瞬間完成（motion 函式庫另由 MotionConfig 處理）。
+   蓋章這類狀態回饋（motion-reduce:animate-stamp-fade）保留淡入，不然新蓋的章會無聲無息地出現。 */
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not([class*="animate-stamp-fade"]),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;

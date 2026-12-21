@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { motion } from "motion/react";
 import { ArrowLeftIcon } from "lucide-react";
@@ -201,7 +202,10 @@ export default function AppShell() {
           compact ? "pb-6" : "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-10"
         )}
       >
-        <Outlet />
+        {/* 頁面按需載入：載入中保留頂欄與底部分頁，內容區先留空位 */}
+        <Suspense fallback={<div aria-busy="true" className="min-h-[60vh]" />}>
+          <Outlet />
+        </Suspense>
       </main>
       {!compact && <BottomTabs pathname={pathname} />}
       <Toaster position="top-center" />

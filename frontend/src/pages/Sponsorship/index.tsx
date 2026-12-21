@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import type { Sponsorship, SponsorshipOverview, SponsorshipPage } from "@/types/api";
 import PlayerSearch from "./PlayerSearch";
 import { frame, LedgerRow, Money } from "./parts";
+import ArtSlot from "@/components/ArtSlot";
 import { BASE, get, monthLabel } from "./format";
 
 // 贊助帳本：只有擁有者看得到。左邊是帳本封面（總額、待補綁、找玩家），右邊是一行一筆的流水帳。
@@ -143,7 +144,14 @@ export default function SponsorshipLedger() {
   return (
     <div className="mx-auto grid max-w-xl gap-4 lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-x-8">
       <header className="flex items-center justify-between gap-3 lg:col-span-2">
-        <h1 className="font-heading text-2xl font-black md:text-3xl">贊助帳本</h1>
+        <div className="flex items-center gap-3">
+          <ArtSlot
+            name="pageSponsorship"
+            label={false}
+            className="w-16 shrink-0 rounded-2xl md:w-20"
+          />
+          <h1 className="font-heading text-2xl font-black md:text-3xl">贊助帳本</h1>
+        </div>
         <Button asChild>
           <Link to={`${BASE}/new`}>
             <PlusIcon data-icon="inline-start" /> 登記一筆

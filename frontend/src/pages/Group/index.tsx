@@ -8,6 +8,7 @@ import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
 import { Face } from "@/pages/Rankings/Podium";
 import type { GuildSummary } from "@/types/api";
+import ArtSlot from "@/components/ArtSlot";
 import { ago, get } from "./shared";
 
 // 我的群組：挑一個群組進去。最近說過話的排前面。
@@ -25,7 +26,10 @@ export default function Groups() {
 
   return (
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4">
-      <h1 className="font-heading text-2xl font-black">我的群組</h1>
+      <div className="flex items-center gap-3">
+        <ArtSlot name="pageGroups" label={false} className="w-16 shrink-0 rounded-2xl md:w-20" />
+        <h1 className="font-heading text-2xl font-black md:text-3xl">我的群組</h1>
+      </div>
       {list.loading && (
         <div className="grid gap-3 sm:grid-cols-2">
           {[0, 1, 2, 3].map(i => (
@@ -36,6 +40,7 @@ export default function Groups() {
       {list.error && <LoadError onRetry={list.reload} />}
       {groups?.length === 0 && (
         <div className="grid justify-items-center gap-1 rounded-[1.25rem] border-2 border-dashed border-caramel-soft p-8 text-center">
+          <ArtSlot name="miyakoEmpty" label={false} className="h-32 w-auto bg-transparent" />
           <p className="font-heading font-bold">布丁還不在你的群組裡</p>
           <p className="text-sm text-muted-foreground">
             把布丁邀進群組，在群組裡說句話，這裡就會出現。

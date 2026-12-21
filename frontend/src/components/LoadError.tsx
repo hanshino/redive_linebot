@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import ArtSlot from "@/components/ArtSlot";
 import { Button } from "@/components/ui/button";
 import { page, track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,14 @@ export default function LoadError({
         className
       )}
     >
-      <span>{message}</span>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <ArtSlot
+          name="miyakoOops"
+          label={false}
+          className="-my-1 h-20 w-auto shrink-0 bg-transparent"
+        />
+        {message}
+      </span>
       {onRetry && (
         <Button
           type="button"

@@ -170,7 +170,7 @@ function Token({
             style={{ "--stamp-rot": `${rot}deg`, transform: `rotate(${rot}deg)` } as CSSProperties}
             className={cn(
               "grid h-8 place-items-center rounded-full border-2 border-cherry px-1.5 font-heading text-xs font-black text-cherry",
-              fresh && "motion-safe:animate-stamp"
+              fresh && "motion-safe:animate-stamp motion-reduce:animate-stamp-fade"
             )}
           >
             擊破

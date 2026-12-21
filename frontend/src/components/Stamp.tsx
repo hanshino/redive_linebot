@@ -42,7 +42,7 @@ export default function Stamp({
         status === "today" && "border-dashed border-caramel bg-slot text-xs font-bold",
         status === "missed" && "border-stamp-faded text-xs text-muted-foreground",
         status === "future" && "border-caramel-soft text-xs text-muted-foreground",
-        fresh && "motion-safe:animate-stamp",
+        fresh && "motion-safe:animate-stamp motion-reduce:animate-stamp-fade",
         className
       )}
       {...(rest as ComponentProps<"li">)}

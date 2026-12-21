@@ -7,7 +7,15 @@ import ArtSlot from "@/components/ArtSlot";
 import type { ArtName } from "@/art";
 import api from "@/lib/api";
 import { stones } from "@/lib/format";
-import type { JankenBounty, RaceDetail, WorldBossStatus } from "@/types/api";
+import type {
+  AutoPreference,
+  GuildSummary,
+  JankenBounty,
+  MarketSummary,
+  RaceDetail,
+  TodayPayload,
+  WorldBossStatus,
+} from "@/types/api";
 
 type SectionHub = Exclude<HubKey, "home" | "rankings">;
 const HUB_ART: Record<SectionHub, ArtName> = {
@@ -17,16 +25,65 @@ const HUB_ART: Record<SectionHub, ArtName> = {
   community: "hubCommunity",
 };
 
+// 列表結尾站一隻宮子，入口頁下半部才不會整片空白
+const HUB_MIYAKO: Record<SectionHub, ArtName> = {
+  games: "miyakoCheer",
+  me: "miyakoStamp",
+  trading: "miyakoCarry",
+  community: "miyakoWave",
+};
+
+// 遊戲大廳每一列放遊戲插圖；其他入口用同尺寸的圖示格，列表節奏一致
+const ITEM_ART: Record<string, ArtName> = {
+  "/janken": "janken",
+  "/worldboss": "worldboss",
+  "/race": "race",
+};
+
 const get = <T,>(url: string) => api.get<T>(url, { skipForbiddenRedirect: true }).then(r => r.data);
 
-// 遊戲大廳：每個遊戲底下一行「全服現在怎樣」，抓不到就不顯示
-function useGamesLive(enabled: boolean, loggedIn: boolean) {
+// 每一列底下一行現況（遊戲看全服、其他看自己），抓不到就不顯示
+function useHubLive(hubKey: SectionHub, loggedIn: boolean) {
   const [live, setLive] = useState<Record<string, string>>({});
   useEffect(() => {
-    if (!enabled) return;
     let alive = true;
-    const put = (path: string, text: string | null) =>
+    const put = (path: string, text: string | null | undefined) =>
       alive && text && setLive(l => ({ ...l, [path]: text }));
+    if (hubKey === "trading") {
+      get<MarketSummary>("/api/public-market/summary")
+        .then(s => {
+          put("/trade/market", s.totalOpenCount ? `${s.totalOpenCount} 張掛單` : null);
+          if (loggedIn) put("/trade/my-listings", `${s.myOpenCount} / ${s.maxOpen} 張`);
+        })
+        .catch(() => {});
+    }
+    if (!loggedIn && hubKey !== "games") return;
+    if (hubKey === "me") {
+      get<TodayPayload>("/api/me/today")
+        .then(t => {
+          put("/?stamps=1", `本月 ${t.signin?.entries.length ?? 0} 天`);
+          if (t.me)
+            put(
+              "/prestige",
+              `Lv.${t.me!.level}${t.me!.prestigeCount ? `，轉生 ${t.me!.prestigeCount} 次` : ""}`
+            );
+        })
+        .catch(() => {});
+      get<AutoPreference>("/api/auto-preference")
+        .then(p => {
+          const on = [p.auto_daily_gacha, p.auto_janken_fate, p.auto_world_boss].filter(
+            Boolean
+          ).length;
+          put("/auto/settings", on ? `開了 ${on} 項` : "都還沒開");
+        })
+        .catch(() => {});
+    }
+    if (hubKey === "community") {
+      get<GuildSummary[]>("/api/guilds")
+        .then(g => put("/groups", g.length ? `${g.length} 個群組` : null))
+        .catch(() => {});
+    }
+    if (hubKey !== "games") return () => void (alive = false);
     get<JankenBounty[]>("/api/janken/bounties")
       .then(b =>
         put(
@@ -71,7 +128,7 @@ function useGamesLive(enabled: boolean, loggedIn: boolean) {
     return () => {
       alive = false;
     };
-  }, [enabled, loggedIn]);
+  }, [hubKey, loggedIn]);
   return live;
 }
 
@@ -81,7 +138,7 @@ export default function HubPage({ hubKey }: { hubKey: SectionHub }) {
   const hub = hubs.find(h => h.key === hubKey)!;
   const visible = hub.items.filter(i => canSee(i, { loggedIn }));
   const hidden = hub.items.length - visible.length;
-  const live = useGamesLive(hubKey === "games", loggedIn);
+  const live = useHubLive(hubKey, loggedIn);
 
   return (
     <section aria-labelledby="hub-heading" className="mx-auto max-w-2xl">
@@ -101,7 +158,17 @@ export default function HubPage({ hubKey }: { hubKey: SectionHub }) {
               to={item.path}
               className="flex min-h-16 items-center gap-3 rounded-[18px] border-2 border-caramel bg-card px-4 transition-colors hover:bg-slot active:scale-[0.99]"
             >
-              <item.icon className="size-6 text-currency" aria-hidden="true" />
+              {ITEM_ART[item.path] ? (
+                <ArtSlot
+                  name={ITEM_ART[item.path]}
+                  label={false}
+                  className="my-2 size-12 shrink-0 rounded-xl"
+                />
+              ) : (
+                <span className="my-2 grid size-12 shrink-0 place-items-center rounded-xl bg-slot">
+                  <item.icon className="size-6 text-currency" aria-hidden="true" />
+                </span>
+              )}
               <span className="grid flex-1 py-2">
                 <span className="font-heading text-base font-bold">{item.label}</span>
                 {live[item.path] && (
@@ -113,6 +180,11 @@ export default function HubPage({ hubKey }: { hubKey: SectionHub }) {
           </li>
         ))}
       </ul>
+      <ArtSlot
+        name={HUB_MIYAKO[hubKey]}
+        label={false}
+        className="mx-auto mt-6 h-36 w-auto border-0 bg-transparent object-contain motion-safe:animate-[ghost-bob_3.2s_ease-in-out_infinite]"
+      />
       {!loggedIn && hidden > 0 && (
         <button
           onClick={login}
