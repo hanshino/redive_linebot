@@ -1,3 +1,4 @@
+import ArtSlot from "@/components/ArtSlot";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CircleHelpIcon, ListOrderedIcon, SproutIcon } from "lucide-react";
@@ -72,7 +73,13 @@ export default function Level() {
       <div className="mx-auto grid max-w-5xl gap-5 text-stage-foreground lg:grid-cols-2 lg:items-start lg:gap-8">
         <div className="grid gap-4">
           <header className="flex items-start justify-between gap-3">
-            <div>
+            <ArtSlot
+              name="pageXp"
+              dark
+              label={false}
+              className="size-14 shrink-0 rounded-2xl border-2 border-custard/60"
+            />
+            <div className="mr-auto">
               <h1 className="font-heading text-2xl font-black text-custard">說話等級</h1>
               {s && (
                 <p className="text-sm text-stage-foreground/75">

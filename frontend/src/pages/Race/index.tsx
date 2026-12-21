@@ -1,3 +1,4 @@
+import ArtSlot from "@/components/ArtSlot";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -166,12 +167,20 @@ export default function Race() {
       <div className="mx-auto grid max-w-xl gap-6 text-stage-foreground lg:max-w-5xl lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start lg:gap-x-10">
         <div className="grid gap-4">
           <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-            <h1 className="font-heading text-2xl font-black text-custard">
-              蘭德索爾盃
-              {d && (
-                <span className="ml-2 text-base text-stage-foreground/75">第 {d.race.id} 屆</span>
-              )}
-            </h1>
+            <div className="flex items-center gap-3">
+              <ArtSlot
+                name="race"
+                dark
+                label={false}
+                className="size-14 shrink-0 rounded-2xl border-2 border-custard/60"
+              />
+              <h1 className="font-heading text-2xl font-black text-custard">
+                蘭德索爾盃
+                {d && (
+                  <span className="ml-2 text-base text-stage-foreground/75">第 {d.race.id} 屆</span>
+                )}
+              </h1>
+            </div>
             {stoneCount !== null && Number.isFinite(stoneCount) && (
               <p className="flex h-8 items-center rounded-full bg-custard/15 px-3 font-heading text-sm font-bold text-custard tabular-nums">
                 <span className="sr-only">女神石餘額</span>

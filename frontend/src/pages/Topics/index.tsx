@@ -9,6 +9,7 @@ import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
 import type { GuildSummary, TopicWord } from "@/types/api";
 import WordJar from "@/pages/Group/WordJar";
+import ArtSlot from "@/components/ArtSlot";
 import { PERIODS, get, type Period } from "@/pages/Group/shared";
 
 // 我的話題：我最近最常說的字，可以只看某一群。群組整體的話題在群組頁的「話題」分頁。
@@ -34,7 +35,10 @@ export default function Topics() {
   return (
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-heading text-2xl font-black">我的話題</h1>
+        <div className="flex items-center gap-3">
+          <ArtSlot name="pageTopics" label={false} className="w-16 shrink-0 rounded-2xl md:w-20" />
+          <h1 className="font-heading text-2xl font-black md:text-3xl">我的話題</h1>
+        </div>
         <FilterChips
           label="期間"
           wrap
@@ -59,9 +63,10 @@ export default function Topics() {
       {words.loading && <Skeleton className="h-72 rounded-[1.25rem]" />}
       {words.error && <LoadError message="話題載入失敗。" onRetry={words.reload} />}
       {words.data?.length === 0 && (
-        <p className="rounded-[1.25rem] border-2 border-dashed border-caramel-soft p-8 text-center text-muted-foreground">
-          這段時間你還沒聊出話題
-        </p>
+        <div className="grid justify-items-center gap-2 rounded-[1.25rem] border-2 border-dashed border-caramel-soft p-8 text-center text-muted-foreground">
+          <ArtSlot name="miyakoEmpty" label={false} className="h-32 w-auto bg-transparent" />
+          <p>這段時間你還沒聊出話題</p>
+        </div>
       )}
       {!!words.data?.length && <WordJar words={words.data} label="我的話題" />}
 

@@ -35,8 +35,8 @@ import type { Profile } from "@/types/api";
 
 function MemberCard({ profile }: { profile: Profile | null }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-stage p-3 text-stage-foreground">
-      <Avatar className="size-12 border-2 border-miyako/60">
+    <div className="flex items-center gap-3 rounded-2xl bg-miyako p-3 text-on-miyako dark:bg-stage dark:text-stage-foreground">
+      <Avatar className="size-12 border-2 border-on-miyako dark:border-miyako/60">
         <AvatarImage src={profile?.pictureUrl} alt="" />
         <AvatarFallback className="bg-miyako font-heading text-lg font-black text-on-miyako">
           {profile?.displayName?.[0] ?? "布"}
@@ -46,7 +46,7 @@ function MemberCard({ profile }: { profile: Profile | null }) {
         <p className="truncate font-heading text-lg font-black">
           {profile?.displayName ?? "冒險者"}
         </p>
-        <p className="text-xs text-stage-foreground/70">布丁屋會員</p>
+        <p className="text-xs text-on-miyako/80 dark:text-stage-foreground/70">布丁屋會員</p>
       </div>
     </div>
   );

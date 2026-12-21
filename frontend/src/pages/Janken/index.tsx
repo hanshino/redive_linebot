@@ -1,3 +1,4 @@
+import ArtSlot from "@/components/ArtSlot";
 import { useEffect, useState } from "react";
 import LoadError from "@/components/LoadError";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,11 +57,19 @@ export default function Janken() {
       <div aria-hidden="true" className="fixed inset-0 -z-10 bg-stage" />
       <div className="mx-auto grid max-w-xl gap-6 text-stage-foreground lg:max-w-5xl lg:grid-cols-2 lg:items-start lg:gap-x-10">
         <div className="grid gap-4">
-          <header>
-            <h1 className="font-heading text-2xl font-black text-custard">猜拳</h1>
-            {me.data?.seasonId && (
-              <p className="text-sm text-stage-foreground/75">第 {me.data.seasonId} 賽季</p>
-            )}
+          <header className="flex items-center gap-3">
+            <ArtSlot
+              name="janken"
+              dark
+              label={false}
+              className="size-14 shrink-0 rounded-2xl border-2 border-custard/60"
+            />
+            <div>
+              <h1 className="font-heading text-2xl font-black text-custard">猜拳</h1>
+              {me.data?.seasonId && (
+                <p className="text-sm text-stage-foreground/75">第 {me.data.seasonId} 賽季</p>
+              )}
+            </div>
           </header>
 
           {!loggedIn && (
@@ -95,8 +104,13 @@ export default function Janken() {
             </section>
           )}
           {me.data && !rating && (
-            <p className="rounded-2xl bg-background p-4 text-sm text-foreground">
-              還沒打過猜拳。在群組輸入「#決鬥 @對手 100」押 100 顆女神石開打。
+            <p className="flex items-center gap-3 rounded-2xl bg-background p-4 text-sm text-foreground">
+              <ArtSlot
+                name="miyakoEmpty"
+                label={false}
+                className="h-24 w-auto shrink-0 bg-transparent"
+              />
+              <span>還沒打過猜拳。在群組輸入「#決鬥 @對手 100」押 100 顆女神石開打。</span>
             </p>
           )}
 

@@ -1,3 +1,4 @@
+import ArtSlot from "@/components/ArtSlot";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import FilterChips from "@/components/FilterChips";
@@ -131,11 +132,19 @@ export default function Auto() {
       <div aria-hidden="true" className="fixed inset-0 -z-10 bg-stage" />
       <div className="mx-auto grid max-w-xl gap-4 text-stage-foreground lg:max-w-4xl lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-x-10">
         <div className="grid gap-4">
-          <header>
-            <h1 className="font-heading text-2xl font-black text-custard">今晚的班表</h1>
-            <p className="text-sm text-stage-foreground/75">
-              {night === "today" ? "布丁照這張表幫你跑" : `${shortDate(night)} 那晚的結果`}
-            </p>
+          <header className="flex items-center gap-3">
+            <ArtSlot
+              name="pageAuto"
+              dark
+              label={false}
+              className="size-14 shrink-0 rounded-2xl border-2 border-custard/60"
+            />
+            <div>
+              <h1 className="font-heading text-2xl font-black text-custard">今晚的班表</h1>
+              <p className="text-sm text-stage-foreground/75">
+                {night === "today" ? "布丁照這張表幫你跑" : `${shortDate(night)} 那晚的結果`}
+              </p>
+            </div>
           </header>
 
           {pastDates.length > 0 && (

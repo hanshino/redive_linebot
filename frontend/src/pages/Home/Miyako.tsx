@@ -39,6 +39,11 @@ export default function Miyako({ mood, className }: { mood: MiyakoMood; classNam
     return () => clearInterval(id);
   }, [mood]);
 
+  // 姿勢圖先載好，第一次換姿勢才不會空一下
+  useEffect(() => {
+    for (const b of BEATS) if (art[b.pose].src) new Image().src = art[b.pose].src!;
+  }, []);
+
   const busy = mood === "busy";
   const now = busy ? at(beat) : STILL[mood];
   const peeking = busy && !reduce && now.pose === "miyakoPeek";
