@@ -36,7 +36,7 @@
     "math-random": "^2.0.1",
     "minimist": "^1.2.8",
     "moment": "^2.31.0",
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.25.0",
     "redis": "^6",
     "socket.io": "^4.8.4",
     "table": "^6.10.1",
