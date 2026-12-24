@@ -1020,6 +1020,7 @@ describe("World Boss attack handler", () => {
       { roundId: 21, attackType: "ultimate" },
     ],
   ])("forwards body %p for the attack service to validate", async (payload, forwarded) => {
+    AttackService.attack.mockRejectedValue(error("INVALID_ROUND_ID"));
     const res = response();
 
     await publicHandler.attack(request({ body: payload }), res);
