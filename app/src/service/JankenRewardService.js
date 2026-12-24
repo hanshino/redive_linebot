@@ -117,7 +117,8 @@ exports.payoutSeasonEnd = async function (snapshotRows, seasonId, trx) {
   }
   const rewards = config.get("minigame.janken.season.endRewards") || {};
   let paid = 0;
-  for (const row of snapshotRows) {
+  // Every grant joins the caller's transaction: pay in the 帳本's lock order, not rank order.
+  for (const row of StoneLedger.inLockOrder(snapshotRows)) {
     let bucket = null;
     if (row.rank === 1) bucket = "top1";
     else if (row.rank === 2) bucket = "top2";

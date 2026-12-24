@@ -233,7 +233,7 @@ exports.settleBets = async function (raceId) {
   if (winnerBets.length === 0) {
     const allBets = await raceBet.knex.where("race_id", raceId);
     await mysql.transaction(async trx => {
-      for (const bet of allBets) {
+      for (const bet of StoneLedger.inLockOrder(allBets)) {
         await trx("race_bet").where("id", bet.id).update({ payout: bet.amount });
         await StoneLedger.grant({
           userId: bet.user_id,
@@ -252,7 +252,7 @@ exports.settleBets = async function (raceId) {
   const winnerTotal = winnerBets.reduce((sum, b) => sum + Number(b.amount), 0);
 
   await mysql.transaction(async trx => {
-    for (const bet of winnerBets) {
+    for (const bet of StoneLedger.inLockOrder(winnerBets)) {
       const payout = Math.floor(prizePool * (bet.amount / winnerTotal));
       await trx("race_bet").where("id", bet.id).update({ payout });
       // A tiny stake against a large pool can floor to 0: the bet is settled, nothing is granted.

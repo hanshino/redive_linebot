@@ -390,7 +390,8 @@ function createSeasonService({ activeSlot = 1, clock = () => new Date(), hooks =
       const ranking = await scoreRankingWithDamage(season.id, trx);
       let rewarded = 0;
       let zeroTier = 0;
-      for (const row of ranking) {
+      // Paid in the 帳本's lock order, not rank order: see StoneLedger.inLockOrder.
+      for (const row of StoneLedger.inLockOrder(ranking)) {
         const reward = rewardFor(row.ranking);
         if (reward.stone > 0 || reward.title_key) rewarded += 1;
         else zeroTier += 1;

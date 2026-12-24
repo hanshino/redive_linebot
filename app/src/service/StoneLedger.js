@@ -11,6 +11,7 @@
  *   getBalance(userId)                            unlocked read, for display only
  *   lockBalance(userId, trx)                      locked read, for callers that must check several
  *                                                 players before deciding (janken auto bet)
+ *   inLockOrder(rows, userIdOf)                   the order to take several players in
  *   topBalances({ limit }) / rankOf(userId)       leaderboard reads
  *   incomeBySource(userId, { start, end })        what a player earned in a period, by source
  *
@@ -20,6 +21,11 @@
  *   - `amount` is a positive safe integer; `kind` is one of KINDS. Anything else throws.
  *   - A once-only 種類 (ONCE_PER_REF) reaches a player once per ref: granting it again writes
  *     nothing and answers `{ granted: false }`.
+ *
+ * A rule the caller must keep:
+ *   - grant, deduct and lockBalance hold the player's 餘額 lock until the transaction ends. A
+ *     transaction that touches several players takes them in `inLockOrder`, or two of them
+ *     running at once can deadlock and one is rolled back.
  *
  * Storage: `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
  * `stone_balance` holds one 餘額 row per player, changed in the same transaction as the 分錄.
@@ -32,6 +38,8 @@ const mysql = require("../util/mysql");
 const ENTRY = "stone_ledger_entry";
 const BALANCE = "stone_balance";
 const REF_MAX_LENGTH = 191;
+// The unique index on (player, 種類, grant key); see the migration.
+const GRANT_ONCE_INDEX = "uq_stone_entry_grant_once";
 
 // What a 種類 needs from its caller: nothing, a ref, or a ref that it may be granted for once.
 const PLAIN = Object.freeze({ ref: false, once: false });
@@ -156,10 +164,12 @@ async function lockOrOpenBalance(trx, userId) {
   return lockBalance(userId, trx);
 }
 
-/** Appends one 分錄 and moves the 餘額 with it. The caller holds the player's 餘額 lock. */
+/**
+ * Appends one 分錄 and moves the 餘額 with it. The caller holds the player's 餘額 lock.
+ * The 分錄 goes first: if it is refused, the 餘額 has not moved.
+ */
 async function append(trx, { userId, signedAmount, balance, kind, ref, grantKey = null }) {
   const balanceAfter = balance + signedAmount;
-  await trx(BALANCE).where({ user_id: userId }).update({ balance: balanceAfter });
   await trx(ENTRY).insert({
     user_id: userId,
     amount: signedAmount,
@@ -168,7 +178,32 @@ async function append(trx, { userId, signedAmount, balance, kind, ref, grantKey 
     ref,
     grant_key: grantKey,
   });
+  await trx(BALANCE).where({ user_id: userId }).update({ balance: balanceAfter });
   return balanceAfter;
+}
+
+function isRepeatedGrant(error) {
+  return (
+    Boolean(error) &&
+    error.code === "ER_DUP_ENTRY" &&
+    String(error.sqlMessage || error.message).includes(GRANT_ONCE_INDEX)
+  );
+}
+
+/**
+ * The order in which a transaction takes several players' 餘額 locks (the one transfer uses).
+ * @template T
+ * @param {T[]} rows
+ * @param {(row: T) => String} [userIdOf] defaults to `row.user_id`
+ * @returns {T[]} a sorted copy; rows of the same player keep their relative order
+ */
+function inLockOrder(rows, userIdOf = row => row.user_id) {
+  return [...rows].sort((a, b) => {
+    const left = userIdOf(a);
+    const right = userIdOf(b);
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
 }
 
 /**
@@ -220,15 +255,22 @@ async function grant({ userId, amount, kind, ref, trx }) {
         .first("id");
       if (already) return { granted: false, balanceAfter: balance };
     }
-    const balanceAfter = await append(t, {
-      userId,
-      signedAmount: amount,
-      balance,
-      kind,
-      ref: entry.ref,
-      grantKey,
-    });
-    return { granted: true, balanceAfter };
+    try {
+      const balanceAfter = await append(t, {
+        userId,
+        signedAmount: amount,
+        balance,
+        kind,
+        ref: entry.ref,
+        grantKey,
+      });
+      return { granted: true, balanceAfter };
+    } catch (error) {
+      // The check above reads the transaction's snapshot, which can predate a grant another
+      // transaction has since committed. The unique index sees it; nothing was written.
+      if (isRepeatedGrant(error)) return { granted: false, balanceAfter: balance };
+      throw error;
+    }
   });
 }
 
@@ -272,9 +314,8 @@ async function transfer({ fromUserId, toUserId, amount, trx }) {
   if (fromUserId === toUserId) throw new Error("StoneLedger: cannot transfer to the same player");
   const kind = "atm_transfer";
   return inTransaction(trx, async t => {
-    // Two opposite transfers between the same pair must take the locks in the same order.
     const balances = {};
-    for (const userId of [fromUserId, toUserId].sort()) {
+    for (const userId of inLockOrder([fromUserId, toUserId], id => id)) {
       balances[userId] =
         userId === toUserId ? await lockOrOpenBalance(t, userId) : await lockBalance(userId, t);
     }
@@ -392,6 +433,7 @@ module.exports = {
   transfer,
   getBalance,
   lockBalance,
+  inLockOrder,
   topBalances,
   rankOf,
   incomeBySource,

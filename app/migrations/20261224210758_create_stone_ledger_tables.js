@@ -201,10 +201,29 @@ async function assertReconciled(knex) {
 }
 
 /**
+ * A run that was killed half way leaves the new tables behind, empty (the copy is one
+ * statement and rolls back). Clear those so the migration can simply be run again; tables
+ * that hold 分錄 are a 帳本 in use and are never dropped from here.
+ */
+async function dropEmptyLeftovers(knex) {
+  for (const table of [BALANCE, ENTRY]) {
+    if (!(await knex.schema.hasTable(table))) continue;
+    const row = await knex(table).first();
+    if (row) {
+      throw new Error(
+        `${table} already exists and is not empty: the 帳本 may be in use. Inspect it by hand.`
+      );
+    }
+    await knex.schema.dropTable(table);
+  }
+}
+
+/**
  * @param { import("knex").Knex } knex
  * @returns { Promise<void> }
  */
 exports.up = async function (knex) {
+  await dropEmptyLeftovers(knex);
   await knex.schema.createTable(ENTRY, table => {
     table.bigIncrements("id");
     table.string("user_id", 45).notNullable().comment("LINE User ID");

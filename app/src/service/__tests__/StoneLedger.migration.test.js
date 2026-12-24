@@ -289,6 +289,26 @@ describe("stone ledger reconciliation", () => {
   });
 });
 
+describe("stone ledger migration run again", () => {
+  test("clears the empty tables a killed run left behind", async () => {
+    await migrate([]);
+    await mysql("inventory").insert(legacy(ALICE, 5, "daily_quest"));
+
+    await migration.up(mysql);
+
+    expect(await stones.balance(ALICE)).toBe(5);
+  });
+
+  test("refuses to touch a 帳本 that already holds 分錄", async () => {
+    await migrate([legacy(ALICE, 5, "daily_quest")]);
+    await StoneLedger.grant({ userId: ALICE, amount: 1, kind: "daily_quest" });
+
+    await expect(migration.up(mysql)).rejects.toThrow(/not empty/);
+    expect(await stones.balance(ALICE)).toBe(6);
+    expect(await stones.entries(ALICE)).toHaveLength(2);
+  });
+});
+
 describe("stone ledger migration that does not reconcile", () => {
   test("refuses to finish and leaves no half-built 帳本", async () => {
     await migration.down(mysql);

@@ -134,7 +134,25 @@ Where the implementation differs from, or adds to, the design above:
 - `bin/ShapeInventory.js` is deleted.
 - **Not done**: deleting the old `itemId = 999` rows. It needs the owner's confirmation, and it
   makes `--legacy` and the migration's `down` meaningless.
-- **Cutover** (production, 2026-12-25): back up `Princess` with mysqldump, stop bot and worker, run
-  the migration, run `ReconcileStoneLedger.js --legacy`, start the new version only if it prints
-  `RECONCILED`. `bin/rollback-prestige-system.js` still deletes `inventory` rows by note; after
-  the switch that no longer takes 女神石 back, so it must not be relied on for that.
+- **Lock order**: a grant now holds the player's 餘額 lock until its transaction ends (it used to
+  be a plain insert). A transaction that pays several players takes them in
+  `StoneLedger.inLockOrder` — race settlement, world boss season settlement and the janken
+  season-end payout do — or two such transactions can deadlock.
+- **Cutover** (production, 2026-12-25). The host's `stack-deploy` timer and path unit run
+  `docker compose up -d` every five minutes and on every CI webhook, which would restart a
+  stopped bot and run the migration with no pause, so they come first:
+  1. Stop `stack-deploy.timer` and `stack-deploy.path`. Only then merge.
+  2. Back up `Princess` with mysqldump and check the file reads back.
+  3. Stop bot and worker; take a second dump, which is the exact pre-migration state.
+  4. Pull the new image and run the migration (`redive-migrate`) alone.
+  5. Run `ReconcileStoneLedger.js --legacy`. Only `RECONCILED` lets the new version start;
+     otherwise restore the dump and start the old version.
+  6. Start the stack, check it, start the timer and the path unit again.
+
+  A 分錄 written by an old bot after the copy would be lost without any error, and only
+  `--legacy` would show it — hence the order above.
+- **Point of no return**: the first 分錄 written by the new version. From then on the old
+  `inventory` rows are stale, so reverting the code would hand players their pre-cutover 餘額.
+  After that point problems are fixed forward.
+- `bin/rollback-prestige-system.js` still deletes `inventory` rows by note; after the switch that
+  no longer takes 女神石 back, so it must not be relied on for that.

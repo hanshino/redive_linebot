@@ -141,6 +141,27 @@ describe("StoneLedger (real DB)", () => {
       await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(105);
     });
 
+    test("a repeat is recognised even when the transaction began before the first grant", async () => {
+      await StoneLedger.grant({ userId: BOB, amount: 1, kind: "daily_quest" });
+
+      await mysql.transaction(async trx => {
+        // The transaction's snapshot is taken here, before the grant below commits.
+        await StoneLedger.getBalance(BOB);
+        await trx("user").first("id");
+        await seasonReward(7);
+
+        await expect(seasonReward(7, { trx })).resolves.toEqual({
+          granted: false,
+          balanceAfter: 100,
+        });
+        // The refused 分錄 left the transaction usable.
+        await StoneLedger.grant({ userId: ALICE, amount: 5, kind: "daily_quest", trx });
+      });
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(105);
+      expect((await rowsOf(ALICE)).map(r => Number(r.balance_after))).toEqual([100, 105]);
+    });
+
     test("other 種類 with a ref may repeat", async () => {
       const ration = () =>
         StoneLedger.grant({ userId: ALICE, amount: 50, kind: "daily_ration", ref: "month" });
@@ -245,6 +266,42 @@ describe("StoneLedger (real DB)", () => {
 
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(80);
     await expect(StoneLedger.getBalance(BOB)).resolves.toBe(120);
+  });
+
+  describe("paying several players in one transaction", () => {
+    const CAROL = "U" + "e3".repeat(16);
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const payAll = rows =>
+      mysql.transaction(async trx => {
+        for (const row of StoneLedger.inLockOrder(rows)) {
+          await StoneLedger.grant({ userId: row.user_id, amount: 1, kind: "race_payout", trx });
+          await pause(30);
+        }
+      });
+
+    afterEach(() => stones.clear([CAROL]));
+
+    test("inLockOrder sorts a copy by player and keeps a player's rows in order", () => {
+      const rows = [
+        { user_id: "Ub", n: 1 },
+        { user_id: "Ua", n: 2 },
+        { user_id: "Ub", n: 3 },
+      ];
+
+      expect(StoneLedger.inLockOrder(rows).map(r => r.n)).toEqual([2, 1, 3]);
+      expect(rows.map(r => r.n)).toEqual([1, 2, 3]);
+      expect(StoneLedger.inLockOrder(["Uc", "Ua"], id => id)).toEqual(["Ua", "Uc"]);
+    });
+
+    test("transactions handed the same players in opposite order both complete", async () => {
+      const players = [{ user_id: ALICE }, { user_id: BOB }, { user_id: CAROL }];
+
+      await Promise.all([payAll(players), payAll([...players].reverse()), payAll(players)]);
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(3);
+      await expect(StoneLedger.getBalance(BOB)).resolves.toBe(3);
+      await expect(StoneLedger.getBalance(CAROL)).resolves.toBe(3);
+    });
   });
 
   test("lockBalance holds off another deduction until the transaction ends", async () => {
