@@ -20,6 +20,7 @@ jest.mock("../AchievementEngine", () => ({
 const CouponService = require("../CouponService");
 const StoneLedger = require("../StoneLedger");
 const AchievementEngine = require("../AchievementEngine");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -48,6 +49,7 @@ describe("CouponService.redeem (isolated DB)", () => {
     await mysql("coupon_used_history").del();
     await mysql("coupon_code").del();
     await mysql("inventory").del();
+    await stones.clear();
   });
 
   test("redeeming grants the reward and records the use", async () => {

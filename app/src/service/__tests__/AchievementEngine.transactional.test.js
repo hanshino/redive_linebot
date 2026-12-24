@@ -32,6 +32,7 @@ const mysql = testDatabase.mysql;
 jest.mock("../../util/mysql", () => mysql);
 
 const redis = require("../../util/redis");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 const AchievementEngine = require("../AchievementEngine");
 
 jest.setTimeout(90000);
@@ -75,7 +76,7 @@ async function progress(userId, achievementId) {
 }
 
 async function rewards(userId) {
-  return mysql("inventory").where({ userId, itemId: 999, note: "成就獎勵" });
+  return stones.entries(userId, { kind: "achievement_reward" });
 }
 
 const inflight = new Map();
@@ -185,11 +186,11 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
   test("strict reward 寫入失敗：progress / unlock / reward 同 trx 全 rollback；legacy 只在最外層吞錯", async () => {
     const strictUser = U("b");
     const legacyUser = U("c");
-    const tooLargeForInventoryInt = 2147483648;
+    const tooLargeForEntryInt = 2147483648;
     AchievementEngine._setCache([
       definition(incrementAchievement, {
         target_value: 1,
-        reward_stones: tooLargeForInventoryInt,
+        reward_stones: tooLargeForEntryInt,
       }),
     ]);
     await mysql("user_achievement_progress").insert([

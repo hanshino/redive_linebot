@@ -13,6 +13,7 @@ const {
 
 const testDatabase = createWorldBossTestDatabase("ajm_exec");
 const mysql = testDatabase.mysql;
+const stonesDb = require("../../__tests__/helpers/stones")(mysql);
 jest.mock("../../util/mysql", () => mysql);
 
 // 段位上限覆寫（只為了讓 AE2 的 1000／300 與「段位上限 0」有可測的數字），其餘 config 用真的 default.json。
@@ -49,8 +50,7 @@ const idsOf = prefix => {
 
 async function seedUser(userId, { elo = 1000, stones = 0, sub = "active", pref = {} } = {}) {
   await mysql("user").insert({ platform: "line", platform_id: userId });
-  if (stones)
-    await mysql("inventory").insert({ userId, itemId: 999, itemAmount: stones, note: "seed" });
+  if (stones) await stonesDb.seed(userId, stones);
   await mysql("janken_rating").insert({ user_id: userId, elo, rank_tier: "beginner" });
   if (sub !== "none") {
     await mysql("subscribe_user").insert({
@@ -70,14 +70,8 @@ async function seedUser(userId, { elo = 1000, stones = 0, sub = "active", pref =
     ...pref,
   });
 }
-async function balance(userId) {
-  const row = await mysql("inventory")
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: 999 })
-    .first();
-  return Number(row.amount || 0);
-}
-const ledger = (userId, note) => mysql("inventory").where({ userId, itemId: 999, note });
+const balance = userId => stonesDb.balance(userId);
+const ledger = (userId, kind) => stonesDb.entries(userId, { kind });
 const statusesOf = async matchId => (await Participant.findByMatchId(matchId)).map(r => r.status);
 const outboxOf = matchId =>
   mysql("janken_auto_match_outbox").where({ match_id: matchId }).orderBy("event_name");
@@ -585,7 +579,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     const cardExpiry = new Date(T0.getTime() + 3 * 60 * 1000);
     const executionTime = new Date(T0.getTime() + 10 * 60 * 1000);
     await mysql("user").insert({ platform: "line", platform_id: I });
-    await mysql("inventory").insert({ userId: I, itemId: 999, itemAmount: 10000, note: "seed" });
+    await stonesDb.seed(I, 10000);
     await mysql("janken_rating").insert({ user_id: I, elo: 1000, rank_tier: "beginner" });
     await mysql("subscribe_user").insert({
       user_id: I,
@@ -637,7 +631,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     const cardExpiry = new Date(T0.getTime() + 3 * 60 * 1000);
     const beforeExpiry = new Date(T0.getTime() + 1 * 60 * 1000);
     await mysql("user").insert({ platform: "line", platform_id: J });
-    await mysql("inventory").insert({ userId: J, itemId: 999, itemAmount: 10000, note: "seed" });
+    await stonesDb.seed(J, 10000);
     await mysql("janken_rating").insert({ user_id: J, elo: 1000, rank_tier: "beginner" });
     await mysql("subscribe_user").insert({
       user_id: J,
@@ -682,7 +676,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     const beforeExpiry = new Date(T0.getTime() + 1 * 60 * 1000); // attempt 1：仍有效
     const afterExpiry = new Date(T0.getTime() + 10 * 60 * 1000); // attempt 2：已過期
     await mysql("user").insert({ platform: "line", platform_id: K });
-    await mysql("inventory").insert({ userId: K, itemId: 999, itemAmount: 10000, note: "seed" });
+    await stonesDb.seed(K, 10000);
     await mysql("janken_rating").insert({ user_id: K, elo: 1000, rank_tier: "beginner" });
     await mysql("subscribe_user").insert({
       user_id: K,
@@ -806,7 +800,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
       [Q, 1000],
     ]) {
       await mysql("user").insert({ platform: "line", platform_id: id });
-      await mysql("inventory").insert({ userId: id, itemId: 999, itemAmount: 10000, note: "seed" });
+      await stonesDb.seed(id, 10000);
       await mysql("janken_rating").insert({ user_id: id, elo: 1000, rank_tier: "beginner" });
       await mysql("subscribe_user").insert({
         user_id: id,

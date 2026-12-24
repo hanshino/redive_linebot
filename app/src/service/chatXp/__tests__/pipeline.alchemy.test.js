@@ -39,10 +39,11 @@ jest.mock("../../../util/date", () => ({
   todayUtc8: () => "2099-01-01",
 }));
 
+const stones = require("../../../__tests__/helpers/stones")(mysql);
 const { processBatch } = require("../pipeline");
 
 // U4…/C4… is unused by every other DB-backed suite; ChatWeatherService.test.js
-// owns U7… and shares the `inventory` table, so reusing it corrupts both balances.
+// owns U7… and shares the 女神石 tables, so reusing it corrupts both balances.
 const USER = "U" + "4".repeat(32);
 const GROUP = "C" + "4".repeat(32);
 
@@ -76,13 +77,7 @@ async function insertWeather(rate, { category = "buff", dailyCap } = {}) {
   });
 }
 
-const stoneBalance = async () => {
-  const row = await mysql("inventory")
-    .where({ userId: USER, itemId: 999 })
-    .sum({ amount: "itemAmount" })
-    .first();
-  return Number(row.amount || 0);
-};
+const stoneBalance = () => stones.balance(USER);
 
 const dailyRow = () => mysql("chat_exp_daily").where({ user_id: USER }).first();
 const userRow = () => mysql("chat_user_data").where({ user_id: USER }).first();
@@ -95,7 +90,7 @@ describe("pipeline alchemy mist", () => {
       mysql("chat_user_data").where({ user_id: USER }).delete(),
       mysql("chat_daily_weather").where({ date: TODAY }).delete(),
       mysql("user_weather_protections").where({ user_id: USER }).delete(),
-      mysql("inventory").where({ userId: USER, itemId: 999 }).delete(),
+      stones.clear([USER]),
     ]);
   });
   afterAll(() => mysql.destroy());
@@ -110,6 +105,9 @@ describe("pipeline alchemy mist", () => {
     expect(user.current_level).toBe(0);
 
     expect(await stoneBalance()).toBe(Math.floor(PER_MSG / RATE));
+    expect((await stones.entries(USER)).map(e => [e.kind, e.amount])).toEqual([
+      ["alchemy_mist", Math.floor(PER_MSG / RATE)],
+    ]);
 
     const daily = await dailyRow();
     expect(daily.alchemy_exp).toBe(PER_MSG);

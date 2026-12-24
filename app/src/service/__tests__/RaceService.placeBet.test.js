@@ -20,6 +20,7 @@ jest.mock("../AchievementEngine", () => ({
 const RaceService = require("../RaceService");
 const StoneLedger = require("../StoneLedger");
 const AchievementEngine = require("../AchievementEngine");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -44,6 +45,7 @@ describe("RaceService.placeBet (isolated DB)", () => {
     await mysql("race_runner").del();
     await mysql("race").del();
     await mysql("inventory").del();
+    await stones.clear();
     [raceId] = await mysql("race").insert({
       status: "betting",
       betting_end_at: new Date(Date.now() + 60 * 60 * 1000),

@@ -67,9 +67,8 @@ describe("RankingService.queries (rank = strictly-ahead count + 1)", () => {
     await expect(RankingService.queries.gacha(U)).resolves.toBeNull();
   });
 
-  it("godStone: null when the user has no stone rows at all", async () => {
-    mysql.sum.mockReturnValueOnce(mysql);
-    mysql.where.mockImplementationOnce(() => Promise.resolve([{ amount: null }]));
+  it("godStone: null when the user has no 餘額 row", async () => {
+    mysql.first.mockResolvedValueOnce(undefined);
     await expect(RankingService.queries.godStone(U)).resolves.toBeNull();
   });
 

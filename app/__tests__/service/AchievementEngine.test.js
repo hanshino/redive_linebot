@@ -41,6 +41,9 @@ jest.mock("../../src/util/date", () => ({
   toUtc8Date: jest.fn(),
   daysAgoUtc8: jest.fn(),
 }));
+jest.mock("../../src/service/StoneLedger", () => ({
+  grant: jest.fn().mockResolvedValue({ granted: true, balanceAfter: 0 }),
+}));
 jest.mock("../../src/util/mysql", () => {
   const mockChain = () => ({
     insert: jest.fn().mockReturnThis(),
@@ -81,6 +84,7 @@ const UserProgressModel = require("../../src/model/application/UserAchievementPr
 const CategoryModel = require("../../src/model/application/AchievementCategory");
 const { DefaultLogger } = require("../../src/util/Logger");
 const mysql = require("../../src/util/mysql");
+const StoneLedger = require("../../src/service/StoneLedger");
 
 const CACHE_DATA = [
   { id: 1, key: "chat_100", type: "milestone", target_value: 100, reward_stones: 50 },
@@ -296,11 +300,6 @@ describe("AchievementEngine", () => {
       UserProgressModel.upsert.mockResolvedValue();
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue();
-      mysql.mockImplementationOnce(() => ({
-        where: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-        insert: jest.fn().mockResolvedValue(),
-      }));
 
       const result = await AchievementEngine.evaluate("user1", "chat_message", {});
 
@@ -308,7 +307,7 @@ describe("AchievementEngine", () => {
       expect(result.unlocked[0].key).toBe("chat_100");
     });
 
-    it("credits reward_stones via a single INSERT row (never UPDATE across existing rows)", async () => {
+    it("credits reward_stones through a single ledger grant", async () => {
       const achievement = {
         id: 2,
         key: "chat_100",
@@ -324,26 +323,15 @@ describe("AchievementEngine", () => {
       UserProgressModel.upsert.mockResolvedValue();
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue();
-      const insert = jest.fn().mockResolvedValue();
-      const update = jest.fn().mockResolvedValue(99);
-      mysql.mockImplementationOnce(() => ({
-        where: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue({ ID: 42, itemAmount: 1000 }),
-        insert,
-        update,
-      }));
-
       await AchievementEngine.evaluate("user1", "chat_message", {});
 
-      expect(insert).toHaveBeenCalledTimes(1);
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          userId: "user1",
-          itemId: 999,
-          itemAmount: 50,
-        })
-      );
-      expect(update).not.toHaveBeenCalled();
+      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedger.grant).toHaveBeenCalledWith({
+        userId: "user1",
+        amount: 50,
+        kind: "achievement_reward",
+        trx: expect.any(Function),
+      });
     });
 
     it("returns { unlocked: [] } when inner error is swallowed", async () => {
@@ -377,29 +365,11 @@ describe("AchievementEngine", () => {
       condition: null,
     };
 
-    let insert;
     beforeEach(() => {
       AchievementEngine._setCache([achievement]);
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[7, 99]]));
       UserProgressModel.delete.mockResolvedValue();
-      insert = jest.fn().mockResolvedValue();
-      mysql.mockImplementation(() => ({
-        where: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-        insert,
-      }));
-    });
-
-    afterEach(() => {
-      mysql.mockImplementation(() => ({
-        insert: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        whereIn: jest.fn().mockReturnThis(),
-        update: jest.fn().mockResolvedValue(1),
-        first: jest.fn().mockResolvedValue(undefined),
-        select: jest.fn().mockReturnThis(),
-      }));
     });
 
     it("credits stones and reports the unlock when the INSERT won (affectedRows=1)", async () => {
@@ -408,10 +378,13 @@ describe("AchievementEngine", () => {
       const result = await AchievementEngine.evaluate("user1", "chat_message", {});
 
       expect(result.unlocked.map(a => a.id)).toEqual([7]);
-      expect(insert).toHaveBeenCalledTimes(1);
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: "user1", itemId: 999, itemAmount: 50 })
-      );
+      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedger.grant).toHaveBeenCalledWith({
+        userId: "user1",
+        amount: 50,
+        kind: "achievement_reward",
+        trx: expect.any(Function),
+      });
     });
 
     it("pays nothing and reports no unlock when another pass won (affectedRows=0)", async () => {
@@ -421,7 +394,7 @@ describe("AchievementEngine", () => {
 
       // 併發下的輸家：不得重複發獎，也不得再送一次解鎖通知
       expect(result.unlocked).toEqual([]);
-      expect(insert).not.toHaveBeenCalled();
+      expect(StoneLedger.grant).not.toHaveBeenCalled();
       expect(DefaultLogger.error).not.toHaveBeenCalled();
     });
 
@@ -441,7 +414,7 @@ describe("AchievementEngine", () => {
       const result = await AchievementEngine.unlockByKey("user1", "chat_100");
 
       expect(result).toEqual({ unlocked: false, reason: "already_unlocked" });
-      expect(insert).not.toHaveBeenCalled();
+      expect(StoneLedger.grant).not.toHaveBeenCalled();
     });
 
     it("unlockByKey pays exactly once when it wins the race", async () => {
@@ -451,7 +424,7 @@ describe("AchievementEngine", () => {
       const result = await AchievementEngine.unlockByKey("user1", "chat_100");
 
       expect(result.unlocked).toBe(true);
-      expect(insert).toHaveBeenCalledTimes(1);
+      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
     });
 
     it("does not credit stones twice across two sequential evaluate passes", async () => {
@@ -463,7 +436,7 @@ describe("AchievementEngine", () => {
 
       expect(first.unlocked).toHaveLength(1);
       expect(second.unlocked).toHaveLength(0);
-      expect(insert).toHaveBeenCalledTimes(1);
+      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1319,7 +1292,7 @@ describe("AchievementEngine", () => {
       AchievementEngine._setCache(PRESTIGE_CACHE);
     });
 
-    it("unlocks and inserts stone ledger row on first call", async () => {
+    it("unlocks and grants the reward on first call", async () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValueOnce(new Set());
       UserAchievementModel.unlock.mockResolvedValueOnce(true);
 
@@ -1328,7 +1301,12 @@ describe("AchievementEngine", () => {
       expect(result.unlocked).toBe(true);
       expect(result.achievement.key).toBe("prestige_departure");
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Uabc", 101, expect.any(Function));
-      expect(mysql).toHaveBeenCalledWith("inventory");
+      expect(StoneLedger.grant).toHaveBeenCalledWith({
+        userId: "Uabc",
+        amount: 100,
+        kind: "achievement_reward",
+        trx: expect.any(Function),
+      });
     });
 
     it("is a no-op when already unlocked", async () => {
@@ -1429,9 +1407,6 @@ describe("AchievementEngine", () => {
             select: jest.fn().mockReturnThis(),
             where: jest.fn().mockResolvedValue([]),
           };
-        }
-        if (table === "inventory") {
-          return { insert: jest.fn().mockResolvedValue() };
         }
         return { where: jest.fn().mockResolvedValue([]) };
       });

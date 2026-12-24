@@ -24,6 +24,7 @@ jest.mock("../AchievementEngine", () => ({
 const config = require("config");
 const GachaService = require("../GachaService");
 const StoneLedger = require("../StoneLedger");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -64,6 +65,7 @@ describe("GachaService.runDailyDraw admission (isolated DB)", () => {
     await mysql("gacha_record_detail").del();
     await mysql("gacha_record").del();
     await mysql("inventory").del();
+    await stones.clear();
     await mysql("signin_ledger").del();
     await mysql("user").del();
     await mysql("user").insert({ platform: "line", platform_id: ALICE });
@@ -105,10 +107,7 @@ describe("GachaService.runDailyDraw admission (isolated DB)", () => {
       Array.from({ length: DAILY_LIMIT }, () => GachaService.runDailyDraw(ALICE))
     );
 
-    const owned = await mysql("inventory")
-      .where({ userId: ALICE })
-      .whereNot({ itemId: 999 })
-      .select("itemId");
+    const owned = await mysql("inventory").where({ userId: ALICE }).select("itemId");
     const ownedIds = owned.map(row => row.itemId);
     expect(ownedIds).toHaveLength(new Set(ownedIds).size);
     // Every character reported as new was new exactly once across the draws.
@@ -126,9 +125,7 @@ describe("GachaService.runDailyDraw admission (isolated DB)", () => {
     await expect(drawCount(ALICE)).resolves.toBe(0);
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(PICKUP_COST - 1);
     await expect(mysql("signin_ledger").where({ user_id: ALICE })).resolves.toHaveLength(0);
-    await expect(
-      mysql("inventory").where({ userId: ALICE }).whereNot({ itemId: 999 })
-    ).resolves.toHaveLength(0);
+    await expect(mysql("inventory").where({ userId: ALICE })).resolves.toHaveLength(0);
     // The refused draw did not consume today's slot.
     await expect(GachaService.runDailyDraw(ALICE)).resolves.toBeDefined();
   });

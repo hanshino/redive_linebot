@@ -48,15 +48,14 @@ function callBuyMonthCard(context, number) {
   return handler(context, props(number));
 }
 
-// amount 以字串傳入，模擬 mysql2 對 SUM(int) 的 DECIMAL 回傳型態。
+// amount 以字串傳入，模擬 mysql2 回傳字串型態的數值；null 代表讀不到數值。
 function setBalance(amount) {
   StoneLedger.lockBalance.mockImplementation(userId =>
     realLockBalance(userId, () => {
       const chain = {
-        sum: () => chain,
         where: () => chain,
         forUpdate: () => chain,
-        first: async () => ({ amount }),
+        first: async () => ({ balance: amount }),
       };
       return chain;
     })
@@ -145,7 +144,7 @@ describe("SubscribeController.buyMonthCard", () => {
     expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
   });
 
-  it("SUM 空集合回 null：視為 0，拒絕且不扣款（不得 NaN 放行）", async () => {
+  it("餘額讀到 null：視為 0，拒絕且不扣款（不得 NaN 放行）", async () => {
     setBalance(null);
     const c = ctx();
 
