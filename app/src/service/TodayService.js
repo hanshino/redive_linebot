@@ -24,9 +24,7 @@ const { raceBet: RaceBetModel } = require("../model/application/RaceBet");
 const JankenAutoMatchResultService = require("./JankenAutoMatchResultService");
 const UserProgressModel = require("../model/application/UserAchievementProgress");
 const PublicMarketModel = require("../model/application/PublicMarket");
-const ChatExpUnit = require("../model/application/ChatExpUnit");
 const StoneLedger = require("./StoneLedger");
-const { MAX_LEVEL } = require("../../seeds/ChatExpUnitSeeder");
 
 const TPE_OFFSET_MIN = 480;
 const NEAR_ACHIEVEMENT_LIMIT = 3;
@@ -59,9 +57,8 @@ async function section(name, fn, fallback = null) {
 }
 
 async function buildMe(userId) {
-  const [status, expRows, godStones] = await Promise.all([
+  const [status, godStones] = await Promise.all([
     PrestigeService.getPrestigeStatus(userId),
-    ChatExpUnit.all(),
     StoneLedger.getBalance(userId),
   ]);
   const level = status.currentLevel;
@@ -69,9 +66,9 @@ async function buildMe(userId) {
   return {
     level,
     exp: status.currentExp,
-    levelExpStart: ChatExpUnit.getTotalExpForLevel(level, expRows) ?? 0,
-    levelExpEnd: level >= MAX_LEVEL ? null : ChatExpUnit.getTotalExpForLevel(level + 1, expRows),
-    maxLevel: MAX_LEVEL,
+    levelExpStart: status.levelExpStart,
+    levelExpEnd: status.levelExpEnd,
+    maxLevel: status.maxLevel,
     prestigeCount: status.prestigeCount,
     awakened: status.awakened,
     trial: active

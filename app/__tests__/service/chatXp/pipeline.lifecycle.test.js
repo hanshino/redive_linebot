@@ -1,9 +1,6 @@
 const pipeline = require("../../../src/service/chatXp/pipeline");
 const PrestigeService = require("../../../src/service/PrestigeService");
 const broadcastQueue = require("../../../src/util/broadcastQueue");
-const UserPrestigeTrial = require("../../../src/model/application/UserPrestigeTrial");
-const UserPrestigeHistory = require("../../../src/model/application/UserPrestigeHistory");
-const PrestigeTrial = require("../../../src/model/application/PrestigeTrial");
 
 describe("pipeline.__onBatchWritten", () => {
   beforeEach(() => {
@@ -12,10 +9,8 @@ describe("pipeline.__onBatchWritten", () => {
     jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
     // Default: user has an unconsumed passed trial → lv_100_cta path
     jest
-      .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValue([{ trial_id: 1, id: 10 }]);
-    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValue([]);
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValue({ display_name: "啟程" });
+      .spyOn(PrestigeService, "getPrestigeStatus")
+      .mockResolvedValue({ readyTrial: { id: 1, star: 1, displayName: "啟程" } });
   });
 
   it("does nothing when there was no active trial and no Lv.100 crossing", async () => {
@@ -100,7 +95,7 @@ describe("pipeline.__onBatchWritten", () => {
   });
 
   it("emits lv_100_no_trial_cta when user reaches Lv.100 without an unconsumed passed trial", async () => {
-    UserPrestigeTrial.listPassedByUserId.mockResolvedValueOnce([]);
+    PrestigeService.getPrestigeStatus.mockResolvedValueOnce({ readyTrial: null });
     await pipeline.__onBatchWritten(
       "Uabc",
       { prevLevel: 99, newLevel: 100, hadActiveTrial: false, prestigeCount: 0 },
@@ -123,9 +118,24 @@ describe("pipeline.__onBatchWritten", () => {
     expect(lv100Calls).toHaveLength(0);
   });
 
-  it("emits lv_100_no_trial_cta when user's passed trials have all been consumed", async () => {
-    UserPrestigeTrial.listPassedByUserId.mockResolvedValueOnce([{ trial_id: 1, id: 10 }]);
-    UserPrestigeHistory.listByUserId.mockResolvedValueOnce([{ trial_id: 1 }]);
+  it("names the ready trial on the Lv.100 card", async () => {
+    await pipeline.__onBatchWritten(
+      "Uabc",
+      { prevLevel: 99, newLevel: 100, hadActiveTrial: false, prestigeCount: 1 },
+      "Glast"
+    );
+    expect(PrestigeService.getPrestigeStatus).toHaveBeenCalledWith("Uabc");
+    expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(
+      "Glast",
+      expect.objectContaining({
+        type: "lv_100_cta",
+        payload: { level: 100, prestigeCount: 1, passedTrialName: "啟程" },
+      })
+    );
+  });
+
+  it("falls back to lv_100_no_trial_cta when the prestige status cannot be read", async () => {
+    PrestigeService.getPrestigeStatus.mockRejectedValueOnce(new Error("db down"));
     await pipeline.__onBatchWritten(
       "Uabc",
       { prevLevel: 99, newLevel: 100, hadActiveTrial: false, prestigeCount: 1 },
@@ -135,6 +145,15 @@ describe("pipeline.__onBatchWritten", () => {
       "Glast",
       expect.objectContaining({ type: "lv_100_no_trial_cta" })
     );
+  });
+
+  it("does not read the prestige status for a Lv.50 crossing", async () => {
+    await pipeline.__onBatchWritten(
+      "Uabc",
+      { prevLevel: 49, newLevel: 50, hadActiveTrial: false, prestigeCount: 0 },
+      "Glast"
+    );
+    expect(PrestigeService.getPrestigeStatus).not.toHaveBeenCalled();
   });
 
   it("emits lv_50_cta with flex carousel when first-cycle user crosses Lv.50 with no active trial", async () => {
