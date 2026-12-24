@@ -44,8 +44,9 @@ async function subscribe(userId, key, { start = -DAY, end = DAY } = {}) {
 beforeAll(async () => {
   await testDatabase.setup();
   await subscribeCardSeeder.seed(mysql);
-  // A card whose switch is stored but off, one with unreadable effects, and an effect only the
-  // plain month card carries (to tell "superseded" apart from "absent").
+  // A card whose switch is stored but off, and two effects only the plain month card carries:
+  // one to tell "superseded" apart from "absent", and auto_daily_gacha as production has it
+  // on every card (a month + month_plus holder then has it twice).
   await mysql("subscribe_card").insert([
     {
       key: "off_switch",
@@ -62,6 +63,7 @@ beforeAll(async () => {
         { type: "gacha_times", value: 1 },
         { type: "daily_ration", value: 200 },
         { type: "month_only", value: 1 },
+        { type: "auto_daily_gacha", value: 1 },
       ]),
     });
 }, SETUP_TIMEOUT_MS);
@@ -155,7 +157,7 @@ describe("hasEffect", () => {
   test("is false when the card lacks the effect, expired, or has not started", async () => {
     await subscribe(U("a"), "season");
     await subscribe(U("b"), "month_plus", { start: -2 * DAY, end: -1000 });
-    await subscribe(U("c"), "month_plus", { start: 60000, end: DAY });
+    await subscribe(U("c"), "month_plus", { start: DAY / 2, end: DAY });
 
     for (const user of [U("a"), U("b"), U("c"), U("z")]) {
       expect(await SubscriptionService.hasEffect(user, "auto_daily_gacha")).toBe(false);
@@ -196,7 +198,7 @@ describe("listUserIdsWithEffect", () => {
     await subscribe(U("a"), "month_plus");
     await subscribe(U("b"), "season");
     await subscribe(U("c"), "month_plus", { start: -2 * DAY, end: 0 });
-    await subscribe(U("d"), "month_plus", { start: 60000, end: DAY });
+    await subscribe(U("d"), "month_plus", { start: DAY / 2, end: DAY });
     await subscribe(U("e"), "month");
     await subscribe(U("e"), "month_plus");
     await subscribe(U("f"), "off_switch");
@@ -253,13 +255,21 @@ describe("cron target lists", () => {
       { user_id: U("d"), auto_daily_gacha: 1 },
       { user_id: U("e"), auto_daily_gacha: 1 },
     ]);
-    await mysql("gacha_record").insert({ user_id: U("c") });
+    await mysql("gacha_record").insert({ user_id: U("c"), created_at: new Date() });
 
     const targets = await AutoGacha.loadTargets();
 
     expect(targets.map(t => ({ ...t }))).toEqual([
       { user_id: U("a"), auto_daily_gacha_mode: "pickup" },
     ]);
+  });
+
+  test("auto gacha: a player holding two cards with the effect is listed once", async () => {
+    await subscribe(U("a"), "month");
+    await subscribe(U("a"), "month_plus");
+    await mysql("user_auto_preference").insert({ user_id: U("a"), auto_daily_gacha: 1 });
+
+    expect((await AutoGacha.loadTargets()).map(t => t.user_id)).toEqual([U("a")]);
   });
 
   test("auto gacha: a draw from yesterday does not count as today's", async () => {
@@ -296,7 +306,11 @@ describe("cron target lists", () => {
     await subscribe(U("b"), "month_plus");
     await subscribe(U("c"), "month");
     await subscribe(U("d"), "month", { start: -2 * DAY, end: -1000 });
-    await mysql("subscribe_job_log").insert({ user_id: U("c"), type: "month_daily_ration" });
+    await mysql("subscribe_job_log").insert({
+      user_id: U("c"),
+      type: "month_daily_ration",
+      created_at: new Date(),
+    });
 
     const month = await SubscribeUser.getDailyRation({ key: "month", now: moment() }).select(
       "user_id"

@@ -62,7 +62,7 @@ const subscriptionRank = key => (key in SUBSCRIPTION_RANK ? SUBSCRIPTION_RANK[ke
  * `{ key, titleText, expireText, effects: [{text, exclusive}], paused: null|"resume"|"expire" }[]`
  *
  * @param {Array<{key:String, effects:Array|String, end_at:Date|String, start_at:Date|String}>} subscribeInfo
- *   getSubscribeInfo() 的原始輸出，欄位名為 "key"（非 subscribe_card_key）。
+ *   SubscriptionService.listActive() 的輸出，欄位名為 "key"（非 subscribe_card_key）。
  * @param {Date} now
  * @returns {Array<Object>}
  */
