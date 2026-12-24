@@ -67,6 +67,16 @@ describe("apiErrorHandler", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  test("a path that cannot be decoded answers 400, not a logged failure", async () => {
+    const app = appWith(router => router.get("/profile/:id", (req, res) => res.json({})));
+
+    const res = await request(app).get("/api/profile/%E0%A4%A");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "bad_request", message: "請求格式不正確" });
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   test("an error after the response started is left to Express", () => {
     const next = jest.fn();
     const res = { headersSent: true, status: jest.fn(), json: jest.fn() };

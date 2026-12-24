@@ -58,6 +58,11 @@ function apiErrorHandler(error, req, res, next) {
     return res.status(error.status).json(error.body);
   }
 
+  // A path Express could not decode (/api/x/%E0%A4%A) is the caller's mistake, not a failure.
+  if (error instanceof URIError) {
+    return res.status(400).json({ error: "bad_request", message: "請求格式不正確" });
+  }
+
   console.error(`[api] ${req.method} ${req.originalUrl}`, error);
   return res.status(500).json(INTERNAL_ERROR_BODY);
 }

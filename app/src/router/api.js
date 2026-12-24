@@ -16,6 +16,17 @@ const {
 } = require("../middleware/validation");
 const { ApiError, translateErrors, apiErrorHandler, INTERNAL_ERROR_BODY } = require("./apiError");
 const { DefaultLogger } = require("../util/Logger");
+
+/**
+ * For endpoints whose errors may carry a player's private data: log only the event name, never
+ * the error, and answer the common 500.
+ * @param {(req: import("express").Request) => string} eventName
+ */
+const quietErrors = eventName =>
+  translateErrors((_error, req) => {
+    DefaultLogger.error(`${eventName(req)} failed`);
+    return new ApiError(500, INTERNAL_ERROR_BODY);
+  });
 const gacha = require("../controller/princess/gacha");
 const { webhook } = require("../util/discord");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
@@ -390,13 +401,9 @@ router.use("/janken/auto-match", (_req, res, next) => {
 });
 router.get("/janken/auto-match/today", verifyToken, JankenAutoMatchController.api.today);
 router.get("/janken/auto-match/history", verifyToken, JankenAutoMatchController.api.history);
-// 個人配對結果：錯誤可能夾帶玩家資料，只記事件名，不記原始 error。
 router.use(
   "/janken/auto-match",
-  translateErrors((_error, req) => {
-    DefaultLogger.error(`janken.auto-match.${req.path.replace(/^\//, "")} failed`);
-    return new ApiError(500, INTERNAL_ERROR_BODY);
-  })
+  quietErrors(req => `janken.auto-match.${req.path.slice(1)}`)
 );
 router.get("/janken/seasons", JankenController.api.seasons);
 router.get("/janken/seasons/:id/top", JankenController.api.seasonTop);
@@ -437,6 +444,13 @@ router.put(
   "/auto-preference/match-bet",
   verifyToken,
   AutoPreferenceController.api.setMatchBetPreference
+);
+router.use(
+  ["/auto-preference/match", "/auto-preference/match-bet"],
+  quietErrors(
+    req =>
+      `auto-preference.${req.baseUrl.endsWith("match-bet") ? "match_bet" : "match"}.${req.method.toLowerCase()}`
+  )
 );
 router.get("/auto-preference", verifyToken, AutoPreferenceController.api.getPreference);
 router.put("/auto-preference", verifyToken, AutoPreferenceController.api.setPreference);

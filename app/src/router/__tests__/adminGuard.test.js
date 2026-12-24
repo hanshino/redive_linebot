@@ -10,6 +10,7 @@ const express = require("express");
 const request = require("supertest");
 const AuthSessionService = require("../../service/AuthSessionService");
 const AdminModel = require("../../model/application/Admin");
+const apiRouter = require("../api");
 const adminRouter = require("../admin");
 const { admin: equipmentRouter } = require("../Equipment");
 const { admin: couponRouter } = require("../Coupon");
@@ -76,6 +77,41 @@ describe("admin router guard", () => {
         { method: "post", path: "/world-boss-seasons/1/open" },
       ])
     );
+  });
+
+  test("no admin route is declared outside the guarded router", () => {
+    const outside = routesOf(apiRouter).filter(route => route.path.startsWith("/admin"));
+    const mounts = apiRouter.stack.filter(
+      layer => !layer.route && layer.matchers?.some(match => match("/admin/x"))
+    );
+
+    expect(outside).toEqual([]);
+    // Layers that match /admin/*: the path-less ones every request passes, and the admin router.
+    expect(mounts.filter(layer => layer.handle.stack).map(layer => layer.handle)).toEqual(
+      expect.arrayContaining([adminRouter])
+    );
+    expect(
+      mounts.filter(layer => layer.handle.stack && layer.handle !== adminRouter && !layer.slash)
+    ).toEqual([]);
+  });
+
+  test("the API error handler is the /api router's last layer", () => {
+    expect(apiRouter.stack[apiRouter.stack.length - 1].handle).toBe(apiErrorHandler);
+  });
+
+  test("an admin at privilege 5 gets through the guard", async () => {
+    AuthSessionService.getSession.mockResolvedValue({ userId: USER });
+    AdminModel.getList.mockResolvedValue([{ userId: USER, privilege: 5 }]);
+    const app = express();
+    const guarded = express.Router();
+    guarded.use(require("../../middleware/validation").requireAdmin(5));
+    guarded.get("/ping", (req, res) => res.json({ privilege: req.profile.privilege }));
+    app.use(guarded);
+
+    const res = await request(app).get("/ping").set("Cookie", "redive_session=tok");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ privilege: 5 });
   });
 
   test.each(routes)("$method $path answers 401 without a session", async route => {
