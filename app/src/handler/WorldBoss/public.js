@@ -184,7 +184,8 @@ exports.attack = async function (req, res) {
       // Field-by-field on purpose: spreading the battle result would publish every
       // internal field the transaction happens to return, forever.
       attack: {
-        roundId,
+        // The attack went through, so the id is valid: answer it in canonical form.
+        roundId: canonicalPositiveInteger(roundId),
         attackType,
         rawDamage: result.rawDamage,
         effectDamage: result.effectDamage,

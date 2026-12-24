@@ -1077,6 +1077,15 @@ describe("World Boss attack handler", () => {
     }
   );
 
+  it.each([21, "21"])("answers the round id %p as a canonical string", async roundId => {
+    AttackService.attack.mockResolvedValue({ result: attackResult, announcementQueued: false });
+    const res = response();
+
+    await publicHandler.attack(request({ body: { ...body, roundId } }), res);
+
+    expect(res.json.mock.calls[0][0].attack.roundId).toBe("21");
+  });
+
   it("returns the private success DTO with exact big integers and the announcement flag", async () => {
     const reward = { rewardId: 42, paidAt: new Date("2026-07-19T12:00:00.000Z") };
     AttackService.attack.mockResolvedValue({

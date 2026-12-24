@@ -487,6 +487,14 @@ describe("WorldBossAttackService.getLoadout", () => {
     expect(loadout.costs).toMatchObject({ standardCost: 10, skillCost: 8 });
   });
 
+  it("reports level 1 for a progress row without a level", async () => {
+    RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
+    MinigameService.findByUserId.mockResolvedValue({ level: null, job_key: "thief" });
+    EquipmentService.getEquipmentBonuses.mockResolvedValue({});
+
+    expect(await AttackService.getLoadout(USER)).toMatchObject({ jobKey: "thief", level: 1 });
+  });
+
   it("tolerates missing equipment bonuses", async () => {
     RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
     MinigameService.findByUserId.mockResolvedValue({ level: 2, job_key: "adventurer" });

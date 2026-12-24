@@ -16,9 +16,8 @@ const COOLDOWN_SECONDS = config.get("worldboss.attack_cooldown_seconds");
 const PER_HIT_EXP = config.get("worldboss.per_hit_exp");
 const ATTACK_TYPES = new Set(["standard", "skill"]);
 // The standard attack has no per-job skill definition to draw a cost from, so it is a
-// flat constant shared by every job. Exported via resolveCosts() so nothing outside
-// this file needs to hardcode "10" again (AutoPreferenceController's world_boss_context,
-// the AutoWorldBossAttack cron).
+// flat constant shared by every job. Callers read it through getLoadout(), so nothing
+// outside this file needs to hardcode "10" again.
 const STANDARD_ATTACK_BASE_COST = 10;
 // LINE group ids start with C. Multi-person rooms (R) are deliberately out of
 // scope: the world boss board is a group feature, so a room id is not a valid
