@@ -14,7 +14,7 @@ jest.mock("../EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
 jest.mock("../MinigameService", () => ({ findByUserId: jest.fn() }));
 jest.mock("../../model/application/Race", () => ({ race: { getActive: jest.fn() } }));
 jest.mock("../../model/application/RaceBet", () => ({ raceBet: { getUserBets: jest.fn() } }));
-jest.mock("../../controller/application/JankenAutoMatchController", () => ({
+jest.mock("../JankenAutoMatchResultService", () => ({
   getTodayResult: jest.fn(),
 }));
 jest.mock("../../model/application/UserAchievementProgress", () => ({
@@ -60,7 +60,7 @@ const EquipmentService = require("../EquipmentService");
 const MinigameService = require("../MinigameService");
 const { race } = require("../../model/application/Race");
 const { raceBet } = require("../../model/application/RaceBet");
-const JankenAutoMatchController = require("../../controller/application/JankenAutoMatchController");
+const JankenAutoMatchResultService = require("../JankenAutoMatchResultService");
 const UserProgressModel = require("../../model/application/UserAchievementProgress");
 const ChatExpUnit = require("../../model/application/ChatExpUnit");
 const StoneLedger = require("../StoneLedger");
@@ -129,7 +129,7 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
     started_at: null,
   });
   raceBet.getUserBets.mockResolvedValue([{ id: 1 }]);
-  JankenAutoMatchController.getTodayResult.mockResolvedValue({
+  JankenAutoMatchResultService.getTodayResult.mockResolvedValue({
     status: "completed",
     reason: null,
     match: { result: "win", settlement: { betAmount: 100, fee: 20, bountyWon: 5 } },

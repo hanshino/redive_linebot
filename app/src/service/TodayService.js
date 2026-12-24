@@ -21,7 +21,7 @@ const EquipmentService = require("./EquipmentService");
 const MinigameService = require("./MinigameService");
 const { race: RaceModel } = require("../model/application/Race");
 const { raceBet: RaceBetModel } = require("../model/application/RaceBet");
-const JankenAutoMatchController = require("../controller/application/JankenAutoMatchController");
+const JankenAutoMatchResultService = require("./JankenAutoMatchResultService");
 const UserProgressModel = require("../model/application/UserAchievementProgress");
 const PublicMarketModel = require("../model/application/PublicMarket");
 const ChatExpUnit = require("../model/application/ChatExpUnit");
@@ -189,7 +189,7 @@ function jankenStonesDelta(match) {
 }
 
 async function buildJanken(userId) {
-  const result = await JankenAutoMatchController.getTodayResult(userId);
+  const result = await JankenAutoMatchResultService.getTodayResult(userId);
   const completed = result.status === "completed" && result.match;
   return {
     status: result.status,

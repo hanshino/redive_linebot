@@ -300,7 +300,7 @@ async function ensureRatingRows(trx, userIds) {
 }
 
 /**
- * Elo／勝負場數／pair_stats（原 updateElo 的交易內本體）。ratings／priorPairStats 由呼叫端在 ④⑤ 鎖好後傳入。
+ * Elo／勝負場數／pair_stats。ratings／priorPairStats 由呼叫端在 ④⑤ 鎖好後傳入。
  */
 async function applyEloInTransaction(
   trx,
@@ -514,7 +514,7 @@ exports.settleMatchInTransaction = async function (
     betAmount = Number.isSafeInteger(betAmount) && betAmount > 0 ? betAmount : 0;
   }
 
-  // ④⑤：只有可能動到 rating／pair_stats 時才鎖（條件同既有 updateElo／updateStreaks 的觸發條件）
+  // ④⑤：只有可能動到 rating／pair_stats 時才鎖（條件同 updateStreaks 的觸發條件）
   const mayBet = funding === "inline" ? betCandidate > 0 : betAmount > 0;
   const needsRating = mayBet || (!isDraw && nonBetK > 0);
   const [playerA, playerB] = orderedPair(p1UserId, p2UserId);
@@ -866,33 +866,6 @@ exports.resolveMatch = async function ({
   await Promise.all(postCommitEffects);
 
   return result;
-};
-
-/**
- * 舊 API（只剩測試與相容用途在呼叫）：自己開交易，依鎖序 ④⑤ 後套用 Elo 邏輯。
- */
-exports.updateElo = async function (p1UserId, p2UserId, p1Result, betAmount) {
-  const zero = { p1EloChange: 0, p2EloChange: 0, p1NewElo: null, p2NewElo: null };
-  const nonBetK = config.get("minigame.janken.elo.nonBetK");
-  const needsRating = betAmount > 0 || (p1Result !== "draw" && nonBetK > 0);
-  if (!needsRating) return zero;
-
-  return mysql.transaction(async trx => {
-    const [playerA, playerB] = orderedPair(p1UserId, p2UserId);
-    const priorPairStats = await trx("janken_pair_stats")
-      .where({ player_a: playerA, player_b: playerB })
-      .forUpdate()
-      .first();
-    const ratings = await lockRatings(trx, [p1UserId, p2UserId]);
-    return applyEloInTransaction(trx, {
-      p1UserId,
-      p2UserId,
-      p1Result,
-      betAmount,
-      ratings,
-      priorPairStats,
-    });
-  });
 };
 
 exports.calculateExpectedWinRate = function (myElo, opponentElo) {
