@@ -78,7 +78,7 @@ describe("ChatWeatherService", () => {
       weather_date: TODAY,
     });
     expect(prot).toHaveLength(1);
-    const bal = await require("../../model/princess/gacha").getUserGodStoneCount(USER);
+    const bal = await require("../StoneLedger").getBalance(USER);
     expect(Number(bal)).toBe(70); // 100 - 30
   });
 
@@ -100,7 +100,7 @@ describe("ChatWeatherService", () => {
       weather_date: TODAY,
     });
     expect(prot).toHaveLength(0);
-    const bal = await require("../../model/princess/gacha").getUserGodStoneCount(USER);
+    const bal = await require("../StoneLedger").getBalance(USER);
     expect(Number(bal)).toBe(10);
   });
 

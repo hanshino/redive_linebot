@@ -3,10 +3,11 @@ const GodStoneShopModel = require("../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../model/princess/gacha");
 const gacha = GachaModel.model;
 const mysql = require("../../../util/mysql");
+const StoneLedger = require("../../../service/StoneLedger");
 const i18n = require("../../../util/i18n");
 const AchievementEngine = require("../../../service/AchievementEngine");
 
-const GOD_STONE_ITEM_ID = 999;
+const STONE_ITEM_ID = require("../../../service/stoneItemId");
 
 // i18n 的 `updateFiles: false` 讓查無的 key 直接回傳 key 字串本身，
 // 而 locales/zh_tw.json 不在這次的改動範圍內，所以這條訊息先寫死。
@@ -49,7 +50,7 @@ function isValidItemId(value) {
   if (typeof value === "string" && !/^\s*\d+\s*$/.test(value)) return false;
 
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 && id !== GOD_STONE_ITEM_ID;
+  return Number.isInteger(id) && id > 0 && id !== STONE_ITEM_ID;
 }
 
 /**
@@ -120,12 +121,7 @@ exports.exchangeItem = async function (req, res) {
   // 鎖序：先鎖 999（餘額）再鎖 itemId（持有），與 PublicMarketService 的
   // 「999 → itemId」一致，兩邊交錯執行不會反向取鎖。
   await mysql.transaction(async trx => {
-    const balanceRow = await trx("inventory")
-      .where({ userId, itemId: GOD_STONE_ITEM_ID })
-      .sum({ amount: "itemAmount" })
-      .forUpdate()
-      .first();
-    const godStone = Number((balanceRow && balanceRow.amount) || 0);
+    const godStone = await StoneLedger.lockBalance(userId, trx);
 
     // 權威的重複持有檢查。交易外那次是快取式的 fast-path，讀的是自己交易開始前的
     // 快照，兩個並發請求會雙雙看到「還沒有」而各寫入一次，同一角色拿到兩隻。
@@ -156,12 +152,16 @@ exports.exchangeItem = async function (req, res) {
       trx
     );
 
-    await InventoryModel.inventory.decreaseGodStone({
-      userId,
-      amount: price,
-      note: `god_stone_shop:exchange:${itemId}`,
-      trx,
-    });
+    // A free item (price 0) is exchanged without a 分錄.
+    if (price > 0) {
+      await StoneLedger.deduct({
+        userId,
+        amount: price,
+        kind: "god_stone_shop_exchange",
+        ref: itemId,
+        trx,
+      });
+    }
 
     outcome = { ok: true, remainGodStone: godStone - price };
   });
@@ -190,7 +190,7 @@ exports.history = async function (req, res) {
   const shopList = (await GodStoneShopModel.all()).map(item => item.itemId);
   const [holdingList, godStone] = await Promise.all([
     InventoryModel.fetchUserOwnItems(userId, shopList),
-    GachaModel.getUserGodStoneCount(userId),
+    StoneLedger.getBalance(userId),
   ]);
 
   res.json({ userId, holdingList, shopList, godStone: parseInt(godStone) });

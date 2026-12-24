@@ -3,12 +3,12 @@ const { get } = require("lodash");
 const SubscribeCard = require("../../model/application/SubscribeCard");
 const SubscribeCardCoupon = require("../../model/application/SubscribeCardCoupon");
 const SubscribeUser = require("../../model/application/SubscribeUser");
-const { inventory: inventoryModel } = require("../../model/application/Inventory");
 const mysql = require("../../util/mysql");
 const DailyRation = require("../../../bin/DailyRation");
 const mement = require("moment");
 const i18n = require("../../util/i18n");
-const GachaController = require("../princess/gacha");
+const GachaService = require("../../service/GachaService");
+const StoneLedger = require("../../service/StoneLedger");
 const AchievementEngine = require("../../service/AchievementEngine");
 const { notifyUnlocks } = require("../../service/achievementNotifier");
 const SubscriptionService = require("../../service/SubscriptionService");
@@ -61,17 +61,17 @@ async function buyMonthCard(context, props) {
       const player = await trx("user").where({ platform_id: userId }).forUpdate().first("id");
       if (!player) throw exchangeFail("USER_NOT_FOUND");
 
-      const balance = await readGodStoneBalance(userId, trx);
+      const balance = await StoneLedger.lockBalance(userId, trx);
       if (!(balance >= cost)) throw exchangeFail("NOT_ENOUGH_MONEY");
 
       coupons = await SubscribeCardCouponService.issue(
         { cardKey: "month", count: number, issuedBy: "system" },
         trx
       );
-      await inventoryModel.decreaseGodStone({
+      await StoneLedger.deduct({
         userId,
         amount: cost,
-        note: "buy_month_card",
+        kind: "buy_month_card",
         trx,
       });
     });
@@ -108,29 +108,6 @@ async function buyMonthCard(context, props) {
     );
     return;
   }
-}
-
-// 女神石 itemId 與 Inventory.getUserMoney 相同（那邊寫死 999）；這裡另寫一份是因為購卡的
-// 餘額必須在「已鎖住玩家的同一條交易連線」上讀，model 既有方法不吃 trx。
-const GOD_STONE_ITEM_ID = 999;
-
-/**
- * 交易內讀女神石餘額。SUM 對空集合回 null → 0；遊戲幣是整數，沿用 parseInt 整數比較，
- * 解析不出安全整數時回 NaN，讓呼叫端的 `!(balance >= cost)` 判斷 fail closed。
- * @param {String} userId
- * @param {import("knex").Knex.Transaction} trx
- * @returns {Promise<Number>}
- */
-async function readGodStoneBalance(userId, trx) {
-  const row = await inventoryModel
-    .qb(trx)
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: GOD_STONE_ITEM_ID })
-    .first();
-  const raw = row && row.amount;
-  if (raw === null || raw === undefined) return 0;
-  const value = parseInt(raw, 10);
-  return Number.isSafeInteger(value) ? value : NaN;
 }
 
 // 兌換交易的重試上限：首次嘗試 + 最多 2 次重試 = 總共 3 次。
@@ -445,7 +422,7 @@ async function subscribeCouponExchange(context, props) {
   }
 
   // 以下副作用一律排在交易 commit 之後、重試迴圈之外；本身失敗不觸發重跑兌換交易。
-  await GachaController.purgeDailyGachaCache(userId);
+  await GachaService.clearDailyQuotaCache(userId);
 
   let messages = [];
 

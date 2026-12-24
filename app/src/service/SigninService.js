@@ -1,13 +1,12 @@
 const moment = require("moment");
 const mysql = require("../util/mysql");
 const { todayUtc8 } = require("../util/date");
-const gacha = require("../model/princess/gacha");
+const StoneLedger = require("./StoneLedger");
 const AchievementEngine = require("./AchievementEngine");
 const { toUnlockNoticeList } = require("./achievementPublicView");
 const { DefaultLogger } = require("../util/Logger");
 
 const TABLE = "signin_ledger";
-const GODDESS_STONE_ITEM_ID = 999;
 const MAKEUP_COST = 20000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -125,11 +124,7 @@ async function makeup(userId, date) {
       // 讓同一人的補簽序列化 —— 餘額讀取與扣款落在同一把鎖內，
       // 兩筆併發不會各自通過餘額檢查後重複扣。
       // 沒有任何帳列 = 餘額 0，必然被 INSUFFICIENT_STONES 擋下，不需另外鎖。
-      const rows = await trx("inventory")
-        .where({ userId, itemId: GODDESS_STONE_ITEM_ID })
-        .select("itemAmount")
-        .forUpdate();
-      balance = rows.reduce((acc, row) => acc + Number(row.itemAmount || 0), 0);
+      balance = await StoneLedger.lockBalance(userId, trx);
 
       // 先看有沒有簽過：已簽的人該拿到 ALREADY_SIGNED，不該被餘額不足蓋掉。
       const existing = await qb(trx).where({ user_id: userId, signin_date: date }).first("id");
@@ -146,11 +141,12 @@ async function makeup(userId, date) {
         cost_stones: MAKEUP_COST,
       });
 
-      await trx("inventory").insert({
+      await StoneLedger.deduct({
         userId,
-        itemId: GODDESS_STONE_ITEM_ID,
-        itemAmount: -MAKEUP_COST,
-        note: `signin_makeup:${date}`,
+        amount: MAKEUP_COST,
+        kind: "signin_makeup",
+        ref: date,
+        trx,
       });
     });
   } catch (e) {
@@ -216,7 +212,7 @@ async function getCalendar(userId) {
       .andWhere("signin_date", "<=", monthEnd)
       .orderBy("signin_date", "asc")
       .select(mysql.raw(DATE_SELECT), "source", "cost_stones"),
-    gacha.getUserGodStoneCount(userId),
+    StoneLedger.getBalance(userId),
   ]);
 
   return {

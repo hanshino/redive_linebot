@@ -3,6 +3,7 @@ const config = require("config");
 const mysql = require("../util/mysql");
 const { DefaultLogger } = require("../util/Logger");
 const { toUtc8Date, todayUtc8 } = require("../util/date");
+const StoneLedger = require("./StoneLedger");
 
 const BRIDGE_ID = 1;
 const PAGE_SIZE = 500;
@@ -128,11 +129,11 @@ async function settleUserDay(userId, date, sinceDate) {
     let rewarded = false;
     if (!existingQuest) {
       await trx("daily_quest").insert({ user_id: userId, quest_date: questDate });
-      await trx("inventory").insert({
+      await StoneLedger.grant({
         userId,
-        itemId: config.get("daily_quest.reward.itemId"),
-        itemAmount: config.get("daily_quest.reward.itemAmount"),
-        note: "daily_quest",
+        amount: config.get("daily_quest.reward.itemAmount"),
+        kind: "daily_quest",
+        trx,
       });
       rewarded = true;
     }
@@ -145,11 +146,11 @@ async function settleUserDay(userId, date, sinceDate) {
         .first();
       if (!claim) {
         await trx("daily_quest_weekly_claim").insert({ user_id: userId, week_start: weekStart });
-        await trx("inventory").insert({
+        await StoneLedger.grant({
           userId,
-          itemId: config.get("daily_quest.weekly_reward.itemId"),
-          itemAmount: config.get("daily_quest.weekly_reward.itemAmount"),
-          note: "daily_quest_weekly",
+          amount: config.get("daily_quest.weekly_reward.itemAmount"),
+          kind: "daily_quest_weekly",
+          trx,
         });
         weeklyRewarded = true;
       }

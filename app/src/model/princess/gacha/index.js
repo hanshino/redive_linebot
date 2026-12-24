@@ -4,6 +4,7 @@ const LineClient = getClient("line");
 const redis = require("../../../util/redis");
 const { get } = require("lodash");
 const base = require("../../base");
+const STONE_ITEM_ID = require("../../../service/stoneItemId");
 exports.table = "gacha_pool";
 
 exports.all = async (options = {}) => {
@@ -112,15 +113,6 @@ exports.getUserCollectedCharacterCount = userId => {
     .then(res => (res.length === 0 ? 0 : res[0].count));
 };
 
-exports.getUserGodStoneCount = userId => {
-  return mysql
-    .select()
-    .from("inventory")
-    .sum({ total: "itemAmount" })
-    .where({ itemId: 999, userId })
-    .then(res => (res.length === 0 ? 0 : res[0].total || 0));
-};
-
 /**
  * 取得蒐集排行榜
  * @param {Object}  options
@@ -153,7 +145,7 @@ exports.getCollectedRank = async options => {
     .select("userId")
     .from("inventory")
     .count({ cnt: "itemId" })
-    .where("itemId", "<>", 999)
+    .where("itemId", "<>", STONE_ITEM_ID)
     .groupBy("userId")
     .orderBy("cnt", order);
 

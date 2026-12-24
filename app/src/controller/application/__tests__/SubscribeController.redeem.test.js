@@ -56,7 +56,9 @@ const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
 
 // 外部副作用：不打 Redis、不跑每日配給、不評估成就、不推 LINE 通知。
-jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn().mockResolvedValue() }));
+jest.mock("../../../service/GachaService", () => ({
+  clearDailyQuotaCache: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
@@ -74,9 +76,9 @@ jest.mock("uuid-random", () => {
 
 const moment = require("moment");
 const uuid = require("uuid-random");
-const GachaController = require("../../princess/gacha");
+const GachaService = require("../../../service/GachaService");
 const DailyRation = require("../../../../bin/DailyRation");
-const { inventory: inventoryModel } = require("../../../model/application/Inventory");
+const StoneLedger = require("../../../service/StoneLedger");
 const SubscribeController = require("../SubscribeController");
 const SponsorshipService = require("../../../service/SponsorshipService");
 const IssueSubscribeCard = require("../../../../bin/IssueSubscribeCard");
@@ -303,7 +305,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(replies).toContain("message.subscribe.coupon_exchange_success");
       expect(replies).not.toContain("coupon_exchange_success_continue");
       expect(DailyRation).toHaveBeenCalledTimes(1);
-      expect(GachaController.purgeDailyGachaCache).toHaveBeenCalledWith(user);
+      expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledWith(user);
     });
 
     it("查無序號 / 已使用序號：不寫入任何 subscribe_user", async () => {
@@ -358,8 +360,8 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(repliesOf(cWin)).toContain("message.subscribe.coupon_exchange_success");
       expect(repliesOf(cLose)).toContain("message.subscribe.serial_number_used");
       expect(repliesOf(cLose)).not.toContain("coupon_exchange_success");
-      expect(GachaController.purgeDailyGachaCache).toHaveBeenCalledTimes(1);
-      expect(GachaController.purgeDailyGachaCache).toHaveBeenCalledWith(winner);
+      expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledTimes(1);
+      expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledWith(winner);
     });
   });
 
@@ -656,22 +658,22 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(uuid.forced).toHaveLength(0);
     });
 
-    it("issue 真插入成功後 decreaseGodStone 失敗：交易外查無新序號、無扣款列、餘額不變（雙回滾）", async () => {
+    it("issue 真插入成功後 StoneLedger.deduct 失敗：交易外查無新序號、無扣款列、餘額不變（雙回滾）", async () => {
       const user = LINE("b").replace(/b/g, "e");
       await seedBuyer(user, cost);
       const maxBefore = await maxCouponId();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
       const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-      const original = inventoryModel.decreaseGodStone;
+      const original = StoneLedger.deduct;
       // 交易內觀察到的中間狀態（用同一個 trx 查，證明 issue 與真 debit 都已寫進交易再被回滾）。
       const insideTrx = { coupons: -1, debits: -1, sameTrx: false };
-      const spy = jest.spyOn(inventoryModel, "decreaseGodStone").mockImplementation(async args => {
+      const spy = jest.spyOn(StoneLedger, "deduct").mockImplementation(async args => {
         const { trx } = args;
         insideTrx.sameTrx = Boolean(trx && trx.isTransaction === true);
         insideTrx.coupons = (await trx("subscribe_card_coupon").where("id", ">", maxBefore)).length;
         // 真的把扣款列也寫進交易，再丟錯 → 證明 issue + debit 兩者一起回滾。
-        await original.call(inventoryModel, args);
+        await original.call(StoneLedger, args);
         insideTrx.debits = (
           await trx("inventory").where({ userId: user, note: "buy_month_card" })
         ).length;
@@ -710,8 +712,8 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(repliesOf(c)).not.toContain("buy_month_card_success");
       expect(repliesOf(c)).not.toContain("give_serial_nubmer");
       expect(repliesOf(c)).not.toContain("not_enough_money");
-      // spy 已還原：後續 case 走真正的 decreaseGodStone。
-      expect(inventoryModel.decreaseGodStone).toBe(original);
+      // spy 已還原：後續 case 走真正的 StoneLedger.deduct。
+      expect(StoneLedger.deduct).toBe(original);
     });
 
     it("餘額不足：不發卡、不扣款，回 not_enough_money", async () => {

@@ -5,7 +5,7 @@ const UserAutoPreference = require("../../model/application/UserAutoPreference")
 const SubscribeUser = require("../../model/application/SubscribeUser");
 const SubscriptionService = require("../../service/SubscriptionService");
 const GachaService = require("../../service/GachaService");
-const GachaModel = require("../../model/princess/gacha");
+const StoneLedger = require("../../service/StoneLedger");
 const GachaBanner = require("../../model/princess/GachaBanner");
 const MinigameService = require("../../service/MinigameService");
 const EquipmentService = require("../../service/EquipmentService");
@@ -177,7 +177,7 @@ async function setMatchPreference(kind, req, res) {
  */
 async function loadGachaContext(userId) {
   const [stoneRaw, quota, europeBanners] = await Promise.all([
-    GachaModel.getUserGodStoneCount(userId),
+    StoneLedger.getBalance(userId),
     GachaService.getRemainingDailyQuota(userId),
     GachaBanner.getActiveBannersWithCharacters({ type: "europe" }),
   ]);

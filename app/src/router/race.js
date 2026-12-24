@@ -77,7 +77,14 @@ router.post(
       return res.status(400).json({ error: "Missing required fields" });
     }
 
-    const result = await RaceService.placeBet(userId, raceId, runnerId, parseInt(amount, 10));
+    // `unlocked` is for the chat reply; the HTTP response keeps its existing shape.
+    // eslint-disable-next-line no-unused-vars
+    const { unlocked, ...result } = await RaceService.placeBet(
+      userId,
+      raceId,
+      runnerId,
+      parseInt(amount, 10)
+    );
     res.json(result);
   })
 );

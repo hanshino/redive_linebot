@@ -1,10 +1,11 @@
 const MarketDetailModel = require("../../model/application/MarketDetail");
 const TradeHistoryModel = require("../../model/application/TradeHistory");
 const { model: GachaPoolModel } = require("../../model/princess/gacha");
-const { get, isNull } = require("lodash");
+const { get } = require("lodash");
 const i18n = require("../../util/i18n");
 const { inventory: InventoryModel } = require("../../model/application/Inventory");
 const mysql = require("../../util/mysql");
+const StoneLedger = require("../../service/StoneLedger");
 const { DefaultLogger } = require("../../util/Logger");
 const moment = require("moment");
 const { resolveDisplayName } = require("../../service/ProfileService");
@@ -76,11 +77,11 @@ exports.transaction = async (req, res) => {
     });
   }
 
-  const price = get(marketDetail, "price");
+  const price = Number(get(marketDetail, "price"));
 
   // check current user has enough money
-  const { amount = 0 } = await InventoryModel.getUserMoney(userId);
-  if (isNull(amount) || parseInt(amount) < price) {
+  // Fast path only; the 帳本 re-checks under lock when the trade is written.
+  if ((await StoneLedger.getBalance(userId)) < price) {
     return res.status(409).json({
       message: i18n.__("api.error.transaction.notEnoughMoney"),
     });
@@ -104,6 +105,14 @@ exports.transaction = async (req, res) => {
     const character = await GachaPoolModel.find(itemId);
 
     await mysql.transaction(async trx => {
+      // Lock both 餘額 in a fixed order first (the order StoneLedger.transfer uses), so two
+      // players buying from each other at once queue up instead of deadlocking.
+      if (price > 0) {
+        for (const playerId of [userId, sellerId].sort()) {
+          await StoneLedger.lockBalance(playerId, trx);
+        }
+      }
+
       // 1. 從賣方身上扣除該商品
       const delResult = await InventoryModel.deleteUserItem(sellerId, itemId, trx);
       if (!delResult) throw i18n.__("api.error.transaction.removeItemFailed");
@@ -120,27 +129,23 @@ exports.transaction = async (req, res) => {
       );
       if (!invId) throw i18n.__("api.error.transaction.addItemFailed");
 
-      // 3. 從買方身上扣除該商品的價格
-      const decreaseId = await InventoryModel.create(
-        {
+      // 3、4. 買方付款、賣方收款；價格為 0 的贈與不產生分錄
+      if (price > 0) {
+        await StoneLedger.deduct({
           userId,
-          itemId: 999,
-          itemAmount: price * -1,
-        },
-        trx
-      );
-      if (!decreaseId) throw i18n.__("api.error.transaction.decreaseMoneyFailed");
-
-      // 4. 將買方的價錢轉給賣方
-      const increaseId = await InventoryModel.create(
-        {
+          amount: price,
+          kind: "private_market_buy",
+          ref: id,
+          trx,
+        });
+        await StoneLedger.grant({
           userId: sellerId,
-          itemId: 999,
-          itemAmount: price,
-        },
-        trx
-      );
-      if (!increaseId) throw i18n.__("api.error.transaction.increaseMoneyFailed");
+          amount: price,
+          kind: "private_market_sell",
+          ref: id,
+          trx,
+        });
+      }
 
       // 5. 更新交易狀態
       const updateResult = await MarketDetailModel.setSold(id, trx);
@@ -176,6 +181,11 @@ exports.transaction = async (req, res) => {
       message: i18n.__("api.success"),
     });
   } catch (e) {
+    if (e instanceof StoneLedger.InsufficientStoneError) {
+      return res.status(409).json({
+        message: i18n.__("api.error.transaction.notEnoughMoney"),
+      });
+    }
     DefaultLogger.error(e);
     return res.status(500).json({
       message: i18n.__("api.error.transaction.failed"),

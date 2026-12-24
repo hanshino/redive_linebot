@@ -6,8 +6,7 @@ const mysql = require("../util/mysql");
 const { todayUtc8 } = require("../util/date");
 const ChatDailyWeather = require("../model/application/ChatDailyWeather");
 const UserWeatherProtection = require("../model/application/UserWeatherProtection");
-const { inventory } = require("../model/application/Inventory");
-const gacha = require("../model/princess/gacha");
+const StoneLedger = require("./StoneLedger");
 const { pickWeather } = require("./chatXp/weatherEffects");
 const { DefaultLogger } = require("../util/Logger");
 
@@ -62,7 +61,7 @@ async function getTodayStatus(userId) {
   const weather = await getWeatherForDate(date);
   const [protection, godStoneBalance] = await Promise.all([
     getUserProtection(userId, date),
-    gacha.getUserGodStoneCount(userId),
+    StoneLedger.getBalance(userId),
   ]);
   return {
     date,
@@ -89,15 +88,14 @@ async function purchaseTodayProtection(userId, now = Date.now()) {
   if (existing) return { ok: false, code: "ALREADY_PROTECTED", protection: existing };
 
   const cost = weather.protection_cost;
-  const balance = Number(await gacha.getUserGodStoneCount(userId));
-  if (balance < cost) return { ok: false, code: "INSUFFICIENT_STONE", balance, cost };
 
   try {
     await mysql.transaction(async trx => {
-      await inventory.decreaseGodStone({
+      await StoneLedger.deduct({
         userId,
         amount: cost,
-        note: `weather_protection:${weather.weather_key}`,
+        kind: "weather_protection",
+        ref: weather.weather_key,
         trx,
       });
       await UserWeatherProtection.createProtection(
@@ -115,6 +113,9 @@ async function purchaseTodayProtection(userId, now = Date.now()) {
     });
   } catch (e) {
     if (isDuplicate(e)) return { ok: false, code: "ALREADY_PROTECTED" };
+    if (e instanceof StoneLedger.InsufficientStoneError) {
+      return { ok: false, code: "INSUFFICIENT_STONE", balance: e.balance, cost };
+    }
     throw e;
   }
 

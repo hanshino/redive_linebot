@@ -1,6 +1,8 @@
 const mysql = require("../src/util/mysql");
 const { DefaultLogger } = require("../src/util/Logger");
 const UserTitleModel = require("../src/model/application/UserTitle");
+const StoneLedger = require("../src/service/StoneLedger");
+const STONE_ITEM_ID = require("../src/service/stoneItemId");
 
 module.exports = main;
 
@@ -29,7 +31,7 @@ async function deliveryGachaTitles(trx) {
     .select("userId")
     .from("inventory")
     .count({ count: "itemId" })
-    .whereNot("itemId", 999)
+    .whereNot("itemId", STONE_ITEM_ID)
     .orderBy("count", "desc")
     .groupBy("userId")
     .limit(3);
@@ -43,14 +45,7 @@ async function deliveryGachaTitles(trx) {
   }
 
   const richKeys = ["gacha_rich_1", "gacha_rich_2", "gacha_rich_3"];
-  const richUsers = await trx
-    .select("userId")
-    .from("inventory")
-    .sum({ sum: "itemAmount" })
-    .where("itemId", 999)
-    .orderBy("sum", "desc")
-    .groupBy("userId")
-    .limit(3);
+  const richUsers = await StoneLedger.topBalances({ limit: 3, trx });
 
   for (let i = 0; i < richUsers.length; i++) {
     const title = await trx("titles").where("key", richKeys[i]).first();

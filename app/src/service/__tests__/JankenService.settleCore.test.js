@@ -19,7 +19,7 @@ const redis = require("../../util/redis");
 const JankenService = require("../JankenService");
 const JankenResult = require("../../model/application/JankenResult");
 const JankenRecords = require("../../model/application/JankenRecords");
-const { inventory } = require("../../model/application/Inventory");
+const StoneLedger = require("../StoneLedger");
 
 jest.setTimeout(60000);
 
@@ -58,7 +58,7 @@ async function counts(matchId) {
 
 /** 模擬手動對戰的 escrow（玩家出拳時已扣款）：pre_escrowed 的前提。 */
 async function preEscrow(matchId, userId, amount) {
-  await inventory.decreaseGodStone({ userId, amount, note: "janken_bet_escrow" });
+  await StoneLedger.deduct({ userId, amount, kind: "janken_bet_escrow" });
 }
 
 describe("JankenService settlement core (isolated DB)", () => {

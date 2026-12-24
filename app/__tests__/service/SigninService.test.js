@@ -11,9 +11,23 @@ jest.mock("../../src/util/date", () => ({
   daysAgoUtc8: jest.fn(),
 }));
 
-jest.mock("../../src/model/princess/gacha", () => ({
-  getUserGodStoneCount: jest.fn().mockResolvedValue(0),
-}));
+// 帳本替身：只透過呼叫端給的 trx 讀寫假資料庫，回滾語意才驗得到。
+jest.mock("../../src/service/StoneLedger", () => {
+  const lockBalance = jest.fn(async (userId, trx) => {
+    const rows = await trx("inventory").where({ userId, itemId: 999 });
+    return rows.reduce((acc, row) => acc + row.itemAmount, 0);
+  });
+  return {
+    lockBalance,
+    getBalance: jest.fn().mockResolvedValue(0),
+    deduct: jest.fn(async ({ userId, amount, trx }) => {
+      const balance = await lockBalance(userId, trx);
+      if (balance < amount) throw new Error("INSUFFICIENT_STONE");
+      await trx("inventory").insert({ userId, itemId: 999, itemAmount: -amount });
+      return { balanceBefore: balance, balanceAfter: balance - amount };
+    }),
+  };
+});
 
 jest.mock("../../src/service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
@@ -120,6 +134,7 @@ jest.mock("../../src/util/mysql", () => {
 
 const SigninService = require("../../src/service/SigninService");
 const AchievementEngine = require("../../src/service/AchievementEngine");
+const StoneLedger = require("../../src/service/StoneLedger");
 
 function seedSignins(userId, dates, source = "normal") {
   dates.forEach(date =>
@@ -246,6 +261,13 @@ describe("makeup debit", () => {
       signin_date: "2026-08-05",
       source: "makeup",
       cost_stones: 20000,
+    });
+    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+      userId: "Ualice",
+      amount: 20000,
+      kind: "signin_makeup",
+      ref: "2026-08-05",
+      trx: expect.any(Function),
     });
     const debits = stoneRows("Ualice").filter(r => r.itemAmount < 0);
     expect(debits).toHaveLength(1);

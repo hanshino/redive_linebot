@@ -23,6 +23,7 @@ jest.mock("config", () => {
 });
 
 jest.mock("../../src/service/GachaService", () => ({
+  DailyQuotaExhaustedError: class DailyQuotaExhaustedError extends Error {},
   runDailyDraw: jest.fn(),
   getRemainingDailyQuota: jest.fn(),
   resolveCost: jest.fn((pickup, ensure, europe, banner) => {
@@ -35,8 +36,8 @@ jest.mock("../../src/service/GachaService", () => ({
 jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn(),
 }));
-jest.mock("../../src/model/princess/gacha", () => ({
-  getUserGodStoneCount: jest.fn(),
+jest.mock("../../src/service/StoneLedger", () => ({
+  InsufficientStoneError: class InsufficientStoneError extends Error {},
 }));
 jest.mock("../../src/model/princess/GachaBanner", () => ({
   getActiveBannersWithCharacters: jest.fn(),
@@ -46,7 +47,7 @@ const config = require("config");
 const mysql = require("../../src/util/mysql");
 const GachaService = require("../../src/service/GachaService");
 const SubscriptionService = require("../../src/service/SubscriptionService");
-const GachaModel = require("../../src/model/princess/gacha");
+const StoneLedger = require("../../src/service/StoneLedger");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 const AutoGacha = require("../../bin/AutoGacha");
 
@@ -71,7 +72,6 @@ describe("AutoGacha cron", () => {
     mysql.first.mockResolvedValue(null);
     GachaService.getRemainingDailyQuota.mockResolvedValue({ total: 1, used: 0, remaining: 1 });
     GachaService.runDailyDraw.mockResolvedValue(makeResult());
-    GachaModel.getUserGodStoneCount.mockResolvedValue(100000);
     GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([]);
   });
 
@@ -180,14 +180,13 @@ describe("AutoGacha cron", () => {
   });
 
   describe("mode selection", () => {
-    it("mode=normal does not read stone balance and calls runDailyDraw with empty opts", async () => {
+    it("mode=normal calls runDailyDraw with empty opts", async () => {
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Unorm", auto_daily_gacha_mode: "normal" },
         "2026-04-18",
         counters
       );
-      expect(GachaModel.getUserGodStoneCount).not.toHaveBeenCalled();
       expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(1);
       expect(GachaService.runDailyDraw).toHaveBeenCalledWith("Unorm", {});
       const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
@@ -202,7 +201,6 @@ describe("AutoGacha cron", () => {
         used: 0,
         remaining: 2,
       });
-      GachaModel.getUserGodStoneCount.mockResolvedValue(10000);
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Uens", auto_daily_gacha_mode: "ensure" },
@@ -218,24 +216,27 @@ describe("AutoGacha cron", () => {
       expect(summary.fallback_reason).toBeNull();
     });
 
-    it("mode=ensure degrades round 2 to normal when stones drop below the ensure cost", async () => {
+    it("mode=ensure redoes round 2 as a normal draw when the player can no longer pay", async () => {
       GachaService.getRemainingDailyQuota.mockResolvedValueOnce({
         total: 2,
         used: 0,
         remaining: 2,
       });
-      // Round 1: 3000 stones (covers one ensure). Round 2: 0 stones (forces normal fallback).
-      GachaModel.getUserGodStoneCount.mockResolvedValueOnce(3000).mockResolvedValueOnce(0);
+      // Round 1 pays for ensure. Round 2 is refused by the draw action, then redone for free.
+      GachaService.runDailyDraw
+        .mockResolvedValueOnce(makeResult())
+        .mockRejectedValueOnce(new StoneLedger.InsufficientStoneError())
+        .mockResolvedValueOnce(makeResult());
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Umix", auto_daily_gacha_mode: "ensure" },
         "2026-04-18",
         counters
       );
-      expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(2);
+      expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(3);
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(1, "Umix", { ensure: true });
-      expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Umix", {});
-      expect(GachaModel.getUserGodStoneCount).toHaveBeenCalledTimes(2);
+      expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Umix", { ensure: true });
+      expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(3, "Umix", {});
       const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
       expect(summary.mode_breakdown).toEqual({ normal: 1, pickup: 0, ensure: 1, europe: 0 });
       expect(summary.fallback_reason).toBe("insufficient_stone");
@@ -254,8 +255,6 @@ describe("AutoGacha cron", () => {
         counters,
         { activeEuropeBanner: null }
       );
-      // All rounds in normal → no stone reads at all
-      expect(GachaModel.getUserGodStoneCount).not.toHaveBeenCalled();
       expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(2);
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(1, "Ueuro", {});
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Ueuro", {});
@@ -265,14 +264,12 @@ describe("AutoGacha cron", () => {
       expect(summary.fallback_reason).toBe("europe_unavailable");
     });
 
-    it("mode=europe with active banner uses banner.cost for the stone check", async () => {
+    it("mode=europe with active banner draws in europe mode", async () => {
       GachaService.getRemainingDailyQuota.mockResolvedValueOnce({
         total: 1,
         used: 0,
         remaining: 1,
       });
-      // banner.cost=5000 takes precedence over the 10000 config default.
-      GachaModel.getUserGodStoneCount.mockResolvedValue(5000);
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Ubanner", auto_daily_gacha_mode: "europe" },
@@ -292,7 +289,7 @@ describe("AutoGacha cron", () => {
         used: 0,
         remaining: 1,
       });
-      GachaModel.getUserGodStoneCount.mockResolvedValue(1000);
+      GachaService.runDailyDraw.mockRejectedValueOnce(new StoneLedger.InsufficientStoneError());
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Upoor", auto_daily_gacha_mode: "europe" },
@@ -306,6 +303,41 @@ describe("AutoGacha cron", () => {
       expect(summary.mode_breakdown.europe).toBe(0);
       expect(summary.mode_breakdown.normal).toBe(1);
       expect(summary.fallback_reason).toBe("insufficient_stone");
+    });
+
+    it("stops quietly when a manual draw uses up the quota mid-run", async () => {
+      GachaService.getRemainingDailyQuota.mockResolvedValueOnce({
+        total: 2,
+        used: 0,
+        remaining: 2,
+      });
+      GachaService.runDailyDraw
+        .mockResolvedValueOnce(makeResult())
+        .mockRejectedValueOnce(new GachaService.DailyQuotaExhaustedError());
+      const counters = { success: 0, failed: 0, skipped: 0 };
+      await AutoGacha.drawForUser(
+        { user_id: "Urace", auto_daily_gacha_mode: "normal" },
+        "2026-04-18",
+        counters
+      );
+      expect(counters).toEqual({ success: 1, failed: 0, skipped: 0 });
+      const args = mysql.raw.mock.calls[0][1];
+      expect(args[2]).toBe("success");
+      expect(args[3]).toBe(10);
+    });
+
+    it("logs already_pulled when the quota was gone before the first round", async () => {
+      GachaService.runDailyDraw.mockRejectedValueOnce(new GachaService.DailyQuotaExhaustedError());
+      const counters = { success: 0, failed: 0, skipped: 0 };
+      await AutoGacha.drawForUser(
+        { user_id: "Ulate", auto_daily_gacha_mode: "normal" },
+        "2026-04-18",
+        counters
+      );
+      expect(counters).toEqual({ success: 0, failed: 0, skipped: 1 });
+      const args = mysql.raw.mock.calls[0][1];
+      expect(args[2]).toBe("skipped");
+      expect(args[4]).toBe("already_pulled");
     });
 
     it("unknown / missing stored mode is coerced to 'normal'", async () => {

@@ -1,19 +1,16 @@
 const GachaModel = require("../../model/princess/gacha");
-const InventoryModel = require("../../model/application/Inventory");
-const { inventory } = InventoryModel;
 const GachaTemplate = require("../../templates/princess/gacha");
 const allowParameter = ["name", "headimage_url", "star", "rate", "is_princess", "tag"];
 const redis = require("../../util/redis");
-const { DefaultLogger, CustomLogger } = require("../../util/Logger");
-const moment = require("moment");
-const { isNull, get, countBy, shuffle } = require("lodash");
-const GachaRecord = require("../../model/princess/GachaRecord");
+const { DefaultLogger } = require("../../util/Logger");
+const { isNull, countBy, shuffle } = require("lodash");
 const GachaBanner = require("../../model/princess/GachaBanner");
 const config = require("config");
 const i18n = require("../../util/i18n");
 const commonTemplate = require("../../templates/common");
 const { notifyUnlocks } = require("../../service/achievementNotifier");
 const GachaService = require("../../service/GachaService");
+const StoneLedger = require("../../service/StoneLedger");
 const { play, filterPool, summarizePool, fmtRate } = require("../../service/gachaDrawUtil");
 const { time } = require("../../middleware/timing");
 const UserModel = require("../../model/application/UserModel");
@@ -89,20 +86,15 @@ async function gacha(context, { match, pickup, ensure = false, europe = false })
   let { tag, times = 10 } = match.groups;
   const { userId, type, groupId } = context.event.source;
 
-  // Europe banner pre-check — service will re-fetch internally, but controller
-  // needs the cost for the stone-balance gate and the early-return text.
+  // Europe banner pre-check for the early-return text; the service resolves the cost itself.
   const allActiveBanners = await time("gacha.banners", () =>
     GachaBanner.getActiveBannersWithCharacters()
   );
   const europeBanners = allActiveBanners.filter(b => b.type === "europe");
   const rateUpBanners = allActiveBanners.filter(b => b.type === "rate_up");
 
-  let activeEuropeBanner = null;
-  if (europe) {
-    if (europeBanners.length === 0) {
-      return context.replyText(i18n.__("message.gacha.cross_year_only"));
-    }
-    activeEuropeBanner = europeBanners[0];
+  if (europe && europeBanners.length === 0) {
+    return context.replyText(i18n.__("message.gacha.cross_year_only"));
   }
 
   if (type === "group" && context.state.guildConfig.Gacha === "N") {
@@ -165,29 +157,9 @@ async function gacha(context, { match, pickup, ensure = false, europe = false })
     return await normalGacha();
   }
 
-  // 進行每日一抽
-  // 需要檢查是否要花費女神石進行機率調升或是保證抽
-  const userOwnStone = parseInt(await GachaModel.getUserGodStoneCount(userId));
-  const pickupCost = config.get("gacha.pick_up_cost");
-  const ensureCost = config.get("gacha.ensure_cost");
-  const europeCost =
-    activeEuropeBanner && activeEuropeBanner.cost > 0
-      ? activeEuropeBanner.cost
-      : config.get("gacha.europe_cost");
-
-  // 檢查是否有足夠的女神石
-  if (pickup && userOwnStone < pickupCost) {
-    return context.replyText(i18n.__("message.gacha.not_enough_stone"));
-  } else if (ensure && userOwnStone < ensureCost) {
-    return context.replyText(i18n.__("message.gacha.not_enough_stone"));
-  } else if (europe && userOwnStone < europeCost) {
-    return context.replyText(i18n.__("message.gacha.not_enough_stone"));
-  }
-
-  const dailyClaimKey = await detectCanDaily(userId);
-  if (!dailyClaimKey) {
-    return await normalGacha();
-  }
+  // 進行每日一抽：額度與女神石是否足夠由 GachaService.runDailyDraw 判斷。
+  // 這裡讀的餘額只用來顯示在結果卡上。
+  const userOwnStone = await StoneLedger.getBalance(userId);
 
   let result;
   try {
@@ -195,10 +167,12 @@ async function gacha(context, { match, pickup, ensure = false, europe = false })
       GachaService.runDailyDraw(userId, { tag, pickup, ensure, europe })
     );
   } catch (err) {
-    // 交易失敗時釋放 claim，讓回滾後的每日額度可以重試；程序崩潰則等 TTL 自動釋放。
-    if (dailyClaimKey !== true) {
-      await redis.del(dailyClaimKey);
-      await redis.del(`daily_gacha_${userId}_${moment().format("MMDD")}`);
+    // 今日額度已用完：改成不入帳的模擬轉蛋
+    if (err instanceof GachaService.DailyQuotaExhaustedError) {
+      return await normalGacha();
+    }
+    if (err instanceof StoneLedger.InsufficientStoneError) {
+      return context.replyText(i18n.__("message.gacha.not_enough_stone"));
     }
     DefaultLogger.warn(`[gacha] runDailyDraw failed for ${userId}: ${err.message}`);
     console.log(err);
@@ -245,82 +219,8 @@ async function gacha(context, { match, pickup, ensure = false, europe = false })
   );
 }
 
-/**
- * 檢查是否可以進行每日轉蛋。
- * 成功時回傳搶佔到的 redis claim key（呼叫端在抽卡失敗時需釋放），
- * 額度用盡時回傳 false；測試環境直接回傳 true。
- * @param {String} userId
- * @returns {Promise<String|Boolean>}
- */
-async function detectCanDaily(userId) {
-  if (process.env.NODE_ENV !== "production") return true;
-
-  const now = moment();
-  const key = `daily_gacha_${userId}_${now.format("MMDD")}`;
-  const content = await redis.get(key);
-
-  if (!isNull(content)) {
-    // redis 中有資料，表示今日已經抽過了
-    return false;
-  }
-
-  // redis 中沒有資料，表示今日還沒抽過
-  // 檢查是否有超過每日抽卡上限
-  const record = await GachaRecord.knex
-    .where({ user_id: userId })
-    .whereBetween("created_at", [
-      now.clone().startOf("day").toDate(),
-      now.clone().endOf("day").toDate(),
-    ])
-    .count({ count: "*" })
-    .first();
-
-  // 轉蛋次數
-  const usedCount = Number(get(record, "count", 0));
-  // gacha_times 加總（含覆蓋規則）與 GachaService.getRemainingDailyQuota 共用同一份實作，
-  // 不在此重複維護一份 query + reduce。
-  const dailyLimit = config.get("gacha.daily_limit");
-  const activeSubs = await GachaService.getActiveGachaSubscriptions(userId, now);
-  const bonus = GachaService.sumGachaTimesBonus(activeSubs);
-  const bonusCount = dailyLimit + bonus;
-
-  CustomLogger.debug(`detectCanDaily: ${userId} useCount: ${usedCount} bonusCount: ${bonusCount}`);
-
-  if (usedCount >= bonusCount) {
-    // 超過每日限制，cache 到今天結束；cache 只作負快取，DB count 仍是權威。
-    const ttl = Math.max(60, moment().endOf("day").diff(moment(), "seconds"));
-    await redis.set(key, "1", {
-      EX: ttl,
-    });
-    return false;
-  }
-
-  // 每個 DB usedCount 對應一個 slot；Redis 遺失時仍會重新從 DB count 對齊，不會多發額度。
-  const claimKey = `daily_gacha_claim_${userId}_${now.format("MMDD")}_${usedCount}`;
-  const ttl = Math.max(60, moment().endOf("day").diff(moment(), "seconds"));
-  const claimed = await redis.set(claimKey, "1", {
-    EX: ttl,
-    NX: true,
-  });
-  if (isNull(claimed)) return false;
-
-  if (bonus === 0) {
-    // 無加成（無訂閱，或持有的訂閱卡全被 Plus 覆蓋）只有一個每日額度，
-    // 成功 claim 後以負快取避免重查資料庫。
-    await redis.set(key, "1", { EX: ttl });
-  }
-  return claimKey;
-}
-
-async function purgeDailyGachaCache(userId) {
-  const now = moment();
-  const key = `daily_gacha_${userId}_${now.format("MMDD")}`;
-  await redis.del(key);
-}
-
 exports.play = gacha;
 exports.showGachaBag = showGachaBag;
-exports.purgeDailyGachaCache = purgeDailyGachaCache;
 
 exports.api = {};
 
@@ -464,7 +364,7 @@ async function showGachaRank(req, res) {
  */
 async function showGodStoneRank(req, res) {
   try {
-    const rankData = await inventory.getGodStoneRank({ limit: 10 });
+    const rankData = await StoneLedger.topBalances({ limit: 10 });
     const userIds = rankData.map(data => data.userId);
     // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
     // one LINE profile fetch per ranked user.

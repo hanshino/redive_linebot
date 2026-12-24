@@ -5,6 +5,7 @@ const { countBy, shuffle, uniqBy, difference, sum, uniq, pullAt } = require("lod
 const GachaModel = require("../model/princess/gacha");
 const InventoryModel = require("../model/application/Inventory");
 const mysql = require("../util/mysql");
+const redis = require("../util/redis");
 const { inventory } = InventoryModel;
 const GachaRecord = require("../model/princess/GachaRecord");
 const GachaRecordDetail = require("../model/princess/GachaRecordDetail");
@@ -26,30 +27,82 @@ const {
   fmtRate,
 } = require("./gachaDrawUtil");
 const i18n = require("../util/i18n");
+const StoneLedger = require("./StoneLedger");
+const STONE_ITEM_ID = require("./stoneItemId");
 const { DefaultLogger } = require("../util/Logger");
 const { time } = require("../middleware/timing");
 
+class DailyQuotaExhaustedError extends Error {
+  constructor(userId) {
+    super("DAILY_QUOTA_EXHAUSTED");
+    this.name = "DailyQuotaExhaustedError";
+    this.code = "DAILY_QUOTA_EXHAUSTED";
+    this.userId = userId;
+  }
+}
+
+// Negative cache only: "this player has used today's quota". The gacha_record count read under
+// the player lock inside the draw transaction is the authority; losing this key costs a query.
+const quotaCacheKey = (userId, now = moment()) => `daily_gacha_${userId}_${now.format("MMDD")}`;
+
+/**
+ * @param {String} userId
+ * @param {moment.Moment} day the day the quota was counted for
+ */
+async function rememberQuotaExhausted(userId, day) {
+  const ttl = day.clone().endOf("day").diff(moment(), "seconds");
+  // The count belongs to `day`; once that day is over there is nothing left to remember.
+  if (ttl <= 0) return;
+  // A subscription redeemed while the draw ran raises the quota: re-read it so the stale
+  // number this draw started with cannot mark the player as done for the day.
+  const [used, total] = await Promise.all([
+    countTodayDraws(userId, mysql, day),
+    dailyQuotaTotal(userId),
+  ]);
+  if (used < total) return;
+  await redis.set(quotaCacheKey(userId, day), "1", { EX: ttl });
+}
+
+/**
+ * Forget "quota used up" for today — call when a player's quota grows (new subscription).
+ * @param {String} userId
+ */
+async function clearDailyQuotaCache(userId) {
+  await redis.del(quotaCacheKey(userId));
+}
+
+function todayRange(now = moment()) {
+  return [now.clone().startOf("day").toDate(), now.clone().endOf("day").toDate()];
+}
+
+async function countTodayDraws(userId, db, now = moment()) {
+  const [row] = await db(GachaRecord.table)
+    .where({ user_id: userId })
+    .whereBetween("created_at", todayRange(now))
+    .count({ count: "*" });
+  return Number((row && row.count) || 0);
+}
+
+async function dailyQuotaTotal(userId) {
+  const activeSubs = await getActiveGachaSubscriptions(userId, moment());
+  return config.get("gacha.daily_limit") + sumGachaTimesBonus(activeSubs);
+}
+
 function resolveCost(pickup, ensure, europe, activeEuropeBanner) {
   if (pickup) {
-    return {
-      amount: config.get("gacha.pick_up_cost"),
-      note: i18n.__("message.gacha.pick_up_cost_note"),
-    };
+    return { amount: config.get("gacha.pick_up_cost"), kind: "gacha_pickup_cost" };
   }
   if (ensure) {
-    return {
-      amount: config.get("gacha.ensure_cost"),
-      note: i18n.__("message.gacha.ensure_cost_note"),
-    };
+    return { amount: config.get("gacha.ensure_cost"), kind: "gacha_ensure_cost" };
   }
   if (europe) {
     const amount =
       activeEuropeBanner && activeEuropeBanner.cost > 0
         ? activeEuropeBanner.cost
         : config.get("gacha.europe_cost");
-    return { amount, note: i18n.__("message.gacha.europe_cost_note") };
+    return { amount, kind: "gacha_europe_cost" };
   }
-  return { amount: 0, note: "" };
+  return { amount: 0, kind: null };
 }
 
 function buildDailyPool(filteredPool, rateUpBanners, { pickup, ensure, europe }) {
@@ -100,9 +153,12 @@ function computeRepeatReward(uniqRewards, duplicateItems) {
 }
 
 /**
- * 執行每日一抽的完整流水線（資料層，不涉及任何 bot context / reply 動作）。
- * Caller（controller 或 cron）負責：pre-flight（detectCanDaily、cooldown、訂閱效果）、
- * 成功後的回覆 flex 訊息、以及 notifyUnlocks。Service 只回傳原始資料 + unlocks。
+ * 每日一抽：入場（今日額度）、扣款、抽卡、入帳，一次完成。不涉及任何 bot context / reply。
+ * 呼叫端只需要說「這個人用這個模式抽一次」，並處理兩種拒絕：
+ *   - DailyQuotaExhaustedError：今日額度已用完，什麼都沒寫入。
+ *   - StoneLedger.InsufficientStoneError：女神石不足，什麼都沒寫入。
+ * 額度在抽卡交易內、鎖住玩家後才計數，所以 bot 指令與排程同時抽也不會超額。
+ * 群組冷卻、成功後的回覆與 notifyUnlocks 仍由呼叫端負責。
  *
  * @param {string} userId LINE User ID
  * @param {Object} [opts]
@@ -119,10 +175,28 @@ function computeRepeatReward(uniqRewards, duplicateItems) {
  *   godStoneCost: number,
  *   unlocks: Array
  * }>}
+ * @throws {DailyQuotaExhaustedError}
+ * @throws {StoneLedger.InsufficientStoneError}
  */
 async function runDailyDraw(userId, opts = {}) {
   const { tag, pickup = false, ensure = false, europe = false } = opts;
   const times = 10;
+
+  // One "today" for the whole draw, so a draw that straddles midnight is counted and cached
+  // against the day it started on.
+  const day = moment();
+  const rememberExhausted = () =>
+    rememberQuotaExhausted(userId, day).catch(err =>
+      DefaultLogger.warn(`GachaService.runDailyDraw quota cache failed: ${err && err.message}`)
+    );
+
+  if (await redis.get(quotaCacheKey(userId, day))) throw new DailyQuotaExhaustedError(userId);
+  const quotaTotal = await dailyQuotaTotal(userId);
+  // Cheap early exit; the locked count inside the transaction below is what actually decides.
+  if ((await countTodayDraws(userId, mysql, day)) >= quotaTotal) {
+    await rememberExhausted();
+    throw new DailyQuotaExhaustedError(userId);
+  }
 
   // banners and the gacha pool are independent reads — fetch them concurrently
   // to save one DB round-trip on the hot daily-draw path.
@@ -209,37 +283,47 @@ async function runDailyDraw(userId, opts = {}) {
   const rawRewardIds = rewards.map(r => r.id);
   const rewardIds = uniq(rawRewardIds);
 
-  const ownItems = await time("rd.inventory", () =>
-    inventory.knex
-      .where({ userId })
-      .select("itemId")
-      .andWhereNot("itemId", 999)
-      .orderBy("itemId", "asc")
-  );
-  const ownItemIds = ownItems.map(item => item.itemId);
-  const ownCharactersCount = ownItemIds.length;
-
-  const duplicateItems = [...rawRewardIds];
-  const newItemIds = difference(rewardIds, ownItemIds);
-  pullAt(
-    duplicateItems,
-    newItemIds.map(id => duplicateItems.indexOf(id))
-  );
-
-  const repeatReward = computeRepeatReward(uniqRewards, duplicateItems);
-  const newCharacters = uniqRewards.filter(r => newItemIds.includes(r.id));
+  // Filled in under the player lock: what counts as "new" depends on what the player owns at
+  // that moment, and two draws of one player must not both treat the same character as new.
+  let ownCharactersCount = 0;
+  let newCharacters = [];
+  let repeatReward = 0;
 
   let signinCreated = false;
   let signinDate = null;
+  let usedBefore = 0;
   await time("rd.tx", async () => {
     await mysql.transaction(async trx => {
+      // The player's `user` row is the mutex for their daily draws (free draws touch no 餘額).
+      // No row means nothing to lock, so refuse instead of drawing unserialised.
+      const player = await trx("user").where({ platform_id: userId }).forUpdate().first("id");
+      if (!player) throw new Error(`GachaService.runDailyDraw: no user row for ${userId}`);
+      usedBefore = await countTodayDraws(userId, trx, day);
+      if (usedBefore >= quotaTotal) throw new DailyQuotaExhaustedError(userId);
+
+      const ownItems = await time("rd.inventory", () =>
+        trx(inventory.table)
+          .where({ userId })
+          .select("itemId")
+          .andWhereNot("itemId", STONE_ITEM_ID)
+          .orderBy("itemId", "asc")
+      );
+      const ownItemIds = ownItems.map(item => item.itemId);
+      ownCharactersCount = ownItemIds.length;
+
+      const duplicateItems = [...rawRewardIds];
+      const newItemIds = difference(rewardIds, ownItemIds);
+      pullAt(
+        duplicateItems,
+        newItemIds.map(id => duplicateItems.indexOf(id))
+      );
+
+      repeatReward = computeRepeatReward(uniqRewards, duplicateItems);
+      newCharacters = uniqRewards.filter(r => newItemIds.includes(r.id));
+
       if (cost.amount > 0) {
-        await trx(inventory.table).insert({
-          userId,
-          itemId: 999,
-          itemAmount: -1 * cost.amount,
-          note: cost.note,
-        });
+        // Throws InsufficientStoneError and rolls the whole draw back when the player cannot pay.
+        await StoneLedger.deduct({ userId, amount: cost.amount, kind: cost.kind, trx });
       }
 
       if (newCharacters.length > 0) {
@@ -255,11 +339,11 @@ async function runDailyDraw(userId, opts = {}) {
       }
 
       if (repeatReward > 0) {
-        await trx(inventory.table).insert({
+        await StoneLedger.grant({
           userId,
-          itemId: 999,
-          itemAmount: repeatReward,
-          note: i18n.__("message.gacha.repeat_reward_note"),
+          amount: repeatReward,
+          kind: "gacha_repeat_reward",
+          trx,
         });
       }
 
@@ -291,6 +375,8 @@ async function runDailyDraw(userId, opts = {}) {
       signinDate = signin.date;
     });
   });
+
+  if (usedBefore + 1 >= quotaTotal) await rememberExhausted();
 
   // 成就評估必須在 commit 之後 —— 交易內查 streak/total 會讀到未提交的狀態。
   // 只有真的新增了 ledger 才評估，同一天重抽不重複觸發。
@@ -330,8 +416,7 @@ async function runDailyDraw(userId, opts = {}) {
 
 /**
  * 取得某玩家「當下有效」的訂閱列（含覆蓋規則的 paused 標記，見 SubscriptionService.resolveActive）。
- * GachaService.getRemainingDailyQuota 與 controller/princess/gacha.js#detectCanDaily
- * 共用同一次查詢＋覆蓋判斷結果，避免兩處各自維護一份 join + 加總邏輯。
+ * 每日額度（runDailyDraw 的入場判斷與 getRemainingDailyQuota 的顯示）都從這裡算。
  * @param {String} userId
  * @param {Date|import("moment").Moment} now
  * @returns {Promise<Array<Object>>} 每列含 paused/supersededByEndAt，見 SubscriptionService.resolveActive
@@ -367,31 +452,22 @@ function sumGachaTimesBonus(activeSubs) {
 }
 
 /**
- * 回傳使用者今日的每日抽卡配額狀態。邏輯對齊 controller 內的 detectCanDaily：
+ * 回傳使用者今日的每日抽卡配額狀態（顯示用；真正的入場判斷在 runDailyDraw 的交易內）。
  * 基礎額度 = config.gacha.daily_limit，每張有效且未被覆蓋的訂閱卡額外加上其 gacha_times effect。
  * @param {string} userId
  * @returns {Promise<{total:number, used:number, remaining:number}>}
  */
 async function getRemainingDailyQuota(userId) {
-  const base = config.get("gacha.daily_limit");
-  const now = moment();
-
-  const activeSubs = await getActiveGachaSubscriptions(userId, now);
-  const bonus = sumGachaTimesBonus(activeSubs);
-  const total = base + bonus;
-
-  const countRow = await GachaRecord.knex
-    .where({ user_id: userId })
-    .whereBetween("created_at", [now.startOf("day").toDate(), now.endOf("day").toDate()])
-    .count({ count: "*" })
-    .first();
-  const used = Number((countRow && countRow.count) || 0);
+  const total = await dailyQuotaTotal(userId);
+  const used = await countTodayDraws(userId, mysql);
 
   return { total, used, remaining: Math.max(0, total - used) };
 }
 
 module.exports = {
   runDailyDraw,
+  DailyQuotaExhaustedError,
+  clearDailyQuotaCache,
   getRemainingDailyQuota,
   getActiveGachaSubscriptions,
   sumGachaTimesBonus,

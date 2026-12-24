@@ -1,10 +1,11 @@
 const mysql = require("../util/mysql");
+const StoneLedger = require("./StoneLedger");
 
 // 「我在跨遊戲累積榜的第幾名」：排行榜頁 GET /api/rankings/me 用。
 // 名次 = 分數嚴格比我高的人數 + 1（同分並列），排序規則跟各榜單 API 一致。
 // 沒上過榜的資料（沒經驗、沒角色、沒成就）回 null，不回 0 或最後一名。
 
-const GOD_STONE_ID = 999;
+const STONE_ITEM_ID = require("./stoneItemId");
 
 // 一群人各自的分數裡，有幾個比 value 高：SELECT COUNT(*) FROM (... HAVING agg > ?) t
 async function countAhead(table, groupColumn, aggregate, value, filter) {
@@ -49,25 +50,17 @@ const queries = {
     const rows = await mysql("inventory")
       .count({ n: "itemId" })
       .where({ userId })
-      .andWhere("itemId", "<>", GOD_STONE_ID);
+      .andWhere("itemId", "<>", STONE_ITEM_ID);
     const value = Number(rows[0]?.n) || 0;
     if (value === 0) return null;
     const ahead = await countAhead("inventory", "userId", "COUNT(itemId)", value, q =>
-      q.where("itemId", "<>", GOD_STONE_ID)
+      q.where("itemId", "<>", STONE_ITEM_ID)
     );
     return { rank: ahead + 1, value };
   },
 
-  async godStone(userId) {
-    const rows = await mysql("inventory")
-      .sum({ amount: "itemAmount" })
-      .where({ userId, itemId: GOD_STONE_ID });
-    if (rows[0]?.amount === null || rows[0]?.amount === undefined) return null;
-    const value = Number(rows[0].amount);
-    const ahead = await countAhead("inventory", "userId", "SUM(itemAmount)", value, {
-      itemId: GOD_STONE_ID,
-    });
-    return { rank: ahead + 1, value };
+  godStone(userId) {
+    return StoneLedger.rankOf(userId);
   },
 
   async achievement(userId) {

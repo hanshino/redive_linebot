@@ -18,8 +18,8 @@ jest.mock("../../src/service/GachaService", () => ({
     return { amount: 0, note: "" };
   }),
 }));
-jest.mock("../../src/model/princess/gacha", () => ({
-  getUserGodStoneCount: jest.fn(),
+jest.mock("../../src/service/StoneLedger", () => ({
+  getBalance: jest.fn(),
 }));
 jest.mock("../../src/model/princess/GachaBanner", () => ({
   getActiveBannersWithCharacters: jest.fn(),
@@ -37,7 +37,7 @@ jest.mock("../../src/service/WorldBossAttackService", () => ({
 const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
 const SubscriptionService = require("../../src/service/SubscriptionService");
 const GachaService = require("../../src/service/GachaService");
-const GachaModel = require("../../src/model/princess/gacha");
+const StoneLedger = require("../../src/service/StoneLedger");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 const MinigameService = require("../../src/service/MinigameService");
 const EquipmentService = require("../../src/service/EquipmentService");
@@ -133,7 +133,7 @@ describe("AutoPreferenceController", () => {
     mysql.first.mockResolvedValue(null);
     // Defaults for the newly-added gacha_context lookup — each test may override.
     GachaService.getRemainingDailyQuota.mockResolvedValue({ total: 2, used: 0, remaining: 2 });
-    GachaModel.getUserGodStoneCount.mockResolvedValue(5000);
+    StoneLedger.getBalance.mockResolvedValue(5000);
     GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([]);
     // Defaults for the newly-added world_boss_context lookup.
     MinigameService.findByUserId.mockResolvedValue({ level: 1, job_key: "adventurer" });

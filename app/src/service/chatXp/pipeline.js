@@ -9,13 +9,13 @@
 const config = require("config");
 const redis = require("../../util/redis");
 const mysql = require("../../util/mysql");
+const StoneLedger = require("../StoneLedger");
 const { todayUtc8 } = require("../../util/date");
 const chatUserState = require("../../util/chatUserState");
 const ChatUserData = require("../../model/application/ChatUserData");
 const ChatExpDaily = require("../../model/application/ChatExpDaily");
 const ChatExpEvent = require("../../model/application/ChatExpEvent");
 const ChatExpUnit = require("../../model/application/ChatExpUnit");
-const { inventory } = require("../../model/application/Inventory");
 const { computeCatchupMult } = require("./catchupMult");
 const { computeEventXp } = require("./computeEventXp");
 const { resolveEffectiveEffects } = require("./weatherEffects");
@@ -315,7 +315,7 @@ async function writeBatch(userId, state, batch) {
       mintedStones = Math.floor(newAlchemy / rate) - Math.floor(prevAlchemy / rate);
     }
     if (mintedStones > 0) {
-      await inventory.increaseGodStone({ userId, amount: mintedStones, note: "alchemy_mist" });
+      await StoneLedger.grant({ userId, amount: mintedStones, kind: "alchemy_mist" });
     }
   }
 

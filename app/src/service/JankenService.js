@@ -7,8 +7,8 @@ const JankenAutoMatchParticipant = require("../model/application/JankenAutoMatch
 const JankenAutoMatchOutbox = require("../model/application/JankenAutoMatchOutbox");
 const JankenAutoFateLog = require("../model/application/JankenAutoFateLog");
 const UserAutoPreference = require("../model/application/UserAutoPreference");
-const { inventory } = require("../model/application/Inventory");
 const SubscriptionService = require("./SubscriptionService");
+const StoneLedger = require("./StoneLedger");
 const { DefaultLogger } = require("../util/Logger");
 const JankenRating = require("../model/application/JankenRating");
 
@@ -93,9 +93,9 @@ exports.escrowBet = async function (userId, amount, matchId) {
   // 同一 user 的兩筆並發 escrow 不會都看到「扣款前」的餘額。
   const debit = await mysql.transaction(async trx => {
     await lockUserRows(trx, [userId]);
-    const balance = await inventory.lockGodStoneBalance(userId, trx);
+    const balance = await StoneLedger.lockBalance(userId, trx);
     if (balance < amount) return { success: false, balance };
-    await inventory.decreaseGodStone({ userId, amount, note: "janken_bet_escrow", trx });
+    await StoneLedger.deduct({ userId, amount, kind: "janken_bet_escrow", trx });
     return { success: true, balance };
   });
   if (!debit.success) {
@@ -119,10 +119,10 @@ exports.escrowBet = async function (userId, amount, matchId) {
         `user_id=${userId} amount=${amount}: ${err && err.message}`,
       err
     );
-    await inventory.increaseGodStone({
+    await StoneLedger.grant({
       userId,
       amount,
-      note: "janken_bet_escrow_rollback",
+      kind: "janken_bet_escrow_rollback",
     });
     return { success: false, balance };
   }
@@ -214,7 +214,7 @@ exports.refundStaleEscrows = async function () {
         continue;
       }
 
-      await inventory.increaseGodStone({ userId, amount, note: "janken_bet_timeout_refund" });
+      await StoneLedger.grant({ userId, amount, kind: "janken_bet_timeout_refund" });
       refunded += 1;
       DefaultLogger.info(
         `[JankenEscrowRefund] refunded match_id=${matchId} user_id=${userId} amount=${amount}`
@@ -427,10 +427,10 @@ async function applyStreaksInTransaction(
   }
 
   if (loserBounty > 0) {
-    await inventory.increaseGodStone({
+    await StoneLedger.grant({
       userId: winnerId,
       amount: loserBounty,
-      note: "janken_bounty_claim",
+      kind: "janken_bounty_claim",
       trx,
     });
   }
@@ -540,7 +540,7 @@ exports.settleMatchInTransaction = async function (
       if (Number.isSafeInteger(candidate) && candidate > 0) {
         const balances = {};
         for (const userId of [playerA, playerB]) {
-          balances[userId] = await inventory.lockGodStoneBalance(userId, trx);
+          balances[userId] = await StoneLedger.lockBalance(userId, trx);
         }
         if (balances[playerA] >= candidate && balances[playerB] >= candidate) {
           betAmount = candidate;
@@ -549,10 +549,10 @@ exports.settleMatchInTransaction = async function (
     }
     if (betAmount > 0) {
       for (const userId of [playerA, playerB]) {
-        await inventory.decreaseGodStone({
+        await StoneLedger.deduct({
           userId,
           amount: betAmount,
-          note: "janken_auto_bet",
+          kind: "janken_auto_bet",
           trx,
         });
       }
@@ -564,10 +564,10 @@ exports.settleMatchInTransaction = async function (
   if (betAmount > 0) {
     if (isDraw) {
       for (const userId of [playerA, playerB]) {
-        await inventory.increaseGodStone({
+        await StoneLedger.grant({
           userId,
           amount: betAmount,
-          note: "janken_bet_refund",
+          kind: "janken_bet_refund",
           trx,
         });
       }
@@ -575,10 +575,10 @@ exports.settleMatchInTransaction = async function (
       const { winnerGets, fee } = exports.calculateBetSettlement(betAmount, "win");
       betFee = fee;
       const winnerId = p1Result === "win" ? p1UserId : p2UserId;
-      await inventory.increaseGodStone({
+      await StoneLedger.grant({
         userId: winnerId,
         amount: winnerGets,
-        note: "janken_bet_win",
+        kind: "janken_bet_win",
         trx,
       });
     }

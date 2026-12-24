@@ -1,0 +1,104 @@
+# Stone ledger and gameplay actions — design
+
+Outcome of the 2026-12-24 backend architecture review. Vocabulary: `GLOSSARY.md`. Decision record:
+`docs/adr/0001-currency-ledger-separate-from-items.md`.
+
+**Status**: step 1, the three gameplay actions and the daily draw admission are implemented on branch
+`refactor/stone-ledger` (see "As built" at the end). Step 2 is not started.
+
+## Why
+
+女神石 lives in `inventory` rows with `itemId = 999`, mixed with 物品. The `Inventory` model's stone
+helpers are one-line inserts, so every caller has to remember to lock, check, debit, set a note and
+pass the transaction. At review time:
+
+- 36 grant/deduct call sites in 18 files; 13 bypass the helpers and insert into `inventory` directly.
+- 8 separate implementations of "read the 餘額".
+- 7 debit paths check the 餘額 without a lock (race bet, daily gacha, rank-up x2, weather protection,
+  private market, ATM transfer). Read from the code as able to overspend under concurrency; not reproduced.
+- `TodayService` classifies income by `note` string prefix, so the free-text note is a hidden contract.
+
+## The 帳本 module
+
+One module owns every 女神石 movement.
+
+- **Scope**: 女神石 only. No currency column. 物品 stay in `inventory`.
+- **Storage**: two new tables. 分錄 are append-only, passbook style: amount, 種類, optional reference id,
+  and the 餘額 after the entry. A second table holds one authoritative 餘額 row per player, updated in the
+  same transaction as the 分錄.
+- **Actions**: grant, deduct, transfer between two players, read 餘額.
+- **Deduct and transfer always lock the 餘額 row and check it**; insufficient 餘額 raises a domain error.
+  There is no unchecked deduction. The 帳本 joins the caller's transaction when given one and opens its
+  own otherwise.
+- **No held amounts**: stakes and buy-order reserves stay as a deduction 分錄 followed later by a grant 分錄.
+- **種類 is structured**: callers pass a kind and an optional reference id and never build note strings.
+- **Idempotent grants**: the same 種類 with the same reference id is granted once.
+- **Tests** go through the 帳本 interface against the real test database. Per-caller lock tests are deleted.
+
+## Rollout
+
+### Step 1 — converge callers, no schema change
+
+Build the 帳本 module on top of the existing `inventory` rows; it produces the same note strings as
+today so `TodayService` output does not change. Move call sites in this order, one domain per PR:
+
+1. Unlocked deductions: race bet, daily gacha, rank-up, weather protection, private market, ATM transfer.
+2. Grant-only paths: daily quest, sign-in, achievement reward, coupon, daily ration.
+3. Already-safe flows: janken, public market, stone shop.
+
+Finish with a lint rule that forbids writing 女神石 data outside the 帳本 module, and move the
+`TodayService` income classification behind the 帳本.
+
+### Step 2 — swap storage, with downtime
+
+Stop bot and worker. Run one migration: copy every `itemId = 999` row into 分錄 (original note and
+timestamp kept, 種類 mapped from the note where possible and marked legacy otherwise, 餘額-after computed
+as a running sum per player) and build the 餘額 rows. Reconcile each player's 餘額 against the old
+`SUM(itemAmount)`. Start the new version.
+
+Deleting the old `itemId = 999` rows is a separate, later step and needs the owner's confirmation —
+it is not reversible. `bin/ShapeInventory.js` becomes obsolete.
+
+## Gameplay actions out of chat controllers
+
+Depends on step 1.
+
+- **Scope**: character rank-up, coupon redemption, race bet. Month-card redemption is left alone for now.
+- **Placement**: inside the existing domain modules (`CouponService`, `RaceService`, a rank-up action
+  for characters). No new directory or tier.
+- **Shape**: an action returns result data or raises a domain error. It never touches the bot `context`,
+  builds Flex, or reads i18n. The LINE controller and the HTTP router are its two adapters.
+- **Achievements** are evaluated inside the action; the result carries what was unlocked.
+- **Tests** use the real test database, following `WorldBossBattleService`'s tests; only LINE is replaced.
+
+Known defects this removes:
+
+- `controller/princess/character.js`: both rank-up handlers log a failed transaction and still reply success.
+- `CouponController`: the reward is granted and the used-history row written outside one transaction.
+- Race bet: the chat entry point evaluates `race_bet_placed` achievements, the HTTP one does not.
+
+## Daily draw admission
+
+- Whether a player may make a daily draw (quota, payment, pool) is decided by the draw action itself.
+- The database is the quota authority: the action locks the player, counts today's draws and records the
+  new one in one transaction. Redis only remembers "quota used up" to skip work; it never grants a draw.
+- The non-production bypass of the daily quota is removed.
+- Auto-gacha keeps its own rule in the cron: when a paid mode cannot be afforded, draw in normal mode.
+
+## As built (step 1)
+
+Where the implementation differs from, or adds to, the design above:
+
+- The 帳本 is `app/src/service/StoneLedger.js`. Besides grant / deduct / transfer / read 餘額 it has a
+  locked read (for flows that must check several players before deciding, e.g. janken auto bet),
+  leaderboard reads, and the income-by-source breakdown that used to live in `TodayService`.
+- 分錄 are still `inventory` rows, so **idempotent grants are not enforced yet** — they need the step 2
+  table. Passing the same 種類 and reference twice grants twice, as before.
+- Two 種類 store a note that did not exist before: private trades (`private_market:buy|sell:<id>`,
+  previously no note) and coupons (`coupon:<code>`). Both fall under "其他" in the income breakdown.
+- A zero amount is not a 分錄: free trades, zero-fee remainders and free shop items skip the 帳本.
+- `app/src/service/stoneItemId.js` holds the shared item id for item queries that must leave currency
+  rows out. The lint rule (`app/eslint.config.js`) rejects selecting or writing those rows elsewhere.
+- `bin/ShapeInventory.js` is untouched and exempt from the lint rule. It collapses a player's 分錄 into
+  one row, which erases the passbook history — do not run it; it goes away with step 2.
+- Callers were moved in one branch rather than one domain per PR.

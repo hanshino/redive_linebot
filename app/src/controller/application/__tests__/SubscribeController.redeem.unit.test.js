@@ -31,9 +31,9 @@ jest.mock("../../../model/application/UserAutoPreference", () => ({
   create: jest.fn(),
 }));
 jest.mock("../../../model/application/Inventory", () => ({
-  inventory: { getUserMoney: jest.fn(), decreaseGodStone: jest.fn() },
+  inventory: {},
 }));
-jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn() }));
+jest.mock("../../../service/GachaService", () => ({ clearDailyQuotaCache: jest.fn() }));
 jest.mock("../../../../bin/DailyRation", () => jest.fn());
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
@@ -46,7 +46,7 @@ const SubscribeCard = require("../../../model/application/SubscribeCard");
 const SubscribeCardCoupon = require("../../../model/application/SubscribeCardCoupon");
 const SubscribeUser = require("../../../model/application/SubscribeUser");
 const mysql = require("../../../util/mysql");
-const GachaController = require("../../princess/gacha");
+const GachaService = require("../../../service/GachaService");
 const SubscribeController = require("../SubscribeController");
 
 function ctx(userId = "U" + "1".repeat(32)) {
@@ -83,7 +83,7 @@ beforeEach(() => {
     duration: 30,
     effects: [],
   });
-  GachaController.purgeDailyGachaCache.mockResolvedValue(undefined);
+  GachaService.clearDailyQuotaCache.mockResolvedValue(undefined);
   SubscribeUser.lockAllByUser.mockImplementation(async (userId, trx) => {
     const row = await SubscribeUser.lockByUserAndCard(userId, "month", trx);
     return row ? [{ subscribe_card_key: "month", ...row }] : [];
@@ -241,7 +241,7 @@ describe("subscribeCouponExchange：首次建立 vs 延長", () => {
 
     expect(SubscribeUser.create).toHaveBeenCalledTimes(1);
     expect(SubscribeUser.update).not.toHaveBeenCalled();
-    expect(GachaController.purgeDailyGachaCache).toHaveBeenCalledWith(c.event.source.userId);
+    expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledWith(c.event.source.userId);
   });
 
   it("已有未過期的 subscribe_user：走延長路徑（isContinue=true），呼叫 update 不呼叫 create", async () => {
@@ -404,7 +404,7 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
 });
 
 describe("subscribeCouponExchange：副作用在交易之外", () => {
-  it("成功後才呼叫 purgeDailyGachaCache / AchievementEngine.evaluate", async () => {
+  it("成功後才呼叫 clearDailyQuotaCache / AchievementEngine.evaluate", async () => {
     SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
       id: 1,
       status: 0,
@@ -415,7 +415,7 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
 
     await callExchange(c, "s".repeat(36));
 
-    expect(GachaController.purgeDailyGachaCache).toHaveBeenCalledTimes(1);
+    expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledTimes(1);
   });
 
   it("失敗時不呼叫任何成功副作用", async () => {
@@ -424,10 +424,10 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
 
     await callExchange(c, "s".repeat(36));
 
-    expect(GachaController.purgeDailyGachaCache).not.toHaveBeenCalled();
+    expect(GachaService.clearDailyQuotaCache).not.toHaveBeenCalled();
   });
 
-  it("commit 後的副作用（purgeDailyGachaCache）失敗，不會觸發重新開一個兌換交易", async () => {
+  it("commit 後的副作用（clearDailyQuotaCache）失敗，不會觸發重新開一個兌換交易", async () => {
     // 見 docs/plans/2026-09-09-sponsorship-admin-v1-plan.md §7：兌換交易本身的
     // 重試（deadlock/唯一鍵競態）只包在 exchangeCouponWithRetry 內；一旦交易 commit
     // 成功，後續的快取清除等副作用即使失敗，也絕不能倒回去重跑整筆兌換交易
@@ -438,7 +438,7 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
       subscribe_card_key: "month",
     });
     SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
-    GachaController.purgeDailyGachaCache.mockRejectedValue(new Error("cache down"));
+    GachaService.clearDailyQuotaCache.mockRejectedValue(new Error("cache down"));
     const c = ctx();
 
     await expect(callExchange(c, "s".repeat(36))).rejects.toThrow("cache down");

@@ -18,6 +18,7 @@ const mysql = require("../../util/mysql");
 const { evaluateBuildAchievementKeys, PRESTIGE_CAP } = require("../../service/PrestigeService");
 const LineClient = getClient("line");
 const GachaModel = require("../../model/princess/gacha");
+const StoneLedger = require("../../service/StoneLedger");
 const GachaRecord = require("../../model/princess/GachaRecord");
 const JankenResult = require("../../model/application/JankenResult");
 const SigninService = require("../../service/SigninService");
@@ -188,7 +189,7 @@ exports.showStatus = async (context, props) => {
     ] = await Promise.all([
       time("me.charOwned", () => GachaModel.getUserCollectedCharacterCount(userId)),
       time("me.charTotal", () => GachaModel.getPrincessCharacterCount()),
-      time("me.godStone", () => GachaModel.getUserGodStoneCount(userId)),
+      time("me.godStone", () => StoneLedger.getBalance(userId)),
       time("me.janken", () => JankenResult.findUserGrade(userId)),
       time("me.signin", () => SigninService.getSummary(userId)),
       getQuestInfo(userId),

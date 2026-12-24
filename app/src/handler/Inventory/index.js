@@ -1,5 +1,6 @@
 const { inventory: InventoryModel } = require("../../model/application/Inventory");
 const GachaModel = require("../../model/princess/gacha");
+const StoneLedger = require("../../service/StoneLedger");
 
 /**
  * 取得所有物品
@@ -27,7 +28,7 @@ exports.getPool = async (_, res) => {
 
 exports.totalGodStone = async (req, res) => {
   const { userId } = req.profile;
-  const { amount: total = 0 } = await InventoryModel.getUserMoney(userId);
+  const total = await StoneLedger.getBalance(userId);
 
   res.json({ total });
 };

@@ -7,7 +7,6 @@
  * never failing the whole response.
  */
 const moment = require("moment");
-const mysql = require("../util/mysql");
 const { DefaultLogger } = require("../util/Logger");
 const { todayUtc8 } = require("../util/date");
 const SigninService = require("./SigninService");
@@ -26,11 +25,10 @@ const JankenAutoMatchController = require("../controller/application/JankenAutoM
 const UserProgressModel = require("../model/application/UserAchievementProgress");
 const PublicMarketModel = require("../model/application/PublicMarket");
 const ChatExpUnit = require("../model/application/ChatExpUnit");
-const GachaModel = require("../model/princess/gacha");
+const StoneLedger = require("./StoneLedger");
 const { MAX_LEVEL } = require("../../seeds/ChatExpUnitSeeder");
 
 const TPE_OFFSET_MIN = 480;
-const GOD_STONE_ITEM_ID = 999;
 const NEAR_ACHIEVEMENT_LIMIT = 3;
 
 /**
@@ -39,56 +37,6 @@ const NEAR_ACHIEVEMENT_LIMIT = 3;
  * messages gains almost nothing from buying it. 20 messages is roughly "active today".
  */
 const SUGGEST_PROTECTION_MIN_MSGS = 20;
-
-// The gacha repeat-reward note is written through i18n (message.gacha.repeat_reward_note).
-const GACHA_REPEAT_NOTES = new Set(["重複角色女神石", "message.gacha.repeat_reward_note"]);
-
-/**
- * Fixed source buckets for today's god-stone income, matched against inventory.note
- * in order. Betting sources (janken, race) are netted: the stake is escrowed as a
- * negative row and the payout returns it, so only the signed sum is real profit.
- * Every other source counts positive rows only (spending there is not "income").
- */
-const EARNED_SOURCES = [
-  { source: "quest", label: "每日任務", match: n => n.startsWith("daily_quest") },
-  { source: "janken", label: "猜拳", match: n => n.startsWith("janken_"), net: true },
-  { source: "race", label: "賽馬", match: n => n.startsWith("race_"), net: true },
-  { source: "worldboss", label: "世界王", match: n => n.startsWith("worldboss_") },
-  { source: "market", label: "交易", match: n => n.startsWith("public_market:") },
-  { source: "achievement", label: "成就", match: n => n === "成就獎勵" },
-  { source: "gacha", label: "轉蛋", match: n => GACHA_REPEAT_NOTES.has(n) },
-  { source: "weather", label: "天氣", match: n => n === "alchemy_mist" },
-  { source: "subscription", label: "訂閱", match: n => n.endsWith(" daily ration") },
-];
-const OTHER_SOURCE = { source: "other", label: "其他" };
-
-// Escrow refunds (e.g. a cancelled buy order) give back the player's own stones.
-function isRefund(note) {
-  return /refund|rollback/.test(note);
-}
-
-/**
- * @param {Array<{note: ?string, amount: number|string}>} rows signed amounts grouped by note
- * @returns {{total: number, bySource: Array<{source: string, label: string, amount: number}>}}
- */
-function groupEarned(rows) {
-  const buckets = new Map();
-  for (const row of rows || []) {
-    const note = String(row.note || "");
-    const amount = Number(row.amount) || 0;
-    const def = EARNED_SOURCES.find(s => s.match(note)) || OTHER_SOURCE;
-    // Netted sources keep refunds and stakes: they cancel out inside the bucket.
-    if (!def.net && (amount <= 0 || isRefund(note))) continue;
-    const bucket = buckets.get(def.source) || { source: def.source, label: def.label, amount: 0 };
-    bucket.amount += amount;
-    buckets.set(def.source, bucket);
-  }
-  // A losing betting day nets negative: it is not income, so it drops out.
-  const bySource = [...buckets.values()]
-    .filter(b => b.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
-  return { total: bySource.reduce((sum, s) => sum + s.amount, 0), bySource };
-}
 
 function dayRange(date) {
   const start = moment.parseZone(`${date}T00:00:00+08:00`);
@@ -114,7 +62,7 @@ async function buildMe(userId) {
   const [status, expRows, godStones] = await Promise.all([
     PrestigeService.getPrestigeStatus(userId),
     ChatExpUnit.all(),
-    GachaModel.getUserGodStoneCount(userId),
+    StoneLedger.getBalance(userId),
   ]);
   const level = status.currentLevel;
   const active = status.activeTrial;
@@ -251,15 +199,8 @@ async function buildJanken(userId) {
   };
 }
 
-async function buildEarned(userId, range) {
-  const rows = await mysql("inventory")
-    .where({ userId, itemId: GOD_STONE_ITEM_ID })
-    .where("createDTM", ">=", range.start)
-    .where("createDTM", "<", range.end)
-    .select("note")
-    .sum({ amount: "itemAmount" })
-    .groupBy("note");
-  return groupEarned(rows);
+function buildEarned(userId, range) {
+  return StoneLedger.incomeBySource(userId, range);
 }
 
 async function buildMarket(userId, range) {
@@ -383,8 +324,6 @@ async function build(userId, now = new Date()) {
 
 module.exports = {
   build,
-  groupEarned,
   jankenStonesDelta,
   SUGGEST_PROTECTION_MIN_MSGS,
-  EARNED_SOURCES,
 };

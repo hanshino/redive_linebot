@@ -29,13 +29,12 @@ jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn(),
 }));
 
-jest.mock("../../src/model/application/Inventory", () => ({
-  inventory: {
-    getUserMoney: jest.fn(),
-    lockGodStoneBalance: jest.fn(),
-    decreaseGodStone: jest.fn().mockResolvedValue(undefined),
-    increaseGodStone: jest.fn().mockResolvedValue(undefined),
-  },
+jest.mock("../../src/service/StoneLedger", () => ({
+  grant: jest.fn().mockResolvedValue(undefined),
+  deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
+  transfer: jest.fn(),
+  getBalance: jest.fn().mockResolvedValue(0),
+  lockBalance: jest.fn().mockResolvedValue(0),
 }));
 
 const config = require("config");
@@ -43,6 +42,7 @@ const redis = require("../../src/util/redis");
 const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
 const JankenAutoFateLog = require("../../src/model/application/JankenAutoFateLog");
 const SubscriptionService = require("../../src/service/SubscriptionService");
+const StoneLedger = require("../../src/service/StoneLedger");
 const JankenService = require("../../src/service/JankenService");
 
 describe("JankenService.autoFateIfEligible", () => {
@@ -136,9 +136,8 @@ describe("JankenService.autoFateIfEligible", () => {
         auto_janken_fate_with_bet: 1,
       });
       // First redis.set is tryEscrowOnce's NX lock acquiring → "OK"; escrowBet then
-      // calls inventory.lockGodStoneBalance which returns insufficient balance.
-      const { inventory } = require("../../src/model/application/Inventory");
-      inventory.lockGodStoneBalance.mockResolvedValueOnce(10);
+      // calls StoneLedger.lockBalance which returns insufficient balance.
+      StoneLedger.lockBalance.mockResolvedValueOnce(10);
       redis.set.mockResolvedValue("OK"); // escrow NX succeeds
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b2", "p2", {
@@ -148,7 +147,7 @@ describe("JankenService.autoFateIfEligible", () => {
       });
       expect(result).toEqual({ eligible: false, reason: "insufficient_funds_for_bet" });
       expect(JankenAutoFateLog.create).not.toHaveBeenCalled();
-      expect(inventory.decreaseGodStone).not.toHaveBeenCalled();
+      expect(StoneLedger.deduct).not.toHaveBeenCalled();
     });
 
     it("bet match: with_bet=1 and escrow succeeds → proceed with auto-fate", async () => {
@@ -157,8 +156,7 @@ describe("JankenService.autoFateIfEligible", () => {
         auto_janken_fate: 1,
         auto_janken_fate_with_bet: 1,
       });
-      const { inventory } = require("../../src/model/application/Inventory");
-      inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+      StoneLedger.lockBalance.mockResolvedValueOnce(10000);
       redis.set.mockResolvedValue("OK");
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b3", "p2", {
@@ -168,8 +166,8 @@ describe("JankenService.autoFateIfEligible", () => {
       });
       expect(result.eligible).toBe(true);
       expect(["rock", "paper", "scissors"]).toContain(result.choice);
-      expect(inventory.decreaseGodStone).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: "Up2", amount: 1000, note: "janken_bet_escrow" })
+      expect(StoneLedger.deduct).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "Up2", amount: 1000, kind: "janken_bet_escrow" })
       );
       expect(JankenAutoFateLog.create).toHaveBeenCalled();
     });

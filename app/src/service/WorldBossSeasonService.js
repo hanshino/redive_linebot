@@ -1,5 +1,6 @@
 const config = require("config");
 const mysql = require("../util/mysql");
+const StoneLedger = require("./StoneLedger");
 const WorldBossSeason = require("../model/application/WorldBossSeason");
 const WorldBossSeasonBoss = require("../model/application/WorldBossSeasonBoss");
 const WorldBossRound = require("../model/application/WorldBossRound");
@@ -7,7 +8,6 @@ const WorldBossContribution = require("../model/application/WorldBossContributio
 const WorldBossScoreEvent = require("../model/application/WorldBossScoreEvent");
 const WorldBossRoundEffect = require("../model/application/WorldBossRoundEffect");
 const WorldBossSeasonReward = require("../model/application/WorldBossSeasonReward");
-const { inventory } = require("../model/application/Inventory");
 const UserTitle = require("../model/application/UserTitle");
 const { createBattleService } = require("./WorldBossBattleService");
 const { canonicalUnsignedInteger, canonicalPositiveInteger } = require("../util/decimalInteger");
@@ -360,10 +360,11 @@ function createSeasonService({ activeSlot = 1, clock = () => new Date(), hooks =
     if (ledger.paid_at) return;
     await beforePayment({ trx, season, userId: row.user_id, ranking: row.ranking, ledger });
     if (Number(ledger.stone_amount) > 0) {
-      await inventory.increaseGodStone({
+      await StoneLedger.grant({
         userId: row.user_id,
         amount: Number(ledger.stone_amount),
-        note: `worldboss_season_${season.id}`,
+        kind: "worldboss_season_reward",
+        ref: season.id,
         trx,
       });
     }

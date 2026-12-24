@@ -48,15 +48,6 @@ describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
     expect(result).toEqual({ amount: 0 });
   });
 
-  it("getUserMoney 委派 getUserOwnCountByItemId(userId, 999) 並套用同一正規化", async () => {
-    const { inventory, builder } = loadInventoryWithRow({ amount: null });
-
-    const result = await inventory.getUserMoney("U1");
-
-    expect(builder.where).toHaveBeenCalledWith({ userId: "U1", itemId: 999 });
-    expect(result).toEqual({ amount: 0 });
-  });
-
   it("非 null 的數字型別（DECIMAL 以字串回傳）原樣保留，不經 Number()/parseInt() 轉型", async () => {
     const { inventory } = loadInventoryWithRow({ amount: "1500.00" });
 

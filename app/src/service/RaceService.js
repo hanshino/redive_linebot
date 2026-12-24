@@ -1,6 +1,7 @@
 const config = require("config");
 const mysql = require("../util/mysql");
 const AchievementEngine = require("./AchievementEngine");
+const StoneLedger = require("./StoneLedger");
 const { race } = require("../model/application/Race");
 const { raceRunner } = require("../model/application/RaceRunner");
 const { raceBet } = require("../model/application/RaceBet");
@@ -55,7 +56,9 @@ exports.startRace = async function (raceId) {
 };
 
 /**
- * Place a bet for a user
+ * Place a bet for a user: validates the race and amount, pays through the 帳本, records the bet
+ * and evaluates achievements. Returns data only; callers render it.
+ * @returns {Promise<{success: true, isAllIn: 0|1, unlocked: Array}|{success: false, error: string}>}
  */
 exports.placeBet = async function (userId, raceId, runnerId, amount) {
   const activeRace = await race.find(raceId);
@@ -68,7 +71,11 @@ exports.placeBet = async function (userId, raceId, runnerId, amount) {
     return { success: false, error: "下注時間已截止，比賽即將開始" };
   }
 
-  if (amount < raceConfig.bet.minAmount || amount > raceConfig.bet.maxAmount) {
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount < raceConfig.bet.minAmount ||
+    amount > raceConfig.bet.maxAmount
+  ) {
     return {
       success: false,
       error: `下注金額需在 ${raceConfig.bet.minAmount} ~ ${raceConfig.bet.maxAmount} 之間`,
@@ -81,33 +88,37 @@ exports.placeBet = async function (userId, raceId, runnerId, amount) {
     return { success: false, error: "找不到指定的參賽角色" };
   }
 
-  // Atomic balance check + deduction inside transaction
-  return mysql.transaction(async trx => {
-    const balRow = await trx("inventory")
-      .where({ userId, itemId: 999 })
-      .sum("itemAmount as total")
-      .first();
-    const balance = Number(balRow?.total) || 0;
-
-    if (balance < amount) {
-      return { success: false, error: `女神石不足，目前餘額: ${balance}` };
+  // The 帳本 locks and checks the 餘額; the bet row commits or rolls back with the deduction.
+  let isAllIn;
+  try {
+    isAllIn = await mysql.transaction(async trx => {
+      const { balanceBefore } = await StoneLedger.deduct({
+        userId,
+        amount,
+        kind: "race_bet",
+        trx,
+      });
+      await trx("race_bet").insert({
+        race_id: raceId,
+        user_id: userId,
+        runner_id: runnerId,
+        amount,
+      });
+      return balanceBefore === amount ? 1 : 0;
+    });
+  } catch (e) {
+    if (e instanceof StoneLedger.InsufficientStoneError) {
+      return { success: false, error: `女神石不足，目前餘額: ${e.balance}` };
     }
+    throw e;
+  }
 
-    await trx("race_bet").insert({
-      race_id: raceId,
-      user_id: userId,
-      runner_id: runnerId,
-      amount,
-    });
-    await trx("inventory").insert({
-      userId,
-      itemId: 999,
-      itemAmount: -amount,
-      note: "race_bet",
-    });
+  // Evaluated here, after commit, so every entry point (chat command, HTTP) unlocks the same way.
+  const { unlocked } = await AchievementEngine.evaluate(userId, "race_bet_placed", {
+    isAllIn,
+  }).catch(() => ({ unlocked: [] }));
 
-    return { success: true, isAllIn: balance === amount ? 1 : 0 };
-  });
+  return { success: true, isAllIn, unlocked: unlocked || [] };
 };
 
 /**
@@ -224,9 +235,12 @@ exports.settleBets = async function (raceId) {
     await mysql.transaction(async trx => {
       for (const bet of allBets) {
         await trx("race_bet").where("id", bet.id).update({ payout: bet.amount });
-        await trx("inventory").insert([
-          { userId: bet.user_id, itemId: 999, itemAmount: bet.amount, note: "race_refund" },
-        ]);
+        await StoneLedger.grant({
+          userId: bet.user_id,
+          amount: Number(bet.amount),
+          kind: "race_refund",
+          trx,
+        });
       }
     });
     return { refunded: true, total: totalPool };
@@ -241,9 +255,10 @@ exports.settleBets = async function (raceId) {
     for (const bet of winnerBets) {
       const payout = Math.floor(prizePool * (bet.amount / winnerTotal));
       await trx("race_bet").where("id", bet.id).update({ payout });
-      await trx("inventory").insert([
-        { userId: bet.user_id, itemId: 999, itemAmount: payout, note: "race_payout" },
-      ]);
+      // A tiny stake against a large pool can floor to 0: the bet is settled, nothing is granted.
+      if (payout > 0) {
+        await StoneLedger.grant({ userId: bet.user_id, amount: payout, kind: "race_payout", trx });
+      }
     }
 
     // Mark losing bets as payout 0
