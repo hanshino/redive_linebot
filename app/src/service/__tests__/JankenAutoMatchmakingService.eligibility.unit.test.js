@@ -10,7 +10,7 @@ const Participant = require("../../model/application/JankenAutoMatchParticipant"
 const Run = require("../../model/application/JankenAutoMatchRun");
 const Core = require("../JankenService");
 const Service = require("../JankenAutoMatchmakingService");
-const ResultController = require("../../controller/application/JankenAutoMatchController");
+const ResultService = require("../JankenAutoMatchResultService");
 
 const now = new Date("2026-09-16T12:00:00Z");
 const row = (key, start = +now - 1, end = +now + 1) => ({
@@ -133,7 +133,7 @@ test("completed result remains readable without current eligibility", async () =
     .mockResolvedValueOnce({ p1_choice: "rock", p2_choice: "scissors" })
     .mockResolvedValueOnce({ result: 1 })
     .mockResolvedValueOnce({ display_name: "opponent" });
-  const result = await ResultController._internal.getTodayResult("u", now);
+  const result = await ResultService.getTodayResult("u", now);
   expect(result.status).toBe("completed");
   expect(result.match.result).toBe("win");
   expect(eligibility).not.toHaveBeenCalled();

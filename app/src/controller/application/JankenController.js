@@ -8,10 +8,8 @@ const LineClient = getClient("line");
 const jankenTemplate = require("../../templates/application/Janken");
 const JankenRating = require("../../model/application/JankenRating");
 const JankenRecords = require("../../model/application/JankenRecords");
-const JankenService = require("../../service/JankenService");
-const uuid = require("uuid-random");
+const JankenMatchService = require("../../service/JankenMatchService");
 const { DefaultLogger } = require("../../util/Logger");
-const AchievementEngine = require("../../service/AchievementEngine");
 const { notifyUnlocks } = require("../../service/achievementNotifier");
 const JankenSeason = require("../../model/application/JankenSeason");
 const JankenSeasonSnapshot = require("../../model/application/JankenSeasonSnapshot");
@@ -142,65 +140,37 @@ async function duel(context) {
     betAmount = parseInt(betMatch[1], 10);
   }
 
-  // Generated before escrow so the escrow can be tagged with its match for timeout refunds.
-  const matchId = uuid();
-
-  if (betAmount > 0) {
-    const [initiatorRating, targetRating] = await Promise.all([
-      JankenRating.findOrCreate(userId),
-      JankenRating.findOrCreate(targetUserId),
-    ]);
-    const initiatorTier = JankenRating.getRankTier(initiatorRating.elo);
-    const targetTier = JankenRating.getRankTier(targetRating.elo);
-    const maxBet = Math.min(
-      JankenRating.getMaxBet(initiatorTier),
-      JankenRating.getMaxBet(targetTier)
+  const started = await JankenMatchService.startDuel({
+    p1UserId: userId,
+    p2UserId: targetUserId,
+    betAmount,
+  });
+  if (started.status === "invalid_bet") {
+    await context.replyText(i18n.__(started.error, started.errorParams));
+    return;
+  }
+  if (started.status === "insufficient_funds") {
+    await context.replyText(
+      i18n.__("message.duel.insufficient_funds", { balance: started.balance })
     );
-
-    const validation = JankenService.validateBet(betAmount, maxBet);
-    if (!validation.valid) {
-      await context.replyText(i18n.__(validation.error, validation.errorParams));
-      return;
-    }
-
-    // tryEscrowOnce (not escrowBet) so p1's escrow lock key gets written: that key is the
-    // liveness probe isMatchAlive/decide rely on. matchId is a fresh uuid here, so the NX
-    // lock always succeeds and the `alreadyEscrowed` branch is unreachable in practice.
-    const escrow = await JankenService.tryEscrowOnce(matchId, userId, betAmount);
-    if (!escrow.alreadyEscrowed && !escrow.success) {
-      await context.replyText(
-        i18n.__("message.duel.insufficient_funds", { balance: escrow.balance })
-      );
-      return;
-    }
+    return;
   }
 
-  const targetProfile = await LineClient.getGroupMemberProfile(groupId, targetUserId);
+  // 決鬥已成立（賭金已託管、被挑戰者可能已代選出拳）：查不到對手名字也要把決鬥卡發出去。
+  const targetProfile = await LineClient.getGroupMemberProfile(groupId, targetUserId).catch(
+    () => null
+  );
 
   const pkBubble = jankenTemplate.generateDuelCard({
     p1IconUrl: pictureUrl || "https://i.imgur.com/469kcyB.png",
     p2IconUrl: get(targetProfile, "pictureUrl", "https://i.imgur.com/469kcyB.png"),
     p1Uid: userId,
     p2Uid: targetUserId,
-    uuid: matchId,
+    uuid: started.matchId,
     betAmount,
     title: "",
     baseUrl,
   });
-
-  // Subscriber auto-fate (v1 scope: p2/challenged player only). The initiator explicitly
-  // typed the duel command, so we don't auto-play for them. p2 is the AFK case.
-  // Bet matches require auto_janken_fate_with_bet + successful escrow (handled inside
-  // autoFateIfEligible) to prevent fund leaks.
-  try {
-    await JankenService.autoFateIfEligible(targetUserId, matchId, "p2", {
-      p1UserId: userId,
-      p2UserId: targetUserId,
-      betAmount,
-    });
-  } catch (err) {
-    DefaultLogger.error(`[Janken] auto-fate error: ${err && err.message}`);
-  }
 
   await context.replyText(
     i18n.__("message.duel.start", {
@@ -215,159 +185,104 @@ async function duel(context) {
 }
 
 /**
+ * 把一場已結算的對局回覆到群組：結果卡、成就通知、懸賞訊息。
+ * 決鬥與擂台共用；p1 為發起者／擂主，p2 為被挑戰者／挑戰者。
+ * @param {Context} context
+ * @param {Object} outcome JankenMatchService 回傳的 settled 結果
+ */
+async function replyOutcome(context, outcome) {
+  const { p1UserId, p2UserId, p1Result, winnerUserId } = outcome;
+  const { groupId } = context.event.source;
+
+  // 對局已經結算，查不到名字不該讓結果卡發不出去。
+  const [p1Profile, p2Profile] = await Promise.all(
+    [p1UserId, p2UserId].map(id => LineClient.getGroupMemberProfile(groupId, id).catch(() => null))
+  );
+  const p1Name = get(p1Profile, "displayName", "未知玩家");
+  const p2Name = get(p2Profile, "displayName", "未知挑戰者");
+  const isDraw = p1Result === "draw";
+  const winnerName = p1Result === "win" ? p1Name : p2Name;
+
+  const resultBubble = jankenTemplate.generateResultCard({
+    p1Name,
+    p2Name,
+    p1Choice: outcome.p1Choice,
+    p2Choice: outcome.p2Choice,
+    resultType: p1Result,
+    winnerName,
+    betAmount: outcome.betAmount,
+    betWinAmount: outcome.betWinAmount,
+    baseUrl,
+    winnerStreak: outcome.winnerStreak,
+    p1EloChange: outcome.p1EloChange,
+    p2EloChange: outcome.p2EloChange,
+    p1NewElo: outcome.p1NewElo,
+    p2NewElo: outcome.p2NewElo,
+  });
+
+  await context.replyFlex(
+    isDraw ? `${p1Name} 與 ${p2Name} 猜拳平手` : `${winnerName} 猜拳獲勝`,
+    resultBubble
+  );
+
+  if (isDraw) return;
+
+  for (const { userId, achievements } of outcome.unlocked) {
+    await notifyUnlocks(context, userId, achievements);
+  }
+
+  if (outcome.loserBounty > 0) {
+    await context.replyText(
+      i18n.__("message.duel.streak_broken", {
+        breakerName: winnerName,
+        holderName: winnerUserId === p1UserId ? p2Name : p1Name,
+        streak: outcome.loserPreviousStreak,
+        bounty: outcome.loserBounty,
+      }),
+      { sender: BountySender }
+    );
+  }
+
+  if (outcome.winnerBounty > 0 && outcome.winnerStreak >= 2) {
+    await context.replyText(
+      i18n.__("message.duel.streak_continue", {
+        displayName: winnerName,
+        streak: outcome.winnerStreak,
+        bounty: outcome.winnerBounty,
+      }),
+      { sender: BountySender }
+    );
+  }
+}
+
+/**
  * 決定出拳 (postback handler for action: "janken")
  * @param {Context} context
  * @param {import("../../lib/bot").Props} props
  * @param {Object} props.payload
  */
 exports.decide = async (context, { payload }) => {
-  const { uuid: matchId, userId, targetUserId, betAmount = 0 } = payload;
+  const { uuid: matchId, userId: p1UserId, targetUserId: p2UserId, betAmount = 0 } = payload;
+  const { userId, groupId } = context.event.source;
 
-  if (!matchId) {
-    return;
-  }
-
-  const sourceUserId = context.event.source.userId;
-
-  // Only p1 or p2 may respond
-  if (![userId, targetUserId].includes(sourceUserId)) {
-    return;
-  }
-
-  const choice = get(payload, "type", "random");
-
-  // LINE postback buttons never expire, but a bet match stops being resolvable after
-  // MATCH_WINDOW_SECONDS and its escrow is refunded by the cron ~2h in. Without this
-  // guard a late click would re-debit p2 and/or let an already-refunded match settle,
-  // paying the winner from stones nobody staked. Applies to both players.
-  // Non-bet matches are unrestricted: no escrow, no money at risk.
-  if (betAmount > 0 && !(await JankenService.isMatchAlive(matchId, userId))) {
-    await context.replyText(i18n.__("message.duel.match_expired"));
-    return;
-  }
-
-  // Escrow opponent's bet when they first submit (if bet > 0 and they are not the initiator)
-  if (betAmount > 0 && sourceUserId === targetUserId) {
-    const escrowGuard = await JankenService.tryEscrowOnce(matchId, sourceUserId, betAmount);
-    if (escrowGuard.alreadyEscrowed) {
-      // Already processed, skip
-    } else if (!escrowGuard.success) {
-      await context.replyText(
-        i18n.__("message.duel.insufficient_funds", {
-          balance: escrowGuard.balance,
-        })
-      );
-      return;
-    }
-  }
-
-  const result = await JankenService.submitChoice(matchId, sourceUserId, choice, {
-    p1UserId: userId,
-    p2UserId: targetUserId,
-  });
-
-  if (!result.ready) {
-    // Waiting for the other player
-    return;
-  }
-
-  DefaultLogger.info(`[Janken] Match ${matchId} ready. Resolving...`);
-
-  const { p1Choice, p2Choice } = result;
-  const groupId = context.event.source.groupId;
-
-  const [profile, targetProfile] = await Promise.all([
-    LineClient.getGroupMemberProfile(groupId, userId),
-    LineClient.getGroupMemberProfile(groupId, targetUserId),
-  ]);
-
-  const matchResult = await JankenService.resolveMatch({
+  const outcome = await JankenMatchService.playDuel({
     matchId,
+    p1UserId,
+    p2UserId,
+    betAmount,
+    userId,
+    choice: get(payload, "type", "random"),
     groupId,
-    p1UserId: userId,
-    p2UserId: targetUserId,
-    p1Choice,
-    p2Choice,
-    betAmount,
   });
 
-  if (!matchResult) {
-    return;
-  }
-
-  const { p1Result, betFee, p1EloChange, p2EloChange, p1NewElo, p2NewElo } = matchResult;
-
-  const p1Name = get(profile, "displayName", "未知玩家");
-  const p2Name = get(targetProfile, "displayName", "未知挑戰者");
-  const winnerName = p1Result === "win" ? p1Name : p2Name;
-  const betWinAmount = betAmount > 0 ? betAmount * 2 - betFee : 0;
-
-  const { winnerStreak, winnerBounty, loserPreviousStreak, loserBounty } = matchResult;
-
-  const resultBubble = jankenTemplate.generateResultCard({
-    p1Name,
-    p2Name,
-    p1Choice,
-    p2Choice,
-    resultType: p1Result,
-    winnerName,
-    betAmount,
-    betWinAmount,
-    baseUrl,
-    winnerStreak,
-    p1EloChange,
-    p2EloChange,
-    p1NewElo,
-    p2NewElo,
-  });
-
-  await context.replyFlex(
-    p1Result === "draw" ? `${p1Name} 與 ${p2Name} 猜拳平手` : `${winnerName} 猜拳獲勝`,
-    resultBubble
-  );
-
-  if (p1Result !== "draw") {
-    const winnerId = p1Result === "win" ? userId : targetUserId;
-    const [winResult, challengeResult] = await Promise.all([
-      AchievementEngine.evaluate(winnerId, "janken_win", {
-        streak: winnerStreak,
-        feature: "janken",
-      }).catch(() => ({
-        unlocked: [],
-      })),
-      AchievementEngine.evaluate(targetUserId, "janken_challenge", { feature: "janken" }).catch(
-        () => ({
-          unlocked: [],
-        })
-      ),
-    ]);
-    await notifyUnlocks(context, winnerId, winResult.unlocked);
-    await notifyUnlocks(context, targetUserId, challengeResult.unlocked);
-
-    if (loserBounty > 0) {
-      const breakerName = p1Result === "win" ? p1Name : p2Name;
-      const holderName = p1Result === "win" ? p2Name : p1Name;
-      await context.replyText(
-        i18n.__("message.duel.streak_broken", {
-          breakerName,
-          holderName,
-          streak: loserPreviousStreak,
-          bounty: loserBounty,
-        }),
-        { sender: BountySender }
-      );
-    }
-
-    if (winnerBounty > 0 && winnerStreak >= 2) {
-      await context.replyText(
-        i18n.__("message.duel.streak_continue", {
-          displayName: winnerName,
-          streak: winnerStreak,
-          bounty: winnerBounty,
-        }),
-        { sender: BountySender }
-      );
-    }
+  if (outcome.status === "expired") {
+    await context.replyText(i18n.__("message.duel.match_expired"));
+  } else if (outcome.status === "insufficient_funds") {
+    await context.replyText(
+      i18n.__("message.duel.insufficient_funds", { balance: outcome.balance })
+    );
+  } else if (outcome.status === "settled") {
+    await replyOutcome(context, outcome);
   }
 };
 
@@ -408,153 +323,38 @@ async function holdingChallenge(context) {
  */
 exports.challenge = async (context, { payload }) => {
   const { userId: holderUserId, groupId } = payload;
-  const sourceUserId = get(context.event.source, "userId");
+  const { userId, displayName } = context.event.source;
 
-  if (!sourceUserId) {
+  if (!userId) {
     return;
   }
 
-  const isHolder = sourceUserId === holderUserId;
-
   DefaultLogger.info(
-    `[Janken] ${sourceUserId} ${isHolder ? "holder" : "challenger"} action vs ${holderUserId}`
+    `[Janken] ${userId} ${userId === holderUserId ? "holder" : "challenger"} action vs ${holderUserId}`
   );
 
-  if (!isHolder) {
-    // Challenger submits their choice
-    const choice = get(payload, "type", "random");
-    const result = await JankenService.submitArenaChallenge(
-      groupId,
-      holderUserId,
-      sourceUserId,
-      choice
+  const outcome = await JankenMatchService.playArena({
+    groupId,
+    holderUserId,
+    userId,
+    choice: get(payload, "type", "random"),
+  });
+
+  if (outcome.status === "queued") {
+    const holderProfile = await LineClient.getGroupMemberProfile(
+      context.event.source.groupId,
+      holderUserId
     );
-
-    if (!result.accepted) {
-      // Another challenger is already queued
-      return;
-    }
-
-    if (!result.updated) {
-      // First time challenging — notify
-      const holderProfile = await LineClient.getGroupMemberProfile(
-        context.event.source.groupId,
-        holderUserId
-      );
-      const { displayName } = context.event.source;
-      await context.replyText(
-        i18n.__("message.duel.challenge_success", {
-          targetDisplayName: get(holderProfile, "displayName", "未知玩家"),
-          displayName,
-        })
-      );
-    }
-  } else {
-    // Holder reveals their choice and resolves
-    const holderChoice = get(payload, "type", "random");
-    const arenaResult = await JankenService.resolveArena(groupId, holderUserId, holderChoice);
-
-    if (!arenaResult) {
-      DefaultLogger.info(`[Janken] ${holderUserId} has no challenger yet`);
-      return;
-    }
-
-    const { challengerUserId, challengerChoice, holderChoice: resolvedHolderChoice } = arenaResult;
-    const matchId = uuid();
-
-    const [holderProfile, challengerProfile] = await Promise.all([
-      LineClient.getGroupMemberProfile(context.event.source.groupId, holderUserId),
-      LineClient.getGroupMemberProfile(context.event.source.groupId, challengerUserId),
-    ]);
-
-    const arenaMatchResult = await JankenService.resolveMatch({
-      matchId,
-      groupId,
-      p1UserId: holderUserId,
-      p2UserId: challengerUserId,
-      p1Choice: resolvedHolderChoice,
-      p2Choice: challengerChoice,
-      betAmount: 0,
-      source: "arena",
-    });
-
-    if (!arenaMatchResult) {
-      return;
-    }
-
-    const { p1Result, p1EloChange, p2EloChange, p1NewElo, p2NewElo } = arenaMatchResult;
-
-    const { winnerStreak, winnerBounty, loserPreviousStreak, loserBounty } = arenaMatchResult;
-
-    const p1Name = get(holderProfile, "displayName", "未知玩家");
-    const p2Name = get(challengerProfile, "displayName", "未知挑戰者");
-    const winnerName = p1Result === "win" ? p1Name : p2Name;
-
-    const resultBubble = jankenTemplate.generateResultCard({
-      p1Name,
-      p2Name,
-      p1Choice: resolvedHolderChoice,
-      p2Choice: challengerChoice,
-      resultType: p1Result,
-      winnerName,
-      betAmount: 0,
-      betWinAmount: 0,
-      baseUrl,
-      winnerStreak,
-      p1EloChange,
-      p2EloChange,
-      p1NewElo,
-      p2NewElo,
-    });
-
-    await context.replyFlex(
-      p1Result === "draw" ? `${p1Name} 與 ${p2Name} 猜拳平手` : `${winnerName} 猜拳獲勝`,
-      resultBubble
+    await context.replyText(
+      i18n.__("message.duel.challenge_success", {
+        targetDisplayName: get(holderProfile, "displayName", "未知玩家"),
+        displayName,
+      })
     );
-
-    if (p1Result !== "draw") {
-      const winnerId = p1Result === "win" ? holderUserId : challengerUserId;
-      const [winResult, challengeResult] = await Promise.all([
-        AchievementEngine.evaluate(winnerId, "janken_win", {
-          streak: winnerStreak,
-          feature: "janken",
-        }).catch(() => ({
-          unlocked: [],
-        })),
-        AchievementEngine.evaluate(challengerUserId, "janken_challenge", {
-          feature: "janken",
-        }).catch(() => ({
-          unlocked: [],
-        })),
-      ]);
-      await notifyUnlocks(context, winnerId, winResult.unlocked);
-      await notifyUnlocks(context, challengerUserId, challengeResult.unlocked);
-
-      if (loserBounty > 0) {
-        const breakerName = p1Result === "win" ? p1Name : p2Name;
-        const holderName = p1Result === "win" ? p2Name : p1Name;
-        await context.replyText(
-          i18n.__("message.duel.streak_broken", {
-            breakerName,
-            holderName,
-            streak: loserPreviousStreak,
-            bounty: loserBounty,
-          }),
-          { sender: BountySender }
-        );
-      }
-
-      if (winnerBounty > 0 && winnerStreak >= 2) {
-        await context.replyText(
-          i18n.__("message.duel.streak_continue", {
-            displayName: winnerName,
-            streak: winnerStreak,
-            bounty: winnerBounty,
-          }),
-          { sender: BountySender }
-        );
-      }
-    }
+  } else if (outcome.status === "no_challenger") {
+    DefaultLogger.info(`[Janken] ${holderUserId} has no challenger yet`);
+  } else if (outcome.status === "settled") {
+    await replyOutcome(context, outcome);
   }
 };
 

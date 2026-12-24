@@ -42,7 +42,7 @@ const request = require("supertest");
 const { getClient } = require("../../lib/bot");
 const AuthSessionService = require("../../service/AuthSessionService");
 const { todayUtc8, daysAgoUtc8 } = require("../../util/date");
-const JankenAutoMatchController = require("../../controller/application/JankenAutoMatchController");
+const JankenAutoMatchResultService = require("../../service/JankenAutoMatchResultService");
 const JankenAutoMatchParticipant = require("../../model/application/JankenAutoMatchParticipant");
 const { DefaultLogger } = require("../../util/Logger");
 
@@ -528,20 +528,20 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     const after = new Date("2030-01-01T14:00:00.000Z"); // 22:00 Asia/Taipei
 
     await expect(
-      JankenAutoMatchController._internal.getTodayResult(waitingUser, before)
+      JankenAutoMatchResultService.getTodayResult(waitingUser, before)
     ).resolves.toMatchObject({
       run_date: "2030-01-01",
       status: "not_executed",
       reason: "waiting_for_schedule",
     });
     await expect(
-      JankenAutoMatchController._internal.getTodayResult(offUser, before)
+      JankenAutoMatchResultService.getTodayResult(offUser, before)
     ).resolves.toMatchObject({
       status: "not_executed",
       reason: "not_participating",
     });
     await expect(
-      JankenAutoMatchController._internal.getTodayResult(waitingUser, after)
+      JankenAutoMatchResultService.getTodayResult(waitingUser, after)
     ).resolves.toMatchObject({
       status: "not_executed",
       reason: "run_not_executed",
