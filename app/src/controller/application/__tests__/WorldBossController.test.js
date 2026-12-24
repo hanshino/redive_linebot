@@ -27,7 +27,11 @@ jest.mock("../../../service/WorldBossSeasonService", () => ({
   getBattleStatus: jest.fn(),
   getLatestSettledResult: jest.fn(),
 }));
-jest.mock("../../../service/WorldBossAttackService", () => ({ attack: jest.fn() }));
+jest.mock("../../../service/WorldBossAttackService", () => ({
+  attack: jest.fn(),
+  // The real wording: the group reply and the queued announcement must read the same.
+  clearText: jest.requireActual("../../../service/WorldBossAttackService").clearText,
+}));
 jest.mock("../../../templates/application/WorldBoss", () => ({
   generateWorldBossReply: jest.fn(),
 }));
@@ -199,10 +203,12 @@ describe("worldBossAttack postback — group attack", () => {
   });
 
   it.each([undefined, "heavy"])("silently rejects invalid attack type %s", async attackType => {
+    // The attack service is the one place an attack type is checked.
+    AttackService.attack.mockRejectedValue(error("INVALID_ATTACK_TYPE"));
     const ctx = postbackContext("worldBossAttack", "Ugroup", 1, { roundId: 2, attackType });
     await Controller.attackOnBoss(ctx, { payload: { roundId: 2, attackType } });
+    expect(AttackService.attack).toHaveBeenCalledWith(expect.objectContaining({ attackType }));
     expect(ctx.replyText).not.toHaveBeenCalled();
-    expect(AttackService.attack).not.toHaveBeenCalled();
   });
 
   it.each(["DAILY_LIMIT_EXCEEDED", "ATTACK_COOLDOWN"])("silently handles %s", async code => {

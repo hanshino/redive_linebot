@@ -22,13 +22,7 @@ jest.mock("../../src/service/WorldBossBattleService", () => ({
 }));
 jest.mock("../../src/service/WorldBossAttackService", () => ({
   autoAttack: jest.fn(),
-  resolveCosts: jest.fn(),
-}));
-jest.mock("../../src/service/MinigameService", () => ({
-  findByUserId: jest.fn(),
-}));
-jest.mock("../../src/service/EquipmentService", () => ({
-  getEquipmentBonuses: jest.fn(),
+  getLoadout: jest.fn(),
 }));
 jest.mock("../../src/model/application/WorldBossRound", () => ({
   listCurrentCycle: jest.fn(),
@@ -39,8 +33,6 @@ const SubscriptionService = require("../../src/service/SubscriptionService");
 const SeasonService = require("../../src/service/WorldBossSeasonService");
 const BattleService = require("../../src/service/WorldBossBattleService");
 const AttackService = require("../../src/service/WorldBossAttackService");
-const MinigameService = require("../../src/service/MinigameService");
-const EquipmentService = require("../../src/service/EquipmentService");
 const WorldBossRound = require("../../src/model/application/WorldBossRound");
 const AutoWorldBossAttack = require("../../bin/AutoWorldBossAttack");
 
@@ -66,9 +58,7 @@ function resetDomainMocks() {
   SubscriptionService.hasEffect.mockReset();
   SubscriptionService.listUserIdsWithEffect.mockReset().mockResolvedValue([]);
   mysql.select.mockReset().mockReturnValue(mysql);
-  MinigameService.findByUserId.mockReset();
-  EquipmentService.getEquipmentBonuses.mockReset();
-  AttackService.resolveCosts.mockReset();
+  AttackService.getLoadout.mockReset();
   AttackService.autoAttack.mockReset();
   BattleService.getRemainingDailyCost.mockReset();
   WorldBossRound.listCurrentCycle.mockReset();
@@ -110,12 +100,10 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   beforeEach(() => {
     resetDomainMocks();
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    MinigameService.findByUserId.mockResolvedValue({ level: 5, job_key: "adventurer" });
-    EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 0 });
-    AttackService.resolveCosts.mockReturnValue({
-      standardCost: 10,
-      skillCost: 8,
-      skillName: "奮力揮擊",
+    AttackService.getLoadout.mockResolvedValue({
+      jobKey: "adventurer",
+      level: 5,
+      costs: { standardCost: 10, skillCost: 8, skillName: "奮力揮擊" },
     });
     WorldBossRound.listCurrentCycle.mockResolvedValue({
       rounds: [round(1, 500), round(2, 100)],
@@ -125,7 +113,7 @@ describe("AutoWorldBossAttack.attackForUser", () => {
 
   it("logs tonight's hits, skill hits and spent quota once the user is done", async () => {
     mysql.raw.mockClear();
-    AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 8 });
+    AttackService.getLoadout.mockResolvedValue({ costs: { standardCost: 10, skillCost: 8 } });
     BattleService.getRemainingDailyCost
       .mockResolvedValueOnce({ remaining: 25 })
       .mockResolvedValueOnce({ remaining: 17 })
@@ -202,7 +190,9 @@ describe("AutoWorldBossAttack.attackForUser", () => {
 
   it("mode=skill uses skill attacks while quota covers the skill cost", async () => {
     const skillTarget = { user_id: "Uskill", auto_world_boss_mode: "skill" };
-    AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 15, skillName: "x" });
+    AttackService.getLoadout.mockResolvedValue({
+      costs: { standardCost: 10, skillCost: 15, skillName: "x" },
+    });
     BattleService.getRemainingDailyCost
       .mockResolvedValueOnce({ remaining: 20 })
       .mockResolvedValueOnce({ remaining: 5 }); // < standardCost(10) too -> stop
@@ -219,7 +209,9 @@ describe("AutoWorldBossAttack.attackForUser", () => {
     const skillTarget = { user_id: "Uskill", auto_world_boss_mode: "skill" };
     // skillCost=15, standardCost=10. remaining=20 covers skill; remaining=12 doesn't cover
     // skill but does cover standard; remaining=5 doesn't cover even standard -> stop.
-    AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 15, skillName: "x" });
+    AttackService.getLoadout.mockResolvedValue({
+      costs: { standardCost: 10, skillCost: 15, skillName: "x" },
+    });
     BattleService.getRemainingDailyCost
       .mockResolvedValueOnce({ remaining: 20 })
       .mockResolvedValueOnce({ remaining: 12 })
@@ -326,6 +318,22 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   });
 });
 
+describe("AutoWorldBossAttack.attackForUser — loadout", () => {
+  it("counts the user as failed, without attacking, when their loadout cannot be read", async () => {
+    resetDomainMocks();
+    SubscriptionService.hasEffect.mockResolvedValue(true);
+    AttackService.getLoadout.mockRejectedValue(new Error("db down"));
+    const c = { hits: 0, usersAttacked: 0, usersSkipped: 0, usersFailed: 0 };
+
+    const outcome = await AutoWorldBossAttack.attackForUser({ user_id: "Uworld" }, 7, c);
+
+    expect(outcome).toEqual({ abortBatch: false });
+    expect(c.usersFailed).toBe(1);
+    expect(AttackService.getLoadout).toHaveBeenCalledWith("Uworld");
+    expect(AttackService.autoAttack).not.toHaveBeenCalled();
+  });
+});
+
 describe("AutoWorldBossAttack.loadTargets", () => {
   beforeEach(resetDomainMocks);
 
@@ -363,9 +371,9 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
       season: { id: 1 },
     });
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    MinigameService.findByUserId.mockResolvedValue({ level: 5, job_key: "adventurer" });
-    EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 0 });
-    AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 8, skillName: "x" });
+    AttackService.getLoadout.mockResolvedValue({
+      costs: { standardCost: 10, skillCost: 8, skillName: "x" },
+    });
     BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 5 }); // no hits, fast path
     WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [] });
   });

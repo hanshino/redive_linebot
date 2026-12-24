@@ -24,14 +24,8 @@ jest.mock("../../src/service/StoneLedger", () => ({
 jest.mock("../../src/model/princess/GachaBanner", () => ({
   getActiveBannersWithCharacters: jest.fn(),
 }));
-jest.mock("../../src/service/MinigameService", () => ({
-  findByUserId: jest.fn(),
-}));
-jest.mock("../../src/service/EquipmentService", () => ({
-  getEquipmentBonuses: jest.fn(),
-}));
 jest.mock("../../src/service/WorldBossAttackService", () => ({
-  resolveCosts: jest.fn(),
+  getLoadout: jest.fn(),
 }));
 
 const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
@@ -39,8 +33,6 @@ const SubscriptionService = require("../../src/service/SubscriptionService");
 const GachaService = require("../../src/service/GachaService");
 const StoneLedger = require("../../src/service/StoneLedger");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
-const MinigameService = require("../../src/service/MinigameService");
-const EquipmentService = require("../../src/service/EquipmentService");
 const WorldBossAttackService = require("../../src/service/WorldBossAttackService");
 const mysql = require("../../src/util/mysql");
 const controller = require("../../src/controller/application/AutoPreferenceController");
@@ -136,12 +128,10 @@ describe("AutoPreferenceController", () => {
     StoneLedger.getBalance.mockResolvedValue(5000);
     GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([]);
     // Defaults for the newly-added world_boss_context lookup.
-    MinigameService.findByUserId.mockResolvedValue({ level: 1, job_key: "adventurer" });
-    EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 0 });
-    WorldBossAttackService.resolveCosts.mockReturnValue({
-      standardCost: 10,
-      skillCost: 8,
-      skillName: "奮力揮擊",
+    WorldBossAttackService.getLoadout.mockResolvedValue({
+      jobKey: "adventurer",
+      level: 1,
+      costs: { standardCost: 10, skillCost: 8, skillName: "奮力揮擊" },
     });
   });
 
@@ -464,22 +454,17 @@ describe("AutoPreferenceController", () => {
       expect(payload.entitlements.auto_daily_gacha).toBe(false);
     });
 
-    it("world_boss_context surfaces per-user standard/skill cost from WorldBossAttackService.resolveCosts", async () => {
-      MinigameService.findByUserId.mockResolvedValue({ level: 8, job_key: "swordman" });
-      EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 3 });
-      WorldBossAttackService.resolveCosts.mockReturnValue({
-        standardCost: 7,
-        skillCost: 7,
-        skillName: "震地斬擊",
+    it("world_boss_context surfaces per-user standard/skill cost from the player's loadout", async () => {
+      WorldBossAttackService.getLoadout.mockResolvedValue({
+        jobKey: "swordman",
+        level: 8,
+        costs: { standardCost: 7, skillCost: 7, skillName: "震地斬擊" },
       });
 
       const res = mockRes();
       await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
 
-      expect(WorldBossAttackService.resolveCosts).toHaveBeenCalledWith(
-        { level: 8, job_key: "swordman" },
-        { cost_reduction: 3 }
-      );
+      expect(WorldBossAttackService.getLoadout).toHaveBeenCalledWith("Uabc");
       const payload = res.json.mock.calls[0][0];
       expect(payload.world_boss_context).toEqual({
         daily_cost_limit: 100,
@@ -490,7 +475,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("world_boss_context degrades to null (not a thrown error) when the lookup fails", async () => {
-      MinigameService.findByUserId.mockRejectedValue(new Error("db down"));
+      WorldBossAttackService.getLoadout.mockRejectedValue(new Error("db down"));
       const res = mockRes();
       await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
       const payload = res.json.mock.calls[0][0];

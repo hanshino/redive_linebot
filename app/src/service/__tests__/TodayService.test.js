@@ -9,9 +9,7 @@ jest.mock("../XpHistoryService", () => ({ buildSummary: jest.fn() }));
 jest.mock("../ChatWeatherService", () => ({ getTodayStatus: jest.fn() }));
 jest.mock("../WorldBossSeasonService", () => ({ getBattleStatus: jest.fn() }));
 jest.mock("../WorldBossBattleService", () => ({ getRemainingDailyCost: jest.fn() }));
-jest.mock("../WorldBossAttackService", () => ({ resolveCosts: jest.fn() }));
-jest.mock("../EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
-jest.mock("../MinigameService", () => ({ findByUserId: jest.fn() }));
+jest.mock("../WorldBossAttackService", () => ({ getLoadout: jest.fn() }));
 jest.mock("../../model/application/Race", () => ({ race: { getActive: jest.fn() } }));
 jest.mock("../../model/application/RaceBet", () => ({ raceBet: { getUserBets: jest.fn() } }));
 jest.mock("../JankenAutoMatchResultService", () => ({
@@ -56,8 +54,6 @@ const ChatWeatherService = require("../ChatWeatherService");
 const WorldBossSeasonService = require("../WorldBossSeasonService");
 const WorldBossBattleService = require("../WorldBossBattleService");
 const WorldBossAttackService = require("../WorldBossAttackService");
-const EquipmentService = require("../EquipmentService");
-const MinigameService = require("../MinigameService");
 const { race } = require("../../model/application/Race");
 const { raceBet } = require("../../model/application/RaceBet");
 const JankenAutoMatchResultService = require("../JankenAutoMatchResultService");
@@ -122,9 +118,11 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
     used: 30,
     remaining: 70,
   });
-  MinigameService.findByUserId.mockResolvedValue({ level: 3, job_key: "adventurer" });
-  EquipmentService.getEquipmentBonuses.mockResolvedValue({});
-  WorldBossAttackService.resolveCosts.mockReturnValue({ standardCost: 10 });
+  WorldBossAttackService.getLoadout.mockResolvedValue({
+    jobKey: "adventurer",
+    level: 3,
+    costs: { standardCost: 10 },
+  });
   race.getActive.mockResolvedValue({
     id: 7,
     status: "betting",

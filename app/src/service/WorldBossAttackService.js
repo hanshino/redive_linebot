@@ -16,15 +16,16 @@ const COOLDOWN_SECONDS = config.get("worldboss.attack_cooldown_seconds");
 const PER_HIT_EXP = config.get("worldboss.per_hit_exp");
 const ATTACK_TYPES = new Set(["standard", "skill"]);
 // The standard attack has no per-job skill definition to draw a cost from, so it is a
-// flat constant shared by every job. Exported via resolveCosts() so nothing outside
-// this file needs to hardcode "10" again (AutoPreferenceController's world_boss_context,
-// the AutoWorldBossAttack cron).
+// flat constant shared by every job. Callers read it through getLoadout(), so nothing
+// outside this file needs to hardcode "10" again.
 const STANDARD_ATTACK_BASE_COST = 10;
 // LINE group ids start with C. Multi-person rooms (R) are deliberately out of
 // scope: the world boss board is a group feature, so a room id is not a valid
 // announcement destination.
 const GROUP_ID = /^C[0-9a-f]{32}$/;
 const FALLBACK_DISPLAY_NAME = "未知玩家";
+// A player who never picked a job attacks as a level 1 adventurer.
+const DEFAULT_PROGRESS = Object.freeze({ level: 1, job_key: "adventurer" });
 
 // Compare-and-delete. A plain DEL would let a late release wipe the reservation of
 // the *next* attack this user already made, handing them a free extra hit.
@@ -62,9 +63,7 @@ function attackInput({ progress, bonuses, attackType }) {
 
 /**
  * Per-user standard/skill attack costs after equipment cost_reduction, plus the
- * job's skill display name. Shared by AutoPreferenceController's world_boss_context
- * (display only) and AutoWorldBossAttack (the actual skill→standard fallback decision)
- * so the two can never compute a different number for the same player.
+ * job's skill display name.
  * @param {{job_key: string, level: number}} progress
  * @param {{cost_reduction?: number}} bonuses
  */
@@ -76,6 +75,33 @@ function resolveCosts(progress, bonuses) {
     skillCost: Math.max(1, character.skillOne.cost - costReduction),
     skillName: character.skillOne.name,
     skillDescription: character.skillOne.description,
+  };
+}
+
+/** What a player's attack is computed from: their job progress and equipment bonuses. */
+async function loadFighter(userId) {
+  const [storedProgress, bonuses] = await Promise.all([
+    MinigameService.findByUserId(userId),
+    EquipmentService.getEquipmentBonuses(userId),
+  ]);
+  return { progress: storedProgress || DEFAULT_PROGRESS, bonuses };
+}
+
+/**
+ * A player's loadout: the job and level they attack with and what each attack type costs
+ * them (equipment cost_reduction included). Everything that shows or spends attack cost —
+ * the board, the home page, the auto-attack settings and the auto-attack cron — reads it
+ * here, so no caller can compute a different number than the attack itself charges.
+ * @param {string} userId
+ * @returns {Promise<{jobKey: string, level: number, costs: {standardCost: number,
+ *   skillCost: number, skillName: string, skillDescription: string}}>}
+ */
+async function getLoadout(userId) {
+  const { progress, bonuses } = await loadFighter(userId);
+  return {
+    jobKey: progress.job_key,
+    level: progress.level ?? 1,
+    costs: resolveCosts(progress, bonuses || {}),
   };
 }
 
@@ -105,6 +131,7 @@ async function verifiedGroupId(userId, groupId) {
 }
 
 /**
+ * The one wording of "a boss was cleared", for every group message that says it.
  * Public facts only: who attacked, which boss, which cycle. No quota, EXP, reward,
  * ledger or personal accumulated damage may appear in a group message.
  */
@@ -152,9 +179,9 @@ async function releaseCooldown(key, token) {
 }
 
 /**
- * Validates the three player-facing inputs shared by both entry points. Kept separate
- * from the cooldown reservation so the cron path (`autoAttack`) can reuse the exact
- * same validation without touching Redis at all.
+ * The one validation of the round id and attack type, shared by both entry points: no
+ * transport checks them again. Kept separate from the cooldown reservation so the cron
+ * path (`autoAttack`) can reuse the exact same validation without touching Redis at all.
  */
 function validateAttackArgs({ userId, roundId, attackType }) {
   if (typeof userId !== "string" || !userId) throw fail("INVALID_USER");
@@ -185,11 +212,7 @@ async function performAttack({
   displayName,
   onNoAttackError,
 }) {
-  const [storedProgress, bonuses] = await Promise.all([
-    MinigameService.findByUserId(userId),
-    EquipmentService.getEquipmentBonuses(userId),
-  ]);
-  const progress = storedProgress || { level: 1, job_key: "adventurer" };
+  const { progress, bonuses } = await loadFighter(userId);
   const { rawDamage, jobKey, cost, exp } = attackInput({ progress, bonuses, attackType });
 
   let result;
@@ -285,9 +308,10 @@ async function autoAttack({ userId, roundId, attackType }) {
   return performAttack({ userId, canonicalRoundId, attackType, groupId: null, displayName: null });
 }
 
-module.exports = { attack, autoAttack, resolveCosts };
+module.exports = { attack, autoAttack, getLoadout, clearText };
 module.exports._internal = {
   attackInput,
+  resolveCosts,
   nonNegativeFinite,
   resolveDisplayName,
   verifiedGroupId,

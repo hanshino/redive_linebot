@@ -43,7 +43,6 @@ async function attackOnBoss(context, { payload }) {
   if (context.state?.guildConfig?.WorldBossAttack !== "Y") return;
 
   const { roundId, attackType } = payload || {};
-  if (!["standard", "skill"].includes(attackType)) return;
 
   let displayName = "未知玩家";
   try {
@@ -65,16 +64,21 @@ async function attackOnBoss(context, { payload }) {
     const damage = new Intl.NumberFormat("en-US").format(result.effectiveDamage);
     const firstLine = `⚔️ ${displayName} 造成 ${damage} 傷害`;
     const secondLine = result.cleared
-      ? result.cycleAdvanced
-        ? `🎊 ${displayName} 擊破第 ${result.attackedCycleNo} 輪最後一隻王「${result.boss.position} 號 ${result.boss.name}」，本周回五王全滅！`
-        : `⚔️ ${displayName} 擊破了第 ${result.attackedCycleNo} 輪 ${result.boss.position} 號王「${result.boss.name}」！`
+      ? WorldBossAttackService.clearText(displayName, result)
       : `\u3000 ${result.attackedCycleNo} 輪 ${result.boss.position} 號王「${result.boss.name}」剩餘 ${
           (BigInt(result.round.current_hp) * 100n + BigInt(result.round.max_hp) / 2n) /
           BigInt(result.round.max_hp)
         }%`;
     await context.replyText(`${firstLine}\n${secondLine}`);
   } catch (error) {
-    if (["DAILY_LIMIT_EXCEEDED", "ATTACK_COOLDOWN"].includes(error && error.code)) return;
+    // A postback that is not one of the card's own buttons is ignored like a spent one.
+    if (
+      ["DAILY_LIMIT_EXCEEDED", "ATTACK_COOLDOWN", "INVALID_ATTACK_TYPE"].includes(
+        error && error.code
+      )
+    ) {
+      return;
+    }
     if (["ROUND_CLEARED", "ROUND_STALE"].includes(error && error.code)) {
       await context.replyText("這隻王已被擊破，請打 #世界王 取得最新戰況");
       return;
