@@ -10,6 +10,8 @@ const { inventory: inventoryModel } = require("../model/application/Inventory");
 const StoneLedger = require("./StoneLedger");
 
 const MAX_STAR = 5;
+// The configured cost of a step is in units of ten 女神石.
+const STEP_COST_MULTIPLIER = 10;
 
 const starOf = attributes => {
   const star = (attributes || []).find(attr => attr.key === "star");
@@ -21,16 +23,15 @@ const starOf = attributes => {
  */
 function planRankUp(fromStar, full) {
   const table = config.get("princess.character.rank_up_cost");
-  if (full) {
-    const rate = config.get("princess.character.rank_up_cost_rate");
-    const cost = table
-      .filter(step => step.rank > fromStar)
-      .reduce((sum, step) => sum + step.cost * rate, 0);
-    return { toStar: MAX_STAR, cost };
-  }
+  const stepCost = step => step.cost * STEP_COST_MULTIPLIER;
   const step = table.find(item => item.rank == fromStar);
   if (!step) return null;
-  return { toStar: step.rank + 1, cost: step.cost * 10 };
+  if (!full) return { toStar: step.rank + 1, cost: stepCost(step) };
+  // 升滿星 costs exactly what ranking up one star at a time would.
+  const cost = table
+    .filter(item => item.rank >= fromStar && item.rank < MAX_STAR)
+    .reduce((sum, item) => sum + stepCost(item), 0);
+  return { toStar: MAX_STAR, cost };
 }
 
 async function resolveCharacter(userId, name) {
@@ -77,8 +78,8 @@ exports.rankUp = async function ({ userId, name, full = false }) {
 
   try {
     await mysql.transaction(async trx => {
-      // A step can be free (the configured costs make 升滿星 from 4★ cost nothing): still take
-      // the 餘額 lock, but there is no 分錄 to write.
+      // A zero amount is not a 分錄. Should a step ever be configured as free, still take the
+      // 餘額 lock, which is what serialises this player's rank-ups.
       if (cost > 0) await StoneLedger.deduct({ userId, amount: cost, kind: "rank_up", trx });
       else await StoneLedger.lockBalance(userId, trx);
       // The 餘額 lock serialises this player's rank-ups: re-read the star under it so a
