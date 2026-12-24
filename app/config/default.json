@@ -278,7 +278,6 @@
     "character": {
       "full_image": "https://chieru.hanshino.dev/assets/units/full/%s.png",
       "head_image": "https://chieru.hanshino.dev/assets/units/head/%s.png",
-      "rank_up_cost_rate": 100,
       "rank_up_cost": [
         {
           "rank": 1,

@@ -22,8 +22,9 @@ jest.setTimeout(90000);
 const ALICE = "U" + "b1".repeat(16);
 // config/default.json: 單次升星 = 該星數 cost × 10；1★→2★ 為 30 × 10。
 const COST_1_TO_2 = 300;
-// 升滿星 = rank 大於目前星數的各級 cost × rank_up_cost_rate(100)；3★ 起算只剩 rank 4 的 120。
-const COST_FULL_FROM_3 = 12000;
+// 升滿星 = 逐階單次升星費用相加；3★ 起算為 (100 + 120) × 10。
+const COST_FULL_FROM_3 = 2200;
+const COST_4_TO_5 = 1200;
 
 let pecoId;
 let kokkoroId;
@@ -122,22 +123,32 @@ describe("CharacterService rank-up (isolated DB)", () => {
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(20000 - COST_FULL_FROM_3);
   });
 
-  // The configured costs make this step free; it must still work and leave no 分錄.
-  test("full rank-up from four stars is free", async () => {
+  test("full rank-up from four stars costs the same as the single step", async () => {
     await own(pecoId, 4);
 
-    const quote = await CharacterService.quoteRankUp({
-      userId: ALICE,
-      name: "佩可莉姆",
-      full: true,
-    });
-    expect(quote).toMatchObject({ status: "quote", cost: 0 });
+    await expect(
+      CharacterService.quoteRankUp({ userId: ALICE, name: "佩可莉姆", full: true })
+    ).resolves.toMatchObject({ status: "not_enough_stone", cost: COST_4_TO_5 });
+    await expect(
+      CharacterService.rankUp({ userId: ALICE, name: "佩可莉姆", full: true })
+    ).resolves.toMatchObject({ status: "not_enough_stone" });
+    await expect(starOf(pecoId)).resolves.toBe(4);
 
+    await StoneLedger.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
     const result = await CharacterService.rankUp({ userId: ALICE, name: "佩可莉姆", full: true });
 
-    expect(result).toMatchObject({ status: "done", fromStar: 4, toStar: 5, cost: 0 });
+    expect(result).toMatchObject({ status: "done", fromStar: 4, toStar: 5, cost: COST_4_TO_5 });
     await expect(starOf(pecoId)).resolves.toBe(5);
-    await expect(mysql("inventory").where({ userId: ALICE, itemId: 999 })).resolves.toHaveLength(0);
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(5000 - COST_4_TO_5);
+  });
+
+  test("full rank-up from one star adds up every step", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
+
+    const result = await CharacterService.rankUp({ userId: ALICE, name: "可可蘿", full: true });
+
+    expect(result).toMatchObject({ status: "done", fromStar: 1, toStar: 5, cost: 3000 });
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(2000);
   });
 
   test("a five-star character cannot rank up", async () => {
