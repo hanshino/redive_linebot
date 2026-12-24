@@ -2,7 +2,7 @@ const moment = require("moment");
 const SubscribeCard = require("../src/model/application/SubscribeCard");
 const SubscribeUser = require("../src/model/application/SubscribeUser");
 const SubscribeJobLog = require("../src/model/application/SubscribeJobLog");
-const { inventory: Inventory } = require("../src/model/application/Inventory");
+const StoneLedger = require("../src/service/StoneLedger");
 const { get } = require("lodash");
 const { CustomLogger } = require("../src/util/Logger");
 const processKeys = [
@@ -51,7 +51,8 @@ async function handleUser(key) {
     return;
   }
 
-  const rewardCount = get(effect, "value", 0);
+  // effects is JSON: tolerate a numeric string, the 帳本 only takes integers.
+  const rewardCount = Number(get(effect, "value", 0));
 
   if (rewardCount === 0) {
     CustomLogger.error("No reward count found");
@@ -62,30 +63,18 @@ async function handleUser(key) {
   // processKeys 內每個 key 都對應到 SubscribeJobLog.type 裡的一個常數，見該檔。
   const type = SubscribeJobLog.type[`${key}_daily_ration`];
 
-  const usersContext = userIds.map(userId => ({
-    userId,
-    queries: [
-      SubscribeJobLog.knex.insert({
-        user_id: userId,
-        type,
-      }),
-      Inventory.knex.insert({
-        userId,
-        itemId: 999,
-        itemAmount: rewardCount,
-        note: `${key} daily ration`,
-      }),
-    ],
-  }));
-
-  for (const userContext of usersContext) {
-    const { userId, queries } = userContext;
-
+  for (const userId of userIds) {
     try {
+      // The job-log row and the 分錄 commit together: a retry after a crash cannot grant twice.
       await SubscribeJobLog.connection.transaction(async trx => {
-        for (const query of queries) {
-          await query.transacting(trx);
-        }
+        await SubscribeJobLog.knex.insert({ user_id: userId, type }).transacting(trx);
+        await StoneLedger.grant({
+          userId,
+          amount: rewardCount,
+          kind: "daily_ration",
+          ref: key,
+          trx,
+        });
       });
 
       CustomLogger.info(`User ${userId} handled`);

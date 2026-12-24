@@ -8,9 +8,15 @@ jest.mock("../../../../model/application/Inventory", () => ({
   fetchUserOwnItems: jest.fn(),
   inventory: {
     create: jest.fn(),
-    increaseGodStone: jest.fn(),
-    decreaseGodStone: jest.fn(),
   },
+}));
+
+jest.mock("../../../../service/StoneLedger", () => ({
+  grant: jest.fn(),
+  deduct: jest.fn(),
+  transfer: jest.fn(),
+  getBalance: jest.fn(),
+  lockBalance: jest.fn(),
 }));
 
 jest.mock("../../../../model/princess/GodStoneShop", () => ({
@@ -20,7 +26,6 @@ jest.mock("../../../../model/princess/GodStoneShop", () => ({
 
 jest.mock("../../../../model/princess/gacha", () => ({
   model: { find: jest.fn() },
-  getUserGodStoneCount: jest.fn(),
 }));
 
 jest.mock("../../../../service/AchievementEngine", () => ({
@@ -33,6 +38,7 @@ const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../../model/princess/gacha");
 const AchievementEngine = require("../../../../service/AchievementEngine");
 const mysql = require("../../../../util/mysql");
+const StoneLedger = require("../../../../service/StoneLedger");
 
 const USER = "U" + "a".repeat(32);
 
@@ -52,8 +58,8 @@ function createRes() {
 }
 
 /**
- * 交易內有兩次 locking read，順序固定：先 999（餘額）再 itemId（持有）。
- * 這裡依 where 條件分派，順便讓測試能斷言鎖序。
+ * 交易內有兩次 locking read，順序固定：先 999（餘額，走帳本 lockBalance）再 itemId（持有）。
+ * 兩邊寫進同一個 order 陣列，讓測試能斷言鎖序。
  */
 function stubTrxReads({ balance = 0, owns = false } = {}) {
   const order = [];
@@ -64,11 +70,12 @@ function stubTrxReads({ balance = 0, owns = false } = {}) {
     return mysql;
   });
 
+  StoneLedger.lockBalance.mockImplementation(async () => {
+    order.push(999);
+    return balance;
+  });
+
   mysql.first.mockImplementation(async () => {
-    if (lastWhere.itemId === 999) {
-      order.push(999);
-      return { amount: balance };
-    }
     order.push(lastWhere.itemId);
     return { amount: owns ? 1 : 0 };
   });
@@ -86,7 +93,8 @@ beforeEach(() => {
 
   InventoryModel.fetchUserOwnItems.mockResolvedValue([]);
   InventoryModel.inventory.create.mockResolvedValue(1);
-  InventoryModel.inventory.decreaseGodStone.mockResolvedValue([1]);
+  StoneLedger.lockBalance.mockResolvedValue(0);
+  StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   GodStoneShopModel.findByItemId.mockResolvedValue({ itemId: 101, price: 3000 });
   GachaModel.model.find.mockResolvedValue({ ID: 101, Name: "佩可莉ーヌ", Star: 3 });
   AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
@@ -96,7 +104,8 @@ const req = () => ({ profile: { userId: USER }, body: { itemId: 101, itemCount: 
 
 function expectNothingWritten() {
   expect(InventoryModel.inventory.create).not.toHaveBeenCalled();
-  expect(InventoryModel.inventory.decreaseGodStone).not.toHaveBeenCalled();
+  expect(StoneLedger.deduct).not.toHaveBeenCalled();
+  expect(StoneLedger.grant).not.toHaveBeenCalled();
 }
 
 describe("itemCount 信任邊界", () => {
@@ -271,8 +280,11 @@ describe("重複持有的權威檢查", () => {
 
     await handler.exchangeItem(req(), createRes());
 
-    // 餘額一次 + 持有一次，兩次都要鎖
-    expect(mysql.forUpdate).toHaveBeenCalledTimes(2);
+    // 餘額一次（帳本的 lockBalance）+ 持有一次（FOR UPDATE），兩次都要鎖
+    expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(1);
+    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
+    expect(StoneLedger.getBalance).not.toHaveBeenCalled();
+    expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
   });
 
   it("鎖序是 999（餘額）→ itemId（持有），與 PublicMarketService 一致", async () => {
@@ -304,9 +316,16 @@ describe("女神石兌換金流", () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({ userId: USER, itemId: 101, remainGodStone: 2000 });
 
-    expect(InventoryModel.inventory.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: USER, amount: 3000 })
-    );
+    expect(StoneLedger.deduct).toHaveBeenCalledTimes(1);
+    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+      userId: USER,
+      amount: 3000,
+      kind: "god_stone_shop_exchange",
+      ref: 101,
+      trx: mysql,
+    });
+    expect(mysql.del).not.toHaveBeenCalled();
+    expect(mysql.delete).not.toHaveBeenCalled();
   });
 
   it("餘額檢查在交易內，並發兌換才會排隊", async () => {
@@ -315,6 +334,7 @@ describe("女神石兌換金流", () => {
     await handler.exchangeItem(req(), createRes());
 
     expect(mysql.transaction).toHaveBeenCalled();
+    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
     expect(mysql.forUpdate).toHaveBeenCalled();
   });
 
@@ -346,9 +366,9 @@ describe("女神石兌換金流", () => {
       order.push(["create", trx != null]);
       return 1;
     });
-    InventoryModel.inventory.decreaseGodStone.mockImplementation(async ({ trx }) => {
+    StoneLedger.deduct.mockImplementation(async ({ trx }) => {
       order.push(["decrease", trx != null]);
-      return [1];
+      return { balanceBefore: 5000, balanceAfter: 2000 };
     });
 
     await handler.exchangeItem(req(), createRes());

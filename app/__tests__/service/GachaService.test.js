@@ -3,7 +3,6 @@
 
 jest.mock("../../src/model/princess/gacha", () => ({
   getDatabasePool: jest.fn(),
-  getUserGodStoneCount: jest.fn(),
   getPrincessCharacterCount: jest.fn(),
 }));
 
@@ -14,13 +13,26 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
 // Transaction builder — records inserts per-table for post-hoc assertions.
 const txInserts = [];
 function makeTrxBuilder() {
-  const trx = tableName => ({
-    insert: jest.fn(async rows => {
-      txInserts.push({ table: tableName, rows });
-      // Simulate AUTO_INCREMENT: return [1] for gacha_record, [0] for others.
-      return tableName === "gacha_record" ? [42] : [0];
-    }),
-  });
+  const trx = tableName => {
+    const chain = {
+      insert: jest.fn(async rows => {
+        txInserts.push({ table: tableName, rows });
+        // Simulate AUTO_INCREMENT: return [1] for gacha_record, [0] for others.
+        return tableName === "gacha_record" ? [42] : [0];
+      }),
+      // Admission reads: the player's user row (lock) and today's draw count.
+      where: jest.fn(() => chain),
+      whereBetween: jest.fn(() => chain),
+      forUpdate: jest.fn(() => chain),
+      first: jest.fn(async () => ({ id: 1 })),
+      count: jest.fn(async () => [{ count: 0 }]),
+      // Owned characters, read under the player lock: this player owns nothing yet.
+      select: jest.fn(() => chain),
+      andWhereNot: jest.fn(() => chain),
+      orderBy: jest.fn(async () => []),
+    };
+    return chain;
+  };
   trx.commit = jest.fn().mockResolvedValue(undefined);
   trx.rollback = jest.fn().mockResolvedValue(undefined);
   return trx;
@@ -34,19 +46,7 @@ jest.mock("../../src/model/application/Inventory", () => {
       currentTrx = makeTrxBuilder();
       return currentTrx;
     }),
-    // `inventory.knex` is used to read own-items before the trx. We stub it
-    // via a getter so the query-chain returns the staged array.
   };
-  Object.defineProperty(inventory, "knex", {
-    get: () => {
-      const chain = {};
-      chain.where = jest.fn(() => chain);
-      chain.select = jest.fn(() => chain);
-      chain.andWhereNot = jest.fn(() => chain);
-      chain.orderBy = jest.fn(() => Promise.resolve([]));
-      return chain;
-    },
-  });
   return { inventory };
 });
 
@@ -61,6 +61,17 @@ jest.mock("../../src/service/SigninService", () => ({
   evaluateAchievements: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
+// The 帳本 has its own real-DB suite; here we only check what the draw asks of it.
+jest.mock("../../src/service/StoneLedger", () => ({
+  deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
+  grant: jest.fn().mockResolvedValue(undefined),
+  InsufficientStoneError: class InsufficientStoneError extends Error {},
+}));
+
+jest.mock("../../src/service/SubscriptionService", () => ({
+  resolveActive: jest.fn(() => []),
+}));
+
 jest.mock("../../src/service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
@@ -68,6 +79,7 @@ jest.mock("../../src/service/AchievementEngine", () => ({
 jest.mock("config", () => ({
   get: jest.fn(key => {
     const values = {
+      "gacha.daily_limit": 1,
       "gacha.pick_up_cost": 1500,
       "gacha.ensure_cost": 3000,
       "gacha.europe_cost": 5000,
@@ -85,6 +97,7 @@ const GachaService = require("../../src/service/GachaService");
 const mysql = require("../../src/util/mysql");
 const AchievementEngine = require("../../src/service/AchievementEngine");
 const signinService = require("../../src/service/SigninService");
+const StoneLedger = require("../../src/service/StoneLedger");
 
 function makePool() {
   return [
@@ -239,10 +252,7 @@ describe("GachaService.runDailyDraw", () => {
   it("sets godStoneCost=0 when no special draw flags are passed", async () => {
     const result = await GachaService.runDailyDraw("Ufree");
     expect(result.godStoneCost).toBe(0);
-    const costInserts = txInserts.filter(
-      t => t.table === "inventory" && t.rows.itemId === 999 && t.rows.itemAmount < 0
-    );
-    expect(costInserts.length).toBe(0);
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
   });
 
   describe("Mode specific tests", () => {
@@ -252,10 +262,12 @@ describe("GachaService.runDailyDraw", () => {
       expect(result.rewards.every(r => r.star == "3")).toBe(true);
       expect(result.rareCount["3"]).toBe(10);
 
-      const costInsert = txInserts.find(
-        t => t.table === "inventory" && t.rows.itemId === 999 && t.rows.itemAmount === -5000
-      );
-      expect(costInsert).toBeDefined();
+      expect(StoneLedger.deduct).toHaveBeenCalledWith({
+        userId: "Ueuro",
+        amount: 5000,
+        kind: "gacha_europe_cost",
+        trx: currentTrx,
+      });
     });
 
     it("europe: uses banner cost if active", async () => {

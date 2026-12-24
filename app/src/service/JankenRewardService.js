@@ -1,8 +1,8 @@
 const mysql = require("../util/mysql");
+const StoneLedger = require("./StoneLedger");
 const config = require("config");
 const JankenSeason = require("../model/application/JankenSeason");
 const JankenDailyRewardLog = require("../model/application/JankenDailyRewardLog");
-const { inventory } = require("../model/application/Inventory");
 const { DefaultLogger } = require("../util/Logger");
 
 function bucketByPosition(p, rankTier) {
@@ -92,10 +92,10 @@ exports.payoutDaily = async function (rewardDate) {
         trx
       );
       if (inserted) {
-        await inventory.increaseGodStone({
+        await StoneLedger.grant({
           userId: c.user_id,
           amount: c.amount,
-          note: "janken_daily_rank_reward",
+          kind: "janken_daily_rank_reward",
           trx,
         });
         credited += c.amount;
@@ -127,10 +127,10 @@ exports.payoutSeasonEnd = async function (snapshotRows, seasonId, trx) {
     if (!bucket) continue;
     const amount = rewards[bucket] || 0;
     if (amount <= 0) continue;
-    await inventory.increaseGodStone({
+    await StoneLedger.grant({
       userId: row.user_id,
       amount,
-      note: "janken_season_end_reward",
+      kind: "janken_season_end_reward",
       trx,
     });
     paid += amount;

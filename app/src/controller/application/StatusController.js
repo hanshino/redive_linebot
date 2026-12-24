@@ -1,5 +1,6 @@
 const { text } = require("../../lib/bot");
 const { inventory: inventoryModel } = require("../../model/application/Inventory");
+const StoneLedger = require("../../service/StoneLedger");
 const i18n = require("../../util/i18n");
 
 exports.router = [
@@ -13,7 +14,7 @@ exports.router = [
  */
 async function godStone(context) {
   const { userId } = context.event.source;
-  const { amount = 0 } = await inventoryModel.getUserMoney(userId);
+  const amount = await StoneLedger.getBalance(userId);
 
   context.replyText(i18n.__("message.user_own_god_stone", { god_stone: amount }));
 }

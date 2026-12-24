@@ -1,6 +1,5 @@
 const { text } = require("../../lib/bot");
 const RaceService = require("../../service/RaceService");
-const AchievementEngine = require("../../service/AchievementEngine");
 const { notifyUnlocks } = require("../../service/achievementNotifier");
 const { race } = require("../../model/application/Race");
 const { raceRunner } = require("../../model/application/RaceRunner");
@@ -71,10 +70,7 @@ async function placeBet(context, { match }) {
     return;
   }
 
-  const { unlocked } = await AchievementEngine.evaluate(userId, "race_bet_placed", {
-    isAllIn: result.isAllIn,
-  }).catch(() => ({ unlocked: [] }));
-  await notifyUnlocks(context, userId, unlocked);
+  await notifyUnlocks(context, userId, result.unlocked);
 
   const odds = await RaceService.getOdds(activeRace.id);
   const targetOdd = odds.find(o => o.runnerId === target.id);

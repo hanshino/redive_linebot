@@ -7,6 +7,7 @@ const { DefaultLogger } = require("../util/Logger");
 const mysql = require("../util/mysql");
 const redis = require("../util/redis");
 const { todayUtc8 } = require("../util/date");
+const StoneLedger = require("./StoneLedger");
 const { toPublic, toPublicList } = require("./achievementPublicView");
 const { LV_MAX_TOTAL_EXP } = require("../../seeds/ChatExpUnitSeeder");
 
@@ -252,7 +253,6 @@ const ACHIEVEMENT_STRATEGY = {
   prestige_5: (cv, a, ctx) => STRATEGIES.threshold(cv, a, ctx, "prestigeCount", 5),
 };
 
-const GODDESS_STONE_ITEM_ID = 999;
 // Distinct-feature 的 item 語意固定在 code；tracking_key 同時是 definition revision。
 // 不保存原始 item，只保存 achievement_id | tracking_key | item 的 SHA-256。
 const TRACKED_CONTEXT_KEYS = Object.freeze({
@@ -410,11 +410,11 @@ async function unlockAchievementInTransaction(trx, userId, achievement) {
   if (!created) return false;
 
   if (achievement.reward_stones > 0) {
-    await trx("inventory").insert({
+    await StoneLedger.grant({
       userId,
-      itemId: GODDESS_STONE_ITEM_ID,
-      itemAmount: achievement.reward_stones,
-      note: "成就獎勵",
+      amount: Number(achievement.reward_stones),
+      kind: "achievement_reward",
+      trx,
     });
   }
   return true;

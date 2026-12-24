@@ -1,9 +1,9 @@
-jest.mock("../../src/model/application/Inventory", () => ({
-  inventory: {
-    getUserMoney: jest.fn(),
-    increaseGodStone: jest.fn().mockResolvedValue(undefined),
-    decreaseGodStone: jest.fn().mockResolvedValue(undefined),
-  },
+jest.mock("../../src/service/StoneLedger", () => ({
+  grant: jest.fn().mockResolvedValue(undefined),
+  deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
+  transfer: jest.fn(),
+  getBalance: jest.fn().mockResolvedValue(0),
+  lockBalance: jest.fn().mockResolvedValue(0),
 }));
 
 jest.mock("../../src/model/application/JankenRating", () => ({

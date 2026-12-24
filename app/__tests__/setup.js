@@ -72,6 +72,7 @@ function createMockQueryBuilder() {
     "whereNot",
     "whereNull",
     "whereNotNull",
+    "whereBetween",
     "andWhere",
     "orWhere",
     "join",

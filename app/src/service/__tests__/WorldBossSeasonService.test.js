@@ -9,7 +9,7 @@ const {
 const testDatabase = createWorldBossTestDatabase("season");
 const mysql = testDatabase.mysql;
 jest.mock("../../util/mysql", () => mysql);
-const { inventory } = require("../../model/application/Inventory");
+const StoneLedger = require("../StoneLedger");
 const UserTitle = require("../../model/application/UserTitle");
 const WorldBossSeasonBoss = require("../../model/application/WorldBossSeasonBoss");
 const WorldBossRound = require("../../model/application/WorldBossRound");
@@ -1070,7 +1070,7 @@ describe("WorldBossSeasonService settlement", () => {
     ).resolves.toHaveLength(2);
   });
 
-  test("forced Inventory failure rolls back ledger, stones, titles, paid_at, and status", async () => {
+  test("forced StoneLedger failure rolls back ledger, stones, titles, paid_at, and status", async () => {
     const fixture = await createActiveFixture({ label: "rollback" });
     const firstUser = owned("rollback_first");
     const secondUser = owned("rollback_second");
@@ -1078,21 +1078,19 @@ describe("WorldBossSeasonService settlement", () => {
       { userId: firstUser, damages: [500] },
       { userId: secondUser, damages: [400] },
     ]);
-    const forced = new Error("forced Inventory failure");
+    const forced = new Error("forced StoneLedger failure");
     let calls = 0;
-    const actualIncrease = inventory.increaseGodStone.bind(inventory);
-    const increaseSpy = jest
-      .spyOn(inventory, "increaseGodStone")
-      .mockImplementation(async input => {
-        calls += 1;
-        if (calls === 2) throw forced;
-        return actualIncrease(input);
-      });
+    const actualGrant = StoneLedger.grant;
+    const grantSpy = jest.spyOn(StoneLedger, "grant").mockImplementation(async input => {
+      calls += 1;
+      if (calls === 2) throw forced;
+      return actualGrant(input);
+    });
     const service = createSeasonService({ activeSlot: ACTIVE_SLOT, clock: () => now });
     try {
       await expect(service.settleSeason(fixture.seasonId)).rejects.toBe(forced);
     } finally {
-      increaseSpy.mockRestore();
+      grantSpy.mockRestore();
     }
 
     expect(calls).toBe(2);

@@ -20,13 +20,12 @@ jest.mock("config", () => {
   return { get: jest.fn(key => store[key]), has: jest.fn(key => key in store) };
 });
 
-jest.mock("../../model/application/Inventory", () => ({
-  inventory: {
-    getUserMoney: jest.fn(),
-    lockGodStoneBalance: jest.fn(),
-    decreaseGodStone: jest.fn().mockResolvedValue(undefined),
-    increaseGodStone: jest.fn().mockResolvedValue(undefined),
-  },
+jest.mock("../StoneLedger", () => ({
+  grant: jest.fn().mockResolvedValue(undefined),
+  deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
+  transfer: jest.fn(),
+  getBalance: jest.fn().mockResolvedValue(0),
+  lockBalance: jest.fn().mockResolvedValue(0),
 }));
 
 jest.mock("../../model/application/JankenRecords", () => ({
@@ -41,7 +40,7 @@ jest.mock("../../model/application/JankenResult", () => ({
   resultMap: { win: 1, lose: 2, draw: 3 },
 }));
 const redis = require("../../util/redis");
-const { inventory } = require("../../model/application/Inventory");
+const StoneLedger = require("../StoneLedger");
 const JankenService = require("../JankenService");
 
 const PENDING_KEY = "jankenDecide:escrow:pending";
@@ -53,7 +52,7 @@ describe("JankenService.refundStaleEscrows", () => {
     redis.zRangeByScore.mockResolvedValue([]);
     redis.zRem.mockResolvedValue(1);
     redis.del.mockResolvedValue(1);
-    inventory.increaseGodStone.mockResolvedValue(undefined);
+    StoneLedger.grant.mockResolvedValue(undefined);
   });
 
   it("refunds a stale escrow with the exact userId and amount", async () => {
@@ -61,11 +60,11 @@ describe("JankenService.refundStaleEscrows", () => {
 
     const result = await JankenService.refundStaleEscrows();
 
-    expect(inventory.increaseGodStone).toHaveBeenCalledTimes(1);
-    expect(inventory.increaseGodStone).toHaveBeenCalledWith({
+    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedger.grant).toHaveBeenCalledWith({
       userId: "Uaaa",
       amount: 500,
-      note: "janken_bet_timeout_refund",
+      kind: "janken_bet_timeout_refund",
     });
     expect(result).toEqual({ scanned: 1, refunded: 1, failed: 0 });
   });
@@ -89,18 +88,18 @@ describe("JankenService.refundStaleEscrows", () => {
 
     const result = await JankenService.refundStaleEscrows();
 
-    expect(inventory.increaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.grant).not.toHaveBeenCalled();
     expect(result).toEqual({ scanned: 1, refunded: 0, failed: 0 });
   });
 
-  it("claims before paying — zRem is called before increaseGodStone", async () => {
+  it("claims before paying — zRem is called before StoneLedger.grant", async () => {
     redis.zRangeByScore.mockResolvedValueOnce(["match-1|Uaaa|500"]);
     const order = [];
     redis.zRem.mockImplementationOnce(async () => {
       order.push("zRem");
       return 1;
     });
-    inventory.increaseGodStone.mockImplementationOnce(async () => {
+    StoneLedger.grant.mockImplementationOnce(async () => {
       order.push("pay");
     });
 
@@ -118,20 +117,20 @@ describe("JankenService.refundStaleEscrows", () => {
 
     const result = await JankenService.refundStaleEscrows();
 
-    expect(inventory.increaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.grant).not.toHaveBeenCalled();
     expect(result).toEqual({ scanned: 0, refunded: 0, failed: 0 });
   });
 
   it("one failing refund does not abort the rest of the batch", async () => {
     redis.zRangeByScore.mockResolvedValueOnce(["m1|Uaaa|100", "m2|Ubbb|200", "m3|Uccc|300"]);
-    inventory.increaseGodStone
+    StoneLedger.grant
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("db down"))
       .mockResolvedValueOnce(undefined);
 
     const result = await JankenService.refundStaleEscrows();
 
-    expect(inventory.increaseGodStone).toHaveBeenCalledTimes(3);
+    expect(StoneLedger.grant).toHaveBeenCalledTimes(3);
     expect(result).toEqual({ scanned: 3, refunded: 2, failed: 1 });
   });
 });
@@ -143,14 +142,14 @@ describe("JankenService.escrowBet pending tracking", () => {
   });
 
   it("registers the escrow in the pending set after the ledger debit", async () => {
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
 
     const result = await JankenService.escrowBet("Uaaa", 500, "match-1");
 
     expect(result).toEqual({ success: true });
-    // debit 現在帶交易（trx）在鎖讀之後執行，只斷言金額與 note
-    expect(inventory.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "Uaaa", amount: 500, note: "janken_bet_escrow" })
+    // debit 現在帶交易（trx）在鎖讀之後執行，只斷言金額與 kind
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "Uaaa", amount: 500, kind: "janken_bet_escrow" })
     );
     expect(redis.zAdd).toHaveBeenCalledWith(PENDING_KEY, {
       score: expect.any(Number),
@@ -159,40 +158,40 @@ describe("JankenService.escrowBet pending tracking", () => {
   });
 
   it("does not register anything when the balance is insufficient", async () => {
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10);
 
     const result = await JankenService.escrowBet("Uaaa", 500, "match-1");
 
     expect(result).toEqual({ success: false, balance: 10 });
-    expect(inventory.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
     expect(redis.zAdd).not.toHaveBeenCalled();
   });
 
   it("reverses the debit when zAdd throws, so stones are never lost untracked", async () => {
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
     redis.zAdd.mockRejectedValueOnce(new Error("redis down"));
 
     const result = await JankenService.escrowBet("Uaaa", 500, "match-1");
 
     expect(result).toEqual({ success: false, balance: 10000 });
     // The rollback credit must exactly match the debit.
-    // debit 現在帶交易（trx）在鎖讀之後執行，只斷言金額與 note
-    expect(inventory.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "Uaaa", amount: 500, note: "janken_bet_escrow" })
+    // debit 現在帶交易（trx）在鎖讀之後執行，只斷言金額與 kind
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "Uaaa", amount: 500, kind: "janken_bet_escrow" })
     );
-    expect(inventory.increaseGodStone).toHaveBeenCalledTimes(1);
-    expect(inventory.increaseGodStone).toHaveBeenCalledWith({
+    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedger.grant).toHaveBeenCalledWith({
       userId: "Uaaa",
       amount: 500,
-      note: "janken_bet_escrow_rollback",
+      kind: "janken_bet_escrow_rollback",
     });
-    const debited = inventory.decreaseGodStone.mock.calls[0][0].amount;
-    const credited = inventory.increaseGodStone.mock.calls[0][0].amount;
+    const debited = StoneLedger.deduct.mock.calls[0][0].amount;
+    const credited = StoneLedger.grant.mock.calls[0][0].amount;
     expect(credited).toBe(debited);
   });
 
   it("leaves no pending member behind on the rollback path", async () => {
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
     redis.zAdd.mockRejectedValueOnce(new Error("redis down"));
     redis.zRangeByScore.mockResolvedValueOnce([]);
 
@@ -202,7 +201,7 @@ describe("JankenService.escrowBet pending tracking", () => {
     // and therefore cannot double-refund the already-reversed escrow.
     const result = await JankenService.refundStaleEscrows();
     expect(result).toEqual({ scanned: 0, refunded: 0, failed: 0 });
-    expect(inventory.increaseGodStone).toHaveBeenCalledTimes(1);
+    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -228,7 +227,7 @@ describe("JankenService.isMatchAlive", () => {
     jest.clearAllMocks();
     redis.set.mockResolvedValueOnce("OK");
     redis.zAdd.mockResolvedValueOnce(1);
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
 
     await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
 
@@ -252,7 +251,7 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
 
   it("drops the lock when the player cannot afford the bet", async () => {
     redis.set.mockResolvedValueOnce("OK");
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10);
 
     const result = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
 
@@ -262,7 +261,7 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
 
   it("drops the lock when escrowBet rolls back after a zAdd failure", async () => {
     redis.set.mockResolvedValueOnce("OK");
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
     redis.zAdd.mockRejectedValueOnce(new Error("redis down"));
 
     const result = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
@@ -273,7 +272,7 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
 
   it("drops the lock and rethrows when escrowBet throws", async () => {
     redis.set.mockResolvedValueOnce("OK");
-    inventory.lockGodStoneBalance.mockRejectedValueOnce(new Error("db down"));
+    StoneLedger.lockBalance.mockRejectedValueOnce(new Error("db down"));
 
     await expect(JankenService.tryEscrowOnce("m1", "Uaaa", 500)).rejects.toThrow("db down");
     expect(redis.del).toHaveBeenCalledWith(LOCK_KEY);
@@ -282,7 +281,7 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
   it("keeps the lock when the stake succeeds (isMatchAlive still works)", async () => {
     redis.set.mockResolvedValueOnce("OK");
     redis.zAdd.mockResolvedValueOnce(1);
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10000);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10000);
 
     const result = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
 
@@ -295,19 +294,19 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
   // "already paid" and pass through to submitChoice — letting them play without staking.
   it("makes a retry re-attempt the debit instead of reporting alreadyEscrowed", async () => {
     redis.set.mockResolvedValueOnce("OK");
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10);
     const first = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
     expect(first.alreadyEscrowed).toBeUndefined();
     expect(first.success).toBe(false);
 
     // Lock was deleted, so the NX set succeeds again on the second click.
     redis.set.mockResolvedValueOnce("OK");
-    inventory.lockGodStoneBalance.mockResolvedValueOnce(10);
+    StoneLedger.lockBalance.mockResolvedValueOnce(10);
     const second = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
 
     expect(second.alreadyEscrowed).toBeUndefined();
     expect(second).toEqual({ success: false, balance: 10 });
-    expect(inventory.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
   });
 
   it("still short-circuits a genuine duplicate of a successful stake", async () => {
@@ -316,7 +315,7 @@ describe("JankenService.tryEscrowOnce releases the lock when the stake fails", (
     const result = await JankenService.tryEscrowOnce("m1", "Uaaa", 500);
 
     expect(result).toEqual({ alreadyEscrowed: true });
-    expect(inventory.lockGodStoneBalance).not.toHaveBeenCalled();
+    expect(StoneLedger.lockBalance).not.toHaveBeenCalled();
     expect(redis.del).not.toHaveBeenCalled();
   });
 });

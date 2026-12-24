@@ -3,7 +3,7 @@ const { get } = require("lodash");
 const i18n = require("../../util/i18n");
 const { trimMentionees, getMentionName } = require("../../util/line");
 const { removeOrder, isLineUserId } = require("../../util/string");
-const { inventory: inventoryModel } = require("../../model/application/Inventory");
+const StoneLedger = require("../../service/StoneLedger");
 const marketTemplate = require("../../templates/application/Market");
 const uuid = require("uuid-random");
 const humanNumber = require("human-number");
@@ -38,8 +38,7 @@ async function transferMoney(context) {
     return context.replyText(i18n.__("message.trade.mention_invalid"));
   }
 
-  const { amount } = await inventoryModel.getUserMoney(userId);
-  const ownMoney = parseInt(amount);
+  const ownMoney = await StoneLedger.getBalance(userId);
   const transferMoney = parseInt(param);
 
   if (transferMoney > ownMoney) {
@@ -151,20 +150,20 @@ const doTransfer = async (context, { payload }) => {
     return;
   }
 
-  const { amount: ownMoney } = await inventoryModel.getUserMoney(userId);
-  if (amount > parseInt(ownMoney)) {
-    // 餘額不足，刪除此次轉帳交易
+  if (sourceId === targetId) {
     removeTransfer(transferId);
-    return context.replyText(i18n.__("message.trade.transfer_money_not_enough"));
+    return context.replyText(i18n.__("message.trade.mention_invalid"));
   }
 
-  const result = await inventoryModel.transferGodStone({
-    sourceId,
-    targetId,
-    amount,
-  });
-
-  if (!result) {
+  try {
+    await StoneLedger.transfer({ fromUserId: sourceId, toUserId: targetId, amount });
+  } catch (e) {
+    if (e instanceof StoneLedger.InsufficientStoneError) {
+      // 餘額不足，刪除此次轉帳交易
+      removeTransfer(transferId);
+      return context.replyText(i18n.__("message.trade.transfer_money_not_enough"));
+    }
+    DefaultLogger.error(e);
     return context.replyText(i18n.__("message.trade.transfer_money_failed"));
   }
 

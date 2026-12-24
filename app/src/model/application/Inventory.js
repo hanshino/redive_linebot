@@ -1,5 +1,6 @@
 const mysql = require("../../util/mysql");
 const base = require("../base");
+const STONE_ITEM_ID = require("../../service/stoneItemId");
 
 exports.tableName = "inventory";
 
@@ -14,6 +15,8 @@ exports.fetchUserOwnItems = (userId, itemIds) => {
   return mysql.select("*").from(this.tableName).whereIn("itemId", itemIds).where({ userId });
 };
 
+// 物品 only. 女神石 分錄 still share this table (itemId 999) until the 帳本 gets its own, but
+// reading or changing a 餘額 belongs to service/StoneLedger.js, never to this model.
 class Inventory extends base {
   getAllUserOwn(userId) {
     return this.knex
@@ -33,7 +36,7 @@ class Inventory extends base {
       .select(["itemId", { name: "gacha_pool.Name" }, { headImage: "HeadImage_Url" }, "attributes"])
       .where({ userId })
       .join("gacha_pool", "gacha_pool.ID", "itemId")
-      .whereNot({ itemId: 999 });
+      .whereNot("itemId", STONE_ITEM_ID);
   }
 
   editAttributesByItemId(userId, itemId, attributes, trx) {
@@ -45,7 +48,7 @@ class Inventory extends base {
   /**
    * SUM(itemAmount) 在該 userId+itemId 完全沒有任何 inventory 列時，MySQL 回傳一列
    * `{ amount: null }`（聚合函式對空集合的定義行為），不是「查無此列」。過去呼叫端
-   * `const { amount = 0 } = await getUserMoney(...)` 的解構預設值只對 `undefined`
+   * `const { amount = 0 } = await getUserOwnCountByItemId(...)` 的解構預設值只對 `undefined`
    * 生效，對 `null` 無效，導致 `parseInt(null)` = `NaN`，餘額檢查 `NaN < cost` 恆為
    * false，跳過餘額檢查（production bug：從未持有女神石的玩家可以扣成負數）。
    *
@@ -65,63 +68,8 @@ class Inventory extends base {
       .then(row => (row && row.amount === null ? { ...row, amount: 0 } : row));
   }
 
-  getUserMoney(userId) {
-    return this.getUserOwnCountByItemId(userId, 999);
-  }
-
-  /**
-   * 交易內鎖讀女神石餘額（KTD3 wallet authority）。`SELECT SUM ... FOR UPDATE` 鎖住該 user 所有
-   * itemId=999 的列與索引區間，commit 前其他交易對同一 user 的女神石 INSERT 會等待，
-   * 所以「讀到的餘額 → 同 trx 內扣款」之間不會被別的扣款插隊。`getUserMoney` 走全域連線、
-   * 不在交易內，不能當作扣款前的權威餘額。無任何列時回 0。
-   * @param {String} userId
-   * @param {import("knex").Knex.Transaction} trx
-   * @returns {Promise<Number>}
-   */
-  async lockGodStoneBalance(userId, trx) {
-    const row = await this.qb(trx)
-      .sum({ amount: "itemAmount" })
-      .where({ userId, itemId: 999 })
-      .forUpdate()
-      .first();
-    return row && row.amount !== null && row.amount !== undefined ? Number(row.amount) : 0;
-  }
-
   deleteUserItem(userId, itemId, trx) {
     return this.qb(trx).where({ userId, itemId }).del();
-  }
-
-  getGodStoneRank({ limit }) {
-    return this.knex
-      .sum({ amount: "itemAmount" })
-      .select("userId")
-      .where({ itemId: 999 })
-      .groupBy("userId")
-      .orderBy("amount", "desc")
-      .limit(limit);
-  }
-
-  /**
-   * 將女神石傳送給指定用戶
-   * @param {Object} param0
-   * @param {String} param0.sourceId
-   * @param {String} param0.targetId
-   * @param {Number} param0.amount
-   * @returns {Promise}
-   */
-  async transferGodStone({ sourceId, targetId, amount, trx }) {
-    return this.qb(trx).insert([
-      { userId: sourceId, itemId: 999, itemAmount: `${-amount}`, note: "atm" },
-      { userId: targetId, itemId: 999, itemAmount: amount, note: "atm" },
-    ]);
-  }
-
-  async increaseGodStone({ userId, amount, note, trx }) {
-    return this.qb(trx).insert([{ userId, itemId: 999, itemAmount: amount, note }]);
-  }
-
-  async decreaseGodStone({ userId, amount, note, trx }) {
-    return this.qb(trx).insert([{ userId, itemId: 999, itemAmount: `${-amount}`, note }]);
   }
 }
 

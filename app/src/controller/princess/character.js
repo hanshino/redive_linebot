@@ -5,9 +5,7 @@ const { format } = require("util");
 const { text } = require("../../lib/bot");
 const i18n = require("../../util/i18n");
 const characterTemplate = require("../../templates/princess/Character");
-const Inventory = require("../../model/application/Inventory");
-const { inventory: inventoryModel } = Inventory;
-const mysql = require("../../util/mysql");
+const CharacterService = require("../../service/CharacterService");
 
 const showFullRankupManual = context =>
   context.replyText(i18n.__("message.character.full_rank_up_manual"));
@@ -20,172 +18,75 @@ exports.router = [
   text(/^[!#/]升滿星$/, showFullRankupManual),
 ];
 
+const RANK_UP_ERRORS = {
+  not_found: "message.character.not_found",
+  multiple_found: "message.character.multiple_found",
+  rank_max: "message.character.rank_max",
+  not_enough_stone: "message.character.not_enough_money",
+  // Someone already ranked this character up between the quote and the payment.
+  changed: "message.character.rank_max",
+};
+
 /**
- * 升滿星
+ * 升星 / 升滿星。"#升星 名稱" 顯示確認卡，"!升星 名稱" 才真的執行。
  * @param {import ("../../lib/bot").LineContext} context
  * @param {import ("../../lib/bot").Props} props
+ * @param {Boolean} full 是否一次升到滿星
  */
-async function fullRankup(context, props) {
+async function handleRankUp(context, props, full) {
   const { name } = props.match.groups;
   const { userId } = context.event.source;
-  const message = context.event.message.text;
+  const confirmed = context.event.message.text.startsWith("!");
+  const command = full ? "升滿星" : "升星";
 
-  const userOwnList = await inventoryModel.getAllUserOwnCharacters(userId);
-  const findResult = userOwnList.find(character => character.name === name);
-  const filterResult = userOwnList.filter(character => character.name.includes(name));
-
-  if (!findResult && filterResult.length === 0) {
-    return context.replyText(i18n.__("message.character.not_found"));
+  let result;
+  try {
+    result = confirmed
+      ? await CharacterService.rankUp({ userId, name, full })
+      : await CharacterService.quoteRankUp({ userId, name, full });
+  } catch (e) {
+    console.error(e);
+    return context.replyText(
+      i18n.__("message.error_contact_admin", { user_id: userId, error_key: "rank_up" })
+    );
   }
 
-  if (!findResult && filterResult.length > 1) {
-    return context.replyText(i18n.__("message.character.multiple_found"));
+  if (RANK_UP_ERRORS[result.status]) {
+    return context.replyText(i18n.__(RANK_UP_ERRORS[result.status]));
   }
 
-  const character = findResult || filterResult[0];
-  if (character.attributes.find(attr => attr.key === "star").value === 5) {
-    return context.replyText(i18n.__("message.character.rank_max"));
-  }
+  const { character, fromStar, toStar, cost } = result;
+  const messageKey = full ? "message.character.full_rank_up" : "message.character.rank_up";
 
-  const rankUpCostConfig = config.get("princess.character.rank_up_cost");
-  const userMoney = await inventoryModel.getUserMoney(userId);
-  const characterStar = character.attributes.find(attr => attr.key === "star").value;
-  const cost = rankUpCostConfig
-    .filter(cost => cost.rank > characterStar)
-    .reduce((acc, cur) => acc + cur.cost * config.get("princess.character.rank_up_cost_rate"), 0);
-
-  if (userMoney.amount < cost) {
-    return context.replyText(i18n.__("message.character.not_enough_money"));
-  }
-
-  if (!message.startsWith("!")) {
+  if (result.status === "quote") {
     context.replyFlex(
       "升星確認",
       characterTemplate.generateRankupBubble({
-        beforeHeadImage: convertUrl(character.headImage, characterStar),
-        afterHeadImage: convertUrl(character.headImage, 5),
-        command: "升滿星",
+        beforeHeadImage: convertUrl(character.headImage, fromStar),
+        afterHeadImage: convertUrl(character.headImage, toStar),
+        command,
         unitName: character.name,
       })
     );
-
     return context.replyText(
-      i18n.__("message.character.full_rank_up_confirm", {
-        cost,
-        name: character.name,
-      })
+      i18n.__(`${messageKey}_confirm`, { cost, name: character.name, rank: toStar })
     );
   }
 
-  try {
-    await mysql.transaction(async trx => {
-      await inventoryModel.decreaseGodStone({ userId, amount: cost, note: "rank up", trx });
-      const itemAttributes = character.attributes;
-      const restAttributes = itemAttributes.filter(attr => attr.key !== "star");
-      const newAttributes = [...restAttributes, { key: "star", value: 5 }];
-      await inventoryModel.editAttributesByItemId(userId, character.itemId, newAttributes, trx);
-    });
-  } catch (e) {
-    console.error(e);
-  }
-
-  context.replyText(
-    i18n.__("message.character.full_rank_up_success", {
+  context.replyText(i18n.__(`${messageKey}_success`, { name: character.name, rank: toStar }), {
+    sender: {
       name: character.name,
-      rank: 5,
-    }),
-    {
-      sender: {
-        name: character.name,
-        iconUrl: convertUrl(character.headImage, 5),
-      },
-    }
-  );
+      iconUrl: convertUrl(character.headImage, toStar),
+    },
+  });
 }
 
-/**
- * 升星
- * @param {import ("../../lib/bot").LineContext} context
- * @param {import ("../../lib/bot").Props} props
- * @returns {Promise<void>}
- * @throws {Error}
- */
-async function rankup(context, props) {
-  const { name } = props.match.groups;
-  const { userId } = context.event.source;
-  const message = context.event.message.text;
+function fullRankup(context, props) {
+  return handleRankUp(context, props, true);
+}
 
-  const userOwnList = await inventoryModel.getAllUserOwnCharacters(userId);
-  const findResult = userOwnList.find(character => character.name === name);
-  const filterResult = userOwnList.filter(character => character.name.includes(name));
-
-  if (!findResult && filterResult.length === 0) {
-    return context.replyText(i18n.__("message.character.not_found"));
-  }
-
-  if (!findResult && filterResult.length > 1) {
-    return context.replyText(i18n.__("message.character.multiple_found"));
-  }
-
-  const character = findResult || filterResult[0];
-  if (character.attributes.find(attr => attr.key === "star").value === 5) {
-    return context.replyText(i18n.__("message.character.rank_max"));
-  }
-
-  const rankUpCostConfig = config.get("princess.character.rank_up_cost");
-  const userMoney = await inventoryModel.getUserMoney(userId);
-  const characterStar = character.attributes.find(attr => attr.key === "star").value;
-  const costConfig = rankUpCostConfig.find(cost => cost.rank == characterStar);
-  const cost = costConfig.cost * 10;
-
-  if (userMoney.amount < cost) {
-    return context.replyText(i18n.__("message.character.not_enough_money"));
-  }
-
-  if (!message.startsWith("!")) {
-    context.replyFlex(
-      "升星確認",
-      characterTemplate.generateRankupBubble({
-        beforeHeadImage: convertUrl(character.headImage, characterStar),
-        afterHeadImage: convertUrl(character.headImage, costConfig.rank + 1),
-        command: "升星",
-        unitName: character.name,
-      })
-    );
-
-    return context.replyText(
-      i18n.__("message.character.rank_up_confirm", {
-        cost,
-        name: character.name,
-        rank: costConfig.rank + 1,
-      })
-    );
-  }
-
-  try {
-    await mysql.transaction(async trx => {
-      await inventoryModel.decreaseGodStone({ userId, amount: cost, note: "rank up", trx });
-      const itemAttributes = character.attributes;
-      const restAttributes = itemAttributes.filter(attr => attr.key !== "star");
-      const newAttributes = [...restAttributes, { key: "star", value: costConfig.rank + 1 }];
-      await inventoryModel.editAttributesByItemId(userId, character.itemId, newAttributes, trx);
-    });
-  } catch (e) {
-    console.error(e);
-  }
-
-  context.replyText(
-    i18n.__("message.character.rank_up_success", {
-      name: character.name,
-      rank: costConfig.rank + 1,
-    }),
-    {
-      sender: {
-        name: character.name,
-        iconUrl: convertUrl(character.headImage, costConfig.rank + 1),
-      },
-    }
-  );
+function rankup(context, props) {
+  return handleRankUp(context, props, false);
 }
 
 /**

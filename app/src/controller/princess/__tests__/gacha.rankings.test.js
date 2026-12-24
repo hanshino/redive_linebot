@@ -3,14 +3,14 @@
 // row (N LINE calls per request). It must now resolve all names in a
 // single UserModel.getProfiles(ids) call and preserve the JSON shape /
 // order / 未知N fallback.
-jest.mock("../../../model/application/Inventory", () => ({
-  inventory: { getGodStoneRank: jest.fn() },
+jest.mock("../../../service/StoneLedger", () => ({
+  topBalances: jest.fn(),
 }));
 jest.mock("../../../model/application/UserModel", () => ({
   getProfiles: jest.fn(),
 }));
 
-const { inventory } = require("../../../model/application/Inventory");
+const StoneLedger = require("../../../service/StoneLedger");
 const UserModel = require("../../../model/application/UserModel");
 const gacha = require("../gacha");
 
@@ -39,7 +39,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("resolves all displayNames via a single UserModel.getProfiles call, not per-row LINE lookups", async () => {
-    inventory.getGodStoneRank.mockResolvedValue([
+    StoneLedger.topBalances.mockResolvedValue([
       { userId: A, amount: 300 },
       { userId: B, amount: 200 },
     ]);
@@ -64,7 +64,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("passes the user's pictureUrl through for the podium avatar", async () => {
-    inventory.getGodStoneRank.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(
       new Map([[A, { displayName: "Alice", pictureUrl: "https://profile.line-scdn.net/a" }]])
     );
@@ -76,7 +76,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("falls back to 未知N (1-indexed) when the batch lookup has no name for a row", async () => {
-    inventory.getGodStoneRank.mockResolvedValue([
+    StoneLedger.topBalances.mockResolvedValue([
       { userId: A, amount: 300 },
       { userId: C, amount: 100 },
     ]);
@@ -96,7 +96,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("falls back to 未知N when the resolved name is an empty string", async () => {
-    inventory.getGodStoneRank.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(new Map([[A, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
@@ -106,7 +106,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("does not fail the request when a name is missing (degrades to fallback, no throw)", async () => {
-    inventory.getGodStoneRank.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(new Map());
 
     const res = createRes();
@@ -116,7 +116,7 @@ describe("gacha.api.showGodStoneRank", () => {
   });
 
   it("returns 400 and does not call getProfiles when the ranking query itself fails", async () => {
-    inventory.getGodStoneRank.mockRejectedValue(new Error("db down"));
+    StoneLedger.topBalances.mockRejectedValue(new Error("db down"));
 
     const res = createRes();
     await gacha.api.showGodStoneRank({}, res);
@@ -127,7 +127,7 @@ describe("gacha.api.showGodStoneRank", () => {
 
   it("never touches the LINE client (module no longer imports getClient)", async () => {
     const bot = require("../../../lib/bot");
-    inventory.getGodStoneRank.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(
       new Map([[A, { displayName: "Alice", pictureUrl: null }]])
     );

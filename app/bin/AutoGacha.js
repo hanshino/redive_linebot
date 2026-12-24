@@ -3,8 +3,8 @@ const config = require("config");
 const mysql = require("../src/util/mysql");
 const { DefaultLogger } = require("../src/util/Logger");
 const GachaService = require("../src/service/GachaService");
+const StoneLedger = require("../src/service/StoneLedger");
 const SubscriptionService = require("../src/service/SubscriptionService");
-const GachaModel = require("../src/model/princess/gacha");
 const GachaBanner = require("../src/model/princess/GachaBanner");
 
 const VALID_MODES = ["normal", "pickup", "ensure", "europe"];
@@ -103,6 +103,23 @@ function normalizeMode(raw) {
   return VALID_MODES.includes(raw) ? raw : "normal";
 }
 
+/**
+ * One draw in the preferred mode. The draw action decides whether the player can pay; when
+ * they cannot, this round is redone as a free draw (the auto-gacha fallback rule).
+ */
+async function drawRound(userId, mode) {
+  try {
+    return { mode, result: await GachaService.runDailyDraw(userId, optsForMode(mode)) };
+  } catch (err) {
+    if (!(err instanceof StoneLedger.InsufficientStoneError) || mode === "normal") throw err;
+    return {
+      mode: "normal",
+      fellBack: true,
+      result: await GachaService.runDailyDraw(userId, optsForMode("normal")),
+    };
+  }
+}
+
 async function drawForUser(target, runDate, counters, context = {}) {
   const userId = target.user_id;
   const perStart = Date.now();
@@ -143,24 +160,29 @@ async function drawForUser(target, runDate, counters, context = {}) {
 
     const aggregated = emptyAggregate();
     const breakdown = { normal: 0, pickup: 0, ensure: 0, europe: 0 };
-    const modeCost = costForMode(workingMode, activeEuropeBanner);
 
     for (let i = 0; i < quota.remaining; i++) {
-      let roundMode = workingMode;
-      if (modeCost > 0) {
-        // Re-read balance before each round — prior rounds (and any concurrent
-        // manual /抽) will have updated the stone count.
-        const stoneRaw = await GachaModel.getUserGodStoneCount(userId);
-        const stone = parseInt(stoneRaw) || 0;
-        if (stone < modeCost) {
-          roundMode = "normal";
-          if (!fallbackReason) fallbackReason = "insufficient_stone";
-        }
+      let round;
+      try {
+        round = await drawRound(userId, workingMode);
+      } catch (err) {
+        // A manual /抽 took the remaining quota while this loop was running: stop quietly.
+        if (err instanceof GachaService.DailyQuotaExhaustedError) break;
+        throw err;
       }
+      if (round.fellBack && !fallbackReason) fallbackReason = "insufficient_stone";
+      accumulate(aggregated, round.result);
+      breakdown[round.mode]++;
+    }
 
-      const result = await GachaService.runDailyDraw(userId, optsForMode(roundMode));
-      accumulate(aggregated, result);
-      breakdown[roundMode]++;
+    if (aggregated.rewards.length === 0) {
+      counters.skipped++;
+      return upsertLog(userId, runDate, {
+        status: "skipped",
+        pulls_made: 0,
+        error: "already_pulled",
+        duration_ms: Date.now() - perStart,
+      });
     }
 
     counters.success++;

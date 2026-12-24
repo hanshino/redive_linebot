@@ -7,11 +7,12 @@
 const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
-jest.mock("../../../model/application/Inventory", () => ({
-  inventory: {
-    qb: jest.fn(),
-    decreaseGodStone: jest.fn(),
-  },
+jest.mock("../../../service/StoneLedger", () => ({
+  grant: jest.fn(),
+  deduct: jest.fn(),
+  transfer: jest.fn(),
+  getBalance: jest.fn(),
+  lockBalance: jest.fn(),
 }));
 jest.mock("../../../service/SubscribeCardCouponService", () => ({
   issue: jest.fn(),
@@ -23,7 +24,10 @@ jest.mock("../../../service/achievementNotifier", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
-const { inventory: InventoryModel } = require("../../../model/application/Inventory");
+const StoneLedger = require("../../../service/StoneLedger");
+// 餘額解析（DECIMAL 字串、null、壞值）是帳本的責任；這裡借用真的 lockBalance 讀一條假的 trx，
+// 讓 controller 在「帳本實際會回什麼」之上做決策，而不是在測試裡自己假設解析結果。
+const { lockBalance: realLockBalance } = jest.requireActual("../../../service/StoneLedger");
 const SubscribeCardCouponService = require("../../../service/SubscribeCardCouponService");
 const mysql = require("../../../util/mysql");
 const SubscribeController = require("../SubscribeController");
@@ -44,28 +48,27 @@ function callBuyMonthCard(context, number) {
   return handler(context, props(number));
 }
 
-// 交易內餘額讀取走 inventoryModel.qb(trx).sum().where().first()；這裡回一條只認這個鏈的假 builder。
-// amount 以字串回傳，模擬 mysql2 對 SUM(int) 的 DECIMAL 回傳型態。
-const balanceQuery = jest.fn();
+// amount 以字串傳入，模擬 mysql2 對 SUM(int) 的 DECIMAL 回傳型態。
 function setBalance(amount) {
-  balanceQuery.mockResolvedValue({ amount });
-}
-function balanceChain() {
-  const chain = {
-    sum: jest.fn(() => chain),
-    where: jest.fn(() => chain),
-    first: balanceQuery,
-  };
-  return chain;
+  StoneLedger.lockBalance.mockImplementation(userId =>
+    realLockBalance(userId, () => {
+      const chain = {
+        sum: () => chain,
+        where: () => chain,
+        forUpdate: () => chain,
+        first: async () => ({ amount }),
+      };
+      return chain;
+    })
+  );
 }
 
 const userLock = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
-  InventoryModel.qb.mockImplementation(balanceChain);
   setBalance(String(300 * 10000));
-  InventoryModel.decreaseGodStone.mockResolvedValue([1]);
+  StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   SubscribeCardCouponService.issue.mockResolvedValue([{ serial_number: "s1" }]);
   mysql.transaction.mockImplementation(cb => cb(mysql));
   // 全域 mock 的 chainMethods 清單沒有 forUpdate；user 列鎖是 trx("user").where().forUpdate().first("id")。
@@ -83,8 +86,12 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ cardKey: "month", count: 1, issuedBy: "system" }),
       expect.anything()
     );
-    expect(InventoryModel.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: c.event.source.userId, amount: 50 * 10000 })
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: c.event.source.userId,
+        amount: 50 * 10000,
+        kind: "buy_month_card",
+      })
     );
   });
 
@@ -96,8 +103,8 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ count: 3 }),
       expect.anything()
     );
-    expect(InventoryModel.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 135 * 10000 })
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 135 * 10000, kind: "buy_month_card" })
     );
   });
 
@@ -109,8 +116,8 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ count: 5 }),
       expect.anything()
     );
-    expect(InventoryModel.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ amount: 220 * 10000 })
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 220 * 10000, kind: "buy_month_card" })
     );
   });
 
@@ -121,7 +128,7 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(InventoryModel.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
   });
 
@@ -145,18 +152,25 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(InventoryModel.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
   });
 
   it("餘額不是可解析整數：fail closed 拒絕，不放行", async () => {
     setBalance("not-a-number");
+    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    // 帳本對讀不懂的餘額直接丟例外，所以這是系統錯誤，不是「女神石不足」。
+    expect(c.replyText).toHaveBeenCalledWith(
+      expect.stringContaining("message.error_contact_admin")
+    );
+    expect(c.replyText).not.toHaveBeenCalledWith("message.subscribe.buy_month_card_success");
+    spy.mockRestore();
   });
 
   it("查無 user 列（鎖不到玩家）：fail closed，不讀餘額、不 issue、不扣款，回 error_contact_admin", async () => {
@@ -166,9 +180,9 @@ describe("SubscribeController.buyMonthCard", () => {
 
     await callBuyMonthCard(c, "1");
 
-    expect(InventoryModel.qb).not.toHaveBeenCalled();
+    expect(StoneLedger.lockBalance).not.toHaveBeenCalled();
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(InventoryModel.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith(
       expect.stringContaining("message.error_contact_admin")
     );
@@ -182,34 +196,32 @@ describe("SubscribeController.buyMonthCard", () => {
 
     const order = [
       mysql.forUpdate.mock.invocationCallOrder[0],
-      InventoryModel.qb.mock.invocationCallOrder[0],
+      StoneLedger.lockBalance.mock.invocationCallOrder[0],
       SubscribeCardCouponService.issue.mock.invocationCallOrder[0],
-      InventoryModel.decreaseGodStone.mock.invocationCallOrder[0],
+      StoneLedger.deduct.mock.invocationCallOrder[0],
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(mysql.transaction).toHaveBeenCalledTimes(1);
     // 全域 mock 的 transaction 把 mysql 本身當 trx 傳入；餘額讀取與扣款都必須拿到同一個 trx。
-    expect(InventoryModel.qb).toHaveBeenCalledWith(mysql);
-    expect(InventoryModel.decreaseGodStone).toHaveBeenCalledWith(
-      expect.objectContaining({ trx: mysql })
-    );
+    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(expect.any(String), mysql);
+    expect(StoneLedger.deduct).toHaveBeenCalledWith(expect.objectContaining({ trx: mysql }));
     expect(SubscribeCardCouponService.issue).toHaveBeenCalledWith(expect.anything(), mysql);
   });
 
-  it("issue 失敗時：交易整筆失敗，decreaseGodStone 不會被呼叫（同一 transaction callback 內，issue 先執行）", async () => {
+  it("issue 失敗時：交易整筆失敗，deduct 不會被呼叫（同一 transaction callback 內，issue 先執行）", async () => {
     SubscribeCardCouponService.issue.mockRejectedValue(new Error("issue failed"));
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
 
-    expect(InventoryModel.decreaseGodStone).not.toHaveBeenCalled();
+    expect(StoneLedger.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith(
       expect.stringContaining("message.error_contact_admin")
     );
   });
 
-  it("decreaseGodStone 失敗時：mysql.transaction 的 callback reject，視為整筆回滾", async () => {
-    InventoryModel.decreaseGodStone.mockRejectedValue(new Error("insufficient"));
+  it("deduct 失敗時：mysql.transaction 的 callback reject，視為整筆回滾", async () => {
+    StoneLedger.deduct.mockRejectedValue(new Error("insufficient"));
     const c = ctx();
 
     await callBuyMonthCard(c, "1");

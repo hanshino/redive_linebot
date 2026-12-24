@@ -2,14 +2,6 @@
 const USER_ID = "U" + "a".repeat(32);
 
 const mockEarnedRows = [];
-jest.mock("../../util/mysql", () => {
-  const chain = {};
-  ["where", "select", "sum"].forEach(m => {
-    chain[m] = jest.fn(() => chain);
-  });
-  chain.groupBy = jest.fn(() => Promise.resolve(mockEarnedRows));
-  return jest.fn(() => chain);
-});
 
 jest.mock("../SigninService", () => ({ getCalendar: jest.fn() }));
 jest.mock("../PrestigeService", () => ({ getPrestigeStatus: jest.fn() }));
@@ -48,7 +40,14 @@ jest.mock("../../model/application/ChatExpUnit", () => {
     getTotalExpForLevel: actual.getTotalExpForLevel,
   };
 });
-jest.mock("../../model/princess/gacha", () => ({ getUserGodStoneCount: jest.fn() }));
+// The 帳本 sorts the period's 分錄 into sources for real; only its storage read is faked.
+jest.mock("../StoneLedger", () => {
+  const actual = jest.requireActual("../StoneLedger");
+  return {
+    getBalance: jest.fn(),
+    incomeBySource: jest.fn(async () => actual.groupIncome(mockEarnedRows)),
+  };
+});
 
 const SigninService = require("../SigninService");
 const PrestigeService = require("../PrestigeService");
@@ -64,7 +63,7 @@ const { raceBet } = require("../../model/application/RaceBet");
 const JankenAutoMatchController = require("../../controller/application/JankenAutoMatchController");
 const UserProgressModel = require("../../model/application/UserAchievementProgress");
 const ChatExpUnit = require("../../model/application/ChatExpUnit");
-const GachaModel = require("../../model/princess/gacha");
+const StoneLedger = require("../StoneLedger");
 const { DefaultLogger } = require("../../util/Logger");
 const TodayService = require("../TodayService");
 
@@ -90,7 +89,7 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
     { unit_level: 10, total_exp: 1300 },
     { unit_level: 11, total_exp: 1573 },
   ]);
-  GachaModel.getUserGodStoneCount.mockResolvedValue("500");
+  StoneLedger.getBalance.mockResolvedValue(500);
   SigninService.getCalendar.mockResolvedValue(SIGNIN);
   XpHistoryService.buildSummary.mockResolvedValue({
     today: { raw_exp: 300, tier: 1, tier1_upper: 400, tier2_upper: 1000, msg_count: msgCount },
@@ -243,62 +242,6 @@ describe("TodayService.build", () => {
     primeHealthy({ msgCount: 999, category: "buff" });
     const buff = await TodayService.build(USER_ID);
     expect(buff.weather.suggestProtection).toBe(false);
-  });
-});
-
-describe("TodayService.groupEarned", () => {
-  it("groups notes into fixed sources, nets betting, skips other refunds, sorts by amount", () => {
-    const out = TodayService.groupEarned([
-      { note: "daily_quest", amount: 150 },
-      { note: "daily_quest_weekly", amount: 500 },
-      { note: "janken_bet", amount: -200 },
-      { note: "janken_bet_win", amount: 180 },
-      { note: "janken_bounty_claim", amount: 20 },
-      { note: "janken_bet_refund", amount: 100 },
-      { note: "race_bet", amount: -50 },
-      { note: "race_payout", amount: "60" },
-      { note: "race_refund", amount: 50 },
-      { note: "worldboss_season_3", amount: 30 },
-      { note: "public_market:sell:9", amount: 90 },
-      { note: "public_market:buy_order:9", amount: -500 },
-      { note: "public_market:buy_order:refund:cancel:9", amount: 300 },
-      { note: "成就獎勵", amount: 10 },
-      { note: "重複角色女神石", amount: 40 },
-      { note: "alchemy_mist", amount: 5 },
-      { note: "month daily ration", amount: 25 },
-      { note: "atm", amount: 7 },
-      { note: null, amount: 3 },
-    ]);
-
-    expect(out.bySource).toEqual([
-      { source: "quest", label: "每日任務", amount: 650 },
-      { source: "janken", label: "猜拳", amount: 100 },
-      { source: "market", label: "交易", amount: 90 },
-      { source: "race", label: "賽馬", amount: 60 },
-      { source: "gacha", label: "轉蛋", amount: 40 },
-      { source: "worldboss", label: "世界王", amount: 30 },
-      { source: "subscription", label: "訂閱", amount: 25 },
-      { source: "achievement", label: "成就", amount: 10 },
-      { source: "other", label: "其他", amount: 10 },
-      { source: "weather", label: "天氣", amount: 5 },
-    ]);
-    expect(out.total).toBe(1020);
-  });
-
-  it("drops a betting source that lost money today", () => {
-    const out = TodayService.groupEarned([
-      { note: "race_bet", amount: -300 },
-      { note: "race_payout", amount: 120 },
-      { note: "daily_quest", amount: 150 },
-    ]);
-    expect(out).toEqual({
-      total: 150,
-      bySource: [{ source: "quest", label: "每日任務", amount: 150 }],
-    });
-  });
-
-  it("returns an empty breakdown for no rows", () => {
-    expect(TodayService.groupEarned([])).toEqual({ total: 0, bySource: [] });
   });
 });
 

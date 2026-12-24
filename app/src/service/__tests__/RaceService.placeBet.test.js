@@ -1,0 +1,136 @@
+// 賽馬下注動作在真實 MySQL 交易下的行為。DB 只使用隨機 Princess_wbtest_race_bet_*。
+process.env.DOTENV_CONFIG_QUIET = "true";
+process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+
+const {
+  SETUP_TIMEOUT_MS,
+  createWorldBossTestDatabase,
+} = require("../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("race_bet");
+if (!/^Princess_wbtest_race_bet_/.test(testDatabase.databaseName)) {
+  throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
+}
+const mysql = testDatabase.mysql;
+jest.mock("../../util/mysql", () => mysql);
+jest.mock("../AchievementEngine", () => ({
+  evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
+}));
+
+const RaceService = require("../RaceService");
+const StoneLedger = require("../StoneLedger");
+const AchievementEngine = require("../AchievementEngine");
+
+jest.setTimeout(90000);
+
+const ALICE = "U" + "c1".repeat(16);
+let raceId;
+let runnerId;
+let characterId;
+
+const betsOf = userId => mysql("race_bet").where({ user_id: userId });
+
+describe("RaceService.placeBet (isolated DB)", () => {
+  beforeAll(async () => {
+    await testDatabase.setup();
+    [characterId] = await mysql("race_character").insert({ name: "測試馬" });
+  }, SETUP_TIMEOUT_MS);
+  afterAll(() => testDatabase.teardown());
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+    await mysql("race_bet").del();
+    await mysql("race_runner").del();
+    await mysql("race").del();
+    await mysql("inventory").del();
+    [raceId] = await mysql("race").insert({
+      status: "betting",
+      betting_end_at: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    [runnerId] = await mysql("race_runner").insert({
+      race_id: raceId,
+      character_id: characterId,
+      lane: 1,
+    });
+  });
+
+  test("a bet deducts the stake and records the bet", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 1000, kind: "daily_quest" });
+
+    const result = await RaceService.placeBet(ALICE, raceId, runnerId, 400);
+
+    expect(result).toMatchObject({ success: true, isAllIn: 0 });
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(600);
+    const bets = await betsOf(ALICE);
+    expect(bets).toHaveLength(1);
+    expect(bets[0]).toMatchObject({ race_id: raceId, runner_id: runnerId, amount: 400 });
+  });
+
+  test("betting the whole 餘額 is an all-in", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 400, kind: "daily_quest" });
+
+    await expect(RaceService.placeBet(ALICE, raceId, runnerId, 400)).resolves.toMatchObject({
+      success: true,
+      isAllIn: 1,
+    });
+  });
+
+  test("achievements are evaluated by the action and returned", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 400, kind: "daily_quest" });
+    AchievementEngine.evaluate.mockResolvedValue({ unlocked: [{ key: "race_all_in" }] });
+
+    const result = await RaceService.placeBet(ALICE, raceId, runnerId, 400);
+
+    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(ALICE, "race_bet_placed", {
+      isAllIn: 1,
+    });
+    expect(result.unlocked).toEqual([{ key: "race_all_in" }]);
+  });
+
+  test("a bet beyond the 餘額 is refused and writes nothing", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 100, kind: "daily_quest" });
+
+    const result = await RaceService.placeBet(ALICE, raceId, runnerId, 400);
+
+    expect(result).toEqual({ success: false, error: "女神石不足，目前餘額: 100" });
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(100);
+    await expect(betsOf(ALICE)).resolves.toHaveLength(0);
+    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+  });
+
+  test("simultaneous bets cannot spend the same 女神石 twice", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 500, kind: "daily_quest" });
+
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => RaceService.placeBet(ALICE, raceId, runnerId, 300))
+    );
+
+    expect(results.filter(r => r.success)).toHaveLength(1);
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(200);
+    await expect(betsOf(ALICE)).resolves.toHaveLength(1);
+  });
+
+  test.each([NaN, 0, -50, 1.5])(
+    "the amount %p is refused before anything is written",
+    async amount => {
+      await StoneLedger.grant({ userId: ALICE, amount: 500, kind: "daily_quest" });
+
+      const result = await RaceService.placeBet(ALICE, raceId, runnerId, amount);
+
+      expect(result.success).toBe(false);
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+      await expect(betsOf(ALICE)).resolves.toHaveLength(0);
+    }
+  );
+
+  test("betting is refused once the race has left the betting phase", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 500, kind: "daily_quest" });
+    await mysql("race").where({ id: raceId }).update({ status: "running" });
+
+    await expect(RaceService.placeBet(ALICE, raceId, runnerId, 100)).resolves.toMatchObject({
+      success: false,
+    });
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+  });
+});

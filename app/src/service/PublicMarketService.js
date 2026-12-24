@@ -4,13 +4,14 @@ const { model: GachaPoolModel } = require("../model/princess/gacha");
 const { resolveDisplayName } = require("./ProfileService");
 const AchievementEngine = require("./AchievementEngine");
 const mysql = require("../util/mysql");
+const StoneLedger = require("./StoneLedger");
 const { DefaultLogger } = require("../util/Logger");
 
 const FEE_PERCENT = 5;
 const MAX_OPEN_LISTINGS = 10;
 const MIN_PRICE = 1;
 const MAX_PRICE = 10000000;
-const GOD_STONE_ITEM_ID = 999;
+const STONE_ITEM_ID = require("./stoneItemId");
 
 const SELL = "sell";
 const BUY = "buy";
@@ -87,16 +88,8 @@ function baseAttributes(character) {
 }
 
 async function getBalance(userId, trx) {
-  // 女神石是 append-only 帳本，餘額 = SUM(itemAmount)。
-  // 帶 trx 時加上 FOR UPDATE，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。
-  let query = (trx || mysql)("inventory")
-    .where({ userId, itemId: GOD_STONE_ITEM_ID })
-    .sum({ amount: "itemAmount" });
-
-  if (trx) query = query.forUpdate();
-
-  const row = await query.first();
-  return Number((row && row.amount) || 0);
+  // 帶 trx 時鎖住餘額，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。
+  return trx ? StoneLedger.lockBalance(userId, trx) : StoneLedger.getBalance(userId);
 }
 
 /**
@@ -479,10 +472,11 @@ async function createBuyOrder(buyerId, { itemId, price }) {
       trx
     );
 
-    await InventoryModel.decreaseGodStone({
+    await StoneLedger.deduct({
       userId: buyerId,
       amount: price,
-      note: `public_market:buy_order:reserve:${id}`,
+      kind: "public_market_buy_order_reserve",
+      ref: id,
       trx,
     });
 
@@ -523,7 +517,7 @@ async function createListing(userId, { itemId, price, orderType }) {
   }
 
   // itemId 999 是女神石本身，不是角色，兩個方向都不准拿來掛單。
-  if (!Number.isInteger(itemId) || itemId <= 0 || itemId === GOD_STONE_ITEM_ID) {
+  if (!Number.isInteger(itemId) || itemId <= 0 || itemId === STONE_ITEM_ID) {
     return { ok: false, code: type === BUY ? "INVALID_ITEM" : "NOT_OWNED" };
   }
 
@@ -584,10 +578,11 @@ async function cancelListing(id, userId) {
       }
 
       const price = Number(listing.price);
-      await InventoryModel.increaseGodStone({
+      await StoneLedger.grant({
         userId,
         amount: price,
-        note: `public_market:buy_order:refund:cancel:${id}`,
+        kind: "public_market_buy_order_refund_cancel",
+        ref: id,
         trx,
       });
 
@@ -698,20 +693,24 @@ async function purchase(id, buyerId) {
         trx
       );
 
-      await InventoryModel.decreaseGodStone({
+      await StoneLedger.deduct({
         userId: buyerId,
         amount: price,
-        note: `public_market:buy:${id}`,
+        kind: "public_market_buy",
+        ref: id,
         trx,
       });
 
       // 手續費銷毀：賣家只入帳 price - fee，沒有任何第三方收到 fee。
-      await InventoryModel.increaseGodStone({
-        userId: sellerId,
-        amount: price - fee,
-        note: `public_market:sell:${id}`,
-        trx,
-      });
+      if (price - fee > 0) {
+        await StoneLedger.grant({
+          userId: sellerId,
+          amount: price - fee,
+          kind: "public_market_sell",
+          ref: id,
+          trx,
+        });
+      }
 
       const sold = await PublicMarketModel.markSold(id, buyerId, trx);
       if (!sold) {
@@ -811,10 +810,11 @@ async function fulfill(id, sellerId) {
           return;
         }
 
-        await InventoryModel.increaseGodStone({
+        await StoneLedger.grant({
           userId: buyerId,
           amount: price,
-          note: `public_market:buy_order:refund:buyer_owned:${id}`,
+          kind: "public_market_buy_order_refund_buyer_owned",
+          ref: id,
           trx,
         });
 
@@ -844,12 +844,15 @@ async function fulfill(id, sellerId) {
       );
 
       // 買家不再扣款 —— 發單時已經預扣過，這裡再扣一次就是收兩次錢。
-      await InventoryModel.increaseGodStone({
-        userId: sellerId,
-        amount: price - fee,
-        note: `public_market:buy_order:payout:${id}`,
-        trx,
-      });
+      if (price - fee > 0) {
+        await StoneLedger.grant({
+          userId: sellerId,
+          amount: price - fee,
+          kind: "public_market_buy_order_payout",
+          ref: id,
+          trx,
+        });
+      }
 
       const fulfilled = await PublicMarketModel.markFulfilled(id, sellerId, trx);
       if (!fulfilled) {
