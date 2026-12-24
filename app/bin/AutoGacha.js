@@ -53,27 +53,23 @@ async function run() {
  * 一併帶出 auto_daily_gacha_mode 供 drawForUser 使用。
  */
 async function loadTargets() {
-  const now = new Date();
+  const entitled = await SubscriptionService.listUserIdsWithEffect("auto_daily_gacha");
+  if (entitled.length === 0) return [];
+
   const startOfDay = moment().startOf("day").toDate();
   const endOfDay = moment().endOf("day").toDate();
 
-  const rows = await mysql("subscribe_user as su")
-    .innerJoin("subscribe_card as sc", "su.subscribe_card_key", "sc.key")
-    .innerJoin("user_auto_preference as uap", "uap.user_id", "su.user_id")
+  return mysql("user_auto_preference as uap")
     .leftJoin("gacha_record as gr", function () {
-      this.on("gr.user_id", "=", "su.user_id")
+      this.on("gr.user_id", "=", "uap.user_id")
         .andOn("gr.created_at", ">=", mysql.raw("?", [startOfDay]))
         .andOn("gr.created_at", "<=", mysql.raw("?", [endOfDay]));
     })
-    .where("su.start_at", "<=", now)
-    .where("su.end_at", ">", now)
+    .whereIn("uap.user_id", entitled)
     .where("uap.auto_daily_gacha", 1)
     .whereNull("gr.id")
-    .whereRaw("JSON_SEARCH(sc.effects, 'one', 'auto_daily_gacha', NULL, '$[*].type') IS NOT NULL")
-    .select("su.user_id", "sc.key as card_key", "uap.auto_daily_gacha_mode")
+    .select("uap.user_id", "uap.auto_daily_gacha_mode")
     .distinct();
-
-  return rows;
 }
 
 function costForMode(mode, activeEuropeBanner) {

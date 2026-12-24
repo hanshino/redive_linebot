@@ -13,7 +13,7 @@ const SigninService = require("../../../service/SigninService");
 const DailyQuestModel = require("../../../model/application/DailyQuest");
 const UserModel = require("../../../model/application/UserModel");
 const { inventory } = require("../../../model/application/Inventory");
-const mysql = require("../../../util/mysql");
+const SubscriptionService = require("../../../service/SubscriptionService");
 const ChatLevelController = require("../ChatLevelController");
 
 const USER = "U" + "1".repeat(32);
@@ -307,8 +307,7 @@ describe("showStatus", () => {
       .mockReturnValue(Object.assign(Promise.resolve(null), { andWhereBetween: async () => null }));
     jest.spyOn(UserModel, "getId").mockResolvedValue(null);
     jest.spyOn(inventory, "getAllUserOwnCharacters").mockResolvedValue([]);
-    // The subscription lookup ends in join().
-    mysql.join.mockResolvedValueOnce([]);
+    jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);
   });
 
   async function render(statusValue) {
@@ -351,6 +350,42 @@ describe("showStatus", () => {
     );
 
     expect(input.flags).toEqual(["✨ 覺醒者"]);
+  });
+
+  it("shows the player's active subscriptions, with a superseded card marked as paused", async () => {
+    const day = 86400000;
+    const now = Date.now();
+    SubscriptionService.listActive.mockResolvedValue([
+      {
+        key: "month",
+        subscribe_card_key: "month",
+        start_at: new Date(now - day),
+        end_at: new Date(now + 20 * day),
+        effects: [{ type: "gacha_times", value: 1 }],
+        paused: true,
+        supersededByEndAt: new Date(now + 10 * day),
+      },
+      {
+        key: "month_plus",
+        subscribe_card_key: "month_plus",
+        start_at: new Date(now - day),
+        end_at: new Date(now + 10 * day),
+        effects: [{ type: "auto_janken_match", value: 1 }],
+        paused: false,
+        supersededByEndAt: null,
+      },
+    ]);
+
+    const input = await render(status());
+
+    expect(SubscriptionService.listActive).toHaveBeenCalledWith(USER);
+    expect(input.subscriptionCards.map(card => [card.key, card.paused])).toEqual([
+      ["month_plus", null],
+      ["month", "resume"],
+    ]);
+    expect(input.subscriptionCards[0].effects).toEqual([
+      expect.objectContaining({ exclusive: true }),
+    ]);
   });
 
   it("derives the daily XP tiers from the blessings in the status", async () => {

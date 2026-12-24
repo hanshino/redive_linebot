@@ -18,8 +18,6 @@ const JankenResult = require("../../model/application/JankenResult");
 const SigninService = require("../../service/SigninService");
 const DailyQuestModel = require("../../model/application/DailyQuest");
 const SponsorshipModel = require("../../model/application/Sponsorship");
-const SubscribeUserModel = require("../../model/application/SubscribeUser");
-const SubscribeCardModel = require("../../model/application/SubscribeCard");
 const SubscriptionService = require("../../service/SubscriptionService");
 const { get } = require("lodash");
 const moment = require("moment");
@@ -64,7 +62,7 @@ const subscriptionRank = key => (key in SUBSCRIPTION_RANK ? SUBSCRIPTION_RANK[ke
  * `{ key, titleText, expireText, effects: [{text, exclusive}], paused: null|"resume"|"expire" }[]`
  *
  * @param {Array<{key:String, effects:Array|String, end_at:Date|String, start_at:Date|String}>} subscribeInfo
- *   getSubscribeInfo() 的原始輸出，欄位名為 "key"（非 subscribe_card_key）。
+ *   SubscriptionService.listActive() 的輸出，欄位名為 "key"（非 subscribe_card_key）。
  * @param {Date} now
  * @returns {Array<Object>}
  */
@@ -169,7 +167,7 @@ exports.showStatus = async (context, props) => {
       time("me.signin", () => SigninService.getSummary(userId)),
       getQuestInfo(userId),
       time("me.donate", () => getSponsorAmount(userId)),
-      time("me.subscribe", () => getSubscribeInfo(userId)),
+      time("me.subscribe", () => SubscriptionService.listActive(userId)),
       getGachaHistory(userId),
       getGachaCollectProgress(userId),
     ]);
@@ -288,26 +286,6 @@ async function getGachaHistory(userId) {
     rainbow: lastRainbowRecord ? countLastDay(lastRainbowRecord.created_at) : null,
     hasNew: lastHasNewRecord ? countLastDay(lastHasNewRecord.created_at) : null,
   };
-}
-
-/**
- * 取得使用者「當下有效」的訂閱列（含 start_at，供 SubscriptionService.resolveActive 判斷覆蓋規則）。
- * 原查詢沒有 active 時間窗過濾、也沒有選 start_at —— 過期的訂閱列會一路顯示在 /me，
- * 且缺 start_at 會讓 resolveActive 的邊界判斷失真（Invalid Date 一律視為非有效）。
- * 這裡補上 active 過濾與 start_at，行為變更：過期訂閱不再出現在 /me。
- */
-function getSubscribeInfo(userId) {
-  const now = new Date();
-  return SubscribeUserModel.knex
-    .select(["effects", "end_at", "start_at", "key"])
-    .where({ user_id: userId })
-    .andWhere(SubscribeUserModel.getColumnName("start_at"), "<=", now)
-    .andWhere(SubscribeUserModel.getColumnName("end_at"), ">", now)
-    .join(
-      SubscribeCardModel.table,
-      SubscribeCardModel.getColumnName("key"),
-      SubscribeUserModel.getColumnName("subscribe_card_key")
-    );
 }
 
 async function getQuestInfo(userId) {

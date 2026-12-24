@@ -70,25 +70,27 @@ async function run() {
 }
 
 /**
- * 找出今晚代打的目標使用者：有效訂閱（start_at <= now < end_at）+ 卡的 effects 陣列含
- * auto_world_boss + user_auto_preference.auto_world_boss 未被明確關閉。
- * `COALESCE(uap.auto_world_boss, 1) = 1`：沒有 preference 列（LEFT JOIN 為 NULL），或該列
- * 是本功能上線前建立、欄位為 NULL/未填，一律視為「預設開啟」；只有明確存了 0 才排除，
- * 對齊 AutoPreferenceController.loadPreference 的預設開啟語意。
- * 只有 month_plus 卡種帶 auto_world_boss effect，但同一玩家理論上不會同時持有兩張
- * 都帶這個 effect 的有效訂閱，.distinct() 只是防禦寫法、不依賴這個假設。
+ * 找出今晚代打的目標使用者：當下有 auto_world_boss 權益（SubscriptionService）+
+ * user_auto_preference.auto_world_boss 未被明確關閉。
+ * 沒有 preference 列，或該列是本功能上線前建立、欄位為 NULL/未填，一律視為「預設開啟」；
+ * 只有明確存了 0 才排除，對齊 AutoPreferenceController.loadPreference 的預設開啟語意。
  */
 async function loadTargets() {
-  const now = new Date();
-  return mysql("subscribe_user as su")
-    .innerJoin("subscribe_card as sc", "su.subscribe_card_key", "sc.key")
-    .leftJoin("user_auto_preference as uap", "uap.user_id", "su.user_id")
-    .where("su.start_at", "<=", now)
-    .where("su.end_at", ">", now)
-    .whereRaw("COALESCE(uap.auto_world_boss, 1) = 1")
-    .whereRaw("JSON_SEARCH(sc.effects, 'one', 'auto_world_boss', NULL, '$[*].type') IS NOT NULL")
-    .select("su.user_id", "uap.auto_world_boss_mode")
-    .distinct();
+  const entitled = await SubscriptionService.listUserIdsWithEffect("auto_world_boss");
+  if (entitled.length === 0) return [];
+
+  const preferences = await mysql("user_auto_preference")
+    .whereIn("user_id", entitled)
+    .select("user_id", "auto_world_boss", "auto_world_boss_mode");
+  const preferenceByUser = new Map(preferences.map(row => [row.user_id, row]));
+
+  return entitled
+    .map(userId => ({ user_id: userId, preference: preferenceByUser.get(userId) }))
+    .filter(({ preference }) => (preference?.auto_world_boss ?? 1) === 1)
+    .map(({ user_id, preference }) => ({
+      user_id,
+      auto_world_boss_mode: preference?.auto_world_boss_mode ?? null,
+    }));
 }
 
 /**

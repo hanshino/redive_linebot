@@ -1,89 +1,34 @@
-// SubscriptionService.hasEffect — unit tests covering active/expired/no-sub/malformed cases.
+// SubscriptionService — the pure rules: which cards pause which, price conversion, effect values.
+// The queries (listActive, hasEffect, listUserIdsWithEffect) run against a real database in
+// src/service/__tests__/SubscriptionService.entitlements.test.js.
 
-jest.mock("../../src/model/application/SubscribeUser", () => ({
-  all: jest.fn(),
-}));
-jest.mock("../../src/model/application/SubscribeCard", () => ({
-  first: jest.fn(),
-  SUPERSEDED_BY: { month: ["month_plus"] },
-}));
-
-const SubscribeUser = require("../../src/model/application/SubscribeUser");
-const SubscribeCard = require("../../src/model/application/SubscribeCard");
 const SubscriptionService = require("../../src/service/SubscriptionService");
 
-describe("SubscriptionService.hasEffect", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
+describe("SubscriptionService.effectValue / parseEffects", () => {
+  const { effectValue, parseEffects } = SubscriptionService;
+
+  it("returns the value of a present effect and null for a missing one", () => {
+    const effects = [
+      { type: "gacha_times", value: 2 },
+      { type: "auto_daily_gacha", value: 1 },
+    ];
+    expect(effectValue(effects, "gacha_times")).toBe(2);
+    expect(effectValue(effects, "auto_world_boss")).toBeNull();
   });
 
-  it("returns true when active subscription card includes the effect", async () => {
-    SubscribeUser.all.mockResolvedValue([{ subscribe_card_key: "month" }]);
-    SubscribeCard.first.mockResolvedValue({
-      effects: [
-        { type: "gacha_times", value: 1 },
-        { type: "auto_daily_gacha", value: 1 },
-      ],
-    });
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_daily_gacha");
-    expect(result).toBe(true);
+  it("treats a falsy value as not having the effect", () => {
+    expect(effectValue([{ type: "auto_daily_gacha", value: 0 }], "auto_daily_gacha")).toBeNull();
+    expect(effectValue([null, { type: "auto_daily_gacha" }], "auto_daily_gacha")).toBeNull();
+    expect(effectValue(undefined, "auto_daily_gacha")).toBeNull();
   });
 
-  it("returns false when active subscription card does NOT include the effect", async () => {
-    SubscribeUser.all.mockResolvedValue([{ subscribe_card_key: "month" }]);
-    SubscribeCard.first.mockResolvedValue({
-      effects: [{ type: "gacha_times", value: 1 }],
-    });
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_daily_gacha");
-    expect(result).toBe(false);
-  });
-
-  it("returns false when user has no active subscription", async () => {
-    SubscribeUser.all.mockResolvedValue([]);
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_daily_gacha");
-    expect(result).toBe(false);
-    expect(SubscribeCard.first).not.toHaveBeenCalled();
-  });
-
-  it("returns false (and does not throw) when card.effects is malformed JSON string", async () => {
-    SubscribeUser.all.mockResolvedValue([{ subscribe_card_key: "month" }]);
-    SubscribeCard.first.mockResolvedValue({ effects: "{{{not-json" });
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_daily_gacha");
-    expect(result).toBe(false);
-  });
-
-  it("parses JSON-string effects and detects matching type", async () => {
-    SubscribeUser.all.mockResolvedValue([{ subscribe_card_key: "season" }]);
-    SubscribeCard.first.mockResolvedValue({
-      effects: JSON.stringify([{ type: "auto_janken_fate", value: 1 }]),
-    });
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_janken_fate");
-    expect(result).toBe(true);
-  });
-
-  it("returns false when required args are missing", async () => {
-    expect(await SubscriptionService.hasEffect("", "auto_daily_gacha")).toBe(false);
-    expect(await SubscriptionService.hasEffect("Uabc", "")).toBe(false);
-    expect(SubscribeUser.all).not.toHaveBeenCalled();
-  });
-
-  it("scans all active subscriptions when the first card does not have the effect", async () => {
-    SubscribeUser.all.mockResolvedValue([
-      { subscribe_card_key: "month" },
-      { subscribe_card_key: "season" },
-    ]);
-    SubscribeCard.first
-      .mockResolvedValueOnce({ effects: [{ type: "gacha_times", value: 1 }] })
-      .mockResolvedValueOnce({ effects: [{ type: "auto_daily_gacha", value: 1 }] });
-
-    const result = await SubscriptionService.hasEffect("Uabc", "auto_daily_gacha");
-    expect(result).toBe(true);
-    expect(SubscribeCard.first).toHaveBeenCalledTimes(2);
+  it("parses effects stored as an array or as a JSON string, and tolerates garbage", () => {
+    const effects = [{ type: "auto_janken_fate", value: 1 }];
+    expect(parseEffects(effects)).toBe(effects);
+    expect(parseEffects(JSON.stringify(effects))).toEqual(effects);
+    expect(parseEffects("{{{not-json")).toEqual([]);
+    expect(parseEffects('{"type":"x"}')).toEqual([]);
+    expect(parseEffects(null)).toEqual([]);
   });
 });
 

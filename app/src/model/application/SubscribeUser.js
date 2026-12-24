@@ -33,13 +33,33 @@ class SubscribeUser extends base {
     return this.qb(trx).where({ user_id: userId }).orderBy("id", "asc");
   }
 
-  hasActiveAutoMatchAt(rows, now) {
+  /**
+   * 生效區間的定義：start_at <= now < end_at。這條規則只寫在這裡（JS 版）與 whereActiveAt（SQL 版）。
+   * @param {{start_at: Date|String, end_at: Date|String}} row
+   * @param {Date|String|Number} now
+   * @returns {Boolean}
+   */
+  isActiveAt(row, now) {
     const timestamp = new Date(now).getTime();
+    return (
+      new Date(row.start_at).getTime() <= timestamp && timestamp < new Date(row.end_at).getTime()
+    );
+  }
+
+  /**
+   * isActiveAt 的 SQL 版：把生效區間條件加到任何含 subscribe_user 的查詢上。
+   * @param {import("knex").Knex.QueryBuilder} query
+   * @param {Date} now
+   * @param {String} [alias] subscribe_user 在該查詢裡的名稱
+   * @returns {import("knex").Knex.QueryBuilder}
+   */
+  whereActiveAt(query, now, alias = this.table) {
+    return query.where(`${alias}.start_at`, "<=", now).where(`${alias}.end_at`, ">", now);
+  }
+
+  hasActiveAutoMatchAt(rows, now) {
     return rows.some(
-      row =>
-        this.isEligibleCardKey(row.subscribe_card_key) &&
-        new Date(row.start_at).getTime() <= timestamp &&
-        timestamp < new Date(row.end_at).getTime()
+      row => this.isEligibleCardKey(row.subscribe_card_key) && this.isActiveAt(row, now)
     );
   }
 
@@ -62,27 +82,27 @@ class SubscribeUser extends base {
     const pointInTime = now.clone().toDate();
     const supersededByKeys = SubscribeCard.SUPERSEDED_BY[key] || [];
 
-    let query = this.knex
-      .where("subscribe_card_key", key)
-      .andWhere("start_at", "<=", pointInTime)
-      .andWhere("end_at", ">", pointInTime)
-      .whereNotIn("user_id", function (builder) {
-        builder
-          .select("user_id")
-          .from(SubscribeJobLog.table)
-          .where("type", "=", `${key}_daily_ration`)
-          .andWhere("created_at", ">=", now.startOf("day").toDate())
-          .andWhere("created_at", "<=", now.endOf("day").toDate());
-      });
+    let query = this.whereActiveAt(
+      this.knex.where("subscribe_card_key", key),
+      pointInTime
+    ).whereNotIn("user_id", function (builder) {
+      builder
+        .select("user_id")
+        .from(SubscribeJobLog.table)
+        .where("type", "=", `${key}_daily_ration`)
+        .andWhere("created_at", ">=", now.startOf("day").toDate())
+        .andWhere("created_at", "<=", now.endOf("day").toDate());
+    });
 
     if (supersededByKeys.length > 0) {
       query = query.whereNotIn("user_id", builder => {
-        builder
-          .select("user_id")
-          .from(this.table)
-          .whereIn("subscribe_card_key", supersededByKeys)
-          .andWhere("start_at", "<=", pointInTime)
-          .andWhere("end_at", ">", pointInTime);
+        this.whereActiveAt(
+          builder
+            .select("user_id")
+            .from(this.table)
+            .whereIn("subscribe_card_key", supersededByKeys),
+          pointInTime
+        );
       });
     }
 

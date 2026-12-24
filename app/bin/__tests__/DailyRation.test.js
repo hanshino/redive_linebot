@@ -77,6 +77,7 @@ describe("SubscribeUser.getDailyRation — Plus supersedes month", () => {
       select: jest.fn().mockReturnThis(),
       from: jest.fn().mockReturnThis(),
       whereIn: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
     };
     supersededSubqueryBuilder(subBuilder);
