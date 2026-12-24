@@ -958,6 +958,108 @@ describe("PrestigeService.getPrestigeStatus", () => {
     const status = await PrestigeService.getPrestigeStatus("Uready");
     expect(status.canPrestige).toBe(true);
     expect(status.hasUnconsumedPassedTrial).toBe(true);
+    expect(status.readyTrial).toEqual({ id: 1, star: 1, displayName: "啟程" });
+  });
+
+  describe("readyTrial", () => {
+    const TRIALS = [
+      { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
+      { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
+      { id: 3, slug: "rhythm", star: 3, display_name: "律動", required_exp: 2500 },
+    ];
+
+    function prime({ passed, consumed }) {
+      jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
+        user_id: "Uready",
+        prestige_count: consumed.length,
+        current_level: 60,
+        current_exp: 9000,
+      });
+      jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(TRIALS);
+      jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
+      jest
+        .spyOn(UserPrestigeTrial, "listPassedByUserId")
+        .mockResolvedValueOnce(passed.map(trial_id => ({ trial_id })));
+      jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
+      jest
+        .spyOn(UserPrestigeHistory, "listByUserId")
+        .mockResolvedValueOnce(
+          consumed.map((trial_id, i) => ({ trial_id, prestige_count_after: i + 1 }))
+        );
+    }
+
+    it("is the oldest passed trial no prestige has consumed yet", async () => {
+      prime({ passed: [2, 1, 3], consumed: [2] });
+
+      const status = await PrestigeService.getPrestigeStatus("Uready");
+
+      expect(status.unconsumedTrialIds).toEqual([1, 3]);
+      expect(status.readyTrial).toEqual({ id: 1, star: 1, displayName: "啟程" });
+    });
+
+    it("is null once every passed trial has been consumed", async () => {
+      prime({ passed: [1, 2], consumed: [1, 2] });
+
+      const status = await PrestigeService.getPrestigeStatus("Uready");
+
+      expect(status.readyTrial).toBeNull();
+      expect(status.hasUnconsumedPassedTrial).toBe(false);
+    });
+
+    it("is null when the passed trial is no longer in the trial list", async () => {
+      prime({ passed: [99], consumed: [] });
+
+      const status = await PrestigeService.getPrestigeStatus("Uready");
+
+      expect(status.readyTrial).toBeNull();
+    });
+  });
+
+  describe("level progress", () => {
+    function prime(row) {
+      ChatExpUnit.all.mockResolvedValue([
+        { unit_level: 40, total_exp: 4160 },
+        { unit_level: 41, total_exp: 4370 },
+        { unit_level: 100, total_exp: 130000 },
+      ]);
+      jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(row);
+      jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([]);
+      jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
+      // A player with no chat row has nothing else to read; queue nothing that would leak.
+      if (!row) return;
+      jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
+      jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
+      jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
+    }
+
+    it("places current_exp between the current and the next level's thresholds", async () => {
+      prime({ user_id: "Ulv", prestige_count: 1, current_level: 40, current_exp: 4265 });
+
+      const status = await PrestigeService.getPrestigeStatus("Ulv");
+
+      expect(status.levelExpStart).toBe(4160);
+      expect(status.levelExpEnd).toBe(4370);
+      expect(status.levelProgress).toEqual({ current: 105, needed: 210, percent: 50 });
+    });
+
+    it("has no next level at the cap", async () => {
+      prime({ user_id: "Ulv", prestige_count: 1, current_level: 100, current_exp: 130000 });
+
+      const status = await PrestigeService.getPrestigeStatus("Ulv");
+
+      expect(status.levelExpStart).toBe(130000);
+      expect(status.levelExpEnd).toBeNull();
+      expect(status.levelProgress).toEqual({ current: 0, needed: 0, percent: 0 });
+    });
+
+    it("is all zero for a player with no chat row", async () => {
+      prime(null);
+
+      const status = await PrestigeService.getPrestigeStatus("Unew");
+
+      expect(status.levelProgress).toEqual({ current: 0, needed: 0, percent: 0 });
+      expect(status.readyTrial).toBeNull();
+    });
   });
 
   it("awakened=true when prestige_count === 5, canPrestige=false", async () => {

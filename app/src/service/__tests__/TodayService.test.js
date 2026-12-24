@@ -81,6 +81,9 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
   PrestigeService.getPrestigeStatus.mockResolvedValue({
     currentLevel: 10,
     currentExp: 1400,
+    levelExpStart: 1300,
+    levelExpEnd: 1573,
+    maxLevel: 100,
     prestigeCount: 1,
     awakened: false,
     activeTrial: null,

@@ -16,6 +16,10 @@ exports.listByUserId = userId =>
   });
 
 exports.listBlessingIdsByUserId = async userId => {
-  const rows = await model.all({ filter: { user_id: userId }, select: ["blessing_id"] });
+  const rows = await model.all({
+    filter: { user_id: userId },
+    select: ["blessing_id"],
+    order: [{ column: "acquired_at_prestige", direction: "asc" }],
+  });
   return rows.map(r => r.blessing_id);
 };

@@ -1,13 +1,6 @@
-const ChatUserData = require("../../model/application/ChatUserData");
-const ChatExpUnit = require("../../model/application/ChatExpUnit");
 const XpHistoryService = require("../../service/XpHistoryService");
 const XpHistoryBubble = require("../../templates/application/XpHistory/Bubble");
 const ChatExpDaily = require("../../model/application/ChatExpDaily");
-const PrestigeTrial = require("../../model/application/PrestigeTrial");
-const UserBlessing = require("../../model/application/UserBlessing");
-const PrestigeBlessing = require("../../model/application/PrestigeBlessing");
-const UserPrestigeTrial = require("../../model/application/UserPrestigeTrial");
-const UserPrestigeHistory = require("../../model/application/UserPrestigeHistory");
 const UserModel = require("../../model/application/UserModel");
 const MeTemplate = require("../../templates/application/Me");
 const PrestigeStatusTemplate = require("../../templates/application/Prestige/Status");
@@ -15,7 +8,8 @@ const commonTemplate = require("../../templates/common");
 const { DefaultLogger } = require("../../util/Logger");
 const { getClient } = require("../../lib/bot");
 const mysql = require("../../util/mysql");
-const { evaluateBuildAchievementKeys, PRESTIGE_CAP } = require("../../service/PrestigeService");
+const PrestigeService = require("../../service/PrestigeService");
+const { evaluateBuildAchievementKeys, PRESTIGE_CAP } = PrestigeService;
 const LineClient = getClient("line");
 const GachaModel = require("../../model/princess/gacha");
 const StoneLedger = require("../../service/StoneLedger");
@@ -52,15 +46,6 @@ function buildPrestigeFlags({ prestigeCount, awakened, activeTrialStar }) {
     flags.push(`${"★".repeat(prestigeCount)} 轉生 ${prestigeCount} 次`);
   }
   return flags;
-}
-
-/**
- * Resolve the active trial star number from the user row + cached trial defs.
- */
-function resolveActiveTrialStar(activeTrialId, allTrials) {
-  if (!activeTrialId) return null;
-  const cfg = allTrials.find(t => t.id === activeTrialId);
-  return cfg ? cfg.star : null;
 }
 
 const { resolveTierUppers } = require("../../service/chatXp/diminishTier");
@@ -150,30 +135,20 @@ exports.showStatus = async (context, props) => {
     }
 
     const today = todayUtc8();
-    const [chatRow, expRows, allTrials, dailyRow, blessingIds] = await Promise.all([
-      time("me.chatRow", () => ChatUserData.findByUserId(userId)),
-      time("me.expUnits", () => ChatExpUnit.all()),
-      time("me.trials", () => PrestigeTrial.all()),
+    const [prestige, dailyRow] = await Promise.all([
+      time("me.prestige", () => PrestigeService.getPrestigeStatus(userId)),
       time("me.dailyXp", () => ChatExpDaily.findByUserDate(userId, today)),
-      time("me.blessings", () => UserBlessing.listBlessingIdsByUserId(userId)),
     ]);
     const dailyRaw = dailyRow?.raw_exp ?? 0;
-    const { tier1Upper, tier2Upper } = resolveTierUppers(blessingIds);
+    const { tier1Upper, tier2Upper } = resolveTierUppers(prestige.ownedBlessings);
 
-    const prestigeCount = chatRow?.prestige_count ?? 0;
-    const currentLevel = chatRow?.current_level ?? 0;
-    const currentExp = chatRow?.current_exp ?? 0;
-    const activeTrialId = chatRow?.active_trial_id ?? null;
-    const awakened = prestigeCount >= PRESTIGE_CAP;
-
-    const nowThreshold = ChatExpUnit.getTotalExpForLevel(currentLevel, expRows) ?? 0;
-    const nextThreshold = ChatExpUnit.getTotalExpForLevel(currentLevel + 1, expRows) ?? 0;
-    const expCurrent = Math.max(0, currentExp - nowThreshold);
-    const expNext = Math.max(0, nextThreshold - nowThreshold);
-    const expRate = expNext > 0 ? Math.round((expCurrent / expNext) * 100) : 0;
-
-    const activeTrialStar = resolveActiveTrialStar(activeTrialId, allTrials);
-    const flags = buildPrestigeFlags({ prestigeCount, awakened, activeTrialStar });
+    const currentLevel = prestige.currentLevel;
+    const { current: expCurrent, needed: expNext, percent: expRate } = prestige.levelProgress;
+    const flags = buildPrestigeFlags({
+      prestigeCount: prestige.prestigeCount,
+      awakened: prestige.awakened,
+      activeTrialStar: prestige.activeTrial?.star ?? null,
+    });
 
     const [
       characterCurrent = 0,
@@ -380,21 +355,6 @@ async function getQuestInfo(userId) {
   };
 }
 
-/**
- * Resolve the unconsumed passed trial (ready to be consumed by next prestige), if any.
- */
-async function resolveReadyTrial(userId, allTrials) {
-  const passed = (await UserPrestigeTrial.listPassedByUserId(userId)) || [];
-  if (passed.length === 0) return null;
-  const consumed = (await UserPrestigeHistory.listByUserId(userId)) || [];
-  const consumedSet = new Set(consumed.map(h => h.trial_id));
-  const unconsumed = passed.find(p => !consumedSet.has(p.trial_id));
-  if (!unconsumed) return null;
-  const cfg = allTrials.find(t => t.id === unconsumed.trial_id);
-  if (!cfg) return null;
-  return { star: cfg.star, display_name: cfg.display_name };
-}
-
 function parseRestrictionMeta(raw) {
   if (!raw) return null;
   if (typeof raw === "object") return raw;
@@ -424,51 +384,39 @@ exports.showPrestigeStatus = async context => {
     const displayName = profile?.displayName || "你";
     const pictureUrl = profile?.pictureUrl;
 
-    const [chatRow, expRows, allTrials, allBlessingDefs, ownedRows] = await Promise.all([
-      ChatUserData.findByUserId(userId),
-      ChatExpUnit.all(),
-      PrestigeTrial.all(),
-      PrestigeBlessing.all(),
-      UserBlessing.listByUserId(userId),
-    ]);
+    const status = await PrestigeService.getPrestigeStatus(userId);
+    const { prestigeCount, awakened, currentLevel } = status;
+    const { current: expCurrent, needed: expNext, percent: expRate } = status.levelProgress;
 
-    const prestigeCount = chatRow?.prestige_count ?? 0;
-    const awakened = prestigeCount >= PRESTIGE_CAP;
-    const currentLevel = chatRow?.current_level ?? 0;
-    const currentExp = chatRow?.current_exp ?? 0;
-    const activeTrialId = chatRow?.active_trial_id ?? null;
-    const activeTrialStartedAt = chatRow?.active_trial_started_at ?? null;
-    const activeTrialProgress = chatRow?.active_trial_exp_progress ?? 0;
-
-    const nowThreshold = ChatExpUnit.getTotalExpForLevel(currentLevel, expRows) ?? 0;
-    const nextThreshold = ChatExpUnit.getTotalExpForLevel(currentLevel + 1, expRows) ?? 0;
-    const expCurrent = Math.max(0, currentExp - nowThreshold);
-    const expNext = Math.max(0, nextThreshold - nowThreshold);
-    const expRate = expNext > 0 ? Math.round((expCurrent / expNext) * 100) : 0;
-
-    const activeTrialCfg = activeTrialId ? allTrials.find(t => t.id === activeTrialId) : null;
-    const activeTrial = activeTrialCfg
+    // The card template takes the trial in the table's column names.
+    const activeTrial = status.activeTrial
       ? {
-          ...activeTrialCfg,
-          restriction_meta: parseRestrictionMeta(activeTrialCfg.restriction_meta),
+          id: status.activeTrial.id,
+          star: status.activeTrial.star,
+          display_name: status.activeTrial.displayName,
+          required_exp: status.activeTrial.requiredExp,
+          restriction_meta: parseRestrictionMeta(status.activeTrial.restrictionMeta),
         }
       : null;
+    const activeTrialProgress = status.activeTrial?.progress ?? 0;
 
     let activeTrialRemainingDays = null;
     let activeTrialDeadlineLabel = null;
-    if (activeTrial && activeTrialStartedAt) {
-      const expiresAt = moment(activeTrialStartedAt).add(activeTrial.duration_days || 60, "days");
+    if (status.activeTrial?.expiresAt) {
+      const expiresAt = moment(status.activeTrial.expiresAt);
       activeTrialRemainingDays = Math.max(0, expiresAt.diff(moment(), "days"));
       activeTrialDeadlineLabel = expiresAt.format("MM/DD");
     }
 
-    const readyTrial = awakened ? null : await resolveReadyTrial(userId, allTrials);
+    const readyTrial =
+      !awakened && status.readyTrial
+        ? { star: status.readyTrial.star, display_name: status.readyTrial.displayName }
+        : null;
 
-    const blessingDefById = new Map(allBlessingDefs.map(b => [b.id, b]));
-    const ownedBlessings = ownedRows
-      .map(r => blessingDefById.get(r.blessing_id))
-      .filter(Boolean)
-      .map(b => ({ slug: b.slug, display_name: b.display_name }));
+    const ownedBlessings = status.ownedBlessingDetails.map(b => ({
+      slug: b.slug,
+      display_name: b.displayName,
+    }));
 
     const liffUri = commonTemplate.getLiffUri("full", "/prestige");
 
@@ -631,7 +579,6 @@ exports.api.queryRank = async (req, res) => {
 // Exposed for unit tests.
 exports._internal = {
   buildPrestigeFlags,
-  resolveActiveTrialStar,
   buildSubscriptionCards,
   getSponsorAmount,
 };

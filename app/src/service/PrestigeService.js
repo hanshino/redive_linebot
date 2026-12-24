@@ -348,6 +348,13 @@ async function prestige(userId, blessingId) {
   };
 }
 
+/**
+ * The one read of a player's chat level and prestige state: level and progress inside it,
+ * prestige count, the active trial with its deadline, passed / ready trials, blessings and
+ * history. The bot cards, the LIFF API, the home page and the level-up announcements all
+ * render from this.
+ * @param {String} userId
+ */
 async function getPrestigeStatus(userId) {
   const [row, allTrials, allBlessings, expRows] = await Promise.all([
     ChatUserData.findByUserId(userId),
@@ -437,6 +444,21 @@ async function getPrestigeStatus(userId) {
     }
   }
 
+  // The passed trial the next prestige will consume: the oldest one not consumed yet.
+  const readyTrialCfg = allTrials.find(t => t.id === unconsumedTrialIds[0]);
+  const readyTrial = readyTrialCfg
+    ? { id: readyTrialCfg.id, star: readyTrialCfg.star, displayName: readyTrialCfg.display_name }
+    : null;
+
+  // Where current_exp sits inside the current level. There is no next level at the cap.
+  const levelExpStart = ChatExpUnit.getTotalExpForLevel(currentLevel, expRows) ?? 0;
+  const levelExpEnd =
+    currentLevel >= MAX_LEVEL
+      ? null
+      : (ChatExpUnit.getTotalExpForLevel(currentLevel + 1, expRows) ?? null);
+  const expIntoLevel = Math.max(0, currentExp - levelExpStart);
+  const expForLevel = levelExpEnd === null ? 0 : Math.max(0, levelExpEnd - levelExpStart);
+
   const canPrestige =
     currentLevel >= 100 &&
     prestigeCount < PRESTIGE_CAP &&
@@ -478,6 +500,13 @@ async function getPrestigeStatus(userId) {
     awakened,
     currentLevel,
     currentExp,
+    levelExpStart,
+    levelExpEnd,
+    levelProgress: {
+      current: expIntoLevel,
+      needed: expForLevel,
+      percent: expForLevel > 0 ? Math.round((expIntoLevel / expForLevel) * 100) : 0,
+    },
     maxLevel: MAX_LEVEL,
     levelCapExp: ChatExpUnit.getTotalExpForLevel(MAX_LEVEL, expRows),
     history,
@@ -492,6 +521,7 @@ async function getPrestigeStatus(userId) {
     passedTrials,
     unconsumedTrialIds,
     hasUnconsumedPassedTrial: unconsumedTrialIds.length > 0,
+    readyTrial,
   };
 }
 

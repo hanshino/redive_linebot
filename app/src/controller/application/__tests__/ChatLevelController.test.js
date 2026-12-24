@@ -1,6 +1,6 @@
 // mysql + bot mocks live in __tests__/setup.js (global setupFile).
 const {
-  _internal: { buildPrestigeFlags, resolveActiveTrialStar, buildSubscriptionCards },
+  _internal: { buildPrestigeFlags, buildSubscriptionCards },
 } = require("../ChatLevelController");
 
 describe("ChatLevelController._internal.buildPrestigeFlags", () => {
@@ -34,27 +34,6 @@ describe("ChatLevelController._internal.buildPrestigeFlags", () => {
     expect(
       buildPrestigeFlags({ prestigeCount: 2, awakened: false, activeTrialStar: null })
     ).toEqual(["★★ 轉生 2 次"]);
-  });
-});
-
-describe("ChatLevelController._internal.resolveActiveTrialStar", () => {
-  const trials = [
-    { id: 1, star: 1 },
-    { id: 2, star: 2 },
-    { id: 5, star: 5 },
-  ];
-
-  it("returns null when no active trial", () => {
-    expect(resolveActiveTrialStar(null, trials)).toBeNull();
-  });
-
-  it("returns the matching trial star", () => {
-    expect(resolveActiveTrialStar(2, trials)).toBe(2);
-    expect(resolveActiveTrialStar(5, trials)).toBe(5);
-  });
-
-  it("returns null when trial id not found in defs", () => {
-    expect(resolveActiveTrialStar(99, trials)).toBeNull();
   });
 });
 
