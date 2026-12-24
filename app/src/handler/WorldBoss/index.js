@@ -1,4 +1,5 @@
 const { canonicalPositiveInteger } = require("../../util/decimalInteger");
+const { ApiError } = require("../../router/apiError");
 
 const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 
@@ -48,15 +49,15 @@ function toApiDto(value) {
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, toApiDto(child)]));
 }
 
-function respondError(res, error) {
+/** Which HTTP status a world boss domain error stands for; anything else is unexpected. */
+function toApiError(error) {
   const code = error && error.code;
-  if (BAD_REQUEST_CODES.has(code)) return res.status(400).json({ error: code });
-  if (CONFLICT_CODES.has(code)) return res.status(409).json({ error: code });
-  if (NOT_FOUND_CODES.has(code)) return res.status(404).json({ error: code });
-  if (UNPROCESSABLE_CODES.has(code)) return res.status(422).json({ error: code });
-  if (TOO_MANY_REQUESTS_CODES.has(code)) return res.status(429).json({ error: code });
-  console.error("[world-boss-api]", error);
-  return res.status(500).json({ error: "INTERNAL_ERROR" });
+  if (BAD_REQUEST_CODES.has(code)) return new ApiError(400, { error: code });
+  if (CONFLICT_CODES.has(code)) return new ApiError(409, { error: code });
+  if (NOT_FOUND_CODES.has(code)) return new ApiError(404, { error: code });
+  if (UNPROCESSABLE_CODES.has(code)) return new ApiError(422, { error: code });
+  if (TOO_MANY_REQUESTS_CODES.has(code)) return new ApiError(429, { error: code });
+  return null;
 }
 
 function fail(code) {
@@ -92,7 +93,7 @@ function parseLeaderboardLimit(value) {
 
 module.exports = {
   toApiDto,
-  respondError,
+  toApiError,
   fail,
   parseId,
   parseUtcDate,

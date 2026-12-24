@@ -276,7 +276,7 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
       .send({ ...VALID_BODY, requestId: "req-real-7" });
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ message: "系統忙碌中，請稍後再試" });
+    expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
     expect(res.headers["cache-control"]).toBe("no-store");
 
     const loggedText = DefaultLogger.error.mock.calls
@@ -306,7 +306,7 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
       .send({ ...VALID_BODY, requestId: "req-real-8" });
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ message: "系統忙碌中，請稍後再試" });
+    expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
     expect(res.headers["cache-control"]).toBe("no-store");
 
     const loggedText = DefaultLogger.error.mock.calls

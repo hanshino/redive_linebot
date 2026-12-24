@@ -1,5 +1,4 @@
 const EquipmentService = require("../../service/EquipmentService");
-const i18n = require("../../util/i18n");
 
 exports.getAllEquipment = async (req, res) => {
   const equipment = await EquipmentService.all({
@@ -23,21 +22,11 @@ exports.storeEquipment = async (req, res) => {
 };
 
 exports.updateEquipment = async (req, res) => {
-  try {
-    await EquipmentService.update(req.params.id, req.body);
-    res.json({});
-    // eslint-disable-next-line no-unused-vars
-  } catch (e) {
-    res.status(500).json({ message: i18n.t("api.error.unknown") });
-  }
+  await EquipmentService.update(req.params.id, req.body);
+  res.json({});
 };
 
 exports.deleteEquipment = async (req, res) => {
-  try {
-    await EquipmentService.destroy(req.params.id);
-    res.json({});
-    // eslint-disable-next-line no-unused-vars
-  } catch (e) {
-    res.status(500).json({ message: i18n.t("api.error.unknown") });
-  }
+  await EquipmentService.destroy(req.params.id);
+  res.json({});
 };

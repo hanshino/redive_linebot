@@ -53,7 +53,7 @@ describe("GET /api/me/signins", () => {
     const res = await request(app).get("/api/me/signins").set("Authorization", "Bearer t");
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: "internal_error" });
+    expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
   });
 });
 
@@ -202,6 +202,6 @@ describe("POST /api/me/signins/makeup", () => {
       .send({ date: "2026-08-05" });
 
     expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: "internal_error" });
+    expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
   });
 });

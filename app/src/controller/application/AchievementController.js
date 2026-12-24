@@ -47,56 +47,40 @@ async function showTitles(context) {
 
 exports.api = {
   async getAll(req, res) {
-    try {
-      const AchievementModel = require("../../model/application/Achievement");
-      const achievements = await AchievementModel.allWithCategories();
-      // 公開列表：condition / notify_* 等內部欄位不得外流（玩家會挖 API）
-      res.json(toPublicList(achievements));
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
+    const AchievementModel = require("../../model/application/Achievement");
+    const achievements = await AchievementModel.allWithCategories();
+    // 公開列表：condition / notify_* 等內部欄位不得外流（玩家會挖 API）
+    res.json(toPublicList(achievements));
   },
 
   async getUserAchievements(req, res) {
-    try {
-      const { userId } = req.params;
-      const summary = await AchievementEngine.getUserSummary(userId);
-      res.json(summary);
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
+    const { userId } = req.params;
+    const summary = await AchievementEngine.getUserSummary(userId);
+    res.json(summary);
   },
 
   async getStats(req, res) {
-    try {
-      const stats = await AchievementEngine.getStats();
-      res.json(stats);
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
+    const stats = await AchievementEngine.getStats();
+    res.json(stats);
   },
 
   async getRanking(req, res) {
-    try {
-      const cached = await redis.get(RANKING_CACHE_KEY);
-      if (cached) return res.json(JSON.parse(cached));
+    const cached = await redis.get(RANKING_CACHE_KEY);
+    if (cached) return res.json(JSON.parse(cached));
 
-      const rankData = await UserAchievementModel.getUnlockRank({ limit: 10 });
-      // 一次查 user 表拿名字＋頭像，不再逐列打 LINE profile
-      const profiles = await UserModel.getProfiles(rankData.map(data => data.user_id));
-      const result = rankData.map((data, index) => {
-        const profile = profiles.get(data.user_id);
-        // 公開 API 不回 LINE userId
-        return {
-          cnt: data.cnt,
-          displayName: profile?.displayName || `未知${index + 1}`,
-          pictureUrl: profile?.pictureUrl || null,
-        };
-      });
-      redis.set(RANKING_CACHE_KEY, JSON.stringify(result), { EX: RANKING_CACHE_TTL });
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
+    const rankData = await UserAchievementModel.getUnlockRank({ limit: 10 });
+    // 一次查 user 表拿名字＋頭像，不再逐列打 LINE profile
+    const profiles = await UserModel.getProfiles(rankData.map(data => data.user_id));
+    const result = rankData.map((data, index) => {
+      const profile = profiles.get(data.user_id);
+      // 公開 API 不回 LINE userId
+      return {
+        cnt: data.cnt,
+        displayName: profile?.displayName || `未知${index + 1}`,
+        pictureUrl: profile?.pictureUrl || null,
+      };
+    });
+    redis.set(RANKING_CACHE_KEY, JSON.stringify(result), { EX: RANKING_CACHE_TTL });
+    res.json(result);
   },
 };

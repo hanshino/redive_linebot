@@ -566,6 +566,10 @@ describe("AutoPreferenceController", () => {
   });
 
   describe("GET /api/auto-history", () => {
+    // The history queries end in select(); give them rows to iterate.
+    beforeEach(() => mysql.select.mockResolvedValue([]));
+    afterEach(() => mysql.select.mockReturnValue(mysql));
+
     it("returns 401 when profile is missing", async () => {
       const res = mockRes();
       await controller.api.getHistory({ query: {} }, res);

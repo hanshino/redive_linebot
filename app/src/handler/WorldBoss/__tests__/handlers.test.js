@@ -41,8 +41,11 @@ const WorldBossRoundEffect = require("../../../model/application/WorldBossRoundE
 const UserModel = require("../../../model/application/UserModel");
 const express = require("express");
 const supertest = require("supertest");
-const admin = require("../admin");
-const publicHandler = require("../public");
+const { throughApi } = require("../../../../__tests__/helpers/throughApi");
+const { toApiError } = require("..");
+// The handlers throw; the router's translation and the API error handler answer.
+const admin = throughApi(require("../admin"), toApiError);
+const publicHandler = throughApi(require("../public"), toApiError);
 
 function response() {
   const res = {
@@ -973,8 +976,11 @@ describe("World Boss public handlers", () => {
     const failedRes = response();
     await publicHandler.status(request(), failedRes);
     expect(failedRes.status).toHaveBeenCalledWith(500);
-    expect(failedRes.json).toHaveBeenCalledWith({ error: "INTERNAL_ERROR" });
-    expect(consoleError).toHaveBeenCalledWith("[world-boss-api]", databaseError);
+    expect(failedRes.json).toHaveBeenCalledWith({
+      error: "internal_error",
+      message: "系統忙碌中，請稍後再試",
+    });
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("[api]"), databaseError);
     consoleError.mockRestore();
   });
 });
@@ -1264,51 +1270,51 @@ describe("World Boss attack handler", () => {
     await publicHandler.attack(request({ body }), res);
 
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ error: "INTERNAL_ERROR" });
+    expect(res.json).toHaveBeenCalledWith({
+      error: "internal_error",
+      message: "系統忙碌中，請稍後再試",
+    });
     consoleError.mockRestore();
   });
 });
 
 describe("World Boss router auth wiring", () => {
-  it("enforces token, admin, and privilege-five middleware on the effective parent router", async () => {
+  // What the admin guard rejects is covered with the real middleware in
+  // router/__tests__/adminGuard.test.js; this checks where the two routers are mounted.
+  it("mounts the public router behind a session and the admin router inside the guarded admin router", async () => {
     let isolated;
     jest.isolateModules(() => {
       const validation = require("../../../middleware/validation");
-      const privilegeMiddleware = jest.fn((req, res, next) => next());
-      const verifyPrivilege = jest.fn(() => privilegeMiddleware);
-      validation.verifyPrivilege = verifyPrivilege;
       const worldBossRouters = require("../../../router/WorldBoss");
+      const adminRouter = require("../../../router/admin");
       const api = require("../../../router/api");
       const app = express();
       app.use(express.json());
       app.use("/api", api);
-      isolated = { api, app, validation, verifyPrivilege, privilegeMiddleware, worldBossRouters };
+      isolated = { api, app, validation, worldBossRouters, adminRouter };
     });
 
     await supertest(isolated.app).get("/api/world-boss/status").expect(200);
     await supertest(isolated.app).get("/api/admin/world-bosses").expect(200);
 
-    const { api, validation, verifyPrivilege, privilegeMiddleware, worldBossRouters } = isolated;
-    const stack = api.stack;
-    const publicIndex = stack.findIndex(layer => layer.handle === worldBossRouters.public);
-    const publicTokenIndex = stack
+    const { api, validation, worldBossRouters, adminRouter } = isolated;
+    const publicIndex = api.stack.findIndex(layer => layer.handle === worldBossRouters.public);
+    const publicTokenIndex = api.stack
       .slice(0, publicIndex)
       .findLastIndex(layer => layer.handle === validation.verifyToken);
-    const adminRouterIndex = stack.findIndex(layer => layer.handle === worldBossRouters.admin);
-    const adminGateIndex = stack
-      .slice(0, adminRouterIndex)
-      .findLastIndex(
-        (layer, index, layers) =>
-          layer.handle === validation.verifyToken &&
-          layers[index + 1]?.handle === validation.verifyAdmin &&
-          layers[index + 2]?.handle === privilegeMiddleware
-      );
-
-    expect(verifyPrivilege).toHaveBeenCalledWith(5);
-    expect(publicIndex).toBeGreaterThan(publicTokenIndex);
     expect(publicTokenIndex).toBeGreaterThanOrEqual(0);
-    expect(adminGateIndex).toBeGreaterThan(publicIndex);
-    expect(adminRouterIndex).toBeGreaterThan(adminGateIndex + 2);
+    expect(publicIndex).toBeGreaterThan(publicTokenIndex);
+
+    expect(api.stack.some(layer => layer.handle === adminRouter)).toBe(true);
+    expect(api.stack.some(layer => layer.handle === worldBossRouters.admin)).toBe(false);
+    // The guard is the admin router's first layer; every router mounted in it comes after.
+    const firstMounted = adminRouter.stack.findIndex(layer => layer.handle && layer.handle.stack);
+    const worldBossIndex = adminRouter.stack.findIndex(
+      layer => layer.handle === worldBossRouters.admin
+    );
+    expect(firstMounted).toBeGreaterThan(0);
+    expect(worldBossIndex).toBeGreaterThanOrEqual(firstMounted);
+    expect(adminRouter.stack.slice(0, firstMounted).every(layer => !layer.route)).toBe(true);
   });
 
   it("registers the required public and admin route handlers", () => {

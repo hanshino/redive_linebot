@@ -4,7 +4,8 @@ jest.mock("../../../util/redis", () => ({
 }));
 
 const redis = require("../../../util/redis");
-const ManualController = require("../ManualController");
+const { throughApi } = require("../../../../__tests__/helpers/throughApi");
+const ManualController = { api: throughApi(require("../ManualController").api) };
 
 function mockRes() {
   const res = {};

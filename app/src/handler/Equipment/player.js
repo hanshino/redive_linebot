@@ -1,24 +1,16 @@
 const EquipmentService = require("../../service/EquipmentService");
 
 exports.getAvailableEquipment = async (req, res) => {
-  try {
-    const userId = req.profile.userId;
-    const equipment = await EquipmentService.getInventory(userId);
-    res.json(equipment);
-  } catch (e) {
-    res.status(500).json({ message: e.message });
-  }
+  const userId = req.profile.userId;
+  const equipment = await EquipmentService.getInventory(userId);
+  res.json(equipment);
 };
 
 exports.getMyEquipment = async (req, res) => {
-  try {
-    const userId = req.profile.userId;
-    const equipped = await EquipmentService.getPlayerEquipment(userId);
-    const bonuses = await EquipmentService.getEquipmentBonuses(userId);
-    res.json({ equipped, bonuses });
-  } catch (e) {
-    res.status(500).json({ message: e.message });
-  }
+  const userId = req.profile.userId;
+  const equipped = await EquipmentService.getPlayerEquipment(userId);
+  const bonuses = await EquipmentService.getEquipmentBonuses(userId);
+  res.json({ equipped, bonuses });
 };
 
 exports.equip = async (req, res) => {

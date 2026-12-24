@@ -7,7 +7,7 @@ const UserModel = require("../../model/application/UserModel");
 const MinigameService = require("../../service/MinigameService");
 const EquipmentService = require("../../service/EquipmentService");
 const { canonicalPositiveInteger, canonicalUnsignedInteger } = require("../../util/decimalInteger");
-const { toApiDto, respondError, fail, parseLeaderboardLimit } = require(".");
+const { toApiDto, fail, parseLeaderboardLimit } = require(".");
 
 const ATTACK_TYPES = new Set(["standard", "skill"]);
 // Group ids only. Rooms (R…) are not a supported announcement destination, so a
@@ -119,26 +119,18 @@ async function consumedEffectDto(consumedEffect) {
 }
 
 exports.status = async function (req, res) {
-  try {
-    res.json(toApiDto(await SeasonService.getBattleStatus()));
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(toApiDto(await SeasonService.getBattleStatus()));
 };
 
 exports.leaderboard = async function (req, res) {
-  try {
-    const limit = parseLeaderboardLimit(req.query.limit);
-    const status = await SeasonService.getBattleStatus();
-    const seasonId = activeSeasonId(status);
-    const [rows, tiers] = await Promise.all([
-      seasonId ? SeasonService.getRanking(seasonId, limit) : [],
-      SeasonService.getRewardTiers(),
-    ]);
-    res.json(toApiDto({ seasonId, rows: rows.map(leaderboardRow), tiers }));
-  } catch (error) {
-    respondError(res, error);
-  }
+  const limit = parseLeaderboardLimit(req.query.limit);
+  const status = await SeasonService.getBattleStatus();
+  const seasonId = activeSeasonId(status);
+  const [rows, tiers] = await Promise.all([
+    seasonId ? SeasonService.getRanking(seasonId, limit) : [],
+    SeasonService.getRewardTiers(),
+  ]);
+  res.json(toApiDto({ seasonId, rows: rows.map(leaderboardRow), tiers }));
 };
 
 /**
@@ -146,45 +138,41 @@ exports.leaderboard = async function (req, res) {
  * request input selects a subject.
  */
 exports.me = async function (req, res) {
-  try {
-    const { userId } = req.profile;
-    const [status, latestReward] = await Promise.all([
-      SeasonService.getBattleStatus(),
-      SeasonService.getLatestSettledResult(userId),
+  const { userId } = req.profile;
+  const [status, latestReward] = await Promise.all([
+    SeasonService.getBattleStatus(),
+    SeasonService.getLatestSettledResult(userId),
+  ]);
+  const seasonId = activeSeasonId(status);
+  let current = null;
+  if (seasonId) {
+    const [stats, daily, effects, progress, bonuses] = await Promise.all([
+      SeasonService.getUserSeasonStats(seasonId, userId),
+      BattleService.getRemainingDailyCost(userId),
+      effectHistory(seasonId, userId),
+      MinigameService.findByUserId(userId),
+      EquipmentService.getEquipmentBonuses(userId),
     ]);
-    const seasonId = activeSeasonId(status);
-    let current = null;
-    if (seasonId) {
-      const [stats, daily, effects, progress, bonuses] = await Promise.all([
-        SeasonService.getUserSeasonStats(seasonId, userId),
-        BattleService.getRemainingDailyCost(userId),
-        effectHistory(seasonId, userId),
-        MinigameService.findByUserId(userId),
-        EquipmentService.getEquipmentBonuses(userId),
-      ]);
-      const ranking = await SeasonService.getUserRank(seasonId, stats.totalScore);
-      current = {
-        seasonId: stats.seasonId,
-        totalScore: stats.totalScore,
-        score: stats.score,
-        damage: stats.damage,
-        daily,
-        jobKey: progress ? progress.job_key : "adventurer",
-        level: progress?.level ?? 1,
-        ranking,
-        // Same numbers the attack will charge (equipment cost_reduction included).
-        costs: AttackService.resolveCosts(
-          progress || { job_key: "adventurer", level: 1 },
-          bonuses || {}
-        ),
-        cooldownSeconds: COOLDOWN_SECONDS,
-        effects,
-      };
-    }
-    res.json(toApiDto({ current, latestReward: latestReward || null }));
-  } catch (error) {
-    respondError(res, error);
+    const ranking = await SeasonService.getUserRank(seasonId, stats.totalScore);
+    current = {
+      seasonId: stats.seasonId,
+      totalScore: stats.totalScore,
+      score: stats.score,
+      damage: stats.damage,
+      daily,
+      jobKey: progress ? progress.job_key : "adventurer",
+      level: progress?.level ?? 1,
+      ranking,
+      // Same numbers the attack will charge (equipment cost_reduction included).
+      costs: AttackService.resolveCosts(
+        progress || { job_key: "adventurer", level: 1 },
+        bonuses || {}
+      ),
+      cooldownSeconds: COOLDOWN_SECONDS,
+      effects,
+    };
   }
+  res.json(toApiDto({ current, latestReward: latestReward || null }));
 };
 
 /**
@@ -192,54 +180,50 @@ exports.me = async function (req, res) {
  * quota, EXP and reward data because it never reaches a group.
  */
 exports.attack = async function (req, res) {
-  try {
-    const { userId, displayName } = req.profile;
-    const { roundId, attackType, groupId } = parseAttackBody(req.body);
-    const { result, announcementQueued, latestReward } = await AttackService.attack({
-      userId,
-      roundId,
-      attackType,
-      groupId,
-      displayName,
-    });
-    const [status, consumedEffect] = await Promise.all([
-      SeasonService.getBattleStatus().catch(() => null),
-      consumedEffectDto(result.consumedEffect),
-    ]);
+  const { userId, displayName } = req.profile;
+  const { roundId, attackType, groupId } = parseAttackBody(req.body);
+  const { result, announcementQueued, latestReward } = await AttackService.attack({
+    userId,
+    roundId,
+    attackType,
+    groupId,
+    displayName,
+  });
+  const [status, consumedEffect] = await Promise.all([
+    SeasonService.getBattleStatus().catch(() => null),
+    consumedEffectDto(result.consumedEffect),
+  ]);
 
-    res.json(
-      toApiDto({
-        // Field-by-field on purpose: spreading the battle result would publish every
-        // internal field the transaction happens to return, forever.
-        attack: {
-          roundId,
-          attackType,
-          rawDamage: result.rawDamage,
-          effectDamage: result.effectDamage,
-          effectiveDamage: result.effectiveDamage,
-          overkillDamage: result.overkillDamage,
-          scoreGained: result.scoreGained,
-          consumedEffect,
-          createdEffect: result.createdEffect,
-          cost: result.cost,
-          cleared: Boolean(result.cleared),
-          cycleAdvanced: Boolean(result.cycleAdvanced),
-          attackedCycleNo: result.attackedCycleNo,
-          cycleNo: result.cycleNo,
-          round: result.round,
-          boss: result.boss,
-          rounds: result.rounds,
-          levelResult: result.levelResult,
-          seasonTotalScore: result.seasonTotalScore,
-          seasonTotalDamage: result.seasonTotalDamage,
-          daily: result.daily,
-        },
-        announcementQueued,
-        latestReward,
-        status,
-      })
-    );
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(
+    toApiDto({
+      // Field-by-field on purpose: spreading the battle result would publish every
+      // internal field the transaction happens to return, forever.
+      attack: {
+        roundId,
+        attackType,
+        rawDamage: result.rawDamage,
+        effectDamage: result.effectDamage,
+        effectiveDamage: result.effectiveDamage,
+        overkillDamage: result.overkillDamage,
+        scoreGained: result.scoreGained,
+        consumedEffect,
+        createdEffect: result.createdEffect,
+        cost: result.cost,
+        cleared: Boolean(result.cleared),
+        cycleAdvanced: Boolean(result.cycleAdvanced),
+        attackedCycleNo: result.attackedCycleNo,
+        cycleNo: result.cycleNo,
+        round: result.round,
+        boss: result.boss,
+        rounds: result.rounds,
+        levelResult: result.levelResult,
+        seasonTotalScore: result.seasonTotalScore,
+        seasonTotalDamage: result.seasonTotalDamage,
+        daily: result.daily,
+      },
+      announcementQueued,
+      latestReward,
+      status,
+    })
+  );
 };

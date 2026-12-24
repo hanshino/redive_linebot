@@ -5,7 +5,8 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
 }));
 
 const GachaBanner = require("../../src/model/princess/GachaBanner");
-const { listBanners } = require("../../src/controller/princess/GachaBannerController");
+const { throughApi } = require("../helpers/throughApi");
+const { listBanners } = throughApi(require("../../src/controller/princess/GachaBannerController"));
 
 function fakeRes() {
   const res = {};

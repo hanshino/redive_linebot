@@ -45,6 +45,14 @@ describe("POST /api/images", () => {
           req.profile = { ...req.profile, privilege: 1 };
           next();
         },
+        // Same order as the real guard, with the real privilege check.
+        requireAdmin: level => [
+          (req, _res, next) => {
+            req.profile = { userId: "U" + "a".repeat(32), privilege: 1 };
+            next();
+          },
+          actual.verifyPrivilege(level),
+        ],
       };
     });
     jest.doMock("../../src/util/pictshare", () => ({

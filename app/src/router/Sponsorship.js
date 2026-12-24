@@ -4,6 +4,7 @@ const { verifyToken, verifySponsorshipOwner } = require("../middleware/validatio
 const SponsorshipService = require("../service/SponsorshipService");
 const UserModel = require("../model/application/UserModel");
 const { DefaultLogger } = require("../util/Logger");
+const { ApiError, translateErrors, INTERNAL_ERROR_BODY } = require("./apiError");
 
 // 一律不快取：序號/金額等敏感值不進中間層快取。放在授權 middleware 之前，
 // 讓 401/403/503 的錯誤回應也帶這個 header（見規格 §0）——否則被
@@ -63,21 +64,22 @@ function safeErrorCode(error) {
  * 錯誤分類：驗證錯誤 / 衝突 / 未預期例外，分別回應對應狀態碼與精簡訊息。
  * 不把底層 DB error（含 SQL/bindings）整個印出，只留精簡摘要。
  */
-function respondError(res, error) {
+function toApiError(error) {
   const code = error && error.code;
 
-  if (code === "USER_NOT_FOUND") return res.status(400).json({ message: "玩家不存在", code });
+  if (code === "USER_NOT_FOUND") return new ApiError(400, { message: "玩家不存在", code });
   if (VALIDATION_CODES.has(code)) {
-    return res.status(400).json({ message: "輸入資料不正確", code, fields: error.fields });
+    return new ApiError(400, { message: "輸入資料不正確", code, fields: error.fields });
   }
   if (CONFLICT_STATUS[code]) {
-    return res.status(CONFLICT_STATUS[code]).json({ message: "資料狀態衝突", code });
+    return new ApiError(CONFLICT_STATUS[code], { message: "資料狀態衝突", code });
   }
 
+  // 未預期例外也在這裡收掉，不交給共用的 error handler 記錄：
   // 不印 error.message/.sqlMessage（可能夾帶 SQL/bindings，含金額/序號等敏感值），也不把
   // error.code 未經檢查就當字串記錄——只留事件名 + allowlist 過的錯誤分類碼。
   DefaultLogger.error("sponsorship.api.unexpected", { code: safeErrorCode(error) });
-  return res.status(500).json({ message: "系統忙碌中，請稍後再試" });
+  return new ApiError(500, INTERNAL_ERROR_BODY);
 }
 
 function parseId(raw) {
@@ -88,75 +90,51 @@ function parseId(raw) {
 // 固定路徑一律寫在 :id 動態路由之前，避免被吃掉（見規格 §4）。
 
 router.get("/owner/sponsorships/players", async (req, res) => {
-  try {
-    const q = typeof req.query.q === "string" ? req.query.q : "";
-    const players = await UserModel.search(q, 20);
-    res.json({ items: players });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const q = typeof req.query.q === "string" ? req.query.q : "";
+  const players = await UserModel.search(q, 20);
+  res.json({ items: players });
 });
 
 router.get("/owner/sponsorships/players/:id/summary", async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(400).json({ message: "玩家 ID 不正確" });
 
-  try {
-    const summary = await SponsorshipService.getPlayerSummary(id);
-    res.json(summary);
-  } catch (error) {
-    respondError(res, error);
-  }
+  const summary = await SponsorshipService.getPlayerSummary(id);
+  res.json(summary);
 });
 
 router.get("/owner/sponsorships/cards", async (req, res) => {
-  try {
-    const cards = await SponsorshipService.listCards();
-    res.json({ items: cards });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const cards = await SponsorshipService.listCards();
+  res.json({ items: cards });
 });
 
 router.get("/owner/sponsorships/overview", async (req, res) => {
-  try {
-    res.json(await SponsorshipService.overview());
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(await SponsorshipService.overview());
 });
 
 router.get("/owner/sponsorships", async (req, res) => {
-  try {
-    const { type, bound } = req.query;
-    const page = Math.max(1, Number(req.query.page) || 1);
-    const perPage = Math.min(100, Math.max(1, Number(req.query.perPage) || 20));
-    const boundFilter = bound === "true" ? true : bound === "false" ? false : undefined;
-    const normalizedType = type === "new" || type === "history" ? type : undefined;
+  const { type, bound } = req.query;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const perPage = Math.min(100, Math.max(1, Number(req.query.perPage) || 20));
+  const boundFilter = bound === "true" ? true : bound === "false" ? false : undefined;
+  const normalizedType = type === "new" || type === "history" ? type : undefined;
 
-    const result = await SponsorshipService.list({
-      type: normalizedType,
-      bound: boundFilter,
-      page,
-      perPage,
-    });
-    res.json(result);
-  } catch (error) {
-    respondError(res, error);
-  }
+  const result = await SponsorshipService.list({
+    type: normalizedType,
+    bound: boundFilter,
+    page,
+    perPage,
+  });
+  res.json(result);
 });
 
 router.get("/owner/sponsorships/:id", async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(404).json({ message: "找不到此贊助紀錄" });
 
-  try {
-    const item = await SponsorshipService.detail(id);
-    if (!item) return res.status(404).json({ message: "找不到此贊助紀錄" });
-    res.json(item);
-  } catch (error) {
-    respondError(res, error);
-  }
+  const item = await SponsorshipService.detail(id);
+  if (!item) return res.status(404).json({ message: "找不到此贊助紀錄" });
+  res.json(item);
 });
 
 router.post("/owner/sponsorships", async (req, res) => {
@@ -173,35 +151,25 @@ router.post("/owner/sponsorships", async (req, res) => {
   const input = { ...req.body };
   delete input.requestId;
 
-  try {
-    const result = await SponsorshipService.create(input, requestId, req.profile.userId);
-    res.status(result.created ? 201 : 200).json({
-      created: result.created,
-      sponsorship: SponsorshipService.shapeSponsorship(result.sponsorship),
-      serialNumbers: result.coupons.map(c => c.serial_number || c.serialNumber),
-    });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const result = await SponsorshipService.create(input, requestId, req.profile.userId);
+  res.status(result.created ? 201 : 200).json({
+    created: result.created,
+    sponsorship: SponsorshipService.shapeSponsorship(result.sponsorship),
+    serialNumbers: result.coupons.map(c => c.serial_number || c.serialNumber),
+  });
 });
 
 router.post("/owner/sponsorships/:id/bind", async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(404).json({ message: "找不到此贊助紀錄" });
 
-  try {
-    const result = await SponsorshipService.bind(
-      id,
-      req.body && req.body.userId,
-      req.profile.userId
-    );
-    res.json({
-      bound: result.bound,
-      sponsorship: SponsorshipService.shapeSponsorship(result.sponsorship),
-    });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const result = await SponsorshipService.bind(id, req.body && req.body.userId, req.profile.userId);
+  res.json({
+    bound: result.bound,
+    sponsorship: SponsorshipService.shapeSponsorship(result.sponsorship),
+  });
 });
+
+router.use("/owner/sponsorships", translateErrors(toApiError));
 
 exports.router = router;
