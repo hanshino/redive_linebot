@@ -35,6 +35,8 @@ jest.mock("../StoneLedger", () => ({
   transfer: jest.fn(),
   getBalance: jest.fn(),
   lockBalance: jest.fn(),
+  // The real order: which 餘額 is locked first is part of what these tests pin.
+  inLockOrder: jest.requireActual("../StoneLedger").inLockOrder,
 }));
 
 jest.mock("../../model/princess/gacha", () => ({
@@ -716,8 +718,10 @@ describe("購買競態（賣單）", () => {
 
     // 餘額（帳本的 lockBalance）與持有（FOR UPDATE）各一次，兩次都要鎖；
     // 只鎖餘額的話買家仍可能在檢查後才拿到角色。
-    expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(1);
+    // 餘額鎖買賣雙方各一次（賣方稍後入帳）。
+    expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(2);
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(BUYER, mysql);
+    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(SELLER, mysql);
     expect(StoneLedger.getBalance).not.toHaveBeenCalled();
     expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
   });
@@ -728,8 +732,27 @@ describe("購買競態（賣單）", () => {
 
     await Service.purchase(42, BUYER);
 
-    // 反過來（itemId 先於 999）會與其他路徑對同一個買家反向取鎖，形成死鎖。
-    expect(readOrder).toEqual([999, 101]);
+    // 反過來（itemId 先於餘額）會與其他路徑對同一個買家反向取鎖，形成死鎖。
+    // 兩筆 999：買賣雙方的餘額都在任何物品鎖之前取得。
+    expect(readOrder).toEqual([999, 999, 101]);
+  });
+
+  it("買賣雙方的餘額依帳本的固定順序上鎖，與誰是買家無關", async () => {
+    const [first, second] = [BUYER, SELLER].sort();
+    PublicMarketModel.lockById.mockResolvedValue(openListing());
+    stubInventoryReads({ balance: 5000 });
+
+    await Service.purchase(42, BUYER);
+
+    expect(StoneLedger.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([first, second]);
+
+    jest.clearAllMocks();
+    PublicMarketModel.lockById.mockResolvedValue(openListing({ seller_id: BUYER }));
+    stubInventoryReads({ balance: 5000 });
+
+    await Service.purchase(42, SELLER);
+
+    expect(StoneLedger.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([first, second]);
   });
 
   it("鎖序調整不改行為：已持有仍優先於餘額不足回報", async () => {

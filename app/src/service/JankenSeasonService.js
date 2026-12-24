@@ -35,6 +35,12 @@ exports.endCurrentAndOpenNext = async function ({ note = null, payoutEnabled = f
     }));
     await JankenSeasonSnapshot.bulkInsert(active.id, snapshotRows, trx);
 
+    // Ratings before 餘額: a match in progress holds its players' rating rows and then pays
+    // them, so paying first and resetting ratings afterwards could deadlock against it and
+    // cost the match its payout. The rewards below are read from the snapshot, not the ratings.
+    await JankenSeason.close(active.id, trx);
+    await JankenRating.resetSeasonFields(trx);
+
     if (enableSeasonEndRewards) {
       await JankenRewardService.payoutSeasonEnd(snapshotRows, active.id, trx);
     } else {
@@ -45,8 +51,6 @@ exports.endCurrentAndOpenNext = async function ({ note = null, payoutEnabled = f
       );
     }
 
-    await JankenSeason.close(active.id, trx);
-    await JankenRating.resetSeasonFields(trx);
     const newSeasonId = await JankenSeason.openNew(note, trx);
 
     DefaultLogger.info(

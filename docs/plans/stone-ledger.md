@@ -135,9 +135,14 @@ Where the implementation differs from, or adds to, the design above:
 - **Not done**: deleting the old `itemId = 999` rows. It needs the owner's confirmation, and it
   makes `--legacy` and the migration's `down` meaningless.
 - **Lock order**: a grant now holds the player's 餘額 lock until its transaction ends (it used to
-  be a plain insert). A transaction that pays several players takes them in
-  `StoneLedger.inLockOrder` — race settlement, world boss season settlement and the janken
-  season-end payout do — or two such transactions can deadlock.
+  be a plain insert). A transaction that touches several players takes them in
+  `StoneLedger.inLockOrder` — race settlement, world boss season settlement, the janken
+  season-end payout and a public market purchase do — or two such transactions can deadlock.
+  The janken season end resets the ratings before it pays, the same order a match takes them in.
+- **Settlements can be run again**: order does not rule a deadlock out, so the flows that must
+  not lose a payment are retried. `RaceAdvance` now also settles races that finished in the last
+  24 hours and still hold an unsettled bet (it used to try once, right after the final round);
+  the world boss season stays `active` until its settlement commits.
 - **Cutover** (production, 2026-12-25). The host's `stack-deploy` timer and path unit run
   `docker compose up -d` every five minutes and on every CI webhook, which would restart a
   stopped bot and run the migration with no pause, so they come first:
@@ -146,7 +151,9 @@ Where the implementation differs from, or adds to, the design above:
   3. Stop bot and worker; take a second dump, which is the exact pre-migration state.
   4. Pull the new image and run the migration (`redive-migrate`) alone.
   5. Run `ReconcileStoneLedger.js --legacy`. Only `RECONCILED` lets the new version start;
-     otherwise restore the dump and start the old version.
+     otherwise restore the dump and start the old version. A migration that was killed half
+     way can simply be run again: it clears what the killed run left, and refuses only when
+     the tables hold a 分錄 the new version wrote.
   6. Start the stack, check it, start the timer and the path unit again.
 
   A 分錄 written by an old bot after the copy would be lost without any error, and only

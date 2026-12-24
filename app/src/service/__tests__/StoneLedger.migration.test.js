@@ -299,11 +299,34 @@ describe("stone ledger migration run again", () => {
     expect(await stones.balance(ALICE)).toBe(5);
   });
 
-  test("refuses to touch a 帳本 that already holds 分錄", async () => {
+  test("redoes a copy that was killed before the 餘額 rows were built", async () => {
+    await migrate([legacy(ALICE, 5, "daily_quest"), legacy(BOB, 9, null)]);
+    await mysql("stone_balance").del();
+
+    await migration.up(mysql);
+
+    expect(await stones.entries(ALICE)).toHaveLength(1);
+    expect(await stones.balance(ALICE)).toBe(5);
+    expect(await stones.balance(BOB)).toBe(9);
+    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({ ok: true });
+  });
+
+  test("redoes a complete copy that was never recorded", async () => {
+    await migrate([legacy(ALICE, 5, "daily_quest")]);
+
+    await migration.up(mysql);
+
+    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({
+      ok: true,
+      entries: 1,
+    });
+  });
+
+  test("refuses to touch a 帳本 that has taken a 分錄 of its own", async () => {
     await migrate([legacy(ALICE, 5, "daily_quest")]);
     await StoneLedger.grant({ userId: ALICE, amount: 1, kind: "daily_quest" });
 
-    await expect(migration.up(mysql)).rejects.toThrow(/not empty/);
+    await expect(migration.up(mysql)).rejects.toThrow(/in use/);
     expect(await stones.balance(ALICE)).toBe(6);
     expect(await stones.entries(ALICE)).toHaveLength(2);
   });

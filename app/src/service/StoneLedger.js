@@ -25,7 +25,11 @@
  * A rule the caller must keep:
  *   - grant, deduct and lockBalance hold the player's 餘額 lock until the transaction ends. A
  *     transaction that touches several players takes them in `inLockOrder`, or two of them
- *     running at once can deadlock and one is rolled back.
+ *     running at once can deadlock and one is rolled back. Take them before any other lock
+ *     the transaction shares with a flow that pays afterwards.
+ *   - Lock order does not make a deadlock impossible (a refused once-only repeat keeps index
+ *     locks, a player's first 分錄 takes a gap lock), so a flow that must not lose a payment
+ *     has to be safe to run again after a rollback.
  *
  * Storage: `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
  * `stone_balance` holds one 餘額 row per player, changed in the same transaction as the 分錄.

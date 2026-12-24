@@ -211,6 +211,42 @@ describe("RaceService.settleBets (isolated DB)", () => {
     ]);
   });
 
+  test("a finished race is listed as unsettled until its bets are settled", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([[BOB, "winner", 100]]);
+
+    expect((await race.getFinishedUnsettled()).map(r => r.id)).toEqual([raceId]);
+
+    await RaceService.settleBets(raceId);
+
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
+  test("a race that finished long ago is not picked up again", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([[BOB, "winner", 100]]);
+    await mysql("race")
+      .where({ id: raceId })
+      .update({ finished_at: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
+  test("a race with no bets, or one still running, is not listed", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([]);
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+
+    await mysql("race_bet").insert({
+      race_id: raceId,
+      user_id: BOB,
+      runner_id: runnerId,
+      amount: 10,
+    });
+    await mysql("race").where({ id: raceId }).update({ status: "running" });
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
   test("settling twice pays once", async () => {
     await finishRace([[BOB, "winner", 100]]);
 

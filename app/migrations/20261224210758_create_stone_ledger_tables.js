@@ -201,21 +201,24 @@ async function assertReconciled(knex) {
 }
 
 /**
- * A run that was killed half way leaves the new tables behind, empty (the copy is one
- * statement and rolls back). Clear those so the migration can simply be run again; tables
- * that hold 分錄 are a 帳本 in use and are never dropped from here.
+ * A run that was killed half way leaves the new tables behind, possibly with part of the copy
+ * in them (the DDL ends the migration's transaction, so each copy statement commits on its
+ * own). Those are cleared so the migration can simply be run again.
+ *
+ * A 帳本 in use is never dropped from here. A 分錄 the 帳本 itself wrote has a 種類 and no
+ * note; a copied row has its note, or no note and the legacy 種類.
  */
-async function dropEmptyLeftovers(knex) {
-  for (const table of [BALANCE, ENTRY]) {
-    if (!(await knex.schema.hasTable(table))) continue;
-    const row = await knex(table).first();
-    if (row) {
+async function dropLeftovers(knex) {
+  if (await knex.schema.hasTable(ENTRY)) {
+    const written = await knex(ENTRY).whereNull("note").whereNot({ kind: LEGACY_KIND }).first("id");
+    if (written) {
       throw new Error(
-        `${table} already exists and is not empty: the 帳本 may be in use. Inspect it by hand.`
+        `${ENTRY} holds 分錄 written after a migration: the 帳本 is in use. Inspect it by hand.`
       );
     }
-    await knex.schema.dropTable(table);
   }
+  await knex.schema.dropTableIfExists(BALANCE);
+  await knex.schema.dropTableIfExists(ENTRY);
 }
 
 /**
@@ -223,7 +226,7 @@ async function dropEmptyLeftovers(knex) {
  * @returns { Promise<void> }
  */
 exports.up = async function (knex) {
-  await dropEmptyLeftovers(knex);
+  await dropLeftovers(knex);
   await knex.schema.createTable(ENTRY, table => {
     table.bigIncrements("id");
     table.string("user_id", 45).notNullable().comment("LINE User ID");
