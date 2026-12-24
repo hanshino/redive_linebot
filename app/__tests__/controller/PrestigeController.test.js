@@ -11,7 +11,10 @@ jest.mock("../../src/service/PrestigeService", () => ({
 }));
 
 const PrestigeService = require("../../src/service/PrestigeService");
-const controller = require("../../src/controller/application/PrestigeController");
+const { throughApi } = require("../helpers/throughApi");
+const PrestigeController = require("../../src/controller/application/PrestigeController");
+// The handlers throw; the router's translation and the API error handler answer.
+const controller = { api: throughApi(PrestigeController.api, PrestigeController.toApiError) };
 
 function mockRes() {
   const res = {};
@@ -70,9 +73,10 @@ describe("PrestigeController", () => {
       await controller.api.status(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith(
-        expect.objectContaining({ code: "UNKNOWN", message: "系統暫時無法處理，請稍後再試" })
-      );
+      expect(res.json).toHaveBeenCalledWith({
+        error: "internal_error",
+        message: "系統忙碌中，請稍後再試",
+      });
     });
   });
 

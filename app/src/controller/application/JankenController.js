@@ -361,151 +361,113 @@ exports.challenge = async (context, { payload }) => {
 exports.api = {};
 
 exports.api.rankings = async (req, res) => {
-  try {
-    const ratings = await JankenRating.getTopRankings(20);
-    const season = await JankenSeason.getActive();
+  const ratings = await JankenRating.getTopRankings(20);
+  const season = await JankenSeason.getActive();
 
-    const items = ratings.map((r, index) => {
-      const total = r.win_count + r.lose_count + r.draw_count;
-      const winRate = total > 0 ? Math.round((r.win_count / total) * 1000) / 10 : 0;
+  const items = ratings.map((r, index) => {
+    const total = r.win_count + r.lose_count + r.draw_count;
+    const winRate = total > 0 ? Math.round((r.win_count / total) * 1000) / 10 : 0;
 
-      return {
-        rank: index + 1,
-        displayName: r.display_name || `玩家${index + 1}`,
-        rankLabel: JankenRating.getRankLabel(r.elo),
-        rankTier: r.rank_tier,
-        rankImage: webJankenAsset(`${JankenRating.getRankImageKey(r.elo)}.png`),
-        elo: r.elo,
-        winCount: r.win_count,
-        loseCount: r.lose_count,
-        drawCount: r.draw_count,
-        winRate,
-        streak: r.streak,
-      };
-    });
+    return {
+      rank: index + 1,
+      displayName: r.display_name || `玩家${index + 1}`,
+      rankLabel: JankenRating.getRankLabel(r.elo),
+      rankTier: r.rank_tier,
+      rankImage: webJankenAsset(`${JankenRating.getRankImageKey(r.elo)}.png`),
+      elo: r.elo,
+      winCount: r.win_count,
+      loseCount: r.lose_count,
+      drawCount: r.draw_count,
+      winRate,
+      streak: r.streak,
+    };
+  });
 
-    res.json({ seasonId: season ? season.id : null, items });
-  } catch (err) {
-    console.error("[Janken Rankings API]", err);
-    res.status(500).json({ message: "Failed to fetch rankings" });
-  }
+  res.json({ seasonId: season ? season.id : null, items });
 };
 
 exports.api.me = async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const [rating, season] = await Promise.all([
-      JankenRating.find(userId),
-      JankenSeason.getActive(),
-    ]);
-    const tiers = config.get("minigame.janken.elo.tiers").map(t => ({
-      key: t.key,
-      name: t.name,
-      minElo: t.minElo,
-    }));
-    if (!rating) return res.json({ seasonId: season ? season.id : null, tiers, rating: null });
+  const { userId } = req.profile;
+  const [rating, season] = await Promise.all([JankenRating.find(userId), JankenSeason.getActive()]);
+  const tiers = config.get("minigame.janken.elo.tiers").map(t => ({
+    key: t.key,
+    name: t.name,
+    minElo: t.minElo,
+  }));
+  if (!rating) return res.json({ seasonId: season ? season.id : null, tiers, rating: null });
 
-    res.json({
-      seasonId: season ? season.id : null,
-      tiers,
-      rating: {
-        elo: rating.elo,
-        tierKey: JankenRating.getRankTier(rating.elo),
-        rankLabel: JankenRating.getRankLabel(rating.elo),
-        serverRank: await JankenRating.getServerRank(userId),
-        winCount: rating.win_count,
-        loseCount: rating.lose_count,
-        drawCount: rating.draw_count,
-        streak: rating.streak,
-        maxStreak: rating.max_streak,
-        bounty: rating.bounty,
-      },
-    });
-  } catch (err) {
-    console.error("[Janken Me API]", err);
-    res.status(500).json({ message: "Failed to fetch rating" });
-  }
+  res.json({
+    seasonId: season ? season.id : null,
+    tiers,
+    rating: {
+      elo: rating.elo,
+      tierKey: JankenRating.getRankTier(rating.elo),
+      rankLabel: JankenRating.getRankLabel(rating.elo),
+      serverRank: await JankenRating.getServerRank(userId),
+      winCount: rating.win_count,
+      loseCount: rating.lose_count,
+      drawCount: rating.draw_count,
+      streak: rating.streak,
+      maxStreak: rating.max_streak,
+      bounty: rating.bounty,
+    },
+  });
 };
 
 exports.api.bounties = async (req, res) => {
-  try {
-    const rows = await JankenRating.getBountyBoard(12);
-    res.json(
-      rows.map(r => ({
-        displayName: r.display_name || "神秘玩家",
-        rankLabel: JankenRating.getRankLabel(r.elo),
-        streak: r.streak,
-        bounty: r.bounty,
-      }))
-    );
-  } catch (err) {
-    console.error("[Janken Bounties API]", err);
-    res.status(500).json({ message: "Failed to fetch bounties" });
-  }
+  const rows = await JankenRating.getBountyBoard(12);
+  res.json(
+    rows.map(r => ({
+      displayName: r.display_name || "神秘玩家",
+      rankLabel: JankenRating.getRankLabel(r.elo),
+      streak: r.streak,
+      bounty: r.bounty,
+    }))
+  );
 };
 
 exports.api.recentMatches = async (req, res) => {
-  try {
-    const matches = await JankenRecords.getRecentMatches(20);
-    const resultMap = { 1: "win", 2: "lose", 0: "draw" };
-    const choiceMap = { rock: "石頭", paper: "布", scissors: "剪刀" };
+  const matches = await JankenRecords.getRecentMatches(20);
+  const resultMap = { 1: "win", 2: "lose", 0: "draw" };
+  const choiceMap = { rock: "石頭", paper: "布", scissors: "剪刀" };
 
-    const result = matches.map(m => ({
-      id: m.id,
-      player1: {
-        displayName: m.p1_display_name || "未知玩家",
-        choice: choiceMap[m.p1_choice] || m.p1_choice,
-        result: resultMap[m.p1_result] || "draw",
-      },
-      player2: {
-        displayName: m.p2_display_name || "未知玩家",
-        choice: choiceMap[m.p2_choice] || m.p2_choice,
-        result: resultMap[m.p2_result] || "draw",
-      },
-      betAmount: m.bet_amount || 0,
-      eloChange: m.elo_change || 0,
-      streakBroken: m.streak_broken || null,
-      bountyWon: m.bounty_won || null,
-      createdAt: m.created_at,
-    }));
+  const result = matches.map(m => ({
+    id: m.id,
+    player1: {
+      displayName: m.p1_display_name || "未知玩家",
+      choice: choiceMap[m.p1_choice] || m.p1_choice,
+      result: resultMap[m.p1_result] || "draw",
+    },
+    player2: {
+      displayName: m.p2_display_name || "未知玩家",
+      choice: choiceMap[m.p2_choice] || m.p2_choice,
+      result: resultMap[m.p2_result] || "draw",
+    },
+    betAmount: m.bet_amount || 0,
+    eloChange: m.elo_change || 0,
+    streakBroken: m.streak_broken || null,
+    bountyWon: m.bounty_won || null,
+    createdAt: m.created_at,
+  }));
 
-    res.json(result);
-  } catch (err) {
-    console.error("[Janken Recent Matches API]", err);
-    res.status(500).json({ message: "Failed to fetch recent matches" });
-  }
+  res.json(result);
 };
 
 exports.api.seasons = async (req, res) => {
-  try {
-    const seasons = await JankenSeason.list(50);
-    res.json(seasons);
-  } catch (err) {
-    console.error("[Janken Seasons API]", err);
-    res.status(500).json({ message: "Failed to fetch seasons" });
-  }
+  const seasons = await JankenSeason.list(50);
+  res.json(seasons);
 };
 
 exports.api.seasonTop = async (req, res) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    if (!id) return res.status(400).json({ message: "Invalid season id" });
-    const rows = await JankenSeasonSnapshot.getBySeason(id);
-    res.json(rows);
-  } catch (err) {
-    console.error("[Janken Season Top API]", err);
-    res.status(500).json({ message: "Failed to fetch season top" });
-  }
+  const id = parseInt(req.params.id, 10);
+  if (!id) return res.status(400).json({ message: "Invalid season id" });
+  const rows = await JankenSeasonSnapshot.getBySeason(id);
+  res.json(rows);
 };
 
 exports.api.todayReward = async (req, res) => {
-  try {
-    const userId = req.query.userId;
-    if (!userId) return res.status(400).json({ message: "userId required" });
-    const row = await JankenDailyRewardLog.getByUserAndDate(userId, yesterdayUtc8());
-    res.json(row || null);
-  } catch (err) {
-    console.error("[Janken Today Reward API]", err);
-    res.status(500).json({ message: "Failed to fetch today reward" });
-  }
+  const userId = req.query.userId;
+  if (!userId) return res.status(400).json({ message: "userId required" });
+  const row = await JankenDailyRewardLog.getByUserAndDate(userId, yesterdayUtc8());
+  res.json(row || null);
 };

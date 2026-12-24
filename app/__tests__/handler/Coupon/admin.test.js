@@ -8,7 +8,10 @@ jest.mock("../../../src/service/CouponService", () => ({
 jest.mock("../../../src/util/i18n", () => ({ __: jest.fn(k => k) }));
 
 const CouponService = require("../../../src/service/CouponService");
-const handler = require("../../../src/handler/Coupon/admin");
+const { throughApi } = require("../../helpers/throughApi");
+const couponAdmin = require("../../../src/handler/Coupon/admin");
+// The handlers throw; the router's translation and the API error handler answer.
+const handler = throughApi(couponAdmin, couponAdmin.toApiError);
 
 function mockRes() {
   const res = {};

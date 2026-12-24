@@ -1,4 +1,5 @@
 const PrestigeService = require("../../service/PrestigeService");
+const { ApiError } = require("../../router/apiError");
 
 const ERROR_MESSAGES = {
   AWAKENED: "已達覺醒狀態，無法再轉生",
@@ -28,65 +29,45 @@ const STATUS_400_CODES = new Set([
 
 const STATUS_404_CODES = new Set(["INVALID_TRIAL", "INVALID_BLESSING"]);
 
-function handleServiceError(err, res) {
-  const code = err.code || "UNKNOWN";
-  const message = ERROR_MESSAGES[code] || "系統暫時無法處理，請稍後再試";
-
-  if (STATUS_400_CODES.has(code)) {
-    return res.status(400).json({ code, message });
-  }
-  if (STATUS_404_CODES.has(code)) {
-    return res.status(404).json({ code, message });
-  }
-  return res.status(500).json({ code, message });
-}
+/** Which HTTP response a prestige domain error stands for; anything else is unexpected. */
+exports.toApiError = err => {
+  const code = err && err.code;
+  const message = ERROR_MESSAGES[code];
+  if (STATUS_400_CODES.has(code)) return new ApiError(400, { code, message });
+  if (STATUS_404_CODES.has(code)) return new ApiError(404, { code, message });
+  return null;
+};
 
 exports.api = {};
 
 exports.api.status = async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const result = await PrestigeService.getPrestigeStatus(userId);
-    return res.json(result);
-  } catch (err) {
-    return handleServiceError(err, res);
-  }
+  const { userId } = req.profile;
+  const result = await PrestigeService.getPrestigeStatus(userId);
+  return res.json(result);
 };
 
 exports.api.startTrial = async (req, res) => {
-  try {
-    const { trialId } = req.body || {};
-    if (!Number.isInteger(trialId) || trialId <= 0) {
-      return res.status(400).json({ code: "INVALID_BODY", message: "參數格式錯誤" });
-    }
-    const { userId } = req.profile;
-    const result = await PrestigeService.startTrial(userId, trialId);
-    return res.json(result);
-  } catch (err) {
-    return handleServiceError(err, res);
+  const { trialId } = req.body || {};
+  if (!Number.isInteger(trialId) || trialId <= 0) {
+    return res.status(400).json({ code: "INVALID_BODY", message: "參數格式錯誤" });
   }
+  const { userId } = req.profile;
+  const result = await PrestigeService.startTrial(userId, trialId);
+  return res.json(result);
 };
 
 exports.api.forfeitTrial = async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const result = await PrestigeService.forfeitTrial(userId);
-    return res.json(result);
-  } catch (err) {
-    return handleServiceError(err, res);
-  }
+  const { userId } = req.profile;
+  const result = await PrestigeService.forfeitTrial(userId);
+  return res.json(result);
 };
 
 exports.api.prestige = async (req, res) => {
-  try {
-    const { blessingId } = req.body || {};
-    if (!Number.isInteger(blessingId) || blessingId <= 0) {
-      return res.status(400).json({ code: "INVALID_BODY", message: "參數格式錯誤" });
-    }
-    const { userId } = req.profile;
-    const result = await PrestigeService.prestige(userId, blessingId);
-    return res.json(result);
-  } catch (err) {
-    return handleServiceError(err, res);
+  const { blessingId } = req.body || {};
+  if (!Number.isInteger(blessingId) || blessingId <= 0) {
+    return res.status(400).json({ code: "INVALID_BODY", message: "參數格式錯誤" });
   }
+  const { userId } = req.profile;
+  const result = await PrestigeService.prestige(userId, blessingId);
+  return res.json(result);
 };

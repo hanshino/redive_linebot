@@ -6,13 +6,8 @@ const UserModel = require("../../model/application/UserModel");
  * 回應絕不含金額/卡種等機密欄位（見任務規格），只有 rank/display_name/picture_url/months。
  */
 async function getRankings(req, res) {
-  try {
-    const result = await SupportRankingService.getPublicRanking();
-    res.json(result);
-  } catch (err) {
-    console.error("[SupportRanking] getRankings", err);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const result = await SupportRankingService.getPublicRanking();
+  res.json(result);
 }
 
 /**
@@ -20,18 +15,13 @@ async function getRankings(req, res) {
  * 轉成 user.id 後查詢；查無使用者一律回未上榜的預設 shape。
  */
 async function getMe(req, res) {
-  try {
-    const { userId } = req.profile;
-    const id = await UserModel.getId(userId);
-    if (!id) {
-      return res.json({ has_support: false, hidden: false, months: 0, rank: null });
-    }
-    const status = await SupportRankingService.getMyStatus(id);
-    res.json(status);
-  } catch (err) {
-    console.error("[SupportRanking] getMe", err);
-    res.status(500).json({ error: "internal_error" });
+  const { userId } = req.profile;
+  const id = await UserModel.getId(userId);
+  if (!id) {
+    return res.json({ has_support: false, hidden: false, months: 0, rank: null });
   }
+  const status = await SupportRankingService.getMyStatus(id);
+  res.json(status);
 }
 
 /**
@@ -39,30 +29,25 @@ async function getMe(req, res) {
  * body.hidden 必須是嚴格 boolean；無支持資格（months<=0）的使用者不得設定，回 403。
  */
 async function putMe(req, res) {
-  try {
-    const { hidden } = req.body || {};
-    if (typeof hidden !== "boolean") {
-      return res.status(400).json({ error: "invalid_hidden" });
-    }
-
-    const { userId } = req.profile;
-    const id = await UserModel.getId(userId);
-    if (!id) {
-      return res.status(403).json({ error: "no_support" });
-    }
-
-    const status = await SupportRankingService.getMyStatus(id);
-    if (!status.has_support) {
-      return res.status(403).json({ error: "no_support" });
-    }
-
-    await SupportRankingService.setHidden(id, hidden);
-    const updated = await SupportRankingService.getMyStatus(id);
-    res.json(updated);
-  } catch (err) {
-    console.error("[SupportRanking] putMe", err);
-    res.status(500).json({ error: "internal_error" });
+  const { hidden } = req.body || {};
+  if (typeof hidden !== "boolean") {
+    return res.status(400).json({ error: "invalid_hidden" });
   }
+
+  const { userId } = req.profile;
+  const id = await UserModel.getId(userId);
+  if (!id) {
+    return res.status(403).json({ error: "no_support" });
+  }
+
+  const status = await SupportRankingService.getMyStatus(id);
+  if (!status.has_support) {
+    return res.status(403).json({ error: "no_support" });
+  }
+
+  await SupportRankingService.setHidden(id, hidden);
+  const updated = await SupportRankingService.getMyStatus(id);
+  res.json(updated);
 }
 
 module.exports = { getRankings, getMe, putMe };

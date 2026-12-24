@@ -11,7 +11,6 @@ const MinigameService = require("../../service/MinigameService");
 const EquipmentService = require("../../service/EquipmentService");
 const WorldBossAttackService = require("../../service/WorldBossAttackService");
 const commonTemplate = require("../../templates/common");
-const { DefaultLogger } = require("../../util/Logger");
 
 const VALID_FLAGS = [
   "auto_daily_gacha",
@@ -105,17 +104,12 @@ function matchView(kind, row, eligible) {
 async function getMatchPreference(kind, req, res) {
   const userId = get(req, "profile.userId");
   if (!userId) return res.status(401).json({ error: "unauthenticated" });
-  try {
-    const now = new Date();
-    const [row, eligible] = await Promise.all([
-      UserAutoPreference.first({ filter: { user_id: userId } }),
-      activeMatchEligibility(userId, now),
-    ]);
-    return res.json(matchView(kind, row, eligible));
-  } catch {
-    DefaultLogger.error(`auto-preference.${kind}.get failed`);
-    return res.status(500).json({ error: "internal_error" });
-  }
+  const now = new Date();
+  const [row, eligible] = await Promise.all([
+    UserAutoPreference.first({ filter: { user_id: userId } }),
+    activeMatchEligibility(userId, now),
+  ]);
+  return res.json(matchView(kind, row, eligible));
 }
 
 async function setMatchPreference(kind, req, res) {
@@ -136,39 +130,34 @@ async function setMatchPreference(kind, req, res) {
     return res.status(400).json({ error: "invalid_cap", field: "cap" });
   }
 
-  try {
-    const view = await mysql.transaction(async trx => {
-      const user = await trx("user").where({ platform_id: userId }).forUpdate().first("id");
-      if (!user) return { error: "user_not_found", status: 404 };
-      const now = new Date();
-      const subscriptions = await SubscribeUser.lockAllByUser(userId, trx);
-      const eligible = SubscribeUser.hasActiveAutoMatchAt(subscriptions, now);
-      const current = await UserAutoPreference.lockByUserId(userId, trx);
-      if (body.enabled && !eligible) return { error: "subscription_required", status: 403 };
+  const view = await mysql.transaction(async trx => {
+    const user = await trx("user").where({ platform_id: userId }).forUpdate().first("id");
+    if (!user) return { error: "user_not_found", status: 404 };
+    const now = new Date();
+    const subscriptions = await SubscribeUser.lockAllByUser(userId, trx);
+    const eligible = SubscribeUser.hasActiveAutoMatchAt(subscriptions, now);
+    const current = await UserAutoPreference.lockByUserId(userId, trx);
+    if (body.enabled && !eligible) return { error: "subscription_required", status: 403 };
 
-      const fields = MATCH_FIELDS[kind];
-      const wasEnabled = Boolean(current && current[fields.enabled] === 1);
-      const update = {
-        [fields.enabled]: body.enabled ? 1 : 0,
-        [fields.generation]:
-          Number((current && current[fields.generation]) || 0) +
-          (!wasEnabled && body.enabled ? 1 : 0),
-      };
-      if (fields.cap && body.cap !== undefined) update[fields.cap] = body.cap;
-      if (current) {
-        await UserAutoPreference.updateByUserId(userId, update, trx);
-      } else {
-        await UserAutoPreference.create({ user_id: userId, ...update }, trx);
-      }
-      const saved = await trx(UserAutoPreference.table).where({ user_id: userId }).first();
-      return matchView(kind, saved, eligible);
-    });
-    if (view.error) return res.status(view.status).json({ error: view.error });
-    return res.json(view);
-  } catch {
-    DefaultLogger.error(`auto-preference.${kind}.put failed`);
-    return res.status(500).json({ error: "internal_error" });
-  }
+    const fields = MATCH_FIELDS[kind];
+    const wasEnabled = Boolean(current && current[fields.enabled] === 1);
+    const update = {
+      [fields.enabled]: body.enabled ? 1 : 0,
+      [fields.generation]:
+        Number((current && current[fields.generation]) || 0) +
+        (!wasEnabled && body.enabled ? 1 : 0),
+    };
+    if (fields.cap && body.cap !== undefined) update[fields.cap] = body.cap;
+    if (current) {
+      await UserAutoPreference.updateByUserId(userId, update, trx);
+    } else {
+      await UserAutoPreference.create({ user_id: userId, ...update }, trx);
+    }
+    const saved = await trx(UserAutoPreference.table).where({ user_id: userId }).first();
+    return matchView(kind, saved, eligible);
+  });
+  if (view.error) return res.status(view.status).json({ error: view.error });
+  return res.json(view);
 }
 
 /**
@@ -224,10 +213,53 @@ async function loadWorldBossContext(userId) {
 exports.api = {};
 
 exports.api.getPreference = async (req, res) => {
-  try {
-    const userId = get(req, "profile.userId");
-    if (!userId) return res.status(401).json({ error: "unauthenticated" });
+  const userId = get(req, "profile.userId");
+  if (!userId) return res.status(401).json({ error: "unauthenticated" });
 
+  const [preference, entitlements, gachaContext, worldBossContext] = await Promise.all([
+    loadPreference(userId),
+    loadEntitlements(userId),
+    loadGachaContext(userId),
+    loadWorldBossContext(userId).catch(() => null),
+  ]);
+  return res.json({
+    ...preference,
+    entitlements,
+    gacha_context: gachaContext,
+    world_boss_context: worldBossContext,
+  });
+};
+
+exports.api.setPreference = async (req, res) => {
+  const userId = get(req, "profile.userId");
+  if (!userId) return res.status(401).json({ error: "unauthenticated" });
+
+  const body = req.body || {};
+  const update = {};
+  for (const flag of VALID_FLAGS) {
+    if (body[flag] === undefined || body[flag] === null) continue;
+    const v = body[flag] === true || body[flag] === 1 || body[flag] === "1" ? 1 : 0;
+    update[flag] = v;
+  }
+  let modeUpdate;
+  if (body.auto_daily_gacha_mode !== undefined && body.auto_daily_gacha_mode !== null) {
+    if (!VALID_MODES.includes(body.auto_daily_gacha_mode)) {
+      return res.status(400).json({ error: "invalid_mode", field: "auto_daily_gacha_mode" });
+    }
+    modeUpdate = body.auto_daily_gacha_mode;
+  }
+  let worldBossModeUpdate;
+  if (body.auto_world_boss_mode !== undefined && body.auto_world_boss_mode !== null) {
+    if (!VALID_WORLD_BOSS_MODES.includes(body.auto_world_boss_mode)) {
+      return res.status(400).json({ error: "invalid_mode", field: "auto_world_boss_mode" });
+    }
+    worldBossModeUpdate = body.auto_world_boss_mode;
+  }
+  if (
+    Object.keys(update).length === 0 &&
+    modeUpdate === undefined &&
+    worldBossModeUpdate === undefined
+  ) {
     const [preference, entitlements, gachaContext, worldBossContext] = await Promise.all([
       loadPreference(userId),
       loadEntitlements(userId),
@@ -240,66 +272,17 @@ exports.api.getPreference = async (req, res) => {
       gacha_context: gachaContext,
       world_boss_context: worldBossContext,
     });
-  } catch (err) {
-    DefaultLogger.error(`auto-preference.get failed: ${err && err.message}`);
-    return res.status(500).json({ error: "internal_error" });
   }
-};
 
-exports.api.setPreference = async (req, res) => {
-  try {
-    const userId = get(req, "profile.userId");
-    if (!userId) return res.status(401).json({ error: "unauthenticated" });
+  const entitlements = await loadEntitlements(userId);
+  for (const flag of Object.keys(update)) {
+    if (update[flag] === 1 && !entitlements[FLAG_EFFECT[flag]]) {
+      return res.status(403).json({ error: "entitlement_missing", field: flag });
+    }
+  }
 
-    const body = req.body || {};
-    const update = {};
-    for (const flag of VALID_FLAGS) {
-      if (body[flag] === undefined || body[flag] === null) continue;
-      const v = body[flag] === true || body[flag] === 1 || body[flag] === "1" ? 1 : 0;
-      update[flag] = v;
-    }
-    let modeUpdate;
-    if (body.auto_daily_gacha_mode !== undefined && body.auto_daily_gacha_mode !== null) {
-      if (!VALID_MODES.includes(body.auto_daily_gacha_mode)) {
-        return res.status(400).json({ error: "invalid_mode", field: "auto_daily_gacha_mode" });
-      }
-      modeUpdate = body.auto_daily_gacha_mode;
-    }
-    let worldBossModeUpdate;
-    if (body.auto_world_boss_mode !== undefined && body.auto_world_boss_mode !== null) {
-      if (!VALID_WORLD_BOSS_MODES.includes(body.auto_world_boss_mode)) {
-        return res.status(400).json({ error: "invalid_mode", field: "auto_world_boss_mode" });
-      }
-      worldBossModeUpdate = body.auto_world_boss_mode;
-    }
-    if (
-      Object.keys(update).length === 0 &&
-      modeUpdate === undefined &&
-      worldBossModeUpdate === undefined
-    ) {
-      const [preference, entitlements, gachaContext, worldBossContext] = await Promise.all([
-        loadPreference(userId),
-        loadEntitlements(userId),
-        loadGachaContext(userId),
-        loadWorldBossContext(userId).catch(() => null),
-      ]);
-      return res.json({
-        ...preference,
-        entitlements,
-        gacha_context: gachaContext,
-        world_boss_context: worldBossContext,
-      });
-    }
-
-    const entitlements = await loadEntitlements(userId);
-    for (const flag of Object.keys(update)) {
-      if (update[flag] === 1 && !entitlements[FLAG_EFFECT[flag]]) {
-        return res.status(403).json({ error: "entitlement_missing", field: flag });
-      }
-    }
-
-    await mysql.raw(
-      `INSERT INTO user_auto_preference
+  await mysql.raw(
+    `INSERT INTO user_auto_preference
         (user_id, auto_daily_gacha, auto_daily_gacha_mode, auto_janken_fate, auto_janken_fate_with_bet,
          auto_world_boss, auto_world_boss_mode)
        VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -310,40 +293,36 @@ exports.api.setPreference = async (req, res) => {
          auto_janken_fate_with_bet = COALESCE(?, auto_janken_fate_with_bet),
          auto_world_boss = COALESCE(?, auto_world_boss),
          auto_world_boss_mode = COALESCE(?, auto_world_boss_mode)`,
-      [
-        userId,
-        update.auto_daily_gacha === undefined ? 0 : update.auto_daily_gacha,
-        modeUpdate === undefined ? "normal" : modeUpdate,
-        update.auto_janken_fate === undefined ? 0 : update.auto_janken_fate,
-        update.auto_janken_fate_with_bet === undefined ? 0 : update.auto_janken_fate_with_bet,
-        // 新建列預設沿用 DB 欄位預設值（1/'standard'）：新建的 VALUES 分支沒有現成行可
-        // COALESCE，只能顯式帶入同一組預設，行為對新舊列一致。
-        update.auto_world_boss === undefined ? 1 : update.auto_world_boss,
-        worldBossModeUpdate === undefined ? "standard" : worldBossModeUpdate,
-        update.auto_daily_gacha === undefined ? null : update.auto_daily_gacha,
-        modeUpdate === undefined ? null : modeUpdate,
-        update.auto_janken_fate === undefined ? null : update.auto_janken_fate,
-        update.auto_janken_fate_with_bet === undefined ? null : update.auto_janken_fate_with_bet,
-        update.auto_world_boss === undefined ? null : update.auto_world_boss,
-        worldBossModeUpdate === undefined ? null : worldBossModeUpdate,
-      ]
-    );
+    [
+      userId,
+      update.auto_daily_gacha === undefined ? 0 : update.auto_daily_gacha,
+      modeUpdate === undefined ? "normal" : modeUpdate,
+      update.auto_janken_fate === undefined ? 0 : update.auto_janken_fate,
+      update.auto_janken_fate_with_bet === undefined ? 0 : update.auto_janken_fate_with_bet,
+      // 新建列預設沿用 DB 欄位預設值（1/'standard'）：新建的 VALUES 分支沒有現成行可
+      // COALESCE，只能顯式帶入同一組預設，行為對新舊列一致。
+      update.auto_world_boss === undefined ? 1 : update.auto_world_boss,
+      worldBossModeUpdate === undefined ? "standard" : worldBossModeUpdate,
+      update.auto_daily_gacha === undefined ? null : update.auto_daily_gacha,
+      modeUpdate === undefined ? null : modeUpdate,
+      update.auto_janken_fate === undefined ? null : update.auto_janken_fate,
+      update.auto_janken_fate_with_bet === undefined ? null : update.auto_janken_fate_with_bet,
+      update.auto_world_boss === undefined ? null : update.auto_world_boss,
+      worldBossModeUpdate === undefined ? null : worldBossModeUpdate,
+    ]
+  );
 
-    const [preference, gachaContext, worldBossContext] = await Promise.all([
-      loadPreference(userId),
-      loadGachaContext(userId),
-      loadWorldBossContext(userId).catch(() => null),
-    ]);
-    return res.json({
-      ...preference,
-      entitlements,
-      gacha_context: gachaContext,
-      world_boss_context: worldBossContext,
-    });
-  } catch (err) {
-    DefaultLogger.error(`auto-preference.put failed: ${err && err.message}`);
-    return res.status(500).json({ error: "internal_error" });
-  }
+  const [preference, gachaContext, worldBossContext] = await Promise.all([
+    loadPreference(userId),
+    loadGachaContext(userId),
+    loadWorldBossContext(userId).catch(() => null),
+  ]);
+  return res.json({
+    ...preference,
+    entitlements,
+    gacha_context: gachaContext,
+    world_boss_context: worldBossContext,
+  });
 };
 
 exports.api.getMatchPreference = (req, res) => getMatchPreference("match", req, res);
@@ -352,101 +331,96 @@ exports.api.getMatchBetPreference = (req, res) => getMatchPreference("match_bet"
 exports.api.setMatchBetPreference = (req, res) => setMatchPreference("match_bet", req, res);
 
 exports.api.getHistory = async (req, res) => {
-  try {
-    const userId = get(req, "profile.userId");
-    if (!userId) return res.status(401).json({ error: "unauthenticated" });
+  const userId = get(req, "profile.userId");
+  if (!userId) return res.status(401).json({ error: "unauthenticated" });
 
-    const type = String(req.query.type || "all").toLowerCase();
-    const rawLimit = parseInt(req.query.limit, 10);
-    const limit = Math.min(
-      Math.max(isNaN(rawLimit) ? HISTORY_DEFAULT_LIMIT : rawLimit, 1),
-      HISTORY_MAX_LIMIT
-    );
+  const type = String(req.query.type || "all").toLowerCase();
+  const rawLimit = parseInt(req.query.limit, 10);
+  const limit = Math.min(
+    Math.max(isNaN(rawLimit) ? HISTORY_DEFAULT_LIMIT : rawLimit, 1),
+    HISTORY_MAX_LIMIT
+  );
 
-    const rows = [];
+  const rows = [];
 
-    if (type === "all" || type === "gacha") {
-      const gachaRows = await mysql("auto_gacha_job_log")
-        .where({ user_id: userId })
-        .orderBy("created_at", "desc")
-        .limit(limit)
-        .select(
-          "run_date",
-          "status",
-          "pulls_made",
-          "reward_summary",
-          "error",
-          "duration_ms",
-          "created_at"
-        );
-      for (const r of gachaRows) {
-        rows.push({
-          type: "gacha",
-          occurred_at: r.created_at,
-          status: r.status,
-          summary: {
-            run_date: r.run_date,
-            pulls_made: r.pulls_made,
-            reward_summary: parseJsonSafe(r.reward_summary),
-            error: r.error,
-            duration_ms: r.duration_ms,
-          },
-        });
-      }
+  if (type === "all" || type === "gacha") {
+    const gachaRows = await mysql("auto_gacha_job_log")
+      .where({ user_id: userId })
+      .orderBy("created_at", "desc")
+      .limit(limit)
+      .select(
+        "run_date",
+        "status",
+        "pulls_made",
+        "reward_summary",
+        "error",
+        "duration_ms",
+        "created_at"
+      );
+    for (const r of gachaRows) {
+      rows.push({
+        type: "gacha",
+        occurred_at: r.created_at,
+        status: r.status,
+        summary: {
+          run_date: r.run_date,
+          pulls_made: r.pulls_made,
+          reward_summary: parseJsonSafe(r.reward_summary),
+          error: r.error,
+          duration_ms: r.duration_ms,
+        },
+      });
     }
-
-    if (type === "all" || type === "janken") {
-      const jankenRows = await mysql("janken_auto_fate_log")
-        .where({ user_id: userId })
-        .orderBy("submitted_at", "desc")
-        .limit(limit)
-        .select("match_id", "role", "choice", "submitted_at");
-      for (const r of jankenRows) {
-        rows.push({
-          type: "janken",
-          occurred_at: r.submitted_at,
-          status: "submitted",
-          summary: {
-            match_id: r.match_id,
-            role: r.role,
-            choice: r.choice,
-          },
-        });
-      }
-    }
-
-    if (type === "all" || type === "worldboss") {
-      const bossRows = await mysql("auto_world_boss_job_log")
-        .where({ user_id: userId })
-        .orderBy("created_at", "desc")
-        .limit(limit)
-        .select("run_date", "hits", "skill_hits", "cost_spent", "created_at");
-      for (const r of bossRows) {
-        rows.push({
-          type: "worldboss",
-          occurred_at: r.created_at,
-          status: "success",
-          summary: {
-            run_date: r.run_date,
-            hits: r.hits,
-            skill_hits: r.skill_hits,
-            cost_spent: r.cost_spent,
-          },
-        });
-      }
-    }
-
-    rows.sort((a, b) => {
-      const ta = new Date(a.occurred_at).getTime();
-      const tb = new Date(b.occurred_at).getTime();
-      return tb - ta;
-    });
-
-    return res.json({ items: rows.slice(0, limit), limit, type });
-  } catch (err) {
-    DefaultLogger.error(`auto-history.get failed: ${err && err.message}`);
-    return res.status(500).json({ error: "internal_error" });
   }
+
+  if (type === "all" || type === "janken") {
+    const jankenRows = await mysql("janken_auto_fate_log")
+      .where({ user_id: userId })
+      .orderBy("submitted_at", "desc")
+      .limit(limit)
+      .select("match_id", "role", "choice", "submitted_at");
+    for (const r of jankenRows) {
+      rows.push({
+        type: "janken",
+        occurred_at: r.submitted_at,
+        status: "submitted",
+        summary: {
+          match_id: r.match_id,
+          role: r.role,
+          choice: r.choice,
+        },
+      });
+    }
+  }
+
+  if (type === "all" || type === "worldboss") {
+    const bossRows = await mysql("auto_world_boss_job_log")
+      .where({ user_id: userId })
+      .orderBy("created_at", "desc")
+      .limit(limit)
+      .select("run_date", "hits", "skill_hits", "cost_spent", "created_at");
+    for (const r of bossRows) {
+      rows.push({
+        type: "worldboss",
+        occurred_at: r.created_at,
+        status: "success",
+        summary: {
+          run_date: r.run_date,
+          hits: r.hits,
+          skill_hits: r.skill_hits,
+          cost_spent: r.cost_spent,
+        },
+      });
+    }
+  }
+
+  rows.sort((a, b) => {
+    const ta = new Date(a.occurred_at).getTime();
+    const tb = new Date(b.occurred_at).getTime();
+    return tb - ta;
+  });
+
+  return res.json({ items: rows.slice(0, limit), limit, type });
 };
 
 function parseJsonSafe(raw) {

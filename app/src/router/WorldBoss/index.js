@@ -3,6 +3,8 @@ const AdminRouter = createRouter();
 const PublicRouter = createRouter();
 const admin = require("../../handler/WorldBoss/admin");
 const publicHandler = require("../../handler/WorldBoss/public");
+const { toApiError } = require("../../handler/WorldBoss");
+const { translateErrors } = require("../apiError");
 
 AdminRouter.get("/world-bosses", admin.listBosses);
 AdminRouter.post("/world-bosses", admin.createBoss);
@@ -18,6 +20,9 @@ PublicRouter.get("/status", publicHandler.status);
 PublicRouter.get("/leaderboard", publicHandler.leaderboard);
 PublicRouter.get("/me", publicHandler.me);
 PublicRouter.post("/attack", publicHandler.attack);
+
+AdminRouter.use(translateErrors(toApiError));
+PublicRouter.use(translateErrors(toApiError));
 
 exports.admin = AdminRouter;
 exports.public = PublicRouter;

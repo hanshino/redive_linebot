@@ -384,7 +384,7 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
       .mockRejectedValue(new Error(`private DB details: ${A}`));
     const response = await historyGet(A);
     expect(response.status).toBe(500);
-    expect(response.body).toEqual({ error: "internal_error" });
+    expect(response.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(DefaultLogger.error).toHaveBeenCalledTimes(1);
     expect(DefaultLogger.error).toHaveBeenCalledWith("janken.auto-match.history failed");

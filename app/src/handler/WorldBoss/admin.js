@@ -1,6 +1,6 @@
 const CatalogService = require("../../service/WorldBossCatalogService");
 const SeasonService = require("../../service/WorldBossSeasonService");
-const { toApiDto, respondError, fail, parseId, parseUtcDate } = require(".");
+const { toApiDto, fail, parseId, parseUtcDate } = require(".");
 
 function normalizeName(value, code) {
   if (typeof value !== "string") throw fail(code);
@@ -54,81 +54,45 @@ function seasonUpdatePayload(input) {
 }
 
 exports.listBosses = async function (req, res) {
-  try {
-    res.json(toApiDto(await CatalogService.listBosses()));
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(toApiDto(await CatalogService.listBosses()));
 };
 
 exports.createBoss = async function (req, res) {
-  try {
-    const id = await CatalogService.createBoss(bossPayload(req.body));
-    res.status(201).json({ id });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const id = await CatalogService.createBoss(bossPayload(req.body));
+  res.status(201).json({ id });
 };
 
 exports.updateBoss = async function (req, res) {
-  try {
-    const affected = await CatalogService.updateBoss(parseId(req.params.id), bossPayload(req.body));
-    if (!affected) return res.status(404).json({ error: "BOSS_NOT_FOUND" });
-    res.json({});
-  } catch (error) {
-    respondError(res, error);
-  }
+  const affected = await CatalogService.updateBoss(parseId(req.params.id), bossPayload(req.body));
+  if (!affected) return res.status(404).json({ error: "BOSS_NOT_FOUND" });
+  res.json({});
 };
 
 exports.deleteBoss = async function (req, res) {
-  try {
-    const affected = await CatalogService.deleteBoss(parseId(req.params.id));
-    if (!affected) return res.status(404).json({ error: "BOSS_NOT_FOUND" });
-    res.json({});
-  } catch (error) {
-    respondError(res, error);
-  }
+  const affected = await CatalogService.deleteBoss(parseId(req.params.id));
+  if (!affected) return res.status(404).json({ error: "BOSS_NOT_FOUND" });
+  res.json({});
 };
 
 exports.listSeasons = async function (req, res) {
-  try {
-    res.json(toApiDto(await SeasonService.listSeasons()));
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(toApiDto(await SeasonService.listSeasons()));
 };
 
 exports.createSeason = async function (req, res) {
-  try {
-    const id = await SeasonService.createSeason(seasonCreatePayload(req.body));
-    res.status(201).json({ id });
-  } catch (error) {
-    respondError(res, error);
-  }
+  const id = await SeasonService.createSeason(seasonCreatePayload(req.body));
+  res.status(201).json({ id });
 };
 
 exports.updateSeason = async function (req, res) {
-  try {
-    await SeasonService.updateSeason(parseId(req.params.id), seasonUpdatePayload(req.body));
-    res.json({});
-  } catch (error) {
-    respondError(res, error);
-  }
+  await SeasonService.updateSeason(parseId(req.params.id), seasonUpdatePayload(req.body));
+  res.json({});
 };
 
 exports.deleteSeason = async function (req, res) {
-  try {
-    await SeasonService.deleteSeason(parseId(req.params.id));
-    res.json({});
-  } catch (error) {
-    respondError(res, error);
-  }
+  await SeasonService.deleteSeason(parseId(req.params.id));
+  res.json({});
 };
 
 exports.openSeason = async function (req, res) {
-  try {
-    res.json(toApiDto(await SeasonService.openSeason(parseId(req.params.id))));
-  } catch (error) {
-    respondError(res, error);
-  }
+  res.json(toApiDto(await SeasonService.openSeason(parseId(req.params.id))));
 };

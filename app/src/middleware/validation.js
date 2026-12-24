@@ -7,10 +7,11 @@ const {
 } = require("../service/AuthSessionService");
 
 /**
- * 驗證Line來源id
+ * A guard for one route parameter: answers 400 unless `req.params[name]` matches.
+ * Declared on the route next to the handler, e.g. `lineGroupIdParam("groupId")`.
  */
-exports.verifyId = (id, res, next) => {
-  if (!/^[CUR][a-f0-9]{32}$/.test(id)) {
+const paramGuard = pattern => name => (req, res, next) => {
+  if (!pattern.test(req.params[name])) {
     res.status(400).send("");
     return;
   }
@@ -18,29 +19,12 @@ exports.verifyId = (id, res, next) => {
   next();
 };
 
-/**
- * 驗證Line群組ID
- */
-exports.verifyLineGroupId = (groupId, res, next) => {
-  if (!/^C[a-f0-9]{32}$/.test(groupId)) {
-    res.status(400).send("");
-    return;
-  }
-
-  next();
-};
-
-/**
- * 驗證Line使用者ID
- */
-exports.verifyLineUserId = (userId, res, next) => {
-  if (!/^U[a-f0-9]{32}$/.test(userId)) {
-    res.status(400).send("");
-    return;
-  }
-
-  next();
-};
+/** LINE 來源 id（群組 C / 使用者 U / 聊天室 R） */
+exports.lineSourceIdParam = paramGuard(/^[CUR][a-f0-9]{32}$/);
+/** LINE 群組 id */
+exports.lineGroupIdParam = paramGuard(/^C[a-f0-9]{32}$/);
+/** LINE 使用者 id */
+exports.lineUserIdParam = paramGuard(/^U[a-f0-9]{32}$/);
 
 /**
  * Cookie session authentication. No Authorization bearer fallback exists —
@@ -110,6 +94,17 @@ exports.verifyPrivilege = (allow = 9) => {
     next();
   };
 };
+
+/**
+ * The guards of an admin endpoint, in order: a session, an admin row, and at least `level`.
+ * @param {number} [level=5]
+ * @returns {Function[]}
+ */
+exports.requireAdmin = (level = 5) => [
+  exports.verifyToken,
+  exports.verifyAdmin,
+  exports.verifyPrivilege(level),
+];
 
 /**
  * 贊助後台的授權判斷：單一 LINE userId、非等級制、fail-closed。

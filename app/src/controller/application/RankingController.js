@@ -5,14 +5,9 @@ const RankingService = require("../../service/RankingService");
  * 支持榜另有 `/api/support-rankings/me`（含隱藏開關），不重複放這裡。
  */
 async function getMe(req, res) {
-  try {
-    const result = await RankingService.getMyRanks(req.profile.userId);
-    res.set("Cache-Control", "no-store");
-    res.json(result);
-  } catch (err) {
-    console.error("[Ranking] getMe", err);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const result = await RankingService.getMyRanks(req.profile.userId);
+  res.set("Cache-Control", "no-store");
+  res.json(result);
 }
 
 module.exports = { getMe };

@@ -3,22 +3,31 @@ const router = express.Router();
 const GroupRecordController = require("../controller/application/GroupRecord");
 const CustomerOrderController = require("../controller/application/CustomerOrder");
 const GroupConfigController = require("../controller/application/GroupConfig");
-const GlobalOrdersController = require("../controller/application/GlobalOrders");
 const GuildBattleController = require("../controller/princess/battle");
 const GuildController = require("../controller/application/Guild");
 const PrincessCharacterController = require("../controller/princess/character");
 const GroupConfig = require("../../doc/GroupConfig.json");
 const {
   verifyToken,
-  verifyAdmin,
-  verifyPrivilege,
-  verifyId,
-  verifyLineGroupId,
-  verifyLineUserId,
+  lineSourceIdParam,
+  lineGroupIdParam,
+  lineUserIdParam,
   isSponsorshipOwner,
 } = require("../middleware/validation");
+const { ApiError, translateErrors, apiErrorHandler, INTERNAL_ERROR_BODY } = require("./apiError");
+const { DefaultLogger } = require("../util/Logger");
+
+/**
+ * For endpoints whose errors may carry a player's private data: log only the event name, never
+ * the error, and answer the common 500.
+ * @param {(req: import("express").Request) => string} eventName
+ */
+const quietErrors = eventName =>
+  translateErrors((_error, req) => {
+    DefaultLogger.error(`${eventName(req)} failed`);
+    return new ApiError(500, INTERNAL_ERROR_BODY);
+  });
 const gacha = require("../controller/princess/gacha");
-const GachaBannerController = require("../controller/princess/GachaBannerController");
 const { webhook } = require("../util/discord");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
 const ChatLevelController = require("../controller/application/ChatLevelController");
@@ -27,12 +36,12 @@ const WeatherController = require("../controller/application/WeatherController")
 const SigninController = require("../controller/application/SigninController");
 const YearRecapController = require("../controller/application/YearRecapController");
 const SupportRankingController = require("../controller/application/SupportRankingController");
-const { api: GodStoneShopRouter } = require("../controller/princess/GodStoneShop");
+const { api: GodStoneShopApi } = require("../controller/princess/GodStoneShop");
 const AdminModel = require("../model/application/Admin");
 const ImgurRouter = require("./Imgur");
-const { admin: AdminEquipmentRouter, player: PlayerEquipmentRouter } = require("./Equipment");
-const { admin: AdminCouponRouter } = require("./Coupon");
-const { admin: AdminWorldBossRouter, public: PublicWorldBossRouter } = require("./WorldBoss");
+const { player: PlayerEquipmentRouter } = require("./Equipment");
+const { public: PublicWorldBossRouter } = require("./WorldBoss");
+const AdminRouter = require("./admin");
 const { router: InventoryRouter } = require("./Inventory");
 const { router: TradeRouter } = require("./Trade");
 const { router: MarketRouter } = require("./Market");
@@ -54,13 +63,9 @@ router.use(InventoryRouter);
 router.use(TradeRouter);
 router.use(ImgurRouter);
 router.use("/world-boss", verifyToken, PublicWorldBossRouter);
-router.use("/admin", verifyToken, verifyAdmin, verifyPrivilege(5));
+router.use("/admin", AdminRouter);
 
-router.use("/admin", AdminEquipmentRouter);
-router.use("/admin", AdminCouponRouter);
-router.use("/admin", AdminWorldBossRouter);
-
-router.use(GodStoneShopRouter);
+router.use("/god-stone-shop", GodStoneShopApi.shop);
 router.use("/game", verifyToken, PlayerEquipmentRouter);
 
 router.get("/me", verifyToken, async (req, res) => {
@@ -77,66 +82,51 @@ router.get("/me", verifyToken, async (req, res) => {
 router.get("/profile/:userId", verifyToken, getProfile);
 
 router.get("/me/xp-summary", verifyToken, async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const summary = await XpHistoryService.buildSummary(userId);
-    res.json(summary);
-  } catch (e) {
-    console.error("[xp-summary]", e);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const { userId } = req.profile;
+  const summary = await XpHistoryService.buildSummary(userId);
+  res.json(summary);
 });
 
 router.get("/me/xp-events", verifyToken, async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const today = todayUtc8();
-    const from = (req.query.from || today).slice(0, 10);
-    const to = (req.query.to || today).slice(0, 10);
+  const { userId } = req.profile;
+  const today = todayUtc8();
+  const from = (req.query.from || today).slice(0, 10);
+  const to = (req.query.to || today).slice(0, 10);
 
-    // 7-day window cap
-    const fromM = moment(from);
-    const toM = moment(to);
-    if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 7) {
-      return res.status(400).json({ error: "range must be ≤ 7 days" });
-    }
-
-    const result = await XpHistoryService.buildEvents(userId, {
-      from,
-      to,
-      limit: Math.min(Number(req.query.limit) || 1000, 1000),
-      beforeId: req.query.beforeId ? Number(req.query.beforeId) : null,
-      beforeTs: req.query.beforeTs || null,
-    });
-    res.json(result);
-  } catch (e) {
-    console.error("[xp-events]", e);
-    res.status(500).json({ error: "internal_error" });
+  // 7-day window cap
+  const fromM = moment(from);
+  const toM = moment(to);
+  if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 7) {
+    return res.status(400).json({ error: "range must be ≤ 7 days" });
   }
+
+  const result = await XpHistoryService.buildEvents(userId, {
+    from,
+    to,
+    limit: Math.min(Number(req.query.limit) || 1000, 1000),
+    beforeId: req.query.beforeId ? Number(req.query.beforeId) : null,
+    beforeTs: req.query.beforeTs || null,
+  });
+  res.json(result);
 });
 
 router.get("/me/xp-daily", verifyToken, async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const today = todayUtc8();
-    const from = (req.query.from || moment(today).subtract(29, "days").format("YYYY-MM-DD")).slice(
-      0,
-      10
-    );
-    const to = (req.query.to || today).slice(0, 10);
+  const { userId } = req.profile;
+  const today = todayUtc8();
+  const from = (req.query.from || moment(today).subtract(29, "days").format("YYYY-MM-DD")).slice(
+    0,
+    10
+  );
+  const to = (req.query.to || today).slice(0, 10);
 
-    const fromM = moment(from);
-    const toM = moment(to);
-    if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 365) {
-      return res.status(400).json({ error: "range must be ≤ 365 days" });
-    }
-
-    const result = await XpHistoryService.buildDaily(userId, { from, to });
-    res.json(result);
-  } catch (e) {
-    console.error("[xp-daily]", e);
-    res.status(500).json({ error: "internal_error" });
+  const fromM = moment(from);
+  const toM = moment(to);
+  if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 365) {
+    return res.status(400).json({ error: "range must be ≤ 365 days" });
   }
+
+  const result = await XpHistoryService.buildDaily(userId, { from, to });
+  res.json(result);
 });
 
 router.get("/me/chat-weather/today", verifyToken, WeatherController.apiGetToday);
@@ -146,12 +136,7 @@ router.get("/me/signins", verifyToken, SigninController.apiGetCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninController.apiMakeup);
 
 router.get("/me/today", verifyToken, async (req, res) => {
-  try {
-    res.json(await TodayService.build(req.profile.userId));
-  } catch (e) {
-    console.error("[me/today]", e);
-    res.status(500).json({ error: "internal_error" });
-  }
+  res.json(await TodayService.build(req.profile.userId));
 });
 
 router.get("/me/recap", verifyToken, YearRecapController.apiGetLatest);
@@ -180,18 +165,13 @@ router.get("/liff-ids", (req, res) => {
 /**
  * 目前登入者在這個群組的身分，供群組頁切換成員／管理員畫面
  */
-router.get(
-  "/groups/:groupId/me",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
-  verifyToken,
-  async (req, res) => {
-    res.json(await GroupAccessService.resolve(req.params.groupId, req.profile.userId));
-  }
-);
+router.get("/groups/:groupId/me", lineGroupIdParam("groupId"), verifyToken, async (req, res) => {
+  res.json(await GroupAccessService.resolve(req.params.groupId, req.profile.userId));
+});
 
 router.get(
   "/groups/:groupId/speak-rank",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
   GroupRecordController.getRankDatas
@@ -200,14 +180,14 @@ router.get(
 /** Customer Orders */
 router.get(
   "/sources/:sourceId/custom-orders",
-  (req, res, next) => verifyId(req.params.sourceId, res, next),
+  lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("member"),
   CustomerOrderController.api.fetchCustomerOrders
 );
 router.post(
   "/sources/:sourceId/custom-orders",
-  (req, res, next) => verifyId(req.params.sourceId, res, next),
+  lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
   CustomerOrderController.api.insertOrder
@@ -218,7 +198,7 @@ router.post(
  */
 router.put(
   "/sources/:sourceId/custom-orders",
-  (req, res, next) => verifyId(req.params.sourceId, res, next),
+  lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
   CustomerOrderController.api.updateOrder
@@ -229,7 +209,7 @@ router.put(
  */
 router.put(
   "/sources/:sourceId/custom-orders/:orderKey/status",
-  (req, res, next) => verifyId(req.params.sourceId, res, next),
+  lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
   CustomerOrderController.api.setCustomerOrderStatus
@@ -241,7 +221,7 @@ router.put(
  */
 router.put(
   "/groups/:groupId/sender",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
   GroupConfigController.api.setSender
@@ -252,7 +232,7 @@ router.put(
  */
 router.put(
   "/groups/:groupId/features/:name/:status",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
   GroupConfigController.api.switchConfig
@@ -263,7 +243,7 @@ router.put(
  */
 router.post(
   "/groups/:groupId/discord-webhook",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
   GroupConfigController.api.setDiscordWebhook
@@ -274,7 +254,7 @@ router.post(
  */
 router.post(
   "/groups/:groupId/welcome-message",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
   GroupConfigController.api.setWelcomeMessage
@@ -285,7 +265,7 @@ router.post(
  */
 router.delete(
   "/groups/:groupId/discord-webhook",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
   GroupConfigController.api.removeDiscordWebhook
@@ -312,7 +292,7 @@ router.post("/discord/webhook-test", verifyToken, (req, res) => {
  */
 router.get(
   "/groups/:groupId/config",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
   GroupConfigController.api.fetchConfig
@@ -322,67 +302,6 @@ router.get(
  * 群組設定檔
  */
 router.get("/group-config", (req, res) => res.json(GroupConfig));
-
-/**
- * 管理員轉蛋資料
- */
-router.get("/admin/gacha-pool", verifyPrivilege(1), gacha.api.showGachaPool);
-
-/**
- * 編輯管理員轉蛋資料
- */
-router.put("/admin/gacha-pool", verifyPrivilege(9), gacha.api.updateCharacter);
-
-/**
- * 新增管理員轉蛋資料
- */
-router.post("/admin/gacha-pool", verifyPrivilege(9), gacha.api.insertCharacter);
-
-/**
- * 刪除管理員轉蛋資料
- */
-router.delete("/admin/gacha-pool/:id", verifyPrivilege(9), gacha.api.deleteCharacter);
-
-/**
- * 轉蛋 Banner 管理
- */
-router.get("/admin/gacha-banners", verifyPrivilege(1), GachaBannerController.listBanners);
-router.get("/admin/gacha-banners/:id", verifyPrivilege(1), GachaBannerController.getBanner);
-router.post("/admin/gacha-banners", verifyPrivilege(9), GachaBannerController.createBanner);
-router.put("/admin/gacha-banners/:id", verifyPrivilege(9), GachaBannerController.updateBanner);
-router.delete("/admin/gacha-banners/:id", verifyPrivilege(9), GachaBannerController.deleteBanner);
-
-/**
- * 取得管理員全群指令
- */
-router.get("/admin/global-orders", verifyPrivilege(1), GlobalOrdersController.api.showGlobalOrders);
-
-/**
- * 新增管理員全群指令
- */
-router.post(
-  "/admin/global-orders",
-  verifyPrivilege(9),
-  GlobalOrdersController.api.insertGlobalOrders
-);
-
-/**
- * 編輯管理員全群指令
- */
-router.put(
-  "/admin/global-orders",
-  verifyPrivilege(9),
-  GlobalOrdersController.api.updateGlobalOrders
-);
-
-/**
- * 刪除管理員全群指令
- */
-router.delete(
-  "/admin/global-orders/:orderKey",
-  verifyPrivilege(9),
-  GlobalOrdersController.api.deleteGlobalOrders
-);
 
 /**
  * 取得轉蛋排行
@@ -414,7 +333,7 @@ router.get("/guilds", verifyToken, GuildController.api.getGuildSummarys);
  */
 router.get(
   "/guilds/:guildId",
-  (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
+  lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
   GuildController.api.getGuildSummary
@@ -425,7 +344,7 @@ router.get(
  */
 router.get(
   "/guilds/:guildId/battle-signs/months/:month",
-  (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
+  lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
   GuildBattleController.api.showSigninList
@@ -436,7 +355,7 @@ router.get(
  */
 router.get(
   "/guilds/:guildId/battle-config",
-  (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
+  lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
   GuildBattleController.api.getGuildBattleConfig
@@ -444,7 +363,7 @@ router.get(
 
 router.put(
   "/guilds/:guildId/battle-config",
-  (req, res, next) => verifyLineGroupId(req.params.guildId, res, next),
+  lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("admin", "guildId"),
   GuildBattleController.api.updateGuildBattleConfig
@@ -482,6 +401,10 @@ router.use("/janken/auto-match", (_req, res, next) => {
 });
 router.get("/janken/auto-match/today", verifyToken, JankenAutoMatchController.api.today);
 router.get("/janken/auto-match/history", verifyToken, JankenAutoMatchController.api.history);
+router.use(
+  "/janken/auto-match",
+  quietErrors(req => `janken.auto-match.${req.path.slice(1)}`)
+);
 router.get("/janken/seasons", JankenController.api.seasons);
 router.get("/janken/seasons/:id/top", JankenController.api.seasonTop);
 router.get("/janken/me/today-reward", JankenController.api.todayReward);
@@ -501,7 +424,7 @@ router.get("/achievements/rankings", AchievementController.api.getRanking);
  */
 router.get(
   "/achievements/user/:userId",
-  (req, res, next) => verifyLineUserId(req.params.userId, res, next),
+  lineUserIdParam("userId"),
   AchievementController.api.getUserAchievements
 );
 router.get("/achievements/stats", AchievementController.api.getStats);
@@ -522,6 +445,13 @@ router.put(
   verifyToken,
   AutoPreferenceController.api.setMatchBetPreference
 );
+router.use(
+  ["/auto-preference/match", "/auto-preference/match-bet"],
+  quietErrors(
+    req =>
+      `auto-preference.${req.baseUrl.endsWith("match-bet") ? "match_bet" : "match"}.${req.method.toLowerCase()}`
+  )
+);
 router.get("/auto-preference", verifyToken, AutoPreferenceController.api.getPreference);
 router.put("/auto-preference", verifyToken, AutoPreferenceController.api.setPreference);
 router.get("/auto-history", verifyToken, AutoPreferenceController.api.getHistory);
@@ -534,6 +464,7 @@ router.get("/prestige/status", verifyToken, PrestigeController.api.status);
 router.post("/prestige/trial/start", verifyToken, PrestigeController.api.startTrial);
 router.post("/prestige/trial/forfeit", verifyToken, PrestigeController.api.forfeitTrial);
 router.post("/prestige/prestige", verifyToken, PrestigeController.api.prestige);
+router.use("/prestige", translateErrors(PrestigeController.toApiError));
 
 /**
  * 文字雲（topic word-cloud）LIFF 資料來源。
@@ -547,37 +478,31 @@ function clampTopicDays(raw) {
 }
 
 router.get("/topic/me", verifyToken, async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const days = clampTopicDays(req.query.days);
-    const groupId = /^C[a-f0-9]{32}$/.test(req.query.groupId || "") ? req.query.groupId : null;
-    const rows = await TopicQuery.topUserKeywords(userId, { groupId, days });
-    res.json(rows);
-  } catch (e) {
-    console.error("[topic/me]", e);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const { userId } = req.profile;
+  const days = clampTopicDays(req.query.days);
+  const groupId = /^C[a-f0-9]{32}$/.test(req.query.groupId || "") ? req.query.groupId : null;
+  const rows = await TopicQuery.topUserKeywords(userId, { groupId, days });
+  res.json(rows);
 });
 
 router.get(
   "/topic/group/:groupId",
-  (req, res, next) => verifyLineGroupId(req.params.groupId, res, next),
+  lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
   async (req, res) => {
-    try {
-      const days = clampTopicDays(req.query.days);
-      const rows = await TopicQuery.topGroupKeywords(req.params.groupId, { days });
-      res.json(rows);
-    } catch (e) {
-      console.error("[topic/group]", e);
-      res.status(500).json({ error: "internal_error" });
-    }
+    const days = clampTopicDays(req.query.days);
+    const rows = await TopicQuery.topGroupKeywords(req.params.groupId, { days });
+    res.json(rows);
   }
 );
 
 router.use((_, res) => {
   res.status(404).json({ message: "invalid api url." });
 });
+
+// Every failure under /api ends here, including rejections from async handlers and
+// the errors the sub-routers translated on the way up.
+router.use(apiErrorHandler);
 
 module.exports = router;

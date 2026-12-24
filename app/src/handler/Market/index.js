@@ -186,10 +186,7 @@ exports.transaction = async (req, res) => {
         message: i18n.__("api.error.transaction.notEnoughMoney"),
       });
     }
-    DefaultLogger.error(e);
-    return res.status(500).json({
-      message: i18n.__("api.error.transaction.failed"),
-    });
+    throw e;
   }
 };
 
@@ -227,13 +224,9 @@ exports.cancel = async (req, res) => {
     closed_at: moment().toDate(),
   });
 
-  if (updateResult) {
-    res.json({
-      message: i18n.__("api.success"),
-    });
-  } else {
-    res.status(500).json({
-      message: i18n.__("api.error.transaction.updateMarketFailed"),
-    });
-  }
+  if (!updateResult) throw new Error(`market order ${id} could not be closed`);
+
+  res.json({
+    message: i18n.__("api.success"),
+  });
 };

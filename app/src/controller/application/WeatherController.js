@@ -1,5 +1,4 @@
 const WeatherService = require("../../service/ChatWeatherService");
-const { DefaultLogger } = require("../../util/Logger");
 const { getLiffUri } = require("../../templates/common");
 const { generateWeatherBubble } = require("../../templates/application/Weather");
 
@@ -23,20 +22,15 @@ exports.showToday = async context => {
 
 // API: GET /api/me/chat-weather/today
 exports.apiGetToday = async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const status = await WeatherService.getTodayStatus(userId);
-    res.json({
-      date: status.date,
-      weather: status.weather,
-      protection: status.protection,
-      god_stone_balance: status.godStoneBalance,
-      purchase_enabled: status.purchaseEnabled,
-    });
-  } catch (e) {
-    DefaultLogger.error("[chat-weather/today]", e);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const { userId } = req.profile;
+  const status = await WeatherService.getTodayStatus(userId);
+  res.json({
+    date: status.date,
+    weather: status.weather,
+    protection: status.protection,
+    god_stone_balance: status.godStoneBalance,
+    purchase_enabled: status.purchaseEnabled,
+  });
 };
 
 const PURCHASE_MESSAGES = {
@@ -48,18 +42,13 @@ const PURCHASE_MESSAGES = {
 
 // API: POST /api/me/chat-weather/protection/purchase
 exports.apiPurchase = async (req, res) => {
-  try {
-    const { userId } = req.profile;
-    const result = await WeatherService.purchaseTodayProtection(userId);
-    if (result.ok) {
-      return res.json({ ok: true, protection: result.protection });
-    }
-    return res.status(400).json({
-      code: result.code,
-      message: PURCHASE_MESSAGES[result.code] || "購買失敗",
-    });
-  } catch (e) {
-    DefaultLogger.error("[chat-weather/purchase]", e);
-    res.status(500).json({ error: "internal_error" });
+  const { userId } = req.profile;
+  const result = await WeatherService.purchaseTodayProtection(userId);
+  if (result.ok) {
+    return res.json({ ok: true, protection: result.protection });
   }
+  return res.status(400).json({
+    code: result.code,
+    message: PURCHASE_MESSAGES[result.code] || "購買失敗",
+  });
 };

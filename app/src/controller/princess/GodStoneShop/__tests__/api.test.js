@@ -19,14 +19,17 @@ jest.mock("../handler", () => ({
 
 const request = require("supertest");
 const express = require("express");
-const router = require("../api");
+const { shop, admin } = require("../api");
+const { apiErrorHandler } = require("../../../../router/apiError");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const handler = require("../handler");
 
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", router);
+  app.use("/api/god-stone-shop", shop);
+  app.use("/api/admin/god-stone-shop", admin);
+  app.use("/api", apiErrorHandler);
   return app;
 }
 

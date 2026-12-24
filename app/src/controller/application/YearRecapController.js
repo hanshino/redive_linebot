@@ -33,16 +33,11 @@ exports.showEntry = context =>
 
 // API: GET /api/me/recap — the caller's most recent recap, built by bin/YearRecapBuild.js.
 exports.apiGetLatest = async (req, res) => {
-  try {
-    const row = await mysql("year_recap")
-      .where({ user_id: req.profile.userId })
-      .orderBy("year", "desc")
-      .first("year", "payload");
-    if (!row) return res.status(404).json({ error: "not_found" });
-    const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
-    res.json({ year: row.year, ...payload });
-  } catch (e) {
-    console.error("[me/recap]", e);
-    res.status(500).json({ error: "internal_error" });
-  }
+  const row = await mysql("year_recap")
+    .where({ user_id: req.profile.userId })
+    .orderBy("year", "desc")
+    .first("year", "payload");
+  if (!row) return res.status(404).json({ error: "not_found" });
+  const payload = typeof row.payload === "string" ? JSON.parse(row.payload) : row.payload;
+  res.json({ year: row.year, ...payload });
 };
