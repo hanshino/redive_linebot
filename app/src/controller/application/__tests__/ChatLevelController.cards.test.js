@@ -200,6 +200,96 @@ describe("showPrestigeStatus", () => {
   });
 });
 
+describe("showPrestigeStatus on the real status", () => {
+  const ChatUserData = require("../../../model/application/ChatUserData");
+  const ChatExpUnit = require("../../../model/application/ChatExpUnit");
+  const PrestigeTrial = require("../../../model/application/PrestigeTrial");
+  const PrestigeBlessing = require("../../../model/application/PrestigeBlessing");
+  const UserPrestigeTrial = require("../../../model/application/UserPrestigeTrial");
+  const UserPrestigeHistory = require("../../../model/application/UserPrestigeHistory");
+  const UserBlessing = require("../../../model/application/UserBlessing");
+
+  it("renders level, active trial, ready trial and blessings read from the tables", async () => {
+    const startedAt = moment().subtract(50, "days").subtract(1, "hour").toDate();
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValue({
+      user_id: USER,
+      prestige_count: 1,
+      current_level: 40,
+      current_exp: 4265,
+      active_trial_id: 3,
+      active_trial_started_at: startedAt,
+      active_trial_exp_progress: 1100,
+    });
+    jest.spyOn(ChatExpUnit, "all").mockResolvedValue([
+      { unit_level: 40, total_exp: 4160 },
+      { unit_level: 41, total_exp: 4370 },
+    ]);
+    jest.spyOn(PrestigeTrial, "all").mockResolvedValue([
+      { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
+      { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
+      {
+        id: 3,
+        slug: "rhythm",
+        star: 3,
+        display_name: "律動",
+        required_exp: 2500,
+        duration_days: 60,
+        restriction_meta: '{"type":"xp_multiplier","value":0.7}',
+      },
+    ]);
+    jest.spyOn(PrestigeBlessing, "all").mockResolvedValue([
+      { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
+      { id: 4, slug: "torrent", display_name: "奔流", effect_meta: {} },
+    ]);
+    jest
+      .spyOn(UserPrestigeTrial, "listPassedByUserId")
+      .mockResolvedValue([{ trial_id: 1 }, { trial_id: 2 }]);
+    jest
+      .spyOn(UserPrestigeHistory, "listByUserId")
+      .mockResolvedValue([{ trial_id: 1, blessing_id: 4, prestige_count_after: 1 }]);
+    jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValue([4]);
+    const build = jest.spyOn(PrestigeStatusTemplate, "build");
+    const context = privateContext();
+
+    await ChatLevelController.showPrestigeStatus(context);
+
+    expect(context.replyFlex).toHaveBeenCalledTimes(1);
+    expect(build.mock.calls[0][0]).toEqual(
+      expect.objectContaining({
+        prestigeCount: 1,
+        awakened: false,
+        level: 40,
+        expCurrent: 105,
+        expNext: 210,
+        expRate: 50,
+        activeTrial: {
+          id: 3,
+          star: 3,
+          display_name: "律動",
+          required_exp: 2500,
+          restriction_meta: { type: "xp_multiplier", value: 0.7 },
+        },
+        activeTrialProgress: 1100,
+        activeTrialRemainingDays: 9,
+        activeTrialDeadlineLabel: moment(startedAt).add(60, "days").format("MM/DD"),
+        readyTrial: { star: 2, display_name: "刻苦" },
+        ownedBlessings: [{ slug: "torrent", display_name: "奔流" }],
+      })
+    );
+  });
+
+  it("reads blessing ids in the order they were acquired", async () => {
+    const all = jest
+      .spyOn(UserBlessing.model, "all")
+      .mockResolvedValue([{ blessing_id: 4 }, { blessing_id: 1 }]);
+
+    expect(await UserBlessing.listBlessingIdsByUserId(USER)).toEqual([4, 1]);
+    expect(all).toHaveBeenCalledWith(
+      expect.objectContaining({ order: [{ column: "acquired_at_prestige", direction: "asc" }] })
+    );
+  });
+});
+
 describe("showStatus", () => {
   let buildBubbles;
   beforeEach(() => {

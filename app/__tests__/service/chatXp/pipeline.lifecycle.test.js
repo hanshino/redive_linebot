@@ -80,6 +80,10 @@ describe("pipeline.__onBatchWritten", () => {
       "Glast",
       expect.objectContaining({ type: "lv_100_cta" })
     );
+    // A trial passed by this very batch must be settled before the card reads the status.
+    expect(PrestigeService.checkTrialCompletion.mock.invocationCallOrder[0]).toBeLessThan(
+      PrestigeService.getPrestigeStatus.mock.invocationCallOrder[0]
+    );
   });
 
   it("handles big jumps (e.g. 90 → 100 after cap) as a crossing", async () => {
