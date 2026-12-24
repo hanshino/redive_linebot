@@ -244,6 +244,65 @@ describe("JankenMatchService (isolated DB)", () => {
     });
   });
 
+  describe("auto-fate for the challenged player", () => {
+    const optIn = async withBet => {
+      await mysql("user_auto_preference").del();
+      await mysql("user_auto_preference").insert({
+        user_id: BOB,
+        auto_janken_fate: 1,
+        auto_janken_fate_with_bet: withBet ? 1 : 0,
+      });
+    };
+    const SubscriptionService = require("../SubscriptionService");
+    let hasEffect;
+
+    beforeEach(() => {
+      hasEffect = jest.spyOn(SubscriptionService, "hasEffect").mockResolvedValue(true);
+    });
+    afterEach(async () => {
+      hasEffect.mockRestore();
+      await mysql("user_auto_preference").del();
+    });
+
+    test("an opted-in subscriber has already played when the duel starts", async () => {
+      await optIn(false);
+      const { matchId } = await JankenMatchService.startDuel({ p1UserId: ALICE, p2UserId: BOB });
+
+      const outcome = await JankenMatchService.playDuel({
+        ...duel(matchId),
+        userId: ALICE,
+        choice: "rock",
+      });
+
+      expect(outcome.status).toBe("settled");
+      await expect(
+        mysql("janken_auto_fate_log").where({ match_id: matchId })
+      ).resolves.toHaveLength(1);
+    });
+
+    test("a bet duel stakes the subscriber only when they opted in to bets", async () => {
+      await grant(ALICE, 10000);
+      await grant(BOB, 10000);
+
+      await optIn(false);
+      await JankenMatchService.startDuel({ p1UserId: ALICE, p2UserId: BOB, betAmount: BET });
+      await expect(balance(BOB)).resolves.toBe(10000);
+
+      await optIn(true);
+      await JankenMatchService.startDuel({ p1UserId: ALICE, p2UserId: BOB, betAmount: BET });
+      await expect(balance(BOB)).resolves.toBe(10000 - BET);
+    });
+
+    test("a failing auto-fate does not stop the duel from starting", async () => {
+      await optIn(false);
+      hasEffect.mockRejectedValue(new Error("subscription lookup down"));
+
+      await expect(
+        JankenMatchService.startDuel({ p1UserId: ALICE, p2UserId: BOB })
+      ).resolves.toMatchObject({ status: "started" });
+    });
+  });
+
   describe("duel without a bet", () => {
     test("only the two players can play, and no stones move", async () => {
       await grant(ALICE, 500);

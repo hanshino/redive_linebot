@@ -156,7 +156,10 @@ async function duel(context) {
     return;
   }
 
-  const targetProfile = await LineClient.getGroupMemberProfile(groupId, targetUserId);
+  // 決鬥已成立（賭金已託管、被挑戰者可能已代選出拳）：查不到對手名字也要把決鬥卡發出去。
+  const targetProfile = await LineClient.getGroupMemberProfile(groupId, targetUserId).catch(
+    () => null
+  );
 
   const pkBubble = jankenTemplate.generateDuelCard({
     p1IconUrl: pictureUrl || "https://i.imgur.com/469kcyB.png",

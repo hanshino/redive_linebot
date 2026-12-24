@@ -13,11 +13,19 @@ jest.mock("../../../templates/application/Janken", () => ({
 const mockLineClient = { getGroupMemberProfile: jest.fn() };
 const bot = require("../../../lib/bot");
 bot.getClient.mockReturnValue(mockLineClient);
+// The router is built from text(pattern, handler); keep the handlers so the commands can be called.
+const handlers = [];
+bot.text.mockImplementation((pattern, handler) => {
+  handlers.push({ pattern, handler });
+  return handler;
+});
 
 const JankenMatchService = require("../../../service/JankenMatchService");
 const { notifyUnlocks } = require("../../../service/achievementNotifier");
 const jankenTemplate = require("../../../templates/application/Janken");
 const JankenController = require("../JankenController");
+
+const duel = handlers.find(({ pattern }) => pattern.test("/決鬥")).handler;
 
 const ALICE = "U" + "a".repeat(32);
 const BOB = "U" + "b".repeat(32);
@@ -56,6 +64,16 @@ const settled = overrides => ({
   ...overrides,
 });
 
+const duelContext = (text, mentionText = "@Bob") => {
+  const context = makeContext(ALICE);
+  const index = text.indexOf(mentionText);
+  context.event.message = {
+    text,
+    mention: { mentionees: [{ userId: BOB, index, length: mentionText.length }] },
+  };
+  return context;
+};
+
 const duelPayload = { uuid: "match-1", userId: ALICE, targetUserId: BOB, betAmount: 100 };
 
 describe("JankenController match replies", () => {
@@ -64,6 +82,77 @@ describe("JankenController match replies", () => {
     mockLineClient.getGroupMemberProfile.mockImplementation(async (_groupId, userId) => ({
       displayName: names[userId],
     }));
+  });
+
+  test("duel starts a match with the bet typed after the mention and posts the duel card", async () => {
+    JankenMatchService.startDuel.mockResolvedValue({
+      status: "started",
+      matchId: "match-9",
+      betAmount: 300,
+    });
+    const context = duelContext("/猜拳 @Bob 300");
+
+    await duel(context);
+
+    expect(JankenMatchService.startDuel).toHaveBeenCalledWith({
+      p1UserId: ALICE,
+      p2UserId: BOB,
+      betAmount: 300,
+    });
+    expect(jankenTemplate.generateDuelCard).toHaveBeenCalledWith(
+      expect.objectContaining({ p1Uid: ALICE, p2Uid: BOB, uuid: "match-9", betAmount: 300 })
+    );
+    expect(context.replyText).toHaveBeenCalledWith("message.duel.start");
+    expect(context.replyFlex).toHaveBeenCalledWith("Alice 向 Bob 發起猜拳決鬥", expect.any(Object));
+  });
+
+  test("duel without a number is a match without a bet", async () => {
+    JankenMatchService.startDuel.mockResolvedValue({
+      status: "started",
+      matchId: "match-9",
+      betAmount: 0,
+    });
+
+    await duel(duelContext("/猜拳 @Bob"));
+
+    expect(JankenMatchService.startDuel).toHaveBeenCalledWith(
+      expect.objectContaining({ betAmount: 0 })
+    );
+  });
+
+  test.each([
+    [{ status: "invalid_bet", error: "message.duel.bet_too_high", errorParams: { max: 50 } }],
+    [{ status: "insufficient_funds", balance: 5 }],
+  ])("duel that cannot start explains why and posts no card: %j", async started => {
+    JankenMatchService.startDuel.mockResolvedValue(started);
+    const context = duelContext("/猜拳 @Bob 300");
+
+    await duel(context);
+
+    expect(context.replyText).toHaveBeenCalledTimes(1);
+    expect(context.replyText).toHaveBeenCalledWith(
+      started.error || "message.duel.insufficient_funds"
+    );
+    expect(context.replyFlex).not.toHaveBeenCalled();
+    expect(mockLineClient.getGroupMemberProfile).not.toHaveBeenCalled();
+  });
+
+  // The match exists by now: the stake is held and the opponent may already have auto-played.
+  test("duel still posts the card when LINE cannot return the opponent's profile", async () => {
+    JankenMatchService.startDuel.mockResolvedValue({
+      status: "started",
+      matchId: "match-9",
+      betAmount: 300,
+    });
+    mockLineClient.getGroupMemberProfile.mockRejectedValue(new Error("429"));
+    const context = duelContext("/猜拳 @Bob 300");
+
+    await duel(context);
+
+    expect(context.replyFlex).toHaveBeenCalledWith(
+      "Alice 向 未知玩家 發起猜拳決鬥",
+      expect.any(Object)
+    );
   });
 
   test("decide passes the click to the match and stays silent while waiting", async () => {
