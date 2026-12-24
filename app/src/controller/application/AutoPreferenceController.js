@@ -7,8 +7,6 @@ const SubscriptionService = require("../../service/SubscriptionService");
 const GachaService = require("../../service/GachaService");
 const StoneLedger = require("../../service/StoneLedger");
 const GachaBanner = require("../../model/princess/GachaBanner");
-const MinigameService = require("../../service/MinigameService");
-const EquipmentService = require("../../service/EquipmentService");
 const WorldBossAttackService = require("../../service/WorldBossAttackService");
 const commonTemplate = require("../../templates/common");
 
@@ -186,21 +184,13 @@ async function loadGachaContext(userId) {
 
 /**
  * 前端 AutoSettings 的世界王攻擊方式選單要顯示「這位玩家」standard/skill 每次實際消耗
- * 的額度與技能名稱，算法必須跟 WorldBossAttackService#attackInput 完全一致
- * （RPGCharacter + 裝備 cost_reduction），否則兩邊數字會對不上——因此直接重用
- * WorldBossAttackService.resolveCosts，不在這裡另外算一份。
+ * 的額度與技能名稱，數字必須跟實際攻擊扣的一致，所以直接讀
+ * WorldBossAttackService.getLoadout，不在這裡另外算一份。
  * 純唯讀展示用途，失敗時整段 context 直接視為不可用（呼叫端用 .catch(() => null)）。
  */
 async function loadWorldBossContext(userId) {
-  const [progress, bonuses] = await Promise.all([
-    MinigameService.findByUserId(userId),
-    EquipmentService.getEquipmentBonuses(userId),
-  ]);
-  const resolvedProgress = progress || { level: 1, job_key: "adventurer" };
-  const { standardCost, skillCost, skillName } = WorldBossAttackService.resolveCosts(
-    resolvedProgress,
-    bonuses
-  );
+  const { standardCost, skillCost, skillName } = (await WorldBossAttackService.getLoadout(userId))
+    .costs;
 
   return {
     daily_cost_limit: config.get("worldboss.daily_cost_limit"),

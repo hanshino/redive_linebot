@@ -4,12 +4,9 @@ const BattleService = require("../../service/WorldBossBattleService");
 const AttackService = require("../../service/WorldBossAttackService");
 const WorldBossRoundEffect = require("../../model/application/WorldBossRoundEffect");
 const UserModel = require("../../model/application/UserModel");
-const MinigameService = require("../../service/MinigameService");
-const EquipmentService = require("../../service/EquipmentService");
 const { canonicalPositiveInteger, canonicalUnsignedInteger } = require("../../util/decimalInteger");
 const { toApiDto, fail, parseLeaderboardLimit } = require(".");
 
-const ATTACK_TYPES = new Set(["standard", "skill"]);
 // Group ids only. Rooms (R…) are not a supported announcement destination, so a
 // room id is rejected at the trust boundary rather than silently ignored later.
 const GROUP_ID = /^C[0-9a-f]{32}$/;
@@ -22,24 +19,11 @@ function activeSeasonId(status) {
   return status && status.season ? canonicalPositiveInteger(status.season.id) : null;
 }
 
-/**
- * Trust boundary: the round id, attack type and group id are the only client inputs.
- * The acting user is always `req.profile.userId` — a body `userId` is never read.
- */
-function parseAttackBody(body) {
-  const input = body && typeof body === "object" ? body : {};
-  let roundId;
-  try {
-    roundId = canonicalPositiveInteger(input.roundId);
-  } catch {
-    throw fail("INVALID_ROUND_ID");
-  }
-  if (!ATTACK_TYPES.has(input.attackType)) throw fail("INVALID_ATTACK_TYPE");
-  const groupId = input.groupId;
-  if (groupId !== undefined && groupId !== null && !GROUP_ID.test(String(groupId))) {
-    throw fail("INVALID_GROUP_ID");
-  }
-  return { roundId, attackType: input.attackType, groupId: groupId ? String(groupId) : null };
+/** A group id is optional, but one that is given must be a group's. */
+function parseGroupId(groupId) {
+  if (groupId === undefined || groupId === null) return null;
+  if (!GROUP_ID.test(String(groupId))) throw fail("INVALID_GROUP_ID");
+  return String(groupId);
 }
 
 /**
@@ -146,12 +130,11 @@ exports.me = async function (req, res) {
   const seasonId = activeSeasonId(status);
   let current = null;
   if (seasonId) {
-    const [stats, daily, effects, progress, bonuses] = await Promise.all([
+    const [stats, daily, effects, loadout] = await Promise.all([
       SeasonService.getUserSeasonStats(seasonId, userId),
       BattleService.getRemainingDailyCost(userId),
       effectHistory(seasonId, userId),
-      MinigameService.findByUserId(userId),
-      EquipmentService.getEquipmentBonuses(userId),
+      AttackService.getLoadout(userId),
     ]);
     const ranking = await SeasonService.getUserRank(seasonId, stats.totalScore);
     current = {
@@ -160,14 +143,11 @@ exports.me = async function (req, res) {
       score: stats.score,
       damage: stats.damage,
       daily,
-      jobKey: progress ? progress.job_key : "adventurer",
-      level: progress?.level ?? 1,
+      jobKey: loadout.jobKey,
+      level: loadout.level,
       ranking,
       // Same numbers the attack will charge (equipment cost_reduction included).
-      costs: AttackService.resolveCosts(
-        progress || { job_key: "adventurer", level: 1 },
-        bonuses || {}
-      ),
+      costs: loadout.costs,
       cooldownSeconds: COOLDOWN_SECONDS,
       effects,
     };
@@ -181,7 +161,12 @@ exports.me = async function (req, res) {
  */
 exports.attack = async function (req, res) {
   const { userId, displayName } = req.profile;
-  const { roundId, attackType, groupId } = parseAttackBody(req.body);
+  // Trust boundary: the round id, attack type and group id are the only client inputs. The
+  // attack service validates the first two; the acting user is always `req.profile.userId`
+  // — a body `userId` is never read.
+  const input = req.body && typeof req.body === "object" ? req.body : {};
+  const { roundId, attackType } = input;
+  const groupId = parseGroupId(input.groupId);
   const { result, announcementQueued, latestReward } = await AttackService.attack({
     userId,
     roundId,

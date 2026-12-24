@@ -22,21 +22,18 @@ jest.mock("../../../service/WorldBossBattleService", () => ({
 }));
 jest.mock("../../../service/WorldBossAttackService", () => ({
   attack: jest.fn(),
-  resolveCosts: jest.fn(),
+  getLoadout: jest.fn(),
 }));
-jest.mock("../../../service/EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
-jest.mock("../../../service/MinigameService", () => ({ findByUserId: jest.fn() }));
 jest.mock("../../../model/application/WorldBossRoundEffect", () => ({
   listSeasonHistoryBySource: jest.fn(),
   listSeasonHistoryByConsumer: jest.fn(),
 }));
 jest.mock("../../../model/application/UserModel", () => ({ getDisplayNames: jest.fn() }));
 const CatalogService = require("../../../service/WorldBossCatalogService");
+const ActualCatalogService = jest.requireActual("../../../service/WorldBossCatalogService");
 const SeasonService = require("../../../service/WorldBossSeasonService");
 const BattleService = require("../../../service/WorldBossBattleService");
 const AttackService = require("../../../service/WorldBossAttackService");
-const MinigameService = require("../../../service/MinigameService");
-const EquipmentService = require("../../../service/EquipmentService");
 const WorldBossRoundEffect = require("../../../model/application/WorldBossRoundEffect");
 const UserModel = require("../../../model/application/UserModel");
 const express = require("express");
@@ -203,13 +200,9 @@ beforeEach(() => {
   SeasonService.getUserSeasonStats.mockResolvedValue(seasonStats);
   SeasonService.getUserRank.mockResolvedValue(4);
   SeasonService.getRewardTiers.mockResolvedValue(rewardTiers);
-  EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 2 });
-  AttackService.resolveCosts.mockReturnValue(costs);
+  AttackService.getLoadout.mockResolvedValue({ jobKey: "adventurer", level: 42, costs });
   WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(effectHistoryRows);
   WorldBossRoundEffect.listSeasonHistoryByConsumer.mockResolvedValue([]);
-  // Shaped like the real `minigame_level` row (see MinigameLevel.findByUserId): a bare
-  // `{ job_key }` mock would silently pass a handler that drops `level`.
-  MinigameService.findByUserId.mockResolvedValue({ job_key: "adventurer", level: 42 });
   UserModel.getDisplayNames.mockImplementation(
     async ids =>
       new Map(
@@ -245,17 +238,22 @@ describe("World Boss admin boss handlers", () => {
     [{ name: "炎龍", hp_weight: 0 }, "INVALID_HP_WEIGHT"],
     [{ name: "炎龍", hp_weight: "NaN" }, "INVALID_HP_WEIGHT"],
     [{ name: "炎龍", hp_weight: "Infinity" }, "INVALID_HP_WEIGHT"],
-  ])("rejects an invalid create payload %# before calling the service", async (body, code) => {
+  ])("answers 400 when the catalog rejects create payload %#", async (body, code) => {
+    // What a valid boss is lives in the catalog (WorldBossCatalogService.test.js); the
+    // handler only hands the body over and reports the catalog's verdict.
+    CatalogService.createBoss.mockImplementation(async input =>
+      ActualCatalogService.normalizeBossInput(input)
+    );
     const res = response();
 
     await admin.createBoss(request({ body }), res);
 
-    expect(CatalogService.createBoss).not.toHaveBeenCalled();
+    expect(CatalogService.createBoss).toHaveBeenCalledWith(body);
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({ error: code });
   });
 
-  it("creates a trimmed boss through the service", async () => {
+  it("creates a boss by handing the body to the catalog", async () => {
     const res = response();
 
     await admin.createBoss(
@@ -264,8 +262,8 @@ describe("World Boss admin boss handlers", () => {
     );
 
     expect(CatalogService.createBoss).toHaveBeenCalledWith({
-      name: "炎龍",
-      hp_weight: 1.5,
+      name: "  炎龍  ",
+      hp_weight: "1.5",
       image: "a",
       description: "b",
     });
@@ -292,12 +290,15 @@ describe("World Boss admin boss handlers", () => {
 
   it("validates update and maps referenced deletes to conflict", async () => {
     const invalidRes = response();
+    CatalogService.updateBoss.mockImplementationOnce(async (_id, input) =>
+      ActualCatalogService.normalizeBossInput(input)
+    );
     await admin.updateBoss(
       request({ params: { id: "2" }, body: { name: "炎龍", hp_weight: -1 } }),
       invalidRes
     );
-    expect(CatalogService.updateBoss).not.toHaveBeenCalled();
     expect(invalidRes.status).toHaveBeenCalledWith(400);
+    expect(invalidRes.json).toHaveBeenCalledWith({ error: "INVALID_HP_WEIGHT" });
 
     CatalogService.deleteBoss.mockRejectedValue(error("BOSS_IN_USE"));
     const conflictRes = response();
@@ -637,29 +638,24 @@ describe("World Boss public handlers", () => {
     await publicHandler.me(request({ userId: "Ume" }), res);
 
     expect(SeasonService.getUserRank).toHaveBeenCalledWith("8", "700");
-    expect(EquipmentService.getEquipmentBonuses).toHaveBeenCalledWith("Ume");
-    expect(AttackService.resolveCosts).toHaveBeenCalledWith(
-      { job_key: "adventurer", level: 42 },
-      { cost_reduction: 2 }
-    );
+    expect(AttackService.getLoadout).toHaveBeenCalledWith("Ume");
     expect(res.json.mock.calls[0][0].current).toMatchObject({
       ranking: 4,
+      jobKey: "adventurer",
+      level: 42,
       costs,
       cooldownSeconds: 5,
     });
   });
 
-  it("falls back to an adventurer for costs and keeps a null rank for a new player", async () => {
-    MinigameService.findByUserId.mockResolvedValue(null);
+  it("keeps a null rank for a new player", async () => {
+    AttackService.getLoadout.mockResolvedValue({ jobKey: "adventurer", level: 1, costs });
     SeasonService.getUserRank.mockResolvedValue(null);
     const res = response();
 
     await publicHandler.me(request({ userId: "Ume" }), res);
 
-    expect(AttackService.resolveCosts).toHaveBeenCalledWith(
-      { job_key: "adventurer", level: 1 },
-      { cost_reduction: 2 }
-    );
+    expect(res.json.mock.calls[0][0].current).toMatchObject({ jobKey: "adventurer", level: 1 });
     expect(res.json.mock.calls[0][0].current.ranking).toBeNull();
   });
 
@@ -851,8 +847,8 @@ describe("World Boss public handlers", () => {
     expect(UserModel.getDisplayNames).toHaveBeenCalledWith(["Utaker", "Usource"]);
   });
 
-  it("returns a job fallback and taken effects for a job without left effects", async () => {
-    MinigameService.findByUserId.mockResolvedValue(null);
+  it("returns the loadout's job and taken effects for a job without left effects", async () => {
+    AttackService.getLoadout.mockResolvedValue({ jobKey: "adventurer", level: 1, costs });
     WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue([]);
     WorldBossRoundEffect.listSeasonHistoryByConsumer.mockResolvedValue([
       {
@@ -1002,7 +998,7 @@ describe("World Boss attack handler", () => {
 
     expect(AttackService.attack).toHaveBeenCalledWith({
       userId: "Ureal",
-      roundId: "21",
+      roundId: 21,
       attackType: "standard",
       groupId: null,
       displayName: "真實玩家",
@@ -1010,23 +1006,47 @@ describe("World Boss attack handler", () => {
     expect(res.status).not.toHaveBeenCalled();
   });
 
+  // The round id and attack type are validated once, by the attack service (see
+  // WorldBossAttackService.test.js "input validation"); the handler forwards them as sent.
   it.each([
-    [undefined, "INVALID_ROUND_ID"],
-    [{}, "INVALID_ROUND_ID"],
-    [{ attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: 0, attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: -1, attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: "1.5", attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: " 1", attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: "abc", attackType: "standard" }, "INVALID_ROUND_ID"],
-    [{ roundId: 21 }, "INVALID_ATTACK_TYPE"],
-    [{ roundId: 21, attackType: "ultimate" }, "INVALID_ATTACK_TYPE"],
-    [{ roundId: 21, attackType: "STANDARD" }, "INVALID_ATTACK_TYPE"],
+    [undefined, { roundId: undefined, attackType: undefined }],
+    [{}, { roundId: undefined, attackType: undefined }],
+    [
+      { roundId: "abc", attackType: "standard" },
+      { roundId: "abc", attackType: "standard" },
+    ],
+    [
+      { roundId: 21, attackType: "ultimate" },
+      { roundId: 21, attackType: "ultimate" },
+    ],
+  ])("forwards body %p for the attack service to validate", async (payload, forwarded) => {
+    const res = response();
+
+    await publicHandler.attack(request({ body: payload }), res);
+
+    expect(AttackService.attack).toHaveBeenCalledWith(expect.objectContaining(forwarded));
+  });
+
+  it.each(["INVALID_ROUND_ID", "INVALID_ATTACK_TYPE"])(
+    "answers 400 when the attack service rejects the input with %s",
+    async code => {
+      AttackService.attack.mockRejectedValue(error(code));
+      const res = response();
+
+      await publicHandler.attack(request({ body: { roundId: "abc", attackType: "x" } }), res);
+
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: code });
+    }
+  );
+
+  it.each([
     [{ roundId: 21, attackType: "standard", groupId: "nope" }, "INVALID_GROUP_ID"],
     [{ roundId: 21, attackType: "standard", groupId: `U${"a".repeat(32)}` }, "INVALID_GROUP_ID"],
     [{ roundId: 21, attackType: "standard", groupId: `R${"f".repeat(32)}` }, "INVALID_GROUP_ID"],
     [{ roundId: 21, attackType: "standard", groupId: `C${"A".repeat(32)}` }, "INVALID_GROUP_ID"],
     [{ roundId: 21, attackType: "standard", groupId: 12345 }, "INVALID_GROUP_ID"],
+    [{ roundId: 21, attackType: "standard", groupId: "" }, "INVALID_GROUP_ID"],
   ])("rejects body %p with 400 %s before calling the service", async (payload, code) => {
     const res = response();
 

@@ -9,20 +9,6 @@ function normalizeName(value, code) {
   return name;
 }
 
-function bossPayload(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw fail("INVALID_BOSS_NAME");
-  }
-  const hpWeight = Number(input.hp_weight);
-  if (!Number.isFinite(hpWeight) || hpWeight <= 0) throw fail("INVALID_HP_WEIGHT");
-  return {
-    name: normalizeName(input.name, "INVALID_BOSS_NAME"),
-    hp_weight: hpWeight,
-    image: input.image ?? null,
-    description: input.description ?? null,
-  };
-}
-
 function seasonCreatePayload(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw fail("INVALID_NAME");
   const endTime = parseUtcDate(input.end_time);
@@ -58,12 +44,13 @@ exports.listBosses = async function (req, res) {
 };
 
 exports.createBoss = async function (req, res) {
-  const id = await CatalogService.createBoss(bossPayload(req.body));
+  // The catalog owns what a valid boss is (name, hp_weight).
+  const id = await CatalogService.createBoss(req.body);
   res.status(201).json({ id });
 };
 
 exports.updateBoss = async function (req, res) {
-  const affected = await CatalogService.updateBoss(parseId(req.params.id), bossPayload(req.body));
+  const affected = await CatalogService.updateBoss(parseId(req.params.id), req.body);
   if (!affected) return res.status(404).json({ error: "BOSS_NOT_FOUND" });
   res.json({});
 };

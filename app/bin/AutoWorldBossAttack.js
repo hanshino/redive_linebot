@@ -10,8 +10,6 @@ const SubscriptionService = require("../src/service/SubscriptionService");
 const SeasonService = require("../src/service/WorldBossSeasonService");
 const BattleService = require("../src/service/WorldBossBattleService");
 const AttackService = require("../src/service/WorldBossAttackService");
-const MinigameService = require("../src/service/MinigameService");
-const EquipmentService = require("../src/service/EquipmentService");
 const WorldBossRound = require("../src/model/application/WorldBossRound");
 
 const VALID_MODES = ["standard", "skill"];
@@ -132,13 +130,9 @@ async function attackForUser(target, seasonId, counters) {
     return { abortBatch: false };
   }
 
-  let progress;
-  let bonuses;
+  let loadout;
   try {
-    [progress, bonuses] = await Promise.all([
-      MinigameService.findByUserId(userId),
-      EquipmentService.getEquipmentBonuses(userId),
-    ]);
+    loadout = await AttackService.getLoadout(userId);
   } catch (err) {
     counters.usersFailed++;
     DefaultLogger.error(
@@ -146,8 +140,7 @@ async function attackForUser(target, seasonId, counters) {
     );
     return { abortBatch: false };
   }
-  const resolvedProgress = progress || { level: 1, job_key: "adventurer" };
-  const { standardCost, skillCost } = AttackService.resolveCosts(resolvedProgress, bonuses);
+  const { standardCost, skillCost } = loadout.costs;
 
   // 安全上限：cost 至少為 1，理論上一天最多打 dailyLimit 次；實務上 standard/skill cost
   // 遠大於 1，這個上限只是防止任何未預期的 0-cost 情境造成無限迴圈。

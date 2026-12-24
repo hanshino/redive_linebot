@@ -17,8 +17,6 @@ const { describeEffects } = require("./chatXp/weatherEffects");
 const WorldBossSeasonService = require("./WorldBossSeasonService");
 const WorldBossBattleService = require("./WorldBossBattleService");
 const WorldBossAttackService = require("./WorldBossAttackService");
-const EquipmentService = require("./EquipmentService");
-const MinigameService = require("./MinigameService");
 const { race: RaceModel } = require("../model/application/Race");
 const { raceBet: RaceBetModel } = require("../model/application/RaceBet");
 const JankenAutoMatchResultService = require("./JankenAutoMatchResultService");
@@ -132,17 +130,13 @@ async function buildWorldBoss(userId) {
       seasonEndTime: null,
     };
   }
-  const [daily, progress, bonuses] = await Promise.all([
+  const [daily, loadout] = await Promise.all([
     WorldBossBattleService.getRemainingDailyCost(userId),
-    MinigameService.findByUserId(userId),
-    EquipmentService.getEquipmentBonuses(userId),
+    WorldBossAttackService.getLoadout(userId),
   ]);
-  // Same cost rule the attack path uses (job + equipment cost_reduction); "attacks" are
-  // counted in standard attacks since the daily limit is a cost budget, not a hit count.
-  const { standardCost } = WorldBossAttackService.resolveCosts(
-    progress || { level: 1, job_key: "adventurer" },
-    bonuses
-  );
+  // "Attacks" are counted in standard attacks since the daily limit is a cost budget, not
+  // a hit count.
+  const { standardCost } = loadout.costs;
   const rounds = status.rounds || [];
   const target =
     rounds.find(r => !r.cleared_at && Number(r.current_hp) > 0) || rounds[rounds.length - 1];

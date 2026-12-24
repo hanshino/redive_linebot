@@ -455,10 +455,101 @@ describe("WorldBossAttackService — the shared attack seam", () => {
   });
 });
 
+describe("WorldBossAttackService.getLoadout", () => {
+  it("reads the player's job, level and both attack costs after equipment cost_reduction", async () => {
+    RPGCharacter.make.mockReturnValue({
+      skillOne: { cost: 12, name: "震地斬擊", description: "重擊" },
+    });
+    MinigameService.findByUserId.mockResolvedValue({ level: 8, job_key: "swordman" });
+    EquipmentService.getEquipmentBonuses.mockResolvedValue({ cost_reduction: 3 });
+
+    const loadout = await AttackService.getLoadout(USER);
+
+    expect(MinigameService.findByUserId).toHaveBeenCalledWith(USER);
+    expect(EquipmentService.getEquipmentBonuses).toHaveBeenCalledWith(USER);
+    expect(RPGCharacter.make).toHaveBeenCalledWith("swordman", { level: 8 });
+    expect(loadout).toEqual({
+      jobKey: "swordman",
+      level: 8,
+      costs: { standardCost: 7, skillCost: 9, skillName: "震地斬擊", skillDescription: "重擊" },
+    });
+  });
+
+  it("is a level 1 adventurer for a player who never picked a job", async () => {
+    RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
+    MinigameService.findByUserId.mockResolvedValue(null);
+    EquipmentService.getEquipmentBonuses.mockResolvedValue({});
+
+    const loadout = await AttackService.getLoadout(USER);
+
+    expect(RPGCharacter.make).toHaveBeenCalledWith("adventurer", { level: 1 });
+    expect(loadout).toMatchObject({ jobKey: "adventurer", level: 1 });
+    expect(loadout.costs).toMatchObject({ standardCost: 10, skillCost: 8 });
+  });
+
+  it("tolerates missing equipment bonuses", async () => {
+    RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
+    MinigameService.findByUserId.mockResolvedValue({ level: 2, job_key: "adventurer" });
+    EquipmentService.getEquipmentBonuses.mockResolvedValue(null);
+
+    expect((await AttackService.getLoadout(USER)).costs).toMatchObject({
+      standardCost: 10,
+      skillCost: 8,
+    });
+  });
+
+  it.each(["standard", "skill"])(
+    "quotes the same %s cost the attack then charges",
+    async attackType => {
+      RPGCharacter.make.mockReturnValue(character({ standard: 40, skillCost: 9 }));
+      EquipmentService.getEquipmentBonuses.mockResolvedValue({
+        atk_percent: 0,
+        cost_reduction: 2,
+        exp_bonus: 0,
+      });
+      MinigameService.findByUserId.mockResolvedValue({ level: 3, job_key: "adventurer" });
+
+      const { costs } = await AttackService.getLoadout(USER);
+      await AttackService.attack({ userId: USER, roundId: 2, attackType });
+
+      const charged = BattleService.attack.mock.calls[0][0].cost;
+      expect(attackType === "skill" ? costs.skillCost : costs.standardCost).toBe(charged);
+    }
+  );
+
+  it("fails when the player's progress cannot be read", async () => {
+    MinigameService.findByUserId.mockRejectedValue(new Error("db down"));
+    EquipmentService.getEquipmentBonuses.mockResolvedValue({});
+
+    await expect(AttackService.getLoadout(USER)).rejects.toThrow("db down");
+  });
+});
+
+describe("WorldBossAttackService.clearText", () => {
+  const cleared = overrides => ({
+    attackedCycleNo: 3,
+    boss: { position: 2, name: "炎王" },
+    cycleAdvanced: false,
+    ...overrides,
+  });
+
+  it("names the attacker, the cycle and the boss", () => {
+    expect(AttackService.clearText("玩家甲", cleared())).toBe(
+      "⚔️ 玩家甲 擊破了第 3 輪 2 號王「炎王」！"
+    );
+  });
+
+  it("says the whole cycle is down when the last boss falls", () => {
+    expect(AttackService.clearText("玩家甲", cleared({ cycleAdvanced: true }))).toBe(
+      "🎊 玩家甲 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"
+    );
+  });
+});
+
 describe("WorldBossAttackService.resolveCosts", () => {
   it("returns standard/skill cost after equipment cost_reduction, plus the skill's display name", () => {
     RPGCharacter.make.mockReturnValue(character({ skillCost: 10 }));
-    const costs = AttackService.resolveCosts(
+    const costs = AttackService._internal.resolveCosts(
       { job_key: "swordman", level: 8 },
       { cost_reduction: 3 }
     );
@@ -468,7 +559,10 @@ describe("WorldBossAttackService.resolveCosts", () => {
 
   it("reads the skill's actual name field, not a hardcoded string", () => {
     RPGCharacter.make.mockReturnValue({ skillOne: { cost: 20, name: "致命一擊" } });
-    const costs = AttackService.resolveCosts({ job_key: "thief", level: 5 }, { cost_reduction: 0 });
+    const costs = AttackService._internal.resolveCosts(
+      { job_key: "thief", level: 5 },
+      { cost_reduction: 0 }
+    );
     expect(costs.skillName).toBe("致命一擊");
     expect(costs.standardCost).toBe(10);
     expect(costs.skillCost).toBe(20);
@@ -476,7 +570,7 @@ describe("WorldBossAttackService.resolveCosts", () => {
 
   it("never returns a cost below 1, even with a cost_reduction larger than the base cost", () => {
     RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
-    const costs = AttackService.resolveCosts(
+    const costs = AttackService._internal.resolveCosts(
       { job_key: "adventurer", level: 1 },
       { cost_reduction: 999 }
     );
@@ -487,7 +581,10 @@ describe("WorldBossAttackService.resolveCosts", () => {
   it("treats a missing/negative/NaN cost_reduction as 0 — never lets a bad bonus inflate cost", () => {
     RPGCharacter.make.mockReturnValue({ skillOne: { cost: 8, name: "奮力揮擊" } });
     for (const bonuses of [undefined, {}, { cost_reduction: -5 }, { cost_reduction: NaN }]) {
-      const costs = AttackService.resolveCosts({ job_key: "adventurer", level: 1 }, bonuses);
+      const costs = AttackService._internal.resolveCosts(
+        { job_key: "adventurer", level: 1 },
+        bonuses
+      );
       expect(costs.standardCost).toBe(10);
       expect(costs.skillCost).toBe(8);
     }
@@ -507,7 +604,7 @@ describe("WorldBossAttackService.resolveCosts", () => {
     await AttackService.attack({ userId: USER, roundId: 2, attackType: "standard" });
     const actualCostPaid = BattleService.attack.mock.calls[0][0].cost;
 
-    const costs = AttackService.resolveCosts(
+    const costs = AttackService._internal.resolveCosts(
       { job_key: "adventurer", level: 3 },
       { cost_reduction: 2 }
     );
