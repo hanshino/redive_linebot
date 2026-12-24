@@ -88,7 +88,7 @@ function isMoneyParam(param) {
  * 進行快速轉帳
  * @param {import("../../lib/bot").LineContext} context
  */
-function doFastTransfer(context) {
+async function doFastTransfer(context) {
   const { userId } = context.event.source;
   const { text: rawText } = context.event.message;
   const mentionees = get(context.event.message, "mention.mentionees", []);
@@ -113,7 +113,7 @@ function doFastTransfer(context) {
   const transferMoney = parseInt(param);
 
   const transferId = uuid();
-  setTransfer({
+  await setTransfer({
     sourceId: userId,
     targetId,
     amount: transferMoney,
@@ -121,12 +121,7 @@ function doFastTransfer(context) {
     targetName: targetUserName,
   });
 
-  const payload = {
-    transferId,
-  };
-  doTransfer(context, {
-    payload,
-  });
+  return doTransfer(context, { payload: { transferId } });
 }
 
 /**
@@ -150,8 +145,15 @@ const doTransfer = async (context, { payload }) => {
     return;
   }
 
+  // 刪除申請即為「領取」：DEL 是原子的，同一筆申請被重複確認時只有一個會拿到 1，
+  // 其餘的在這裡結束，不會重複轉帳。
+  const claimed = await removeTransfer(transferId);
+  if (!claimed) {
+    DefaultLogger.warn(`Transfer ${transferId} already confirmed`);
+    return;
+  }
+
   if (sourceId === targetId) {
-    removeTransfer(transferId);
     return context.replyText(i18n.__("message.trade.mention_invalid"));
   }
 
@@ -159,15 +161,14 @@ const doTransfer = async (context, { payload }) => {
     await StoneLedger.transfer({ fromUserId: sourceId, toUserId: targetId, amount });
   } catch (e) {
     if (e instanceof StoneLedger.InsufficientStoneError) {
-      // 餘額不足，刪除此次轉帳交易
-      removeTransfer(transferId);
       return context.replyText(i18n.__("message.trade.transfer_money_not_enough"));
     }
+    // 申請已被領取，不放回去：若交易其實已提交、只是回應沒收到，再確認一次會重複轉帳。
+    // 使用者需要重新發起轉帳。
     DefaultLogger.error(e);
     return context.replyText(i18n.__("message.trade.transfer_money_failed"));
   }
 
-  removeTransfer(transferId);
   const { unlocked } = await AchievementEngine.evaluate(sourceId, "atm_transfer", { amount }).catch(
     () => ({ unlocked: [] })
   );
