@@ -29,10 +29,55 @@ function parseEffects(raw) {
 }
 
 /**
+ * 卡片 effects 裡某個效果的值；沒有這個效果或值為 falsy 時回傳 null。
+ * @param {Array<{type: String, value: *}>} effects 已解析的 effects
+ * @param {String} effectType
+ * @returns {*|null}
+ */
+function effectValue(effects, effectType) {
+  const effect = (effects || []).find(e => e && e.type === effectType && e.value);
+  return effect ? effect.value : null;
+}
+
+/**
+ * 某玩家「當下有效」的訂閱，每張卡一列，帶卡片的 effects（已解析）與覆蓋標記。
+ * 單人權益查詢都從這裡出發：每日抽卡額度、/me 的訂閱卡、hasEffect。
+ *
+ * @param {String} userId LINE User ID
+ * @param {Date|String|Number} [now]
+ * @returns {Promise<Array<{key: String, subscribe_card_key: String, start_at: Date, end_at: Date,
+ *   effects: Array, paused: Boolean, supersededByEndAt: Date|null}>>} paused 見 resolveActive
+ */
+async function listActive(userId, now = new Date()) {
+  if (!userId) return [];
+  const at = new Date(now);
+  const users = SubscribeUser.table;
+  const cards = SubscribeCard.table;
+
+  const rows = await SubscribeUser.whereActiveAt(
+    SubscribeUser.knex.where(`${users}.user_id`, userId),
+    at
+  )
+    .join(cards, `${cards}.key`, `${users}.subscribe_card_key`)
+    .select(
+      `${users}.subscribe_card_key`,
+      `${users}.start_at`,
+      `${users}.end_at`,
+      `${cards}.key`,
+      `${cards}.effects`
+    );
+
+  return resolveActive(
+    rows.map(row => ({ ...row, effects: parseEffects(row.effects) })),
+    at
+  );
+}
+
+/**
  * 判斷使用者目前的訂閱是否包含某個效果（effect type）。
- * 訂閱效果儲存在 subscribe_card.effects 陣列，格式為 [{type, value}, ...]。
- * 只要使用者有任一張目前有效（start_at <= now < end_at）的訂閱卡，
- * 且該卡的 effects 陣列中存在 {type: effectType, value: truthy}，就回傳 true。
+ * 只要有任一張當下有效的訂閱卡，其 effects 含 {type: effectType, value: truthy} 就回傳 true。
+ * 被覆蓋（paused）的卡也算：覆蓋規則只管 daily_ration / gacha_times 的發放與計數，
+ * 功能開關類效果不受影響。
  *
  * @param {string} userId LINE User ID
  * @param {string} effectType 例如 "auto_daily_gacha" / "auto_janken_fate" / "daily_ration"
@@ -40,35 +85,32 @@ function parseEffects(raw) {
  */
 async function hasEffect(userId, effectType) {
   if (!userId || !effectType) return false;
+  const active = await listActive(userId);
+  return active.some(sub => effectValue(sub.effects, effectType) !== null);
+}
 
-  const now = new Date();
-  const activeSubs = await SubscribeUser.all({
-    filter: {
-      user_id: userId,
-      start_at: { operator: "<=", value: now },
-      end_at: { operator: ">", value: now },
-    },
-    select: ["subscribe_card_key"],
-  });
+/**
+ * hasEffect 的批次版（給 cron）：當下有某個效果的所有玩家，判斷規則與 hasEffect 相同。
+ *
+ * @param {String} effectType
+ * @param {Date|String|Number} [now]
+ * @returns {Promise<Array<String>>} user_id，依字典序、不重複
+ */
+async function listUserIdsWithEffect(effectType, now = new Date()) {
+  if (!effectType) return [];
+  const cards = await SubscribeCard.knex.select("key", "effects");
+  const keys = cards
+    .filter(card => effectValue(parseEffects(card.effects), effectType) !== null)
+    .map(card => card.key);
+  if (keys.length === 0) return [];
 
-  if (!activeSubs || activeSubs.length === 0) return false;
-
-  const seenKeys = new Set();
-  for (const sub of activeSubs) {
-    const key = sub && sub.subscribe_card_key;
-    if (!key || seenKeys.has(key)) continue;
-    seenKeys.add(key);
-
-    const card = await SubscribeCard.first({
-      filter: { key },
-      select: ["effects"],
-    });
-    if (!card) continue;
-
-    const effects = parseEffects(card.effects);
-    if (effects.some(e => e && e.type === effectType && e.value)) return true;
-  }
-  return false;
+  const rows = await SubscribeUser.whereActiveAt(
+    SubscribeUser.knex.whereIn("subscribe_card_key", keys),
+    new Date(now)
+  )
+    .distinct("user_id")
+    .orderBy("user_id", "asc");
+  return rows.map(row => row.user_id);
 }
 
 /**
@@ -90,7 +132,7 @@ function formatEffectRow(effect) {
 
 /**
  * 篩出某玩家「當下有效」的訂閱列，並依 SubscribeCard.SUPERSEDED_BY 標記被覆蓋者。
- * 有效邊界與 SubscribeUser.hasActiveAutoMatchAt 一致：start_at <= now < end_at。
+ * 有效邊界見 SubscribeUser.isActiveAt：start_at <= now < end_at。
  * 被覆蓋的卡（例如持有中 month_plus 時的 month）daily_ration / gacha_times 不發不計，
  * 但仍照常倒數（本函式不動 end_at），故回傳時原樣保留 end_at，只加註 paused 資訊。
  * season 目前沒有任何 SUPERSEDED_BY 條目，永遠不會被標記 paused（與 Plus 疊加，舊承諾）。
@@ -102,12 +144,7 @@ function formatEffectRow(effect) {
  *   - supersededByEndAt {Date|null} 覆蓋它的那張卡的 end_at（paused=false 時為 null）
  */
 function resolveActive(rows, now) {
-  const ts = new Date(now).getTime();
-  const active = (rows || []).filter(row => {
-    const start = new Date(row.start_at).getTime();
-    const end = new Date(row.end_at).getTime();
-    return start <= ts && ts < end;
-  });
+  const active = (rows || []).filter(row => SubscribeUser.isActiveAt(row, now));
 
   return active.map(row => {
     const overriddenByKeys = SubscribeCard.SUPERSEDED_BY[row.subscribe_card_key];
@@ -171,7 +208,11 @@ function supersedingKeysOf(key) {
 }
 
 module.exports = {
+  listActive,
   hasEffect,
+  listUserIdsWithEffect,
+  parseEffects,
+  effectValue,
   formatEffectRow,
   resolveActive,
   convertDurationByPrice,

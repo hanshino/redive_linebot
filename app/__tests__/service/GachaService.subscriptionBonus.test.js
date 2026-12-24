@@ -3,18 +3,10 @@
 // controller/princess/gacha.js#detectCanDaily (see file for the merge rationale).
 // Covers: plain accumulation, Plus overriding month (paused → excluded), season stacking.
 
-jest.mock("../../src/model/application/SubscribeUser", () => ({
-  all: jest.fn(),
-  table: "subscribe_user",
-  getColumnName: jest.fn(col => `subscribe_user.${col}`),
-}));
-jest.mock("../../src/model/application/SubscribeCard", () => ({
-  table: "subscribe_card",
-  getColumnName: jest.fn(col => `subscribe_card.${col}`),
-  SUPERSEDED_BY: { month: ["month_plus"] },
-}));
+// The query itself is covered against a real database in
+// src/service/__tests__/SubscriptionService.entitlements.test.js.
 
-const SubscribeUser = require("../../src/model/application/SubscribeUser");
+const SubscriptionService = require("../../src/service/SubscriptionService");
 const GachaService = require("../../src/service/GachaService");
 
 describe("GachaService.getActiveGachaSubscriptions + sumGachaTimesBonus", () => {
@@ -27,13 +19,17 @@ describe("GachaService.getActiveGachaSubscriptions + sumGachaTimesBonus", () => 
     end_at: new Date(+now + endOffset),
   });
 
+  // What the database would hand back for the player; the active/paused rule stays real.
   function mockJoinResult(rows) {
-    const joinChain = { join: jest.fn().mockResolvedValue(rows) };
-    SubscribeUser.all.mockReturnValue(joinChain);
-    return joinChain;
+    jest.spyOn(SubscriptionService, "listActive").mockImplementation(async (_userId, at) =>
+      SubscriptionService.resolveActive(
+        rows.map(r => ({ ...r, effects: SubscriptionService.parseEffects(r.effects) })),
+        at
+      )
+    );
   }
 
-  beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
 
   it("sums gacha_times across multiple active, non-overridden subscriptions (month + season stack)", async () => {
     mockJoinResult([

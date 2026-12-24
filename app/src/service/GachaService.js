@@ -10,8 +10,6 @@ const { inventory } = InventoryModel;
 const GachaRecord = require("../model/princess/GachaRecord");
 const GachaRecordDetail = require("../model/princess/GachaRecordDetail");
 const GachaBanner = require("../model/princess/GachaBanner");
-const SubscribeUser = require("../model/application/SubscribeUser");
-const SubscribeCard = require("../model/application/SubscribeCard");
 
 const SigninService = require("./SigninService");
 const AchievementEngine = require("./AchievementEngine");
@@ -415,20 +413,14 @@ async function runDailyDraw(userId, opts = {}) {
 }
 
 /**
- * 取得某玩家「當下有效」的訂閱列（含覆蓋規則的 paused 標記，見 SubscriptionService.resolveActive）。
+ * 取得某玩家「當下有效」的訂閱列（含覆蓋規則的 paused 標記，見 SubscriptionService.listActive）。
  * 每日額度（runDailyDraw 的入場判斷與 getRemainingDailyQuota 的顯示）都從這裡算。
  * @param {String} userId
  * @param {Date|import("moment").Moment} now
  * @returns {Promise<Array<Object>>} 每列含 paused/supersededByEndAt，見 SubscriptionService.resolveActive
  */
-async function getActiveGachaSubscriptions(userId, now) {
-  const nowDate = moment(now).toDate();
-  const rows = await SubscribeUser.all({ filter: { user_id: userId } }).join(
-    SubscribeCard.table,
-    SubscribeCard.getColumnName("key"),
-    SubscribeUser.getColumnName("subscribe_card_key")
-  );
-  return SubscriptionService.resolveActive(rows, nowDate);
+function getActiveGachaSubscriptions(userId, now) {
+  return SubscriptionService.listActive(userId, moment(now).toDate());
 }
 
 /**
@@ -441,11 +433,7 @@ function sumGachaTimesBonus(activeSubs) {
   return activeSubs
     .filter(sub => !sub.paused)
     .reduce((acc, sub) => {
-      const effects = Array.isArray(sub.effects)
-        ? sub.effects
-        : typeof sub.effects === "string"
-          ? JSON.parse(sub.effects || "[]")
-          : [];
+      const effects = SubscriptionService.parseEffects(sub.effects);
       const eff = effects.find(e => e && e.type === "gacha_times");
       return acc + (eff && eff.value ? eff.value : 0);
     }, 0);

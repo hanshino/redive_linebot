@@ -12,6 +12,7 @@ jest.mock("config", () => {
 
 jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn(),
+  listUserIdsWithEffect: jest.fn(),
 }));
 jest.mock("../../src/service/WorldBossSeasonService", () => ({
   getBattleStatus: jest.fn(),
@@ -43,10 +44,11 @@ const EquipmentService = require("../../src/service/EquipmentService");
 const WorldBossRound = require("../../src/model/application/WorldBossRound");
 const AutoWorldBossAttack = require("../../bin/AutoWorldBossAttack");
 
-// The global qb mock (see __tests__/setup.js) doesn't include whereRaw in its chainable
-// method list; loadTargets() needs it. Added once, never reset — it must survive every
-// per-test mockReset() below (those only target the domain-service mocks).
-if (!mysql.whereRaw) mysql.whereRaw = jest.fn().mockReturnValue(mysql);
+/** Tonight's targets: who is entitled, and the preference rows that exist for them. */
+function primeTargets(userIds, preferences = []) {
+  SubscriptionService.listUserIdsWithEffect.mockResolvedValue(userIds);
+  mysql.select.mockResolvedValueOnce(preferences);
+}
 
 function round(id, currentHp, { clearedAt = null } = {}) {
   return { id, current_hp: String(currentHp), cleared_at: clearedAt };
@@ -62,6 +64,8 @@ function err(code) {
 // fully .mockReset() between tests, not just .mockClear()'d.
 function resetDomainMocks() {
   SubscriptionService.hasEffect.mockReset();
+  SubscriptionService.listUserIdsWithEffect.mockReset().mockResolvedValue([]);
+  mysql.select.mockReset().mockReturnValue(mysql);
   MinigameService.findByUserId.mockReset();
   EquipmentService.getEquipmentBonuses.mockReset();
   AttackService.resolveCosts.mockReset();
@@ -322,28 +326,32 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   });
 });
 
-describe("AutoWorldBossAttack.impl.loadTargets — query shape", () => {
-  it("joins subscribe_user/subscribe_card, LEFT JOINs preference, and defaults auto_world_boss to enabled via COALESCE", async () => {
-    mysql.mockClear();
-    mysql.distinct.mockResolvedValueOnce([]);
-    await AutoWorldBossAttack.loadTargets();
+describe("AutoWorldBossAttack.loadTargets", () => {
+  beforeEach(resetDomainMocks);
 
-    expect(mysql).toHaveBeenCalledWith("subscribe_user as su");
-    expect(mysql.innerJoin).toHaveBeenCalledWith(
-      "subscribe_card as sc",
-      "su.subscribe_card_key",
-      "sc.key"
+  it("asks SubscriptionService who has the auto_world_boss entitlement", async () => {
+    primeTargets([]);
+
+    expect(await AutoWorldBossAttack.loadTargets()).toEqual([]);
+    expect(SubscriptionService.listUserIdsWithEffect).toHaveBeenCalledWith("auto_world_boss");
+  });
+
+  it("treats a missing preference row and a NULL switch as enabled, and drops an explicit 0", async () => {
+    primeTargets(
+      ["Unone", "Unull", "Uoff", "Uskill"],
+      [
+        { user_id: "Unull", auto_world_boss: null, auto_world_boss_mode: null },
+        { user_id: "Uoff", auto_world_boss: 0, auto_world_boss_mode: "skill" },
+        { user_id: "Uskill", auto_world_boss: 1, auto_world_boss_mode: "skill" },
+      ]
     );
-    expect(mysql.leftJoin).toHaveBeenCalledWith(
-      "user_auto_preference as uap",
-      "uap.user_id",
-      "su.user_id"
-    );
-    const rawCalls = mysql.whereRaw.mock.calls.map(c => c[0]);
-    expect(rawCalls.some(sql => sql.includes("COALESCE(uap.auto_world_boss, 1) = 1"))).toBe(true);
-    expect(
-      rawCalls.some(sql => sql.includes("auto_world_boss") && sql.includes("JSON_SEARCH"))
-    ).toBe(true);
+
+    expect(await AutoWorldBossAttack.loadTargets()).toEqual([
+      { user_id: "Unone", auto_world_boss_mode: null },
+      { user_id: "Unull", auto_world_boss_mode: null },
+      { user_id: "Uskill", auto_world_boss_mode: "skill" },
+    ]);
+    expect(mysql.whereIn).toHaveBeenCalledWith("user_id", ["Unone", "Unull", "Uoff", "Uskill"]);
   });
 });
 
@@ -360,12 +368,11 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     AttackService.resolveCosts.mockReturnValue({ standardCost: 10, skillCost: 8, skillName: "x" });
     BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 5 }); // no hits, fast path
     WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [] });
-    mysql.distinct.mockReset().mockResolvedValue([]);
   });
 
   it("aborts the batch immediately (no target processing) when there is no active season", async () => {
     SeasonService.getBattleStatus.mockResolvedValueOnce(null);
-    mysql.distinct.mockResolvedValueOnce([{ user_id: "Ua" }]);
+    primeTargets(["Ua"]);
 
     await AutoWorldBossAttack();
 
@@ -374,7 +381,7 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
 
   it("aborts the batch immediately when the active season has already ended", async () => {
     SeasonService.getBattleStatus.mockResolvedValueOnce({ ended: true, season: { id: 1 } });
-    mysql.distinct.mockResolvedValueOnce([{ user_id: "Ua" }]);
+    primeTargets(["Ua"]);
 
     await AutoWorldBossAttack();
 
@@ -382,10 +389,13 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
   });
 
   it("processes users sequentially and stops the whole run when a user hits an abort-batch error", async () => {
-    mysql.distinct.mockResolvedValueOnce([
-      { user_id: "Ufirst", auto_world_boss_mode: "standard" },
-      { user_id: "Usecond", auto_world_boss_mode: "standard" },
-    ]);
+    primeTargets(
+      ["Ufirst", "Usecond"],
+      [
+        { user_id: "Ufirst", auto_world_boss: 1, auto_world_boss_mode: "standard" },
+        { user_id: "Usecond", auto_world_boss: 1, auto_world_boss_mode: "standard" },
+      ]
+    );
     BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 30 });
     WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [round(1, 100)] });
     AttackService.autoAttack.mockRejectedValue(err("NO_ACTIVE_SEASON"));
@@ -401,7 +411,7 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     SeasonService.getBattleStatus.mockImplementationOnce(
       () => new Promise(resolve => (resolveGate = resolve))
     );
-    mysql.distinct.mockResolvedValue([]);
+    primeTargets([]);
 
     const first = AutoWorldBossAttack();
     const second = AutoWorldBossAttack(); // should return immediately, no-op

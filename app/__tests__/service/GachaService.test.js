@@ -69,7 +69,8 @@ jest.mock("../../src/service/StoneLedger", () => ({
 }));
 
 jest.mock("../../src/service/SubscriptionService", () => ({
-  resolveActive: jest.fn(() => []),
+  listActive: jest.fn().mockResolvedValue([]),
+  parseEffects: jest.fn(effects => effects || []),
 }));
 
 jest.mock("../../src/service/AchievementEngine", () => ({
