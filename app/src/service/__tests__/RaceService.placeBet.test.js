@@ -20,6 +20,7 @@ jest.mock("../AchievementEngine", () => ({
 const RaceService = require("../RaceService");
 const StoneLedger = require("../StoneLedger");
 const AchievementEngine = require("../AchievementEngine");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -30,13 +31,13 @@ let characterId;
 
 const betsOf = userId => mysql("race_bet").where({ user_id: userId });
 
-describe("RaceService.placeBet (isolated DB)", () => {
-  beforeAll(async () => {
-    await testDatabase.setup();
-    [characterId] = await mysql("race_character").insert({ name: "測試馬" });
-  }, SETUP_TIMEOUT_MS);
-  afterAll(() => testDatabase.teardown());
+beforeAll(async () => {
+  await testDatabase.setup();
+  [characterId] = await mysql("race_character").insert({ name: "測試馬" });
+}, SETUP_TIMEOUT_MS);
+afterAll(() => testDatabase.teardown());
 
+describe("RaceService.placeBet (isolated DB)", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
@@ -44,6 +45,7 @@ describe("RaceService.placeBet (isolated DB)", () => {
     await mysql("race_runner").del();
     await mysql("race").del();
     await mysql("inventory").del();
+    await stones.clear();
     [raceId] = await mysql("race").insert({
       status: "betting",
       betting_end_at: new Date(Date.now() + 60 * 60 * 1000),
@@ -132,5 +134,125 @@ describe("RaceService.placeBet (isolated DB)", () => {
       success: false,
     });
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+  });
+});
+
+describe("RaceService.settleBets (isolated DB)", () => {
+  const BOB = "U" + "b0".repeat(16);
+  const CAROL = "U" + "a0".repeat(16);
+  let loserId;
+
+  async function finishRace(bets) {
+    [loserId] = await mysql("race_runner").insert({
+      race_id: raceId,
+      character_id: characterId,
+      lane: 2,
+    });
+    for (const [userId, runner, amount] of bets) {
+      await mysql("race_bet").insert({
+        race_id: raceId,
+        user_id: userId,
+        runner_id: runner === "winner" ? runnerId : loserId,
+        amount,
+      });
+    }
+    await mysql("race")
+      .where({ id: raceId })
+      .update({ status: "finished", winner_runner_id: runnerId, finished_at: new Date() });
+  }
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+    await mysql("race_bet").del();
+    await mysql("race_runner").del();
+    await mysql("race").del();
+    await stones.clear();
+    [raceId] = await mysql("race").insert({
+      status: "betting",
+      betting_end_at: new Date(Date.now() + 60 * 60 * 1000),
+    });
+    [runnerId] = await mysql("race_runner").insert({
+      race_id: raceId,
+      character_id: characterId,
+      lane: 1,
+    });
+  });
+
+  test("winners are paid from the pool, in the 帳本's lock order", async () => {
+    await finishRace([
+      [BOB, "winner", 100],
+      [ALICE, "loser", 200],
+      [CAROL, "winner", 100],
+    ]);
+
+    await RaceService.settleBets(raceId);
+
+    const paid = await stones.entriesOfKind("race_payout");
+    expect(paid.map(entry => entry.user_id)).toEqual([CAROL, BOB]);
+    expect(await stones.balance(BOB)).toBe(await stones.balance(CAROL));
+    expect(await stones.balance(BOB)).toBeGreaterThan(100);
+    expect(await stones.balance(ALICE)).toBe(0);
+    await expect(betsOf(ALICE)).resolves.toEqual([expect.objectContaining({ payout: 0 })]);
+  });
+
+  test("everyone is refunded, in lock order, when nobody backed the winner", async () => {
+    await finishRace([
+      [BOB, "loser", 100],
+      [CAROL, "loser", 40],
+    ]);
+
+    await expect(RaceService.settleBets(raceId)).resolves.toEqual({ refunded: true, total: 140 });
+
+    const refunds = await stones.entriesOfKind("race_refund");
+    expect(refunds.map(entry => [entry.user_id, entry.amount])).toEqual([
+      [CAROL, 40],
+      [BOB, 100],
+    ]);
+  });
+
+  test("a finished race is listed as unsettled until its bets are settled", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([[BOB, "winner", 100]]);
+
+    expect((await race.getFinishedUnsettled()).map(r => r.id)).toEqual([raceId]);
+
+    await RaceService.settleBets(raceId);
+
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
+  test("a race that finished long ago is not picked up again", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([[BOB, "winner", 100]]);
+    await mysql("race")
+      .where({ id: raceId })
+      .update({ finished_at: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
+  test("a race with no bets, or one still running, is not listed", async () => {
+    const { race } = require("../../model/application/Race");
+    await finishRace([]);
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+
+    await mysql("race_bet").insert({
+      race_id: raceId,
+      user_id: BOB,
+      runner_id: runnerId,
+      amount: 10,
+    });
+    await mysql("race").where({ id: raceId }).update({ status: "running" });
+    await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
+  });
+
+  test("settling twice pays once", async () => {
+    await finishRace([[BOB, "winner", 100]]);
+
+    await RaceService.settleBets(raceId);
+    await RaceService.settleBets(raceId);
+
+    expect(await stones.entriesOfKind("race_payout")).toHaveLength(1);
   });
 });

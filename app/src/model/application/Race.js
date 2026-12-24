@@ -29,6 +29,24 @@ class Race extends Base {
       .where("updated_at", "<=", mysql.raw("NOW() - INTERVAL ? MINUTE", [intervalMinutes]));
   }
 
+  /**
+   * Finished races that still hold a bet nobody settled: the settlement after the final round
+   * failed (a deadlock, a crash). Bounded to recent races so an old oddity is never paid out
+   * by surprise.
+   */
+  getFinishedUnsettled(withinHours = 24) {
+    return this.knex
+      .where("status", "finished")
+      .whereNotNull("winner_runner_id")
+      .where("finished_at", ">=", mysql.raw("NOW() - INTERVAL ? HOUR", [withinHours]))
+      .whereExists(function () {
+        this.select(mysql.raw("1"))
+          .from("race_bet")
+          .whereRaw("race_bet.race_id = race.id")
+          .whereNull("race_bet.payout");
+      });
+  }
+
   /** Get races where betting period has ended but status is still betting */
   getReadyToStart() {
     return this.knex.where("status", "betting").where("betting_end_at", "<=", mysql.raw("NOW()"));

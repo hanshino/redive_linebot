@@ -141,6 +141,47 @@ async function bulk(table, rows) {
   for (let i = 0; i < rows.length; i += 500) await knex(table).insert(rows.slice(i, i + 500));
 }
 
+// ---------- 女神石 (the 帳本's own tables) ----------
+// Seeded 分錄 are queued and written together, tagged in `note` so --remove can find them;
+// each player's 餘額-after column and 餘額 row are then rebuilt from their 分錄.
+const stoneQueue = [];
+const stone = (userId, amount, kind, at, ref = null) =>
+  stoneQueue.push({
+    user_id: userId,
+    amount,
+    balance_after: 0,
+    kind,
+    ref: ref === null ? null : String(ref),
+    note: TAG,
+    created_at: at,
+  });
+async function rebuildStones(userIds) {
+  if (!userIds.length) return;
+  await knex.raw(
+    `UPDATE stone_ledger_entry e
+       JOIN (SELECT id, SUM(amount) OVER (PARTITION BY user_id ORDER BY id) AS running
+               FROM stone_ledger_entry WHERE user_id IN (?)) t ON t.id = e.id
+        SET e.balance_after = t.running`,
+    [userIds]
+  );
+  await knex("stone_balance").whereIn("user_id", userIds).del();
+  await knex.raw(
+    `INSERT INTO stone_balance (user_id, balance)
+     SELECT user_id, SUM(amount) FROM stone_ledger_entry WHERE user_id IN (?) GROUP BY user_id`,
+    [userIds]
+  );
+}
+async function writeStones() {
+  const rows = stoneQueue.splice(0).sort((a, b) => a.created_at - b.created_at);
+  await bulk("stone_ledger_entry", rows);
+  await rebuildStones([...new Set(rows.map(r => r.user_id))]);
+}
+async function removeStones() {
+  const users = await knex("stone_ledger_entry").where({ note: TAG }).distinct("user_id");
+  await knex("stone_ledger_entry").where({ note: TAG }).del();
+  await rebuildStones(users.map(r => r.user_id));
+}
+
 // ---------- redis ----------
 async function withRedis(fn) {
   const redis = appReq("redis").createClient({
@@ -169,6 +210,7 @@ async function delPattern(redis, pattern) {
 // ================= REMOVE =================
 async function removeAll() {
   await removeFakes();
+  await removeStones();
   // manifest rows (reverse order so children go first)
   for (const r of [...manifest.rows].reverse()) {
     await knex(r.table)
@@ -813,13 +855,7 @@ async function seed() {
         createDTM: at(ri(1, 200)),
       }))
     );
-    await knex("inventory").insert({
-      userId: f.id,
-      itemId: 999,
-      itemAmount: i < 12 ? 152000 - i * 9500 + ri(0, 999) : ri(800, 20000),
-      note: TAG,
-      createDTM: at(30),
-    });
+    stone(f.id, i < 12 ? 152000 - i * 9500 + ri(0, 999) : ri(800, 20000), "legacy", at(30));
     add("fakeCharacterRows", n);
   }
   for (const [i, f] of FAKES.slice(0, 13).entries()) {
@@ -1153,11 +1189,7 @@ async function seed() {
     payout: null,
     created_at: minsAgo(8),
   });
-  await insT(
-    "inventory",
-    { userId: TESTER, itemId: 999, itemAmount: -500, note: "race_bet", createDTM: minsAgo(8) },
-    "ID"
-  );
+  stone(TESTER, -500, "race_bet", minsAgo(8));
   add("raceActiveBets", 10);
   const testerPlan = ["won", "lost", "won", "lost", null, "refund"];
   for (let r = 0; r < 6; r++) {
@@ -1246,29 +1278,8 @@ async function seed() {
         created_at: at(day, ri(9, 20), ri(0, 59)),
       });
       if (b.user === TESTER) {
-        await insT(
-          "inventory",
-          {
-            userId: TESTER,
-            itemId: 999,
-            itemAmount: -b.amount,
-            note: "race_bet",
-            createDTM: at(day, 18, 0),
-          },
-          "ID"
-        );
-        if (payout > 0)
-          await insT(
-            "inventory",
-            {
-              userId: TESTER,
-              itemId: 999,
-              itemAmount: payout,
-              note: refund ? "race_refund" : "race_payout",
-              createDTM: finishedAt,
-            },
-            "ID"
-          );
+        stone(TESTER, -b.amount, "race_bet", at(day, 18, 0));
+        if (payout > 0) stone(TESTER, payout, refund ? "race_refund" : "race_payout", finishedAt);
       }
     }
     add("racesFinished");
@@ -1309,13 +1320,7 @@ async function seed() {
       order_type: "buy",
       created_at: minsAgo(ri(60, 6000)),
     });
-    await knex("inventory").insert({
-      userId: buyer.id,
-      itemId: 999,
-      itemAmount: -price,
-      note: "public_market:buy_order:reserve:" + id,
-      createDTM: minsAgo(60),
-    });
+    stone(buyer.id, -price, "public_market_buy_order_reserve", minsAgo(60), id);
   }
   for (const c of testerChars.filter(c => !usedItems.has(c.ID)).slice(0, 2)) {
     usedItems.add(c.ID);
@@ -1344,17 +1349,7 @@ async function seed() {
     order_type: "buy",
     created_at: minsAgo(700),
   });
-  await insT(
-    "inventory",
-    {
-      userId: TESTER,
-      itemId: 999,
-      itemAmount: -4200,
-      note: "public_market:buy_order:reserve:" + wantId,
-      createDTM: minsAgo(700),
-    },
-    "ID"
-  );
+  stone(TESTER, -4200, "public_market_buy_order_reserve", minsAgo(700), wantId);
   add("marketOpenSell", sellCount + 2);
   add("marketOpenBuy", 7);
   for (let i = 0; i < 15; i++) {
@@ -1380,30 +1375,9 @@ async function seed() {
     };
     if (isTesterSale || isTesterBuy) {
       const id = await insT("public_market", row);
-      if (isTesterSale)
-        await insT(
-          "inventory",
-          {
-            userId: TESTER,
-            itemId: 999,
-            itemAmount: price - fee,
-            note: "public_market:sell:" + id,
-            createDTM: soldAt,
-          },
-          "ID"
-        );
+      if (isTesterSale) stone(TESTER, price - fee, "public_market_sell", soldAt, id);
       if (isTesterBuy) {
-        await insT(
-          "inventory",
-          {
-            userId: TESTER,
-            itemId: 999,
-            itemAmount: -price,
-            note: "public_market:buy:" + id,
-            createDTM: soldAt,
-          },
-          "ID"
-        );
+        stone(TESTER, -price, "public_market_buy", soldAt, id);
         if (!testerOwned.has(item)) {
           const p = pool.find(x => x.ID === item);
           await insT(
@@ -1658,40 +1632,27 @@ async function seed() {
 
   // ---- tester goddess stones: realistic income rows + balancing row => 48,000 ----
   const incomes = [
-    [500, "subscribe month_plus daily ration", at(0, 0, 3)],
+    [500, "daily_ration", at(0, 0, 3), "month_plus"],
     [150, "daily_quest", at(0, 0, 41)],
-    [30, "成就獎勵", at(0, 0, 52)],
+    [30, "achievement_reward", at(0, 0, 52)],
     [2400, "daily_quest_weekly", at(7, 22, 0)],
-    [8000, "worldboss_season_reward", at(32, 21, 30)],
+    [8000, "worldboss_season_reward", at(32, 21, 30), "seed"],
     [20000, "janken_season_end_reward", at(14, 0, 5)],
-    [3600, "重複角色女神石", at(4, 21, 5)],
+    [3600, "gacha_repeat_reward", at(4, 21, 5)],
     [
       -20000,
-      "signin_makeup:" + ymd(new Date(NOW.getFullYear(), NOW.getMonth(), 5)),
+      "signin_makeup",
       at(NOW.getDate() - 7, 22, 10),
+      ymd(new Date(NOW.getFullYear(), NOW.getMonth(), 5)),
     ],
   ];
-  for (const [d, note, ts] of incomes)
-    await insT(
-      "inventory",
-      { userId: TESTER, itemId: 999, itemAmount: d, note, createDTM: ts > NOW ? minsAgo(5) : ts },
-      "ID"
-    );
+  for (const [d, kind, ts, ref] of incomes) stone(TESTER, d, kind, ts > NOW ? minsAgo(5) : ts, ref);
+  const held = await knex("stone_balance").where({ user_id: TESTER }).first("balance");
   const bal =
-    Number(
-      (
-        await knex("inventory")
-          .where({ userId: TESTER, itemId: 999 })
-          .sum({ s: "itemAmount" })
-          .first()
-      ).s
-    ) || 0;
-  if (bal !== 48000)
-    await insT(
-      "inventory",
-      { userId: TESTER, itemId: 999, itemAmount: 48000 - bal, note: TAG, createDTM: at(60) },
-      "ID"
-    );
+    Number(held ? held.balance : 0) +
+    stoneQueue.filter(r => r.user_id === TESTER).reduce((sum, r) => sum + r.amount, 0);
+  if (bal !== 48000) stone(TESTER, 48000 - bal, "legacy", at(60));
+  await writeStones();
   counts.testerGodStones = 48000;
 
   fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2));

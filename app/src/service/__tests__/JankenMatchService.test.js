@@ -21,6 +21,7 @@ const redis = require("../../util/redis");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");
 const JankenMatchService = require("../JankenMatchService");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -78,6 +79,7 @@ describe("JankenMatchService (isolated DB)", () => {
     useMemoryRedis();
     AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
     await mysql("inventory").del();
+    await stones.clear();
     await mysql("janken_result").del();
     await mysql("janken_records").del();
     await mysql("janken_pair_stats").del();

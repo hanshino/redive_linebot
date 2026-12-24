@@ -2,6 +2,7 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../../../..
 jest.unmock("../../util/mysql");
 const mysql = jest.requireActual("../../util/mysql");
 const JankenRewardService = require("../JankenRewardService");
+const stoneDb = require("../../__tests__/helpers/stones")(mysql);
 
 describe("JankenRewardService.payoutDaily", () => {
   beforeEach(async () => {
@@ -9,7 +10,7 @@ describe("JankenRewardService.payoutDaily", () => {
       mysql("janken_daily_reward_log").delete(),
       mysql("janken_records").delete(),
       mysql("janken_rating").delete(),
-      mysql("inventory").where({ note: "janken_daily_rank_reward" }).delete(),
+      stoneDb.clear(["U_T", "U_FlagOn"]),
       mysql("janken_seasons").delete(),
     ]);
     await mysql("janken_seasons").insert({ id: 1, started_at: new Date(), status: "active" });
@@ -20,7 +21,7 @@ describe("JankenRewardService.payoutDaily", () => {
     jest.resetModules();
   });
 
-  test("dry-run when flag is false: no inventory, no log rows", async () => {
+  test("dry-run when flag is false: no stones, no log rows", async () => {
     await mysql("janken_rating").insert({ user_id: "U_T", elo: 1100, rank_tier: "challenger" });
     await mysql("janken_records").insert({
       id: "rec-1",
@@ -30,16 +31,19 @@ describe("JankenRewardService.payoutDaily", () => {
       bet_amount: 100,
       created_at: yesterdayLocal(),
     });
+    // The local DB may hold real history of this kind, so compare instead of expecting none.
+    const before = await stoneDb.entriesOfKind("janken_daily_rank_reward");
     const result = await JankenRewardService.payoutDaily(yesterdayDateString());
     expect(result.dryRun).toBe(true);
     expect(result.candidates).toHaveLength(1);
-    const stones = await mysql("inventory").where({ note: "janken_daily_rank_reward" });
-    expect(stones).toHaveLength(0);
+    const stones = await stoneDb.entriesOfKind("janken_daily_rank_reward");
+    expect(stones).toHaveLength(before.length);
+    expect(await stoneDb.entries("U_T")).toHaveLength(0);
     const logs = await mysql("janken_daily_reward_log");
     expect(logs).toHaveLength(0);
   });
 
-  test("flag-on: inserts log row + credits inventory", async () => {
+  test("flag-on: inserts log row + credits stones", async () => {
     jest.resetModules();
     jest.doMock("config", () => {
       const orig = jest.requireActual("config");
@@ -65,10 +69,10 @@ describe("JankenRewardService.payoutDaily", () => {
     expect(result.dryRun).toBe(false);
     const log = await mysql("janken_daily_reward_log").where({ user_id: "U_FlagOn" }).first();
     expect(log.amount).toBe(500); // top1
-    const stones = await mysql("inventory")
-      .where({ note: "janken_daily_rank_reward", userId: "U_FlagOn" })
-      .first();
-    expect(Number(stones.itemAmount)).toBe(500);
+    const stones = await stoneDb.entries("U_FlagOn", { kind: "janken_daily_rank_reward" });
+    expect(stones).toHaveLength(1);
+    expect(Number(stones[0].amount)).toBe(500);
+    expect(await stoneDb.balance("U_FlagOn")).toBe(500);
   });
   test("dry-run with no active players returns empty candidates", async () => {
     // No janken_records inserted. Should return empty candidates with the active season id.

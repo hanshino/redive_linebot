@@ -10,6 +10,7 @@ const testDatabase = createWorldBossTestDatabase("season");
 const mysql = testDatabase.mysql;
 jest.mock("../../util/mysql", () => mysql);
 const StoneLedger = require("../StoneLedger");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 const UserTitle = require("../../model/application/UserTitle");
 const WorldBossSeasonBoss = require("../../model/application/WorldBossSeasonBoss");
 const WorldBossRound = require("../../model/application/WorldBossRound");
@@ -48,6 +49,8 @@ async function cleanupOwned() {
     seasons.map(row => row.id)
   );
   await literalPrefix(mysql("inventory"), "userId").del();
+  await literalPrefix(mysql("stone_ledger_entry"), "user_id").del();
+  await literalPrefix(mysql("stone_balance"), "user_id").del();
   await literalPrefix(mysql("user_titles"), "user_id").del();
   await literalPrefix(mysql("world_boss"), "name").del();
   await literalPrefix(mysql("user"), "platform_id").del();
@@ -227,12 +230,8 @@ function ledgerFacts(row) {
   return [row.user_id, row.ranking, String(row.total_score), String(row.total_damage)];
 }
 
-async function inventoryStoneTotal(userId) {
-  const row = await mysql("inventory")
-    .where({ userId, itemId: 999 })
-    .sum({ total: "itemAmount" })
-    .first();
-  return Number(row.total) || 0;
+function stoneTotal(userId) {
+  return stones.balance(userId);
 }
 
 async function seasonRow(id) {
@@ -1042,7 +1041,7 @@ describe("WorldBossSeasonService settlement", () => {
     expect(results.filter(result => result.status === "rejected")[0].reason).toMatchObject({
       code: "SEASON_NOT_EXPIRED",
     });
-    expect(await inventoryStoneTotal(userId)).toBe(100);
+    expect(await stoneTotal(userId)).toBe(100);
     await expect(
       mysql("world_boss_season_reward").where({ season_id: fixture.seasonId, user_id: userId })
     ).resolves.toEqual([expect.objectContaining({ paid_at: expect.any(Date) })]);
@@ -1061,7 +1060,7 @@ describe("WorldBossSeasonService settlement", () => {
     await addContributions(second.seasonId, second.roundId, [{ userId, damages: [600] }]);
     await expect(service.settleSeason(second.seasonId)).resolves.toMatchObject({ rewarded: 1 });
 
-    expect(await inventoryStoneTotal(userId)).toBe(200);
+    expect(await stoneTotal(userId)).toBe(200);
     await expect(
       mysql("user_titles").where({ user_id: userId, title_id: title })
     ).resolves.toHaveLength(1);
@@ -1097,8 +1096,8 @@ describe("WorldBossSeasonService settlement", () => {
     await expect(
       mysql("world_boss_season_reward").where({ season_id: fixture.seasonId })
     ).resolves.toEqual([]);
-    expect(await inventoryStoneTotal(firstUser)).toBe(0);
-    expect(await inventoryStoneTotal(secondUser)).toBe(0);
+    expect(await stoneTotal(firstUser)).toBe(0);
+    expect(await stoneTotal(secondUser)).toBe(0);
     await expect(literalPrefix(mysql("user_titles"), "user_id")).resolves.toEqual([]);
     await expect(seasonRow(fixture.seasonId)).resolves.toMatchObject({
       status: "active",
@@ -1138,7 +1137,7 @@ describe("WorldBossSeasonService settlement", () => {
       await expect(service.settleSeason(fixture.seasonId)).rejects.toMatchObject({
         code: "SETTLEMENT_INCOMPLETE",
       });
-      expect(await inventoryStoneTotal(userId)).toBe(0);
+      expect(await stoneTotal(userId)).toBe(0);
       await expect(seasonRow(fixture.seasonId)).resolves.toMatchObject({ status: "active" });
     }
   });
@@ -1165,14 +1164,14 @@ describe("WorldBossSeasonService settlement", () => {
       rewarded: 1,
       zeroTier: 0,
     });
-    expect(await inventoryStoneTotal(userId)).toBe(100);
+    expect(await stoneTotal(userId)).toBe(100);
     await expect(
       mysql("world_boss_season_reward").where({ season_id: fixture.seasonId, user_id: userId })
     ).resolves.toEqual([expect.objectContaining({ paid_at: now })]);
     await expect(service.settleSeason(fixture.seasonId)).rejects.toMatchObject({
       code: "SEASON_NOT_EXPIRED",
     });
-    expect(await inventoryStoneTotal(userId)).toBe(100);
+    expect(await stoneTotal(userId)).toBe(100);
   });
 
   test("rejects settlement when any contributor proof is missing or unpaid", async () => {
@@ -1225,7 +1224,7 @@ describe("WorldBossSeasonService settlement", () => {
     await expect(service.settleSeason(fixture.seasonId)).rejects.toMatchObject({
       code: "SETTLEMENT_INCOMPLETE",
     });
-    expect(await inventoryStoneTotal(userId)).toBe(0);
+    expect(await stoneTotal(userId)).toBe(0);
     await expect(seasonRow(fixture.seasonId)).resolves.toMatchObject({ status: "active" });
   });
 

@@ -47,6 +47,8 @@ const {
 
 const testDatabase = createWorldBossTestDatabase("redeem");
 const mysql = testDatabase.mysql;
+const stonesFor = require("../../../__tests__/helpers/stones");
+const stones = stonesFor(mysql);
 // 全域 setup.js 的 mock knex 在這裡被真 knex 取代；必須在任何 model/controller require 之前。
 jest.mock("../../../util/mysql", () => mysql);
 
@@ -194,11 +196,9 @@ async function seedLineUser(platformId) {
 }
 
 async function godStone(userId) {
-  const row = await mysql("inventory")
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: 999 })
-    .first();
-  return row.amount === null ? null : Number(row.amount);
+  // null = 從未有過餘額列，與餘額 0 區分。
+  const row = await mysql("stone_balance").where({ user_id: userId }).first("balance");
+  return row ? Number(row.balance) : null;
 }
 
 function count(table) {
@@ -269,6 +269,8 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
         "sponsorship",
         "sponsorship_audit",
         "inventory",
+        "stone_balance",
+        "stone_ledger_entry",
         "user",
       ]) {
         expect(await mysql.schema.hasTable(table)).toBe(true);
@@ -589,7 +591,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       // 真實玩家一定先經過 setProfile → UserModel.ensureUser，這裡等效補上 user 列。
       await seedLineUser(user);
       if (balance !== null) {
-        await mysql("inventory").insert({ userId: user, itemId: 999, itemAmount: balance });
+        await stones.seed(user, balance);
       }
     }
 
@@ -605,7 +607,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
     }
 
     function debits(user) {
-      return mysql("inventory").where({ userId: user, note: "buy_month_card" });
+      return stones.entries(user, { kind: "buy_month_card" });
     }
 
     const USER_LOCK_RE = /from `user`.*for update/i;
@@ -627,7 +629,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(rows[0].status).toBe(0);
       const ledger = await debits(user);
       expect(ledger).toHaveLength(1);
-      expect(Number(ledger[0].itemAmount)).toBe(-cost);
+      expect(Number(ledger[0].amount)).toBe(-cost);
       expect(await subscriptions(user)).toHaveLength(0);
       expect(await count("sponsorship")).toBe(sponsorshipsBefore);
       expect(repliesOf(c)).toContain("message.subscribe.buy_month_card_success");
@@ -674,9 +676,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
         insideTrx.coupons = (await trx("subscribe_card_coupon").where("id", ">", maxBefore)).length;
         // 真的把扣款列也寫進交易，再丟錯 → 證明 issue + debit 兩者一起回滾。
         await original.call(StoneLedger, args);
-        insideTrx.debits = (
-          await trx("inventory").where({ userId: user, note: "buy_month_card" })
-        ).length;
+        insideTrx.debits = (await stonesFor(trx).entries(user, { kind: "buy_month_card" })).length;
         throw Object.assign(new Error("debit failed after issue"), { code: "TEST_DEBIT_FAIL" });
       });
       const c = ctx(user);
@@ -729,7 +729,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(repliesOf(c)).toContain("message.subscribe.not_enough_money");
     });
 
-    it("從未持有女神石（inventory 無任何 999 列）：也視為餘額不足，不得發卡", async () => {
+    it("從未持有女神石（沒有餘額列）：也視為餘額不足，不得發卡", async () => {
       const user = LINE("0");
       await seedBuyer(user, null);
       expect(await godStone(user)).toBeNull();
@@ -747,7 +747,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
     it("查無 user 列（鎖不到玩家）：fail closed，不發卡、不扣款，回 error_contact_admin 而非放行", async () => {
       const user = LINE("d");
       // 只有女神石、沒有 user 列：FOR UPDATE 只會拿到 gap lock，不能當同玩家鎖 → 必須拒絕。
-      await mysql("inventory").insert({ userId: user, itemId: 999, itemAmount: cost });
+      await stones.seed(user, cost);
       const couponsBefore = await count("subscribe_card_coupon");
       const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
       const c = ctx(user);

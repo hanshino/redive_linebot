@@ -37,6 +37,7 @@ jest.mock("config", () => {
   };
 });
 
+const stones = require("../../__tests__/helpers/stones")(mysql);
 const Service = require("../ChatWeatherService");
 
 const TODAY = require("../../util/date").todayUtc8();
@@ -47,7 +48,7 @@ describe("ChatWeatherService", () => {
     global.__WEATHER_CFG__ = JSON.parse(JSON.stringify(WEATHER_CFG));
     await mysql("user_weather_protections").where({ user_id: USER }).delete();
     await mysql("chat_daily_weather").where({ date: TODAY }).delete();
-    await mysql("inventory").where({ userId: USER, itemId: 999 }).delete();
+    await stones.clear([USER]);
   });
   afterAll(() => mysql.destroy());
 
@@ -68,7 +69,7 @@ describe("ChatWeatherService", () => {
   it("purchase deducts stones and inserts protection atomically", async () => {
     // Force a debuff day by leaving only the debuff weather in the pool.
     global.__WEATHER_CFG__.pool = { noisy_wind: POOL.noisy_wind };
-    await mysql("inventory").insert({ userId: USER, itemId: 999, itemAmount: 100, note: "seed" });
+    await stones.seed(USER, 100);
 
     const res = await Service.purchaseTodayProtection(USER);
     expect(res.ok).toBe(true);
@@ -84,7 +85,7 @@ describe("ChatWeatherService", () => {
 
   it("rejects duplicate purchase", async () => {
     global.__WEATHER_CFG__.pool = { noisy_wind: POOL.noisy_wind };
-    await mysql("inventory").insert({ userId: USER, itemId: 999, itemAmount: 100, note: "seed" });
+    await stones.seed(USER, 100);
     await Service.purchaseTodayProtection(USER);
     const res = await Service.purchaseTodayProtection(USER);
     expect(res).toMatchObject({ ok: false, code: "ALREADY_PROTECTED" });
@@ -92,7 +93,7 @@ describe("ChatWeatherService", () => {
 
   it("rejects insufficient stones (no protection row, no debit)", async () => {
     global.__WEATHER_CFG__.pool = { noisy_wind: POOL.noisy_wind };
-    await mysql("inventory").insert({ userId: USER, itemId: 999, itemAmount: 10, note: "seed" });
+    await stones.seed(USER, 10);
     const res = await Service.purchaseTodayProtection(USER);
     expect(res).toMatchObject({ ok: false, code: "INSUFFICIENT_STONE" });
     const prot = await mysql("user_weather_protections").where({
@@ -106,7 +107,7 @@ describe("ChatWeatherService", () => {
 
   it("rejects purchase on a pure-buff day", async () => {
     global.__WEATHER_CFG__.pool = { mana_tailwind: POOL.mana_tailwind };
-    await mysql("inventory").insert({ userId: USER, itemId: 999, itemAmount: 100, note: "seed" });
+    await stones.seed(USER, 100);
     const res = await Service.purchaseTodayProtection(USER);
     expect(res).toMatchObject({ ok: false, code: "NO_PROTECTION" });
   });

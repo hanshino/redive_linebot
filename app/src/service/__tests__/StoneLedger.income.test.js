@@ -2,27 +2,27 @@
 const StoneLedger = require("../StoneLedger");
 
 describe("StoneLedger.groupIncome", () => {
-  it("groups notes into fixed sources, nets betting, skips other refunds, sorts by amount", () => {
+  it("groups 種類 into fixed sources, nets betting, skips other refunds, sorts by amount", () => {
     const out = StoneLedger.groupIncome([
-      { note: "daily_quest", amount: 150 },
-      { note: "daily_quest_weekly", amount: 500 },
-      { note: "janken_bet", amount: -200 },
-      { note: "janken_bet_win", amount: 180 },
-      { note: "janken_bounty_claim", amount: 20 },
-      { note: "janken_bet_refund", amount: 100 },
-      { note: "race_bet", amount: -50 },
-      { note: "race_payout", amount: "60" },
-      { note: "race_refund", amount: 50 },
-      { note: "worldboss_season_3", amount: 30 },
-      { note: "public_market:sell:9", amount: 90 },
-      { note: "public_market:buy_order:9", amount: -500 },
-      { note: "public_market:buy_order:refund:cancel:9", amount: 300 },
-      { note: "成就獎勵", amount: 10 },
-      { note: "重複角色女神石", amount: 40 },
-      { note: "alchemy_mist", amount: 5 },
-      { note: "month daily ration", amount: 25 },
-      { note: "atm", amount: 7 },
-      { note: null, amount: 3 },
+      { kind: "daily_quest", amount: 150 },
+      { kind: "daily_quest_weekly", amount: 500 },
+      { kind: "janken_bet_escrow", amount: -200 },
+      { kind: "janken_bet_win", amount: 180 },
+      { kind: "janken_bounty_claim", amount: 20 },
+      { kind: "janken_bet_refund", amount: 100 },
+      { kind: "race_bet", amount: -50 },
+      { kind: "race_payout", amount: "60" },
+      { kind: "race_refund", amount: 50 },
+      { kind: "worldboss_season_reward", amount: 30 },
+      { kind: "public_market_sell", amount: 90 },
+      { kind: "public_market_buy_order_reserve", amount: -500 },
+      { kind: "public_market_buy_order_refund_cancel", amount: 300 },
+      { kind: "achievement_reward", amount: 10 },
+      { kind: "gacha_repeat_reward", amount: 40 },
+      { kind: "alchemy_mist", amount: 5 },
+      { kind: "daily_ration", amount: 25 },
+      { kind: "atm_transfer", amount: 7 },
+      { kind: "legacy", amount: 3 },
     ]);
 
     expect(out.bySource).toEqual([
@@ -42,9 +42,9 @@ describe("StoneLedger.groupIncome", () => {
 
   it("drops a betting source that lost money today", () => {
     const out = StoneLedger.groupIncome([
-      { note: "race_bet", amount: -300 },
-      { note: "race_payout", amount: 120 },
-      { note: "daily_quest", amount: 150 },
+      { kind: "race_bet", amount: -300 },
+      { kind: "race_payout", amount: 120 },
+      { kind: "daily_quest", amount: 150 },
     ]);
     expect(out).toEqual({
       total: 150,

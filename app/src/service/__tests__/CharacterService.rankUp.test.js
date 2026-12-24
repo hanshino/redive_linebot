@@ -16,6 +16,7 @@ jest.mock("../../util/mysql", () => mysql);
 
 const CharacterService = require("../CharacterService");
 const StoneLedger = require("../StoneLedger");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -69,6 +70,7 @@ describe("CharacterService rank-up (isolated DB)", () => {
 
   beforeEach(async () => {
     await mysql("inventory").del();
+    await stones.clear();
     await own(kokkoroId, 1);
   });
 

@@ -11,6 +11,7 @@
  *   getBalance(userId)                            unlocked read, for display only
  *   lockBalance(userId, trx)                      locked read, for callers that must check several
  *                                                 players before deciding (janken auto bet)
+ *   inLockOrder(rows, userIdOf)                   the order to take several players in
  *   topBalances({ limit }) / rankOf(userId)       leaderboard reads
  *   incomeBySource(userId, { start, end })        what a player earned in a period, by source
  *
@@ -18,80 +19,90 @@
  *   - deduct/transfer never let the 餘額 go below zero; they throw InsufficientStoneError instead.
  *   - Every call joins `trx` when given one and opens its own transaction otherwise.
  *   - `amount` is a positive safe integer; `kind` is one of KINDS. Anything else throws.
+ *   - A once-only 種類 (ONCE_PER_REF) reaches a player once per ref: granting it again writes
+ *     nothing and answers `{ granted: false }`.
  *
- * Storage (step 1 of the rollout): 分錄 are still `inventory` rows with itemId 999 and the
- * 種類 is serialised into the legacy `note` string, so existing rows and reports keep working.
- * Idempotent grants (same 種類 + ref granted once) need the dedicated table and arrive with step 2.
+ * A rule the caller must keep:
+ *   - grant, deduct and lockBalance hold the player's 餘額 lock until the transaction ends. A
+ *     transaction that touches several players takes them in `inLockOrder`, or two of them
+ *     running at once can deadlock and one is rolled back. Take them before any other lock
+ *     the transaction shares with a flow that pays afterwards.
+ *   - Lock order does not make a deadlock impossible (a refused once-only repeat keeps index
+ *     locks, a player's first 分錄 takes a gap lock), so a flow that must not lose a payment
+ *     has to be safe to run again after a rollback.
+ *
+ * Storage: `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
+ * `stone_balance` holds one 餘額 row per player, changed in the same transaction as the 分錄.
+ * The player's 餘額 row is the lock every write takes, so a player's 分錄 are strictly ordered.
+ * The `inventory` rows with itemId 999 are the pre-2026-12 history, copied into the 分錄 table
+ * and no longer read or written.
  */
 const mysql = require("../util/mysql");
-const i18n = require("../util/i18n");
 
-const TABLE = "inventory";
-const STONE_ITEM_ID = require("./stoneItemId");
+const ENTRY = "stone_ledger_entry";
+const BALANCE = "stone_balance";
+const REF_MAX_LENGTH = 191;
+// The unique index on (player, 種類, grant key); see the migration.
+const GRANT_ONCE_INDEX = "uq_stone_entry_grant_once";
 
-const fixed = note => () => note;
-const withRef = build => ref => {
-  if (ref === undefined || ref === null || ref === "") {
-    throw new Error("StoneLedger: this kind requires a ref");
-  }
-  return build(ref);
-};
-
+// What a 種類 needs from its caller: nothing, a ref, or a ref that it may be granted for once.
+const PLAIN = Object.freeze({ ref: false, once: false });
+const WITH_REF = Object.freeze({ ref: true, once: false });
 /**
- * 種類 → legacy note. The strings on the right are a storage detail: they match what each
- * feature wrote before the 帳本 existed, so old and new 分錄 classify the same way.
+ * The ref names the one event this grant pays for (a season, an order), so a second grant with
+ * the same ref to the same player is a repeat of the first, not a new payment.
+ * migrations/20261224210758_create_stone_ledger_tables.js carries the same list for old 分錄.
  */
+const ONCE_PER_REF = Object.freeze({ ref: true, once: true });
+
 const KINDS = {
   // gacha
-  gacha_pickup_cost: () => i18n.__("message.gacha.pick_up_cost_note"),
-  gacha_ensure_cost: () => i18n.__("message.gacha.ensure_cost_note"),
-  gacha_europe_cost: () => i18n.__("message.gacha.europe_cost_note"),
-  gacha_repeat_reward: () => i18n.__("message.gacha.repeat_reward_note"),
+  gacha_pickup_cost: PLAIN,
+  gacha_ensure_cost: PLAIN,
+  gacha_europe_cost: PLAIN,
+  gacha_repeat_reward: PLAIN,
   // characters
-  rank_up: fixed("rank up"),
-  god_stone_shop_exchange: withRef(itemId => `god_stone_shop:exchange:${itemId}`),
+  rank_up: PLAIN,
+  god_stone_shop_exchange: WITH_REF,
   // race
-  race_bet: fixed("race_bet"),
-  race_refund: fixed("race_refund"),
-  race_payout: fixed("race_payout"),
+  race_bet: PLAIN,
+  race_refund: PLAIN,
+  race_payout: PLAIN,
   // janken
-  janken_bet_escrow: fixed("janken_bet_escrow"),
-  janken_bet_escrow_rollback: fixed("janken_bet_escrow_rollback"),
-  janken_bet_timeout_refund: fixed("janken_bet_timeout_refund"),
-  janken_bounty_claim: fixed("janken_bounty_claim"),
-  janken_auto_bet: fixed("janken_auto_bet"),
-  janken_bet_refund: fixed("janken_bet_refund"),
-  janken_bet_win: fixed("janken_bet_win"),
-  janken_daily_rank_reward: fixed("janken_daily_rank_reward"),
-  janken_season_end_reward: fixed("janken_season_end_reward"),
-  // public market
-  public_market_buy_order_reserve: withRef(id => `public_market:buy_order:reserve:${id}`),
-  public_market_buy_order_refund_cancel: withRef(
-    id => `public_market:buy_order:refund:cancel:${id}`
-  ),
-  public_market_buy_order_refund_buyer_owned: withRef(
-    id => `public_market:buy_order:refund:buyer_owned:${id}`
-  ),
-  public_market_buy_order_payout: withRef(id => `public_market:buy_order:payout:${id}`),
-  public_market_buy: withRef(id => `public_market:buy:${id}`),
-  public_market_sell: withRef(id => `public_market:sell:${id}`),
+  janken_bet_escrow: PLAIN,
+  janken_bet_escrow_rollback: PLAIN,
+  janken_bet_timeout_refund: PLAIN,
+  janken_bounty_claim: PLAIN,
+  janken_auto_bet: PLAIN,
+  janken_bet_refund: PLAIN,
+  janken_bet_win: PLAIN,
+  janken_daily_rank_reward: PLAIN,
+  janken_season_end_reward: PLAIN,
+  // public market (ref: the order id)
+  public_market_buy_order_reserve: WITH_REF,
+  public_market_buy_order_refund_cancel: ONCE_PER_REF,
+  public_market_buy_order_refund_buyer_owned: ONCE_PER_REF,
+  public_market_buy_order_payout: ONCE_PER_REF,
+  public_market_buy: WITH_REF,
+  public_market_sell: ONCE_PER_REF,
   // private market / transfers between players
-  private_market_buy: withRef(id => `private_market:buy:${id}`),
-  private_market_sell: withRef(id => `private_market:sell:${id}`),
-  atm_transfer: fixed("atm"),
+  private_market_buy: WITH_REF,
+  private_market_sell: WITH_REF,
+  atm_transfer: PLAIN,
   // rewards
-  daily_quest: fixed("daily_quest"),
-  daily_quest_weekly: fixed("daily_quest_weekly"),
-  achievement_reward: fixed("成就獎勵"),
-  coupon: withRef(code => `coupon:${code}`),
-  worldboss_season_reward: withRef(seasonId => `worldboss_season_${seasonId}`),
-  alchemy_mist: fixed("alchemy_mist"),
-  // subscription
-  daily_ration: withRef(cardKey => `${cardKey} daily ration`),
-  buy_month_card: fixed("buy_month_card"),
+  daily_quest: PLAIN,
+  daily_quest_weekly: PLAIN,
+  achievement_reward: PLAIN,
+  // A deleted coupon's code can be issued again, so the code does not name one event.
+  coupon: WITH_REF,
+  worldboss_season_reward: ONCE_PER_REF, // ref: the season id
+  alchemy_mist: PLAIN,
+  // subscription (ref: the card key — the same card pays every day)
+  daily_ration: WITH_REF,
+  buy_month_card: PLAIN,
   // chat weather / sign-in
-  weather_protection: withRef(weatherKey => `weather_protection:${weatherKey}`),
-  signin_makeup: withRef(date => `signin_makeup:${date}`),
+  weather_protection: WITH_REF,
+  signin_makeup: WITH_REF,
 };
 
 class InsufficientStoneError extends Error {
@@ -105,10 +116,18 @@ class InsufficientStoneError extends Error {
   }
 }
 
-function noteFor(kind, ref) {
-  const build = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
-  if (!build) throw new Error(`StoneLedger: unknown kind "${kind}"`);
-  return build(ref);
+/** @returns {{def: {ref: boolean, once: boolean}, ref: ?string}} */
+function describe(kind, ref) {
+  const def = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
+  if (!def) throw new Error(`StoneLedger: unknown kind "${kind}"`);
+  const missing = ref === undefined || ref === null || ref === "";
+  if (missing) {
+    if (def.ref) throw new Error("StoneLedger: this kind requires a ref");
+    return { def, ref: null };
+  }
+  const text = String(ref);
+  if (text.length > REF_MAX_LENGTH) throw new Error("StoneLedger: ref is too long");
+  return { def, ref: text };
 }
 
 function assertAmount(amount) {
@@ -128,7 +147,7 @@ function inTransaction(trx, work) {
 }
 
 function toBalance(row) {
-  const raw = row && row.amount;
+  const raw = row && row.balance;
   if (raw === null || raw === undefined) return 0;
   const value = Number(raw);
   // Fail closed: an unreadable 餘額 must never pass a `balance >= amount` check.
@@ -136,8 +155,59 @@ function toBalance(row) {
   return value;
 }
 
-function append(trx, userId, signedAmount, note) {
-  return trx(TABLE).insert({ userId, itemId: STONE_ITEM_ID, itemAmount: signedAmount, note });
+/**
+ * Locks the player's 餘額 row, creating it first, and returns the 餘額. For writes that add to
+ * a 餘額: the row has to exist to be locked, and a player's first 分錄 creates it.
+ */
+async function lockOrOpenBalance(trx, userId) {
+  await trx.raw(
+    `INSERT INTO ${BALANCE} (user_id, balance) VALUES (?, 0)
+     ON DUPLICATE KEY UPDATE user_id = user_id`,
+    [userId]
+  );
+  return lockBalance(userId, trx);
+}
+
+/**
+ * Appends one 分錄 and moves the 餘額 with it. The caller holds the player's 餘額 lock.
+ * The 分錄 goes first: if it is refused, the 餘額 has not moved.
+ */
+async function append(trx, { userId, signedAmount, balance, kind, ref, grantKey = null }) {
+  const balanceAfter = balance + signedAmount;
+  await trx(ENTRY).insert({
+    user_id: userId,
+    amount: signedAmount,
+    balance_after: balanceAfter,
+    kind,
+    ref,
+    grant_key: grantKey,
+  });
+  await trx(BALANCE).where({ user_id: userId }).update({ balance: balanceAfter });
+  return balanceAfter;
+}
+
+function isRepeatedGrant(error) {
+  return (
+    Boolean(error) &&
+    error.code === "ER_DUP_ENTRY" &&
+    String(error.sqlMessage || error.message).includes(GRANT_ONCE_INDEX)
+  );
+}
+
+/**
+ * The order in which a transaction takes several players' 餘額 locks (the one transfer uses).
+ * @template T
+ * @param {T[]} rows
+ * @param {(row: T) => String} [userIdOf] defaults to `row.user_id`
+ * @returns {T[]} a sorted copy; rows of the same player keep their relative order
+ */
+function inLockOrder(rows, userIdOf = row => row.user_id) {
+  return [...rows].sort((a, b) => {
+    const left = userIdOf(a);
+    const right = userIdOf(b);
+    if (left === right) return 0;
+    return left < right ? -1 : 1;
+  });
 }
 
 /**
@@ -148,11 +218,7 @@ function append(trx, userId, signedAmount, note) {
  */
 async function getBalance(userId) {
   assertUser(userId);
-  const row = await mysql(TABLE)
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: STONE_ITEM_ID })
-    .first();
-  return toBalance(row);
+  return toBalance(await mysql(BALANCE).where({ user_id: userId }).first("balance"));
 }
 
 /**
@@ -165,12 +231,7 @@ async function getBalance(userId) {
 async function lockBalance(userId, trx) {
   assertUser(userId);
   if (!trx) throw new Error("StoneLedger: lockBalance needs a transaction");
-  const row = await trx(TABLE)
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: STONE_ITEM_ID })
-    .forUpdate()
-    .first();
-  return toBalance(row);
+  return toBalance(await trx(BALANCE).where({ user_id: userId }).forUpdate().first("balance"));
 }
 
 /**
@@ -180,13 +241,41 @@ async function lockBalance(userId, trx) {
  * @param {String} param0.kind one of KINDS
  * @param {String|Number} [param0.ref] what this 分錄 is about (order id, date, ...)
  * @param {import("knex").Knex.Transaction} [param0.trx]
- * @returns {Promise<void>}
+ * @returns {Promise<{granted: Boolean, balanceAfter: Number}>} `granted` is false only when a
+ *   once-only 種類 was already granted to this player for this ref; nothing is written then
  */
 async function grant({ userId, amount, kind, ref, trx }) {
   assertUser(userId);
   assertAmount(amount);
-  const note = noteFor(kind, ref);
-  await inTransaction(trx, t => append(t, userId, amount, note));
+  const entry = describe(kind, ref);
+  return inTransaction(trx, async t => {
+    const balance = await lockOrOpenBalance(t, userId);
+    let grantKey = null;
+    if (entry.def.once) {
+      grantKey = entry.ref;
+      // Under the 餘額 lock, so two identical grants cannot both miss each other.
+      const already = await t(ENTRY)
+        .where({ user_id: userId, kind, grant_key: grantKey })
+        .first("id");
+      if (already) return { granted: false, balanceAfter: balance };
+    }
+    try {
+      const balanceAfter = await append(t, {
+        userId,
+        signedAmount: amount,
+        balance,
+        kind,
+        ref: entry.ref,
+        grantKey,
+      });
+      return { granted: true, balanceAfter };
+    } catch (error) {
+      // The check above reads the transaction's snapshot, which can predate a grant another
+      // transaction has since committed. The unique index sees it; nothing was written.
+      if (isRepeatedGrant(error)) return { granted: false, balanceAfter: balance };
+      throw error;
+    }
+  });
 }
 
 /**
@@ -197,12 +286,18 @@ async function grant({ userId, amount, kind, ref, trx }) {
 async function deduct({ userId, amount, kind, ref, trx }) {
   assertUser(userId);
   assertAmount(amount);
-  const note = noteFor(kind, ref);
+  const entry = describe(kind, ref);
   return inTransaction(trx, async t => {
     const balance = await lockBalance(userId, t);
     if (balance < amount) throw new InsufficientStoneError({ userId, balance, amount });
-    await append(t, userId, -amount, note);
-    return { balanceBefore: balance, balanceAfter: balance - amount };
+    const balanceAfter = await append(t, {
+      userId,
+      signedAmount: -amount,
+      balance,
+      kind,
+      ref: entry.ref,
+    });
+    return { balanceBefore: balance, balanceAfter };
   });
 }
 
@@ -221,20 +316,32 @@ async function transfer({ fromUserId, toUserId, amount, trx }) {
   assertUser(toUserId);
   assertAmount(amount);
   if (fromUserId === toUserId) throw new Error("StoneLedger: cannot transfer to the same player");
-  const note = noteFor("atm_transfer");
+  const kind = "atm_transfer";
   return inTransaction(trx, async t => {
-    // Two opposite transfers between the same pair must take the locks in the same order.
     const balances = {};
-    for (const userId of [fromUserId, toUserId].sort()) {
-      balances[userId] = await lockBalance(userId, t);
+    for (const userId of inLockOrder([fromUserId, toUserId], id => id)) {
+      balances[userId] =
+        userId === toUserId ? await lockOrOpenBalance(t, userId) : await lockBalance(userId, t);
     }
     const balance = balances[fromUserId];
     if (balance < amount) {
       throw new InsufficientStoneError({ userId: fromUserId, balance, amount });
     }
-    await append(t, fromUserId, -amount, note);
-    await append(t, toUserId, amount, note);
-    return { balanceBefore: balance, balanceAfter: balance - amount };
+    const balanceAfter = await append(t, {
+      userId: fromUserId,
+      signedAmount: -amount,
+      balance,
+      kind,
+      ref: null,
+    });
+    await append(t, {
+      userId: toUserId,
+      signedAmount: amount,
+      balance: balances[toUserId],
+      kind,
+      ref: null,
+    });
+    return { balanceBefore: balance, balanceAfter };
   });
 }
 
@@ -244,12 +351,9 @@ async function transfer({ fromUserId, toUserId, amount, trx }) {
  * @returns {Promise<Array<{userId: String, amount: (Number|String)}>>}
  */
 function topBalances({ limit, trx }) {
-  return (trx || mysql)(TABLE)
-    .sum({ amount: "itemAmount" })
-    .select("userId")
-    .where({ itemId: STONE_ITEM_ID })
-    .groupBy("userId")
-    .orderBy("amount", "desc")
+  return (trx || mysql)(BALANCE)
+    .select({ userId: "user_id", amount: "balance" })
+    .orderBy("balance", "desc")
     .limit(limit);
 }
 
@@ -259,58 +363,46 @@ function topBalances({ limit, trx }) {
  * @returns {Promise<{rank: Number, value: Number}|null>} null when the player has no 分錄
  */
 async function rankOf(userId) {
-  const rows = await mysql(TABLE)
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: STONE_ITEM_ID });
-  const raw = rows[0] && rows[0].amount;
-  if (raw === null || raw === undefined) return null;
-  const value = Number(raw);
-  const richer = mysql(TABLE)
-    .select("userId")
-    .where({ itemId: STONE_ITEM_ID })
-    .groupBy("userId")
-    .havingRaw("SUM(itemAmount) > ?", [value])
-    .as("t");
-  const ahead = await mysql.count({ n: "*" }).from(richer);
+  const row = await mysql(BALANCE).where({ user_id: userId }).first("balance");
+  if (!row) return null;
+  const value = Number(row.balance);
+  const ahead = await mysql(BALANCE).where("balance", ">", value).count({ n: "*" });
   return { rank: (Number(ahead[0] && ahead[0].n) || 0) + 1, value };
 }
 
-// The gacha repeat reward is stored through i18n, so both the text and the raw key appear.
-const GACHA_REPEAT_NOTES = new Set(["重複角色女神石", "message.gacha.repeat_reward_note"]);
-
 /**
- * Income sources, matched in order against the stored note. Betting sources (janken, race) are
+ * Income sources, matched in order against the 種類. Betting sources (janken, race) are
  * netted: the stake is a negative 分錄 and the payout returns it, so only the signed sum is
  * profit. Every other source counts positive 分錄 only — spending there is not income.
  */
 const INCOME_SOURCES = [
-  { source: "quest", label: "每日任務", match: n => n.startsWith("daily_quest") },
-  { source: "janken", label: "猜拳", match: n => n.startsWith("janken_"), net: true },
-  { source: "race", label: "賽馬", match: n => n.startsWith("race_"), net: true },
-  { source: "worldboss", label: "世界王", match: n => n.startsWith("worldboss_") },
-  { source: "market", label: "交易", match: n => n.startsWith("public_market:") },
-  { source: "achievement", label: "成就", match: n => n === "成就獎勵" },
-  { source: "gacha", label: "轉蛋", match: n => GACHA_REPEAT_NOTES.has(n) },
-  { source: "weather", label: "天氣", match: n => n === "alchemy_mist" },
-  { source: "subscription", label: "訂閱", match: n => n.endsWith(" daily ration") },
+  { source: "quest", label: "每日任務", match: k => k.startsWith("daily_quest") },
+  { source: "janken", label: "猜拳", match: k => k.startsWith("janken_"), net: true },
+  { source: "race", label: "賽馬", match: k => k.startsWith("race_"), net: true },
+  { source: "worldboss", label: "世界王", match: k => k.startsWith("worldboss_") },
+  { source: "market", label: "交易", match: k => k.startsWith("public_market_") },
+  { source: "achievement", label: "成就", match: k => k === "achievement_reward" },
+  { source: "gacha", label: "轉蛋", match: k => k === "gacha_repeat_reward" },
+  { source: "weather", label: "天氣", match: k => k === "alchemy_mist" },
+  { source: "subscription", label: "訂閱", match: k => k === "daily_ration" },
 ];
 const OTHER_SOURCE = { source: "other", label: "其他" };
 
 // A refund (e.g. a cancelled buy order) gives back the player's own 女神石.
-const isRefund = note => /refund|rollback/.test(note);
+const isRefund = kind => /refund|rollback/.test(kind);
 
 /**
- * @param {Array<{note: ?string, amount: number|string}>} rows signed amounts grouped by note
+ * @param {Array<{kind: string, amount: number|string}>} rows signed amounts grouped by 種類
  * @returns {{total: number, bySource: Array<{source: string, label: string, amount: number}>}}
  */
 function groupIncome(rows) {
   const buckets = new Map();
   for (const row of rows || []) {
-    const note = String(row.note || "");
+    const kind = String(row.kind || "");
     const amount = Number(row.amount) || 0;
-    const def = INCOME_SOURCES.find(s => s.match(note)) || OTHER_SOURCE;
+    const def = INCOME_SOURCES.find(s => s.match(kind)) || OTHER_SOURCE;
     // Netted sources keep refunds and stakes: they cancel out inside the bucket.
-    if (!def.net && (amount <= 0 || isRefund(note))) continue;
+    if (!def.net && (amount <= 0 || isRefund(kind))) continue;
     const bucket = buckets.get(def.source) || { source: def.source, label: def.label, amount: 0 };
     bucket.amount += amount;
     buckets.set(def.source, bucket);
@@ -329,13 +421,13 @@ function groupIncome(rows) {
  * @returns {Promise<{total: number, bySource: Array<{source: string, label: string, amount: number}>}>}
  */
 async function incomeBySource(userId, { start, end }) {
-  const rows = await mysql(TABLE)
-    .where({ userId, itemId: STONE_ITEM_ID })
-    .where("createDTM", ">=", start)
-    .where("createDTM", "<", end)
-    .select("note")
-    .sum({ amount: "itemAmount" })
-    .groupBy("note");
+  const rows = await mysql(ENTRY)
+    .where({ user_id: userId })
+    .where("created_at", ">=", start)
+    .where("created_at", "<", end)
+    .select("kind")
+    .sum({ amount: "amount" })
+    .groupBy("kind");
   return groupIncome(rows);
 }
 
@@ -345,6 +437,7 @@ module.exports = {
   transfer,
   getBalance,
   lockBalance,
+  inLockOrder,
   topBalances,
   rankOf,
   incomeBySource,

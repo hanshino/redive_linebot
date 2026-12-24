@@ -20,6 +20,7 @@ const JankenService = require("../JankenService");
 const JankenResult = require("../../model/application/JankenResult");
 const JankenRecords = require("../../model/application/JankenRecords");
 const StoneLedger = require("../StoneLedger");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(60000);
 
@@ -28,19 +29,9 @@ const A = U("a");
 const B = U("b");
 const C = U("c");
 
-async function balance(userId) {
-  const row = await mysql("inventory")
-    .sum({ amount: "itemAmount" })
-    .where({ userId, itemId: 999 })
-    .first();
-  return Number(row.amount || 0);
-}
-async function ledger(userId, note) {
-  return mysql("inventory").where({ userId, itemId: 999, note }).orderBy("ID");
-}
-async function grant(userId, amount) {
-  await mysql("inventory").insert({ userId, itemId: 999, itemAmount: amount, note: "test_grant" });
-}
+const balance = userId => stones.balance(userId);
+const ledger = (userId, kind) => stones.entries(userId, { kind });
+const grant = (userId, amount) => stones.seed(userId, amount);
 async function counts(matchId) {
   const [records, results, ratings, pairs] = await Promise.all([
     mysql("janken_records").where({ id: matchId }),
@@ -159,7 +150,7 @@ describe("JankenService settlement core (isolated DB)", () => {
     });
   });
 
-  test("arena 回歸：無賭注、source=arena、nonBetK=0 → 不建 rating 列、不碰 inventory", async () => {
+  test("arena 回歸：無賭注、source=arena、nonBetK=0 → 不建 rating 列、不碰女神石", async () => {
     const before = await counts("x");
     const result = await JankenService.resolveMatch({
       matchId: "arena-1",
@@ -177,11 +168,11 @@ describe("JankenService settlement core (isolated DB)", () => {
     // C 沒有 rating 列（非下注 + nonBetK=0 與既有行為一致）
     expect(await mysql("janken_rating").where({ user_id: C }).first()).toBeUndefined();
     expect((await counts("x")).ratings).toBe(before.ratings);
-    expect(await mysql("inventory").where({ userId: C })).toHaveLength(0);
+    expect(await stones.entries(C)).toHaveLength(0);
     expect(redis.zRem).not.toHaveBeenCalled();
   });
 
-  test("整場 rollback：結算中途 throw → records/result/rating/inventory/pair_stats 全部不落地", async () => {
+  test("整場 rollback：結算中途 throw → records/result/rating/stones/pair_stats 全部不落地", async () => {
     await preEscrow("d-rb", A, 1000);
     await preEscrow("d-rb", B, 1000);
     const snapshot = {

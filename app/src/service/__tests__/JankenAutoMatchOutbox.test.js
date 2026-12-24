@@ -37,6 +37,7 @@ const { DefaultLogger } = require("../../util/Logger");
 const AchievementEngine = require("../AchievementEngine");
 const Outbox = require("../../model/application/JankenAutoMatchOutbox");
 const Service = require("../JankenAutoMatchOutboxService");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -115,6 +116,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
     await mysql("user_achievements").del();
     await mysql("user_achievement_progress").del();
     await mysql("inventory").del();
+    await stones.clear();
     await mysql("janken_auto_match_outbox").del();
     await mysql("achievement_user_lock").del();
   });
@@ -302,9 +304,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
         achievement_id: winAchievement.id,
       })
     ).toHaveLength(0);
-    expect(await mysql("inventory").where({ userId: beforeUser, note: "成就獎勵" })).toHaveLength(
-      0
-    );
+    expect(await stones.entries(beforeUser, { kind: "achievement_reward" })).toHaveLength(0);
 
     expect((await outboxRow("on-boundary")).processed_at).not.toBeNull();
     expect(
@@ -313,9 +313,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
         achievement_id: winAchievement.id,
       })
     ).toHaveLength(1);
-    expect(await mysql("inventory").where({ userId: boundaryUser, note: "成就獎勵" })).toHaveLength(
-      1
-    );
+    expect(await stones.entries(boundaryUser, { kind: "achievement_reward" })).toHaveLength(1);
   });
 
   test("tracking_key mismatch：strict throw，列保持 pending 且 occurred_at 不變", async () => {

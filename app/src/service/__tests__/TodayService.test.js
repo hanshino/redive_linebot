@@ -142,7 +142,7 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
     { id: 3, orderType: "sell", name: "佩可", price: 200, soldAt: new Date() },
   ];
   mockEarnedRows.length = 0;
-  mockEarnedRows.push({ note: "daily_quest", amount: 150 }, { note: "race_payout", amount: "40" });
+  mockEarnedRows.push({ kind: "daily_quest", amount: 150 }, { kind: "race_payout", amount: "40" });
 }
 
 beforeEach(() => {

@@ -8,12 +8,12 @@ const StoneLedger = require("../StoneLedger");
 const ALICE = "U" + "e1".repeat(16);
 const BOB = "U" + "e2".repeat(16);
 
-const rowsOf = userId =>
-  mysql("inventory").where({ userId, itemId: 999 }).orderBy("ID").select("itemAmount", "note");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
-async function reset() {
-  await mysql("inventory").whereIn("userId", [ALICE, BOB]).del();
-}
+const rowsOf = userId =>
+  stones.entries(userId).select("amount", "balance_after", "kind", "ref", "grant_key");
+
+const reset = () => stones.clear([ALICE, BOB]);
 
 describe("StoneLedger (real DB)", () => {
   beforeEach(reset);
@@ -36,10 +36,138 @@ describe("StoneLedger (real DB)", () => {
     });
 
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(350);
-    expect((await rowsOf(ALICE)).map(r => r.note)).toEqual([
-      "daily_quest",
-      "signin_makeup:2026-12-01",
+    expect((await rowsOf(ALICE)).map(r => [r.kind, r.ref])).toEqual([
+      ["daily_quest", null],
+      ["signin_makeup", "2026-12-01"],
     ]);
+  });
+
+  test("grant reports the 餘額 after it", async () => {
+    await expect(
+      StoneLedger.grant({ userId: ALICE, amount: 300, kind: "daily_quest" })
+    ).resolves.toEqual({ granted: true, balanceAfter: 300 });
+    await expect(
+      StoneLedger.grant({ userId: ALICE, amount: 20, kind: "daily_quest" })
+    ).resolves.toEqual({ granted: true, balanceAfter: 320 });
+  });
+
+  test("every 分錄 carries the 餘額 after it, passbook style", async () => {
+    await StoneLedger.grant({ userId: ALICE, amount: 500, kind: "daily_quest" });
+    await StoneLedger.deduct({ userId: ALICE, amount: 120, kind: "race_bet" });
+    await StoneLedger.grant({ userId: BOB, amount: 7, kind: "daily_quest" });
+    await StoneLedger.transfer({ fromUserId: ALICE, toUserId: BOB, amount: 80 });
+
+    expect((await rowsOf(ALICE)).map(r => [r.amount, Number(r.balance_after)])).toEqual([
+      [500, 500],
+      [-120, 380],
+      [-80, 300],
+    ]);
+    expect((await rowsOf(BOB)).map(r => [r.amount, Number(r.balance_after)])).toEqual([
+      [7, 7],
+      [80, 87],
+    ]);
+  });
+
+  test("concurrent grants to a new player all land, in order", async () => {
+    await Promise.all(
+      Array.from({ length: 8 }, () =>
+        StoneLedger.grant({ userId: ALICE, amount: 10, kind: "daily_quest" })
+      )
+    );
+
+    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(80);
+    expect((await rowsOf(ALICE)).map(r => Number(r.balance_after))).toEqual([
+      10, 20, 30, 40, 50, 60, 70, 80,
+    ]);
+  });
+
+  describe("once-only 種類", () => {
+    const seasonReward = (ref, extra = {}) =>
+      StoneLedger.grant({
+        userId: ALICE,
+        amount: 100,
+        kind: "worldboss_season_reward",
+        ref,
+        ...extra,
+      });
+
+    test("the same 種類 and ref reaches a player once", async () => {
+      await expect(seasonReward(3)).resolves.toEqual({ granted: true, balanceAfter: 100 });
+      await expect(seasonReward(3)).resolves.toEqual({ granted: false, balanceAfter: 100 });
+      await expect(seasonReward("3")).resolves.toEqual({ granted: false, balanceAfter: 100 });
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(100);
+      expect(await rowsOf(ALICE)).toHaveLength(1);
+    });
+
+    test("another ref, and another player, are separate grants", async () => {
+      await seasonReward(3);
+      await expect(seasonReward(4)).resolves.toMatchObject({ granted: true });
+      await expect(
+        StoneLedger.grant({ userId: BOB, amount: 100, kind: "worldboss_season_reward", ref: 3 })
+      ).resolves.toMatchObject({ granted: true });
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(200);
+      await expect(StoneLedger.getBalance(BOB)).resolves.toBe(100);
+    });
+
+    test("identical grants racing each other pay once", async () => {
+      const results = await Promise.all(Array.from({ length: 6 }, () => seasonReward(9)));
+
+      expect(results.filter(r => r.granted)).toHaveLength(1);
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(100);
+      expect(await rowsOf(ALICE)).toHaveLength(1);
+    });
+
+    test("a grant that rolled back with its transaction can be made again", async () => {
+      await expect(
+        mysql.transaction(async trx => {
+          await seasonReward(5, { trx });
+          throw new Error("caller failed");
+        })
+      ).rejects.toThrow("caller failed");
+
+      await expect(seasonReward(5)).resolves.toEqual({ granted: true, balanceAfter: 100 });
+    });
+
+    test("a repeat inside a transaction leaves the rest of it intact", async () => {
+      await seasonReward(6);
+
+      await mysql.transaction(async trx => {
+        await expect(seasonReward(6, { trx })).resolves.toMatchObject({ granted: false });
+        await StoneLedger.grant({ userId: ALICE, amount: 5, kind: "daily_quest", trx });
+      });
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(105);
+    });
+
+    test("a repeat is recognised even when the transaction began before the first grant", async () => {
+      await StoneLedger.grant({ userId: BOB, amount: 1, kind: "daily_quest" });
+
+      await mysql.transaction(async trx => {
+        // The transaction's snapshot is taken here, before the grant below commits.
+        await StoneLedger.getBalance(BOB);
+        await trx("user").first("id");
+        await seasonReward(7);
+
+        await expect(seasonReward(7, { trx })).resolves.toEqual({
+          granted: false,
+          balanceAfter: 100,
+        });
+        // The refused 分錄 left the transaction usable.
+        await StoneLedger.grant({ userId: ALICE, amount: 5, kind: "daily_quest", trx });
+      });
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(105);
+      expect((await rowsOf(ALICE)).map(r => Number(r.balance_after))).toEqual([100, 105]);
+    });
+
+    test("other 種類 with a ref may repeat", async () => {
+      const ration = () =>
+        StoneLedger.grant({ userId: ALICE, amount: 50, kind: "daily_ration", ref: "month" });
+      await ration();
+      await expect(ration()).resolves.toEqual({ granted: true, balanceAfter: 100 });
+    });
   });
 
   test("deduct lowers the 餘額 and reports it before and after", async () => {
@@ -140,6 +268,42 @@ describe("StoneLedger (real DB)", () => {
     await expect(StoneLedger.getBalance(BOB)).resolves.toBe(120);
   });
 
+  describe("paying several players in one transaction", () => {
+    const CAROL = "U" + "e3".repeat(16);
+    const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const payAll = rows =>
+      mysql.transaction(async trx => {
+        for (const row of StoneLedger.inLockOrder(rows)) {
+          await StoneLedger.grant({ userId: row.user_id, amount: 1, kind: "race_payout", trx });
+          await pause(30);
+        }
+      });
+
+    afterEach(() => stones.clear([CAROL]));
+
+    test("inLockOrder sorts a copy by player and keeps a player's rows in order", () => {
+      const rows = [
+        { user_id: "Ub", n: 1 },
+        { user_id: "Ua", n: 2 },
+        { user_id: "Ub", n: 3 },
+      ];
+
+      expect(StoneLedger.inLockOrder(rows).map(r => r.n)).toEqual([2, 1, 3]);
+      expect(rows.map(r => r.n)).toEqual([1, 2, 3]);
+      expect(StoneLedger.inLockOrder(["Uc", "Ua"], id => id)).toEqual(["Ua", "Uc"]);
+    });
+
+    test("transactions handed the same players in opposite order both complete", async () => {
+      const players = [{ user_id: ALICE }, { user_id: BOB }, { user_id: CAROL }];
+
+      await Promise.all([payAll(players), payAll([...players].reverse()), payAll(players)]);
+
+      await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(3);
+      await expect(StoneLedger.getBalance(BOB)).resolves.toBe(3);
+      await expect(StoneLedger.getBalance(CAROL)).resolves.toBe(3);
+    });
+  });
+
   test("lockBalance holds off another deduction until the transaction ends", async () => {
     await StoneLedger.grant({ userId: ALICE, amount: 100, kind: "daily_quest" });
     let other;
@@ -173,38 +337,35 @@ describe("StoneLedger (real DB)", () => {
     expect(await rowsOf(ALICE)).toHaveLength(0);
   });
 
-  // Stored notes are how existing 分錄 and the income breakdown recognise a 種類; a changed
-  // string would silently reclassify history.
-  test.each([
-    ["rank_up", undefined, "rank up"],
-    ["god_stone_shop_exchange", 1234, "god_stone_shop:exchange:1234"],
-    ["race_payout", undefined, "race_payout"],
-    ["janken_bet_win", undefined, "janken_bet_win"],
-    ["public_market_buy_order_reserve", 7, "public_market:buy_order:reserve:7"],
-    ["public_market_buy_order_refund_cancel", 7, "public_market:buy_order:refund:cancel:7"],
-    [
-      "public_market_buy_order_refund_buyer_owned",
-      7,
-      "public_market:buy_order:refund:buyer_owned:7",
-    ],
-    ["public_market_buy_order_payout", 7, "public_market:buy_order:payout:7"],
-    ["public_market_buy", 7, "public_market:buy:7"],
-    ["public_market_sell", 7, "public_market:sell:7"],
-    ["private_market_sell", 7, "private_market:sell:7"],
-    ["achievement_reward", undefined, "成就獎勵"],
-    ["coupon", "HELLO", "coupon:HELLO"],
-    ["worldboss_season_reward", 3, "worldboss_season_3"],
-    ["daily_ration", "month", "month daily ration"],
-    ["weather_protection", "fog", "weather_protection:fog"],
-  ])("種類 %s is stored as its legacy note", async (kind, ref, note) => {
-    await StoneLedger.grant({ userId: ALICE, amount: 1, kind, ref });
-    expect((await rowsOf(ALICE)).map(r => r.note)).toEqual([note]);
+  test("a ref is stored as text, and an over-long one is refused", async () => {
+    await StoneLedger.grant({
+      userId: ALICE,
+      amount: 1,
+      kind: "god_stone_shop_exchange",
+      ref: 1234,
+    });
+    expect((await rowsOf(ALICE)).map(r => r.ref)).toEqual(["1234"]);
+
+    await expect(
+      StoneLedger.grant({ userId: ALICE, amount: 1, kind: "coupon", ref: "x".repeat(192) })
+    ).rejects.toThrow(/ref is too long/);
   });
 
-  test("transfer is stored as an atm 分錄 on both sides", async () => {
+  test("transfer is an atm_transfer 分錄 on both sides", async () => {
     await StoneLedger.grant({ userId: ALICE, amount: 100, kind: "daily_quest" });
     await StoneLedger.transfer({ fromUserId: ALICE, toUserId: BOB, amount: 40 });
-    expect((await rowsOf(BOB)).map(r => r.note)).toEqual(["atm"]);
+    expect((await rowsOf(BOB)).map(r => [r.kind, r.amount])).toEqual([["atm_transfer", 40]]);
+    expect((await rowsOf(ALICE)).map(r => [r.kind, r.amount])).toEqual([
+      ["daily_quest", 100],
+      ["atm_transfer", -40],
+    ]);
+  });
+
+  test("a failed transfer leaves the receiver without a 餘額 row", async () => {
+    await expect(
+      StoneLedger.transfer({ fromUserId: ALICE, toUserId: BOB, amount: 1 })
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_STONE" });
+    await expect(StoneLedger.rankOf(BOB)).resolves.toBeNull();
   });
 
   test("income for a period is grouped by source, with betting netted", async () => {

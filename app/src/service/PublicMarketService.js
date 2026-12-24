@@ -648,11 +648,19 @@ async function purchase(id, buyerId) {
         return;
       }
 
-      // 鎖序：先鎖買方的 999（餘額），再鎖買方持有的 itemId，最後才動賣方的 itemId。
-      // 這與 createBuyOrder / fulfill 走的是同一條序列 —— 先前是 itemId 先於 999，
+      // 鎖序：先鎖餘額，再鎖買方持有的 itemId，最後才動賣方的 itemId。
+      // 這與 createBuyOrder / fulfill 走的是同一條序列 —— 先前是 itemId 先於餘額，
       // 兩條路徑對同一個買家反向取鎖就有死鎖。讀的順序改了，但「檢查」的先後不變：
       // 已持有仍優先於餘額不足回報，錯誤碼與既有行為完全一致。
-      const balance = await getBalance(buyerId, trx);
+      //
+      // 這筆交易會動到買賣雙方的餘額（買方扣款、賣方入帳），所以兩人的餘額鎖要照
+      // 帳本的固定順序一次取齊；否則跟另一筆同時付款給這兩人的交易（賽馬結算、互相
+      // 購買）會互等而死鎖。
+      const balances = {};
+      for (const playerId of StoneLedger.inLockOrder([buyerId, sellerId], id => id)) {
+        balances[playerId] = await getBalance(playerId, trx);
+      }
+      const balance = balances[buyerId];
 
       if (await ownsCharacter(buyerId, itemId, trx)) {
         result = { ok: false, code: "ALREADY_OWNED" };

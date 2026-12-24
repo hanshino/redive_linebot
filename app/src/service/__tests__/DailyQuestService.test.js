@@ -50,6 +50,7 @@ const DailyQuest = require("../../model/application/DailyQuest");
 const Service = require("../DailyQuestService");
 const DailyQuestProcess = require("../../../bin/DailyQuestProcess");
 const redis = require("../../util/redis");
+const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
 
@@ -130,8 +131,8 @@ async function seedAutoJanken(userId, runDate, committedAt) {
   });
 }
 
-function rewardRows(userId, note) {
-  return mysql("inventory").where({ userId, itemId: 999, note });
+function rewardRows(userId, kind) {
+  return stones.entries(userId, { kind });
 }
 
 async function legacyQuest(userId, date) {
@@ -160,6 +161,7 @@ describe("DailyQuestService (isolated DB)", () => {
     await mysql("daily_quest_bridge_state").del();
     await mysql("daily_quest").del();
     await mysql("inventory").del();
+    await stones.clear();
     await mysql("signin_ledger").del();
     await mysql("janken_result").del();
     await mysql("janken_auto_match_participant").del();
@@ -340,8 +342,8 @@ describe("DailyQuestService (isolated DB)", () => {
     await seedSignin(userId, seventh);
     await seedManualJanken(userId, dateAt(seventh));
     await mysql.raw(
-      "ALTER TABLE inventory ADD CONSTRAINT u5_fail_weekly_reward " +
-        "CHECK (note IS NULL OR note <> 'daily_quest_weekly')"
+      "ALTER TABLE stone_ledger_entry ADD CONSTRAINT u5_fail_weekly_reward " +
+        "CHECK (kind <> 'daily_quest_weekly')"
     );
 
     try {
@@ -356,7 +358,7 @@ describe("DailyQuestService (isolated DB)", () => {
       expect(await rewardRows(userId, "daily_quest_weekly")).toHaveLength(0);
       expect(await mysql("daily_quest_weekly_claim").where({ user_id: userId })).toHaveLength(0);
     } finally {
-      await mysql.raw("ALTER TABLE inventory DROP CHECK u5_fail_weekly_reward");
+      await mysql.raw("ALTER TABLE stone_ledger_entry DROP CHECK u5_fail_weekly_reward");
     }
     await Service.settleUserDay(userId, seventh, D_C);
     expect(
@@ -441,7 +443,7 @@ describe("DailyQuestService (isolated DB)", () => {
       activated: false,
       rewarded: 0,
     });
-    expect(await mysql("inventory")).toHaveLength(0);
+    expect(await mysql("stone_ledger_entry")).toHaveLength(0);
     await mysql("daily_quest_bridge_state").where({ id: 1 }).update({ activated_at: ACTIVE_AT });
 
     await Service.run({ today: D_C });
@@ -464,7 +466,7 @@ describe("DailyQuestService (isolated DB)", () => {
     await expect(DailyQuestProcess()).resolves.toMatchObject({ activated: false, rewarded: 0 });
     expect(redis.rPop).not.toHaveBeenCalled();
     expect(redis.lRange).not.toHaveBeenCalled();
-    expect(await mysql("inventory")).toHaveLength(0);
+    expect(await mysql("stone_ledger_entry")).toHaveLength(0);
     expect(await mysql("daily_quest_completion")).toHaveLength(0);
   });
 
