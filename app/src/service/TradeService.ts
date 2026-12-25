@@ -11,8 +11,21 @@ import { resolveDisplayName } from "./ProfileService";
 import * as StoneLedger from "./StoneLedger";
 
 const SELL_TO_PLAYER = 1;
-/** 買方拿到的星數固定是 1，不看賣方升到幾星，也不看角色的初始星數。 */
-const TRADED_STAR = 1;
+/** 賣方的角色沒有任何屬性紀錄時，買方拿到的星數。 */
+const FALLBACK_STAR = 1;
+
+/**
+ * 買方拿到的屬性：賣方那一列的屬性原樣帶過去，所以賣方升到幾星，買方就拿到幾星。
+ * @param stored the seller's attributes column, a JSON list or its text
+ */
+function carriedAttributes(stored: unknown): string {
+  const attributes: unknown = typeof stored === "string" ? JSON.parse(stored) : stored;
+  return JSON.stringify(
+    Array.isArray(attributes) && attributes.length > 0
+      ? attributes
+      : [{ key: "star", value: FALLBACK_STAR }]
+  );
+}
 
 interface Refused<Code extends string> {
   ok: false;
@@ -154,7 +167,9 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
         }
       }
 
-      // 1. 從賣方身上扣除該商品
+      // 1. 從賣方身上扣除該商品；先鎖住並讀出屬性，星數要跟著角色走
+      const held = await Inventory.findAttributesForUpdate(sellerId, itemId, trx);
+      if (!held) throw transactionError("removeItemFailed");
       const removed = await Inventory.deleteUserItem(sellerId, itemId, trx);
       if (removed === 0) throw transactionError("removeItemFailed");
 
@@ -164,7 +179,7 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
           userId,
           itemId,
           itemAmount: 1,
-          attributes: JSON.stringify([{ key: "star", value: TRADED_STAR }]),
+          attributes: carriedAttributes(held.attributes),
         },
         trx
       );
