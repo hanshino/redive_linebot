@@ -13,10 +13,6 @@ function countMinute(key: string): void {
   void redis.expire(key, MINUTE_COUNTER_TTL_SEC);
 }
 
-export const recordSign = (sign: string): void => {
-  void redis.incr(`SignRecord_${sign}`);
-};
-
 export const recordPeople = (context: { event: { source: { userId?: string } } }): void => {
   const { userId } = context.event.source;
   const current = minuteKey(new Date());
@@ -29,12 +25,6 @@ export const recordPeople = (context: { event: { source: { userId?: string } } }
       if (isFirst === null) void redis.incr(personKey);
       else countMinute(`OnlinePeople_${current}`);
     });
-};
-
-export const getSignData = async (): Promise<(string | null)[]> => {
-  const keys = await redis.keys("SignRecord_*");
-  // MGET with no key is an error.
-  return keys.length === 0 ? [] : await redis.mGet(keys);
 };
 
 /** The current minute and the two before it, newest first. */
