@@ -850,11 +850,6 @@
       "count": 6
     }
   },
-  "src/controller/application/CouponController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/application/CustomerOrder.js": {
     "arch/no-http-handler": {
       "count": 4
@@ -1226,51 +1221,6 @@
       "count": 18
     }
   },
-  "src/controller/princess/character.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 6
-    }
-  },
-  "src/handler/Coupon/admin.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/handler/Coupon/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/handler/Equipment/admin.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/handler/Equipment/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/handler/Equipment/player.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/handler/Inventory/index.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1463,16 +1413,6 @@
       "count": 1
     }
   },
-  "src/model/application/CouponCode.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/CouponUsedHistory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/CustomerOrder.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1485,11 +1425,6 @@
     },
     "prefer-const": {
       "count": 9
-    }
-  },
-  "src/model/application/Equipment.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "src/model/application/GlobalOrders.js": {
@@ -1566,11 +1501,6 @@
     }
   },
   "src/model/application/MarketDetail.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/PlayerEquipment.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -1730,14 +1660,6 @@
       "count": 1
     }
   },
-  "src/model/princess/character/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/model/princess/guild/battle.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1770,16 +1692,6 @@
       "count": 1
     },
     "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/router/Coupon/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/router/Equipment/index.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -1887,7 +1799,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 20
+      "count": 19
     },
     "no-console": {
       "count": 1
@@ -1934,30 +1846,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/service/CharacterService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/service/CouponService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/EquipmentService.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -2483,11 +2371,6 @@
     }
   },
   "src/templates/application/__tests__/WorldBoss.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/princess/Character.js": {
     "arch/no-javascript": {
       "count": 1
     }

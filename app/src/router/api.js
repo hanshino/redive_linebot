@@ -5,7 +5,7 @@ const CustomerOrderController = require("../controller/application/CustomerOrder
 const GroupConfigController = require("../controller/application/GroupConfig");
 const GuildBattleController = require("../controller/princess/battle");
 const GuildController = require("../controller/application/Guild");
-const PrincessCharacterController = require("../controller/princess/character");
+const CharacterHandler = require("../handler/Character");
 const GroupConfig = require("../../doc/GroupConfig.json");
 const {
   verifyToken,
@@ -369,7 +369,7 @@ router.put(
   GuildBattleController.api.updateGuildBattleConfig
 );
 
-router.get("/characters/images", PrincessCharacterController.api.getCharacterImages);
+router.get("/characters/images", CharacterHandler.getCharacterImages);
 
 router.get("/chat-levels/rankings", ChatLevelController.api.queryRank);
 

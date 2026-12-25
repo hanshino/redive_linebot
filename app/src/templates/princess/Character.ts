@@ -1,5 +1,21 @@
-const { PALETTE, SEMANTIC, SURFACE } = require("../common/theme");
-exports.generateRankupBubble = ({ beforeHeadImage, afterHeadImage, command, unitName }) => ({
+import type { FlexBubble } from "../common";
+import { PALETTE, SEMANTIC, SURFACE } from "../common/theme";
+
+export interface RankupCard {
+  beforeHeadImage: string;
+  afterHeadImage: string;
+  /** 升星 or 升滿星 */
+  command: string;
+  unitName: string;
+}
+
+/** 升星確認卡：前後頭像，以及複製執行指令的按鈕 */
+export const generateRankupBubble = ({
+  beforeHeadImage,
+  afterHeadImage,
+  command,
+  unitName,
+}: RankupCard): FlexBubble => ({
   type: "bubble",
   body: {
     type: "box",
