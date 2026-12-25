@@ -1,22 +1,27 @@
 // JankenResult optional trx 的真實 DB 證據（KTD3 models optional trx）。
 // 用 worldBossFixture 在本機 Docker MySQL 建拋棄式 DB（Princess_wbtest_*），結束只 DROP 自己。
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-  throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
-}
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import {
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type * as JankenResultModule from "../JankenResult";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+const dbHost = process.env["DB_HOST"] ?? "";
+if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+  throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
+}
 
 const testDatabase = createWorldBossTestDatabase("ajm_result");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
-const JankenResult = require("../JankenResult");
+const JankenResult = jest.requireActual<typeof JankenResultModule>("../JankenResult");
 
-const U = ch => "U" + ch.repeat(32);
-const pair = recordId => [
+const U = (ch: string) => "U" + ch.repeat(32);
+const pair = (recordId: string) => [
   { record_id: recordId, user_id: U("a"), result: JankenResult.resultMap.win },
   { record_id: recordId, user_id: U("b"), result: JankenResult.resultMap.lose },
 ];

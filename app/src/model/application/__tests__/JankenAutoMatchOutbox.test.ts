@@ -1,23 +1,34 @@
 // KTD4 outbox 唯一鍵 (match_id, role, event_name) 的真實 DB 證據。
 // 用 worldBossFixture 在本機 Docker MySQL 建拋棄式 DB（Princess_wbtest_*），結束只 DROP 自己。
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-  throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
-}
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import {
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type { NewOutboxEvent, OutboxEventName, OutboxRow } from "../JankenAutoMatchOutbox";
+import type * as OutboxModule from "../JankenAutoMatchOutbox";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+const dbHost = process.env["DB_HOST"] ?? "";
+if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+  throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
+}
 
 const testDatabase = createWorldBossTestDatabase("ajm_outbox");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
-const Outbox = require("../JankenAutoMatchOutbox");
+const Outbox = jest.requireActual<typeof OutboxModule>("../JankenAutoMatchOutbox");
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string) => "U" + ch.repeat(32);
 const NOW = new Date("2026-09-13T21:00:05+08:00");
-const event = (matchId, role, eventName, extra = {}) => ({
+const event = (
+  matchId: string,
+  role: NewOutboxEvent["role"],
+  eventName: OutboxEventName,
+  extra: Partial<NewOutboxEvent> = {}
+): NewOutboxEvent => ({
   match_id: matchId,
   role,
   event_name: eventName,
@@ -39,7 +50,7 @@ describe("JankenAutoMatchOutbox (isolated DB)", () => {
         trx
       )
     );
-    const rows = await mysql("janken_auto_match_outbox")
+    const rows: OutboxRow[] = await mysql("janken_auto_match_outbox")
       .where({ match_id: "m-p2win" })
       .orderBy("event_name");
     expect(rows.map(r => [r.role, r.event_name])).toEqual([
@@ -47,7 +58,7 @@ describe("JankenAutoMatchOutbox (isolated DB)", () => {
       ["p2", "janken_win"],
     ]);
     expect(rows[0]).toMatchObject({ attempts: 0, last_error: null, processed_at: null });
-    expect(rows[0].payload).toEqual({ result: "win", feature: "auto" });
+    expect(rows[0]?.payload).toEqual({ result: "win", feature: "auto" });
   });
 
   test("同一 (match_id, role, event_name) 重複寫入得 ER_DUP_ENTRY", async () => {

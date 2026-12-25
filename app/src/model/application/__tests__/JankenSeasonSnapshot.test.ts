@@ -1,7 +1,13 @@
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
+import path from "node:path";
+import dotenv from "dotenv";
+import type * as MysqlModule from "../../../util/mysql";
+import type * as JankenSeasonSnapshotModule from "../JankenSeasonSnapshot";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual("../../../util/mysql");
-const JankenSeasonSnapshot = require("../JankenSeasonSnapshot");
+const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
+const JankenSeasonSnapshot =
+  jest.requireActual<typeof JankenSeasonSnapshotModule>("../JankenSeasonSnapshot");
 
 describe("JankenSeasonSnapshot", () => {
   beforeEach(async () => {
@@ -36,8 +42,8 @@ describe("JankenSeasonSnapshot", () => {
     ]);
     const rows = await JankenSeasonSnapshot.getBySeason(7);
     expect(rows).toHaveLength(2);
-    expect(rows[0].rank).toBe(1);
-    expect(rows[0].elo).toBe(1500);
+    expect(rows[0]?.rank).toBe(1);
+    expect(rows[0]?.elo).toBe(1500);
   });
 
   test("bulkInsert with empty array is a no-op", async () => {

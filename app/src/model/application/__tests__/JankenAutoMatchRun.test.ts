@@ -1,19 +1,25 @@
 // KTD1 durable claim 的真實 DB 證據：普通 INSERT 撞 run_date PK 得 ER_DUP_ENTRY。
 // 用 worldBossFixture 在本機 Docker MySQL 建拋棄式 DB（Princess_wbtest_*）跑完整 migration，結束只 DROP 自己。
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-  throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
-}
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import {
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type * as JankenAutoMatchRunModule from "../JankenAutoMatchRun";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+const dbHost = process.env["DB_HOST"] ?? "";
+if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+  throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
+}
 
 const testDatabase = createWorldBossTestDatabase("ajm_run");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
-const JankenAutoMatchRun = require("../JankenAutoMatchRun");
+const JankenAutoMatchRun =
+  jest.requireActual<typeof JankenAutoMatchRunModule>("../JankenAutoMatchRun");
 
 describe("JankenAutoMatchRun (isolated DB)", () => {
   beforeAll(() => testDatabase.setup(), SETUP_TIMEOUT_MS);

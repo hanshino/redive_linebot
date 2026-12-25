@@ -1,7 +1,12 @@
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
+import path from "node:path";
+import dotenv from "dotenv";
+import type * as MysqlModule from "../../../util/mysql";
+import type * as JankenSeasonModule from "../JankenSeason";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual("../../../util/mysql");
-const JankenSeason = require("../JankenSeason");
+const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
+const JankenSeason = jest.requireActual<typeof JankenSeasonModule>("../JankenSeason");
 
 describe("JankenSeason", () => {
   beforeEach(async () => {
@@ -15,7 +20,7 @@ describe("JankenSeason", () => {
       { id: 2, started_at: new Date(), status: "active" },
     ]);
     const active = await JankenSeason.getActive();
-    expect(active.id).toBe(2);
+    expect(active?.id).toBe(2);
   });
 
   test("close sets status=closed and ended_at", async () => {

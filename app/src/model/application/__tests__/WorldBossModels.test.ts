@@ -1,28 +1,55 @@
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import {
   PREFIX,
   ACTIVE_SLOT,
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
   cleanupByPrefix,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type { Id } from "../../queryBuilder";
+import type * as WorldBossSeasonModule from "../WorldBossSeason";
+import type * as WorldBossSeasonBossModule from "../WorldBossSeasonBoss";
+import type * as WorldBossRoundModule from "../WorldBossRound";
+import type * as WorldBossContributionModule from "../WorldBossContribution";
+import type * as WorldBossSeasonRewardModule from "../WorldBossSeasonReward";
+import type * as WorldBossRoundEffectModule from "../WorldBossRoundEffect";
+import type * as WorldBossScoreEventModule from "../WorldBossScoreEvent";
+import type { RoundWithBoss } from "../WorldBossRound";
+import type { RosterEntry } from "../WorldBossSeasonBoss";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
 const testDatabase = createWorldBossTestDatabase("models");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
-const WorldBossSeason = require("../WorldBossSeason");
-const WorldBossSeasonBoss = require("../WorldBossSeasonBoss");
-const WorldBossRound = require("../WorldBossRound");
-const WorldBossContribution = require("../WorldBossContribution");
-const WorldBossSeasonReward = require("../WorldBossSeasonReward");
-const WorldBossRoundEffect = require("../WorldBossRoundEffect");
-const WorldBossScoreEvent = require("../WorldBossScoreEvent");
+const WorldBossSeason = jest.requireActual<typeof WorldBossSeasonModule>("../WorldBossSeason");
+const WorldBossSeasonBoss =
+  jest.requireActual<typeof WorldBossSeasonBossModule>("../WorldBossSeasonBoss");
+const WorldBossRound = jest.requireActual<typeof WorldBossRoundModule>("../WorldBossRound");
+const WorldBossContribution = jest.requireActual<typeof WorldBossContributionModule>(
+  "../WorldBossContribution"
+);
+const WorldBossSeasonReward = jest.requireActual<typeof WorldBossSeasonRewardModule>(
+  "../WorldBossSeasonReward"
+);
+const WorldBossRoundEffect =
+  jest.requireActual<typeof WorldBossRoundEffectModule>("../WorldBossRoundEffect");
+const WorldBossScoreEvent =
+  jest.requireActual<typeof WorldBossScoreEventModule>("../WorldBossScoreEvent");
+
+/** The entry at `index`, which has to be there. */
+function at<T>(entries: readonly T[], index: number): T {
+  const entry = entries[index];
+  if (entry === undefined) throw new Error(`no entry at ${String(index)}`);
+  return entry;
+}
 
 describe("World Boss v2 models", () => {
   const prefix = `${PREFIX}models_`;
   const sentinelName = `${PREFIX}sentinel_models_preserve`;
   const activeSlot = ACTIVE_SLOT;
   const ROSTER_SIZE = WorldBossSeasonBoss.ROSTER_SIZE;
-  let sentinelSnapshot;
+  let sentinelSnapshot: unknown;
 
   async function createSeason({
     name,
@@ -30,39 +57,50 @@ describe("World Boss v2 models", () => {
     active_slot = null,
     end_time = new Date("2030-01-01T00:00:00.000Z"),
     settled_at = null,
-  } = {}) {
+  }: {
+    name?: string;
+    status?: string;
+    active_slot?: number | null;
+    end_time?: Date;
+    settled_at?: Date | null;
+  } = {}): Promise<number> {
     const [id] = await mysql("world_boss_season").insert({
-      name: name || `${prefix}season`,
+      name: name ?? `${prefix}season`,
       status,
       active_slot,
       start_time: status === "active" ? new Date("2026-01-01T00:00:00.000Z") : null,
       end_time,
       settled_at,
     });
-    return id;
+    return Number(id);
   }
 
-  async function createBosses(label, count = ROSTER_SIZE) {
-    const ids = [];
+  async function createBosses(label: string, count = ROSTER_SIZE): Promise<number[]> {
+    const ids: number[] = [];
     for (let index = 0; index < count; index += 1) {
       const [id] = await mysql("world_boss").insert({
-        name: `${prefix}${label}_${index + 1}`,
+        name: `${prefix}${label}_${String(index + 1)}`,
         hp_weight: 1 + index / 10,
-        description: `${prefix}${label}_desc_${index + 1}`,
+        description: `${prefix}${label}_desc_${String(index + 1)}`,
       });
-      ids.push(id);
+      ids.push(Number(id));
     }
     return ids;
   }
 
-  async function createRoster(seasonId, bossIds) {
+  async function createRoster(seasonId: Id, bossIds: Id[]): Promise<RosterEntry[]> {
     return mysql.transaction(async trx => {
       await WorldBossSeasonBoss.replaceForSeason(trx, seasonId, bossIds);
       return WorldBossSeasonBoss.listBySeason(seasonId, trx);
     });
   }
 
-  async function createCycle(seasonId, roster, cycleNo, hpByPosition = {}) {
+  async function createCycle(
+    seasonId: Id,
+    roster: RosterEntry[],
+    cycleNo: number,
+    hpByPosition: Record<number, number> = {}
+  ): Promise<RoundWithBoss[]> {
     await mysql("world_boss_round").insert(
       roster.map(entry => {
         const currentHp = hpByPosition[entry.position] ?? 100;
@@ -71,7 +109,7 @@ describe("World Boss v2 models", () => {
           cycle_no: cycleNo,
           max_hp: 100,
           current_hp: currentHp,
-          cleared_at: Number(currentHp) === 0 ? new Date("2026-07-20T00:00:00.000Z") : null,
+          cleared_at: currentHp === 0 ? new Date("2026-07-20T00:00:00.000Z") : null,
         };
       })
     );
@@ -115,13 +153,13 @@ describe("World Boss v2 models", () => {
     });
 
     const active = await WorldBossSeason.findActive();
-    expect(Number(active.id)).toBe(seasonId);
+    expect(Number(active?.id)).toBe(seasonId);
 
     await mysql.transaction(async trx => {
       const lockedSeason = await WorldBossSeason.findActiveForUpdate(activeSlot, trx);
       const lockedById = await WorldBossSeason.findForUpdate(seasonId, trx);
-      expect(Number(lockedSeason.id)).toBe(seasonId);
-      expect(Number(lockedById.id)).toBe(seasonId);
+      expect(Number(lockedSeason?.id)).toBe(seasonId);
+      expect(Number(lockedById?.id)).toBe(seasonId);
     });
   });
 
@@ -145,7 +183,9 @@ describe("World Boss v2 models", () => {
     const roster = await createRoster(seasonId, bossIds);
     expect(roster.map(row => row.position)).toEqual([1, 2, 3, 4, 5]);
     expect(roster.map(row => Number(row.world_boss_id))).toEqual(bossIds);
-    expect(roster.map(row => row.name)).toEqual(bossIds.map((_, i) => `${prefix}roster_${i + 1}`));
+    expect(roster.map(row => row.name)).toEqual(
+      bossIds.map((_, i) => `${prefix}roster_${String(i + 1)}`)
+    );
     expect(roster.map(row => row.hp_weight)).toEqual(["1.000", "1.100", "1.200", "1.300", "1.400"]);
 
     // Replacing rewrites positions from the new order and leaves no stale rows behind.
@@ -183,7 +223,7 @@ describe("World Boss v2 models", () => {
       .where({ id: bossIds[0] })
       .update({ name: `${prefix}refresh_after` });
     const frozen = await WorldBossSeasonBoss.listBySeason(seasonId);
-    expect(frozen[0].name).toBe(`${prefix}refresh_renamed`);
+    expect(frozen[0]?.name).toBe(`${prefix}refresh_renamed`);
   });
 
   test("derives the current cycle from MAX(cycle_no) and joins position from the roster", async () => {
@@ -215,7 +255,7 @@ describe("World Boss v2 models", () => {
     expect(current.rounds.every(row => row.cleared_at === null)).toBe(true);
 
     const first = await WorldBossRound.listCycle(seasonId, 1);
-    expect(first.every(row => Number(row.current_hp) === 0 && row.cleared_at)).toBe(true);
+    expect(first.every(row => Number(row.current_hp) === 0 && row.cleared_at !== null)).toBe(true);
   });
 
   test("resolves a round id only within its own season and locks it", async () => {
@@ -226,14 +266,14 @@ describe("World Boss v2 models", () => {
     });
     const otherSeasonId = await createSeason({ name: `${prefix}lookup-other` });
     const roster = await createRoster(seasonId, await createBosses("lookup"));
-    const rounds = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 2);
 
     await mysql.transaction(async trx => {
-      const found = await WorldBossRound.findByIdForUpdate(rounds[2].id, seasonId, trx);
+      const found = await WorldBossRound.findByIdForUpdate(round.id, seasonId, trx);
       expect(found).toMatchObject({ position: 3, cycle_no: 1 });
       // A round id from a different season must not resolve — that is the stale-target guard.
       await expect(
-        WorldBossRound.findByIdForUpdate(rounds[2].id, otherSeasonId, trx)
+        WorldBossRound.findByIdForUpdate(round.id, otherSeasonId, trx)
       ).resolves.toBeUndefined();
       await expect(
         WorldBossRound.findByIdForUpdate(999999999, seasonId, trx)
@@ -248,7 +288,7 @@ describe("World Boss v2 models", () => {
 
     await expect(
       mysql("world_boss_round").insert({
-        season_boss_id: roster[0].id,
+        season_boss_id: at(roster, 0).id,
         cycle_no: 1,
         max_hp: 100,
         current_hp: 100,
@@ -259,7 +299,7 @@ describe("World Boss v2 models", () => {
   test("ranks a score like the leaderboard: competition rank, exact beyond 2^53", async () => {
     const seasonId = await createSeason({ name: `${prefix}rankof-season` });
     const roster = await createRoster(seasonId, await createBosses("rankof"));
-    const [round] = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 0);
     const big = "9007199254740993";
     const users = [
       [`${prefix}rk-a`, big],
@@ -301,7 +341,7 @@ describe("World Boss v2 models", () => {
   test("aggregates season contribution damage per user without ranking it", async () => {
     const seasonId = await createSeason({ name: `${prefix}ranking-season` });
     const roster = await createRoster(seasonId, await createBosses("ranking"));
-    const [round] = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 0);
     const roundId = round.id;
     await mysql("world_boss_contribution").insert(
       [
@@ -313,9 +353,10 @@ describe("World Boss v2 models", () => {
     );
 
     // Damage is a private statistic now — the model must not hand out a damage leaderboard.
-    expect(WorldBossContribution.seasonRanking).toBeUndefined();
-    expect(WorldBossContribution.seasonRankingAll).toBeUndefined();
-    expect(WorldBossContribution.withCompetitionRank).toBeUndefined();
+    const contributionExports: Record<string, unknown> = WorldBossContribution;
+    expect(contributionExports["seasonRanking"]).toBeUndefined();
+    expect(contributionExports["seasonRankingAll"]).toBeUndefined();
+    expect(contributionExports["withCompetitionRank"]).toBeUndefined();
 
     await expect(WorldBossContribution.sumSeasonDamage(seasonId, `${prefix}u-a`)).resolves.toBe(
       "500"
@@ -324,7 +365,7 @@ describe("World Boss v2 models", () => {
       "0"
     );
     const byUser = await WorldBossContribution.seasonDamageByUser(seasonId);
-    expect([...byUser.entries()].sort()).toEqual([
+    expect([...byUser.entries()].sort(([a], [b]) => (a < b ? -1 : 1))).toEqual([
       [`${prefix}u-a`, "500"],
       [`${prefix}u-b`, "500"],
       [`${prefix}u-c`, "300"],
@@ -335,7 +376,7 @@ describe("World Boss v2 models", () => {
   test("preserves exact aggregate damage for user totals beyond Number.MAX_SAFE_INTEGER", async () => {
     const seasonId = await createSeason({ name: `${prefix}exact-ranking-season` });
     const roster = await createRoster(seasonId, await createBosses("exact"));
-    const [round] = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 0);
     const roundId = round.id;
     const half = "4503599627370496";
     await mysql("world_boss_contribution").insert(
@@ -361,7 +402,7 @@ describe("World Boss v2 models", () => {
   test("excludes v1 rows from raw/effect/overkill stats but keeps them in effective", async () => {
     const seasonId = await createSeason({ name: `${prefix}stats-season` });
     const roster = await createRoster(seasonId, await createBosses("stats"));
-    const [round] = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 0);
     const userId = `${prefix}stats-user`;
     await mysql("world_boss_contribution").insert(
       [
@@ -389,7 +430,7 @@ describe("World Boss v2 models", () => {
   test("sums cost using a half-open UTC range at the Taipei midnight boundary", async () => {
     const seasonId = await createSeason({ name: `${prefix}quota-season` });
     const roster = await createRoster(seasonId, await createBosses("quota"));
-    const [round] = await createCycle(seasonId, roster, 1);
+    const round = at(await createCycle(seasonId, roster, 1), 0);
     const roundId = round.id;
     const userId = `${prefix}quota-user`;
     const startUtc = new Date("2026-07-19T16:00:00.000Z");
@@ -496,9 +537,9 @@ describe("World Boss v2 models", () => {
       titleKey: title.key,
       titleName: title.name,
     });
-    expect(Number(latest.rewardId)).toBeGreaterThan(0);
-    expect(new Date(latest.paidAt).toISOString()).toBe("2026-07-01T01:00:00.000Z");
-    expect(new Date(latest.settledAt).toISOString()).toBe("2026-07-01T00:00:00.000Z");
+    expect(Number(latest?.rewardId)).toBeGreaterThan(0);
+    expect(new Date(latest?.paidAt ?? NaN).toISOString()).toBe("2026-07-01T01:00:00.000Z");
+    expect(new Date(latest?.settledAt ?? NaN).toISOString()).toBe("2026-07-01T00:00:00.000Z");
 
     // A pre-v2 ledger has no total_score; it must stay null rather than borrow total_damage.
     const legacyUserId = `${prefix}reward-legacy`;
@@ -513,13 +554,17 @@ describe("World Boss v2 models", () => {
   });
 
   describe("effect and score ledgers", () => {
-    let seasonId;
-    let rounds;
+    let seasonId: number;
+    let rounds: RoundWithBoss[];
+    const firstRoundId = () => at(rounds, 0).id;
 
-    async function addContribution(userId, overrides = {}) {
+    async function addContribution(
+      userId: string,
+      overrides: Record<string, unknown> = {}
+    ): Promise<number> {
       const [id] = await mysql("world_boss_contribution").insert({
         season_id: seasonId,
-        round_id: rounds[0].id,
+        round_id: firstRoundId(),
         user_id: userId,
         raw_damage: "100",
         effect_damage: "0",
@@ -528,15 +573,15 @@ describe("World Boss v2 models", () => {
         cost: 1,
         ...overrides,
       });
-      return id;
+      return Number(id);
     }
 
-    async function addEffect(overrides = {}) {
+    async function addEffect(overrides: Record<string, unknown> = {}): Promise<number> {
       const sourceContributionId =
-        overrides.source_contribution_id ?? (await addContribution(`${prefix}fx-src`));
+        overrides["source_contribution_id"] ?? (await addContribution(`${prefix}fx-src`));
       const [id] = await mysql("world_boss_round_effect").insert({
         season_id: seasonId,
-        round_id: rounds[0].id,
+        round_id: firstRoundId(),
         source_contribution_id: sourceContributionId,
         source_user_id: `${prefix}fx-src`,
         effect_type: "seal",
@@ -544,13 +589,13 @@ describe("World Boss v2 models", () => {
         consumed_by_contribution_id: null,
         ...overrides,
       });
-      return id;
+      return Number(id);
     }
 
-    function scoreRow(overrides = {}) {
+    function scoreRow(overrides: Record<string, unknown> = {}) {
       return {
         season_id: seasonId,
-        round_id: rounds[0].id,
+        round_id: firstRoundId(),
         effect_id: null,
         beneficiary_user_id: `${prefix}score-user`,
         kind: "direct",
@@ -605,7 +650,7 @@ describe("World Boss v2 models", () => {
       });
     });
 
-    test("planFor skips a zero-value effect instead of writing an illegal row", async () => {
+    test("planFor skips a zero-value effect instead of writing an illegal row", () => {
       // floor(3 * 25 / 100) === 0 for a very low level adventurer.
       expect(WorldBossRoundEffect.planFor("adventurer", 3)).toBeNull();
       expect(WorldBossRoundEffect.planFor("mage", 1)).toBeNull();
@@ -621,7 +666,7 @@ describe("World Boss v2 models", () => {
       expect(WorldBossRoundEffect.planFor("swordman", 1000000)).toBeNull();
       expect(WorldBossRoundEffect.planFor("thief", 1000000)).toBeNull();
       // BIGINT stays exact: a JS Number would round this to ...992.
-      expect(WorldBossRoundEffect.planFor("mage", "18014398509481985").value).toBe(
+      expect(WorldBossRoundEffect.planFor("mage", "18014398509481985")?.value).toBe(
         9007199254740992n
       );
     });
@@ -708,7 +753,7 @@ describe("World Boss v2 models", () => {
     test("sums and ranks BIGINT score points beyond Number.MAX_SAFE_INTEGER exactly", async () => {
       const half = "4503599627370496";
       const users = [`${prefix}sc-a`, `${prefix}sc-b`, `${prefix}sc-c`];
-      const rows = [];
+      const rows: ReturnType<typeof scoreRow>[] = [];
       for (const [index, user] of users.entries()) {
         const points = index === 2 ? [half, half] : [half, "4503599627370497"];
         for (const value of points) {
@@ -720,7 +765,7 @@ describe("World Boss v2 models", () => {
       }
       await mysql("world_boss_score_event").insert(rows);
 
-      await expect(WorldBossScoreEvent.sumSeasonScore(seasonId, users[0])).resolves.toBe(
+      await expect(WorldBossScoreEvent.sumSeasonScore(seasonId, at(users, 0))).resolves.toBe(
         "9007199254740993"
       );
       const ranking = await WorldBossScoreEvent.seasonRanking(seasonId, 100);
@@ -741,7 +786,7 @@ describe("World Boss v2 models", () => {
     });
 
     test("bounds the public leaderboard and ranks every contributor internally", async () => {
-      const rows = [];
+      const rows: ReturnType<typeof scoreRow>[] = [];
       for (let index = 0; index < 104; index += 1) {
         const user = `${prefix}rank-${String(index).padStart(3, "0")}`;
         const contributionId = await addContribution(user);
@@ -780,7 +825,7 @@ describe("World Boss v2 models", () => {
       const legacyUser = `${prefix}mix-legacy`;
       const mixedUser = `${prefix}mix-both`;
       const v2User = `${prefix}mix-v2`;
-      const rows = [];
+      const rows: ReturnType<typeof scoreRow>[] = [];
       // v1 player: only a backfilled legacy direct event, whose contribution has no raw_damage.
       const legacyContribution = await addContribution(legacyUser, {
         raw_damage: null,
@@ -889,10 +934,10 @@ describe("World Boss v2 models", () => {
         value: 25,
         consumed_by_user_id: taker,
       });
-      expect(Number(rows[1].round_id)).toBe(Number(rounds[0].id));
+      expect(Number(rows[1]?.round_id)).toBe(Number(firstRoundId()));
       // consumed_at comes from the consuming contribution, not the effect's updated_at.
-      expect(new Date(rows[1].consumed_at).toISOString()).toBe(consumedAt.toISOString());
-      expect(rows[1].created_at).toBeInstanceOf(Date);
+      expect(new Date(rows[1]?.consumed_at ?? NaN).toISOString()).toBe(consumedAt.toISOString());
+      expect(rows[1]?.created_at).toBeInstanceOf(Date);
 
       await expect(
         WorldBossRoundEffect.listSeasonHistoryBySource({ seasonId, userId: source, limit: 1 })
@@ -922,16 +967,16 @@ describe("World Boss v2 models", () => {
         // The exclusion is a SQL predicate, so my own older effect is skipped rather than
         // returned and then discarded — otherwise it would block `theirs` forever.
         const picked = await WorldBossRoundEffect.findConsumableForUpdate(trx, {
-          roundId: rounds[0].id,
+          roundId: firstRoundId(),
           userId: `${prefix}me`,
         });
-        expect(Number(picked.id)).toBe(Number(theirs));
+        expect(Number(picked?.id)).toBe(theirs);
         // Someone else sees the true oldest.
         const other = await WorldBossRoundEffect.findConsumableForUpdate(trx, {
-          roundId: rounds[0].id,
+          roundId: firstRoundId(),
           userId: `${prefix}stranger`,
         });
-        expect(Number(other.id)).toBe(Number(mine));
+        expect(Number(other?.id)).toBe(mine);
 
         await WorldBossRoundEffect.consume(trx, {
           effectId: theirs,
@@ -948,9 +993,9 @@ describe("World Boss v2 models", () => {
         ).rejects.toMatchObject({ code: "EFFECT_ALREADY_CONSUMED" });
       });
 
-      await expect(WorldBossRoundEffect.listUnconsumedByRound(rounds[0].id)).resolves.toHaveLength(
-        1
-      );
+      await expect(
+        WorldBossRoundEffect.listUnconsumedByRound(firstRoundId())
+      ).resolves.toHaveLength(1);
     });
   });
 });

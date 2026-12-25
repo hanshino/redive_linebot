@@ -1,11 +1,16 @@
 // Unit tests with mocked config — exercises getTiers() via the config-read path.
 // Companion integration tests (no mock, against real default.json) live at
 // app/__tests__/model/JankenRating.test.js.
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
+import path from "node:path";
+import dotenv from "dotenv";
+import type * as MysqlModule from "../../../util/mysql";
+import type * as JankenRatingModule from "../JankenRating";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual("../../../util/mysql");
+const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
 jest.mock("config", () => ({
-  get: jest.fn(key => {
+  get: jest.fn((key: string) => {
     if (key === "minigame.janken.elo.tiers") {
       return [
         { key: "beginner", name: "見習者", minElo: 0 },
@@ -20,7 +25,7 @@ jest.mock("config", () => ({
   }),
 }));
 
-const JankenRating = require("../JankenRating");
+const JankenRating = jest.requireActual<typeof JankenRatingModule>("../JankenRating");
 
 describe("JankenRating tiers from config", () => {
   test("returns fighter at 1250", () => {
@@ -52,8 +57,8 @@ describe("JankenRating.getTopByElo", () => {
 
   test("returns rows ordered by elo desc", async () => {
     const rows = await JankenRating.getTopByElo(2);
-    expect(rows[0].user_id).toBe("U_C");
-    expect(rows[1].user_id).toBe("U_A");
+    expect(rows[0]?.user_id).toBe("U_C");
+    expect(rows[1]?.user_id).toBe("U_A");
   });
 });
 

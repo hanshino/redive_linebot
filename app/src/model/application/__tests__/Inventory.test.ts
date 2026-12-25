@@ -1,3 +1,5 @@
+import type * as InventoryModule from "../Inventory";
+
 // getUserOwnCountByItemId / getUserMoney 的 null 正規化 regression test。
 //
 // production bug：SUM(itemAmount) 在該 userId+itemId 完全沒有任何 inventory 列時，
@@ -14,8 +16,10 @@
 // SubscribeController.redeem.test.js（真 DB 整合測試）覆蓋，這裡不重複。
 
 // 查詢經 Kysely 送到 mysql.raw(sql, params)，mysql2 的回應是 [rows, fields]。
-function makeMysql(resolvedRow) {
-  return { raw: jest.fn(async () => [resolvedRow === undefined ? [] : [resolvedRow]]) };
+function makeMysql(resolvedRow: unknown) {
+  return {
+    raw: jest.fn(() => Promise.resolve([resolvedRow === undefined ? [] : [resolvedRow]])),
+  };
 }
 
 describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
@@ -23,17 +27,14 @@ describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
     jest.resetModules();
   });
 
-  function loadInventoryWithRow(resolvedRow) {
-    let mysql;
-    let inventory;
+  function loadInventoryWithRow(resolvedRow: unknown) {
+    const loaded: { inventory?: typeof InventoryModule } = {};
     jest.isolateModules(() => {
-      jest.doMock("../../../util/mysql", () => {
-        mysql = makeMysql(resolvedRow);
-        return { mysql };
-      });
-      inventory = require("../Inventory");
+      jest.doMock("../../../util/mysql", () => ({ mysql: makeMysql(resolvedRow) }));
+      loaded.inventory = jest.requireActual<typeof InventoryModule>("../Inventory");
     });
-    return { inventory, mysql };
+    if (!loaded.inventory) throw new Error("../Inventory was not loaded");
+    return { inventory: loaded.inventory };
   }
 
   it("SUM 空集合回 { amount: null } 時，正規化為 { amount: 0 }（regression 本體）", async () => {
@@ -50,7 +51,7 @@ describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
     const result = await inventory.getUserOwnCountByItemId("U1", 999);
 
     expect(result).toEqual({ amount: "1500.00" });
-    expect(typeof result.amount).toBe("string");
+    expect(typeof result?.amount).toBe("string");
   });
 
   it("負數金額原樣保留（不得被 || 0 或 Number() 吞掉/改變符號）", async () => {

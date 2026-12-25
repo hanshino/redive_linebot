@@ -1,26 +1,39 @@
 // KTD2 participant manifest 的真實 DB 證據：(run_date, user_id) PK、FK 到 run、status 單向 CAS。
 // 用 worldBossFixture 在本機 Docker MySQL 建拋棄式 DB（Princess_wbtest_*），結束只 DROP 自己。
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-  throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
-}
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import { stub } from "../../../../__tests__/helpers/partial";
+import {
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type { NewParticipant } from "../JankenAutoMatchParticipant";
+import type * as JankenAutoMatchRunModule from "../JankenAutoMatchRun";
+import type * as ParticipantModule from "../JankenAutoMatchParticipant";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+const dbHost = process.env["DB_HOST"] ?? "";
+if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+  throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
+}
 
 const testDatabase = createWorldBossTestDatabase("ajm_participant");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
-const JankenAutoMatchRun = require("../JankenAutoMatchRun");
-const Participant = require("../JankenAutoMatchParticipant");
+const JankenAutoMatchRun =
+  jest.requireActual<typeof JankenAutoMatchRunModule>("../JankenAutoMatchRun");
+const Participant = jest.requireActual<typeof ParticipantModule>("../JankenAutoMatchParticipant");
 const { STATUS } = Participant;
 
 const RUN_DATE = "2026-09-13";
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string) => "U" + ch.repeat(32);
 
-function matchedRows(matchId, [a, b], overrides = {}) {
+function matchedRows(
+  matchId: string,
+  [a, b]: [string, string],
+  overrides: Partial<NewParticipant> = {}
+): NewParticipant[] {
   return [
     {
       run_date: RUN_DATE,
@@ -53,7 +66,7 @@ function matchedRows(matchId, [a, b], overrides = {}) {
   ];
 }
 
-async function statusesOf(matchId) {
+async function statusesOf(matchId: string) {
   const rows = await Participant.findByMatchId(matchId);
   return rows.map(r => r.status);
 }
@@ -126,14 +139,14 @@ describe("JankenAutoMatchParticipant (isolated DB)", () => {
     expect(await statusesOf("m-ok")).toEqual(["completed", "completed"]);
 
     expect(await Participant.markFailed("m-ok")).toBe(0);
-    expect(await Participant.markCompleted("m-ok")).toBe(0);
+    expect(await Participant.markCompleted("m-ok", mysql)).toBe(0);
     expect(await statusesOf("m-ok")).toEqual(["completed", "completed"]);
   });
 
   test("not_started → failed：之後 markCompleted 無效（單向）", async () => {
     await Participant.insertManifest(matchedRows("m-fail", [U("j"), U("k")]));
     expect(await Participant.markFailed("m-fail")).toBe(2);
-    expect(await Participant.markCompleted("m-fail")).toBe(0);
+    expect(await Participant.markCompleted("m-fail", mysql)).toBe(0);
     expect(await statusesOf("m-fail")).toEqual(["failed", "failed"]);
   });
 
@@ -168,7 +181,7 @@ describe("JankenAutoMatchParticipant (isolated DB)", () => {
   test("status 不接受 enum 以外的值", async () => {
     await expect(
       Participant.insertManifest([
-        { run_date: RUN_DATE, user_id: U("p"), match_generation: 1, status: "pending" },
+        { run_date: RUN_DATE, user_id: U("p"), match_generation: 1, status: stub("pending") },
       ])
     ).rejects.toMatchObject({
       code: expect.stringMatching(/^(WARN_DATA_TRUNCATED|ER_TRUNCATED_WRONG_VALUE_FOR_FIELD)$/),

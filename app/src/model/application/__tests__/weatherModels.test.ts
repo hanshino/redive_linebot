@@ -1,9 +1,17 @@
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual("../../../util/mysql");
+import path from "node:path";
+import dotenv from "dotenv";
+import type * as MysqlModule from "../../../util/mysql";
+import type * as ChatDailyWeatherModule from "../ChatDailyWeather";
+import type * as UserWeatherProtectionModule from "../UserWeatherProtection";
 
-const ChatDailyWeather = require("../ChatDailyWeather");
-const UserWeatherProtection = require("../UserWeatherProtection");
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+jest.unmock("../../../util/mysql");
+const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
+
+const ChatDailyWeather = jest.requireActual<typeof ChatDailyWeatherModule>("../ChatDailyWeather");
+const UserWeatherProtection = jest.requireActual<typeof UserWeatherProtectionModule>(
+  "../UserWeatherProtection"
+);
 
 const DATE = "2099-01-01";
 const USER = "U" + "9".repeat(32);
@@ -34,7 +42,7 @@ describe("weather models", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].weather_key).toBe("noisy_wind"); // first write wins
     const found = await ChatDailyWeather.findByDate(DATE);
-    expect(found.weather_key).toBe("noisy_wind");
+    expect(found?.weather_key).toBe("noisy_wind");
   });
 
   it("createProtection persists a row findable by (user, date)", async () => {
@@ -48,6 +56,6 @@ describe("weather models", () => {
       purchased_at: new Date(),
     });
     const found = await UserWeatherProtection.findByUserDate(USER, DATE);
-    expect(found.protection_type).toBe("windproof");
+    expect(found?.protection_type).toBe("windproof");
   });
 });

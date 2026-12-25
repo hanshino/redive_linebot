@@ -1,22 +1,34 @@
 // JankenRecords optional trx 與 `source` 預設的真實 DB 證據（KTD3 models optional trx、KTD13）。
 // 用 worldBossFixture 在本機 Docker MySQL 建拋棄式 DB（Princess_wbtest_*），結束只 DROP 自己。
-require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
-if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-  throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
-}
-const {
+import path from "node:path";
+import dotenv from "dotenv";
+import { stub } from "../../../../__tests__/helpers/partial";
+import {
   SETUP_TIMEOUT_MS,
   createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+} from "../../../__tests__/helpers/worldBossFixture";
+import type * as JankenRecordsModule from "../JankenRecords";
+
+dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
+const dbHost = process.env["DB_HOST"] ?? "";
+if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+  throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
+}
 
 const testDatabase = createWorldBossTestDatabase("ajm_records");
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
-const JankenRecords = require("../JankenRecords");
+const JankenRecords = jest.requireActual<typeof JankenRecordsModule>("../JankenRecords");
 
-const U = ch => "U" + ch.repeat(32);
-const base = id => ({ id, user_id: U("a"), target_user_id: U("b"), bet_amount: 0, bet_fee: 0 });
+const U = (ch: string) => "U" + ch.repeat(32);
+const base = (id: string) => ({
+  id,
+  user_id: U("a"),
+  target_user_id: U("b"),
+  bet_amount: 0,
+  bet_fee: 0,
+});
 
 describe("JankenRecords trx / source (isolated DB)", () => {
   beforeAll(() => testDatabase.setup(), SETUP_TIMEOUT_MS);
@@ -35,7 +47,9 @@ describe("JankenRecords trx / source (isolated DB)", () => {
     await JankenRecords.create({ ...base("r-auto"), source: JankenRecords.SOURCE.AUTO });
     expect(await JankenRecords.find("r-arena")).toMatchObject({ source: "arena" });
     expect(await JankenRecords.find("r-auto")).toMatchObject({ source: "auto" });
-    await expect(JankenRecords.create({ ...base("r-bad"), source: "bot" })).rejects.toMatchObject({
+    await expect(
+      JankenRecords.create({ ...base("r-bad"), source: stub("bot") })
+    ).rejects.toMatchObject({
       code: expect.stringMatching(/^(WARN_DATA_TRUNCATED|ER_TRUNCATED_WRONG_VALUE_FOR_FIELD)$/),
     });
   });
