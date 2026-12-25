@@ -42,6 +42,7 @@ jest.mock("../../model/application/JankenResult", () => ({
 const redis = require("../../util/redis");
 const StoneLedger = require("../StoneLedger");
 const JankenService = require("../JankenService");
+const JankenSettlementService = require("../JankenSettlementService");
 
 const PENDING_KEY = "jankenDecide:escrow:pending";
 const HOUR = 60 * 60 * 1000;
@@ -236,7 +237,7 @@ describe("JankenService.isMatchAlive", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "jankenDecide:escrow:m1:Uaaa",
       "1",
-      expect.objectContaining({ EX: 60 * 60, NX: true })
+      expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 }, condition: "NX" })
     );
   });
 });
@@ -329,7 +330,7 @@ describe("JankenService.resolveMatch clears pending escrows", () => {
     redis.zRem.mockResolvedValue(1);
     // 結算 core 走真 knex 鎖讀（forUpdate）與交易，不在共用 mock builder 的模擬範圍；
     // 這裡只驗 wrapper 在 commit 後的 Redis 清理，core 由 JankenService.settleCore.test.js（隔離 DB）覆蓋。
-    jest.spyOn(JankenService, "settleMatchInTransaction").mockResolvedValue({
+    jest.spyOn(JankenSettlementService, "settleMatchInTransaction").mockResolvedValue({
       p1Result: "win",
       p2Result: "lose",
       betFee: 0,
@@ -427,7 +428,9 @@ describe("JankenService.resolveMatch clears pending escrows", () => {
   it("resolveMatch 不會把 post-commit 副作用的錯誤吞成靜默失敗：settleMatchInTransaction 本身失敗仍要 throw（不是回傳 result 或 null）", async () => {
     // 這是修正項 2 的邊界：只有 commit 之後的清理副作用可以各自 catch；交易本身（結算 core）
     // 失敗必須讓整個 resolveMatch 往外拋，不能被本次修正的「各自 catch」邏輯誤蓋住。
-    JankenService.settleMatchInTransaction.mockRejectedValueOnce(new Error("settle core failed"));
+    JankenSettlementService.settleMatchInTransaction.mockRejectedValueOnce(
+      new Error("settle core failed")
+    );
 
     await expect(
       JankenService.resolveMatch({ ...baseParams, p1Choice: "rock", p2Choice: "scissors" })
@@ -442,6 +445,6 @@ describe("JankenService.resolveMatch clears pending escrows", () => {
     redis.del.mockRejectedValue(new Error("del down"));
     await JankenService.resolveMatch({ ...baseParams, p1Choice: "rock", p2Choice: "scissors" });
 
-    expect(JankenService.settleMatchInTransaction).toHaveBeenCalledTimes(1);
+    expect(JankenSettlementService.settleMatchInTransaction).toHaveBeenCalledTimes(1);
   });
 });

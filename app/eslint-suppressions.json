@@ -1412,57 +1412,6 @@
       "count": 3
     }
   },
-  "src/model/application/JankenAutoMatchOutbox.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenAutoMatchParticipant.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenAutoMatchRun.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenDailyRewardLog.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenRating.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenRecords.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/model/application/JankenResult.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 4
-    }
-  },
-  "src/model/application/JankenSeason.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/JankenSeasonSnapshot.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/RPGCharacter.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1806,14 +1755,6 @@
     }
   },
   "src/service/JankenSeasonService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/JankenService.js": {
     "arch/no-javascript": {
       "count": 1
     },

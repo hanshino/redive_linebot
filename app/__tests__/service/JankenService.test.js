@@ -8,6 +8,7 @@ jest.mock("../../src/service/StoneLedger", () => ({
 
 jest.mock("../../src/model/application/JankenRating", () => ({
   findOrCreate: jest.fn(),
+  lockByUserId: jest.fn(async userId => ratingRows[userId]),
   update: jest.fn().mockResolvedValue(undefined),
   getRankTier: jest.fn(),
   getMaxBet: jest.fn(),
@@ -15,9 +16,8 @@ jest.mock("../../src/model/application/JankenRating", () => ({
   getKFactor: jest.fn(),
 }));
 
-const mockUpdate = jest.fn().mockResolvedValue(undefined);
 // janken_rating 鎖讀現在依 user_id ASC 逐列進行（KTD3 鎖序 ⑤），不再是呼叫方的 p1/p2 順序，
-// 所以 FOR UPDATE ... first() 的回傳值用 where({ user_id }) 的參數查表，而不是靠呼叫順序。
+// 所以 lockByUserId 的回傳值用 user_id 查表，而不是靠呼叫順序。
 let ratingRows = {};
 const setRatings = (...rows) => {
   ratingRows = {};
@@ -25,15 +25,7 @@ const setRatings = (...rows) => {
     ratingRows[row.user_id] = row;
   });
 };
-const ratingBuilder = filter => ({
-  forUpdate: jest.fn(() => ({
-    first: jest.fn().mockResolvedValue(filter && ratingRows[filter.user_id]),
-  })),
-  update: mockUpdate,
-});
-const mockTrxQuery = jest.fn(() => ({ where: jest.fn(ratingBuilder) }));
-mockTrxQuery.transaction = jest.fn(async cb => cb(mockTrxQuery));
-mockTrxQuery.transactionProvider = jest.fn(() => jest.fn(async () => mockTrxQuery));
+const mockTrxQuery = { transaction: jest.fn(async cb => cb(mockTrxQuery)) };
 
 jest.mock("../../src/util/mysql", () => mockTrxQuery);
 jest.mock("../../src/model/application/JankenAutoFateLog", () => ({
@@ -114,7 +106,7 @@ describe("JankenService", () => {
       expect(redis.set).toHaveBeenCalledWith(
         expect.stringContaining("match-123:user-1"),
         "rock",
-        expect.objectContaining({ EX: 60 * 60 })
+        expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 } })
       );
     });
 

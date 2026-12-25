@@ -4,7 +4,7 @@ const { toUtc8Date } = require("../util/date");
 const AchievementEngine = require("./AchievementEngine");
 const JankenAutoMatchOutbox = require("../model/application/JankenAutoMatchOutbox");
 
-const TABLE = JankenAutoMatchOutbox.table;
+const TABLE = "janken_auto_match_outbox";
 const EVENT_NAMES = new Set(JankenAutoMatchOutbox.EVENT_NAMES);
 const DEFAULT_LIMIT = 100;
 const DEFAULT_BASE_BACKOFF_MS = 30 * 1000;

@@ -73,7 +73,7 @@ describe("JankenService.autoFateIfEligible", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "jankenDecide:match-1:Up2",
       result.choice,
-      expect.objectContaining({ EX: 60 * 60 })
+      expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 } })
     );
   });
 

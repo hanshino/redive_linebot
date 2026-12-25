@@ -40,7 +40,7 @@ function useMemoryRedis() {
   keys.clear();
   pendingEscrows.clear();
   redis.set.mockImplementation(async (key, value, options = {}) => {
-    if (options.NX && keys.has(key)) return null;
+    if (options.condition === "NX" && keys.has(key)) return null;
     keys.set(key, String(value));
     return "OK";
   });
