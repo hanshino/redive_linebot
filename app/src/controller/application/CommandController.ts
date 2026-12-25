@@ -88,7 +88,6 @@ export async function OrderBased(
     text(/^.show/, SystemController.showMention),
     text("/source", SystemController.showSource),
     text("/resetstate", SystemController.resetState),
-    text("/people", SystemController.logPeopleTraffic),
     text(/^[.#]自訂頭像( (?<param1>\S+))?( (?<param2>\S+))?/, GroupConfigController.setSender),
     text(/^(#我的狀態|\/me)$/, showMyStatus),
     text(/^[.#/](你的狀態|you)/, showYourStatus),

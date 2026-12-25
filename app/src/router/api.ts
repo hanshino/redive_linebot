@@ -21,7 +21,6 @@ import * as PrestigeHandler from "../handler/Prestige";
 import * as ProfileHandler from "../handler/Profile";
 import * as RankingHandler from "../handler/Ranking";
 import * as SigninHandler from "../handler/Signin";
-import * as StatisticsHandler from "../handler/Statistics";
 import * as SupportRankingHandler from "../handler/SupportRanking";
 import * as TopicHandler from "../handler/Topic";
 import * as WeatherHandler from "../handler/Weather";
@@ -226,16 +225,6 @@ router.get("/gacha/rankings/:type", GachaHandler.showGachaRank);
  * 取得女神石排行榜
  */
 router.get("/god-stone/rankings", GachaHandler.showGodStoneRank);
-
-/**
- * 取得布丁使用數據
- */
-router.get("/statistics", StatisticsHandler.showStatistics);
-
-/**
- * 取得個人用戶使用數據
- */
-router.get("/users/me/statistics", verifyToken, StatisticsHandler.showUserStatistics);
 
 /**
  * 取得個人群組資料
