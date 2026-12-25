@@ -1,20 +1,29 @@
 // U7 / KTD11：兌換後 re-consent 與 redeem/opt-out 線性化的真實 MySQL 證據。
 // DB 只使用隨機 Princess_wbtest_reconsent_*；所有 LINE/Redis/成就副作用皆 mock。
-const { execFileSync } = require("child_process");
+import { execFileSync } from "node:child_process";
+import type { Knex } from "knex";
+import uuid from "uuid-random";
+import { stub } from "../../../../__tests__/helpers/partial";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import type * as AutoPreferenceHandlerModule from "../../../handler/AutoPreference";
+import type * as Bot from "../../../lib/bot";
+import type * as SubscribeUserModule from "../../../model/application/SubscribeUser";
+import { envText } from "../../../util/env";
+import type * as SubscribeControllerModule from "../SubscribeController";
 
-process.env.DOTENV_CONFIG_QUIET = "true";
-process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-const {
-  SETUP_TIMEOUT_MS,
-  createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
 
-function assertIsolatedLocalMysql() {
-  if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-    throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
+function assertIsolatedLocalMysql(): void {
+  const host = envText("DB_HOST", "");
+  if (!["localhost", "127.0.0.1"].includes(host)) {
+    throw new Error(`refuse: DB_HOST is not local (${host})`);
   }
-  const port = process.env.DB_PORT || "3306";
+  const port = envText("DB_PORT", "3306");
   const names = execFileSync(
     "docker",
     ["ps", "--filter", `publish=${port}`, "--format", "{{.Names}}"],
@@ -25,60 +34,89 @@ function assertIsolatedLocalMysql() {
 assertIsolatedLocalMysql();
 
 const testDatabase = createWorldBossTestDatabase("reconsent");
-if (!/^Princess_wbtest_reconsent_/.test(testDatabase.databaseName)) {
+if (!testDatabase.databaseName.startsWith("Princess_wbtest_reconsent_")) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
-const mockBot = jest.requireMock("../../../lib/bot");
-const { router, route, text, line } = jest.requireActual("../../../lib/bot");
-Object.assign(mockBot, { router, route, text, line });
-jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn().mockResolvedValue() }));
+const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
+const realBot = jest.requireActual<typeof Bot>("../../../lib/bot");
+Object.assign(mockBot, {
+  router: realBot.router,
+  route: realBot.route,
+  text: realBot.text,
+  line: realBot.line,
+});
+jest.mock("../../princess/gacha", () => ({
+  purgeDailyGachaCache: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("../../../service/DailyRationService", () => ({
-  grantDailyRations: jest.fn().mockResolvedValue(),
+  grantDailyRations: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 jest.mock("../unlockNotice", () => ({
-  notifyUnlocks: jest.fn().mockResolvedValue(),
+  notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
 // Runtime modules load only after the guard and isolated mysql mock.
-const uuid = require("uuid-random");
-const SubscribeController = require("../SubscribeController");
-const AutoPreferenceHandler = require("../../../handler/AutoPreference");
-const SubscribeUser = require("../../../model/application/SubscribeUser");
+const SubscribeController =
+  jest.requireActual<typeof SubscribeControllerModule>("../SubscribeController");
+const AutoPreferenceHandler = jest.requireActual<typeof AutoPreferenceHandlerModule>(
+  "../../../handler/AutoPreference"
+);
+const SubscribeUser = jest.requireActual<typeof SubscribeUserModule>(
+  "../../../model/application/SubscribeUser"
+);
 
 jest.setTimeout(90000);
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string): string => "U" + ch.repeat(32);
 const DAY = 24 * 60 * 60 * 1000;
 
-function ctx(userId) {
+/** A LINE context that sends nothing. */
+interface FakeContext {
+  event: { source: { userId: string } };
+  replyText: jest.Mock;
+  sendText: jest.Mock;
+}
+
+function ctx(userId: string): FakeContext {
   return {
     event: { source: { userId } },
-    replyText: jest.fn().mockResolvedValue(),
-    sendText: jest.fn().mockResolvedValue(),
+    replyText: jest.fn().mockResolvedValue(undefined),
+    sendText: jest.fn().mockResolvedValue(undefined),
   };
 }
 
-function callExchange(context, serialNumber) {
-  const route = SubscribeController.router.find(
+function callExchange(context: FakeContext, serialNumber: string): Promise<void> {
+  const exchange = SubscribeController.router.find(
     item => typeof item.predicate === "function" && item.action.name === "subscribeCouponExchange"
   );
-  return route.action(context, { match: { groups: { serial_number: serialNumber } } });
+  if (!exchange) throw new Error("no subscribeCouponExchange route");
+  return exchange.action(
+    stub(context),
+    stub({ match: { groups: { serial_number: serialNumber } } })
+  ) as Promise<void>;
 }
 
-function apiRes() {
-  const res = {
+interface FakeResponse {
+  statusCode: number;
+  body: unknown;
+  status: jest.Mock;
+  json: jest.Mock;
+}
+
+function apiRes(): FakeResponse {
+  const res: FakeResponse = {
     statusCode: 200,
     body: null,
-    status: jest.fn(code => {
+    status: jest.fn((code: number) => {
       res.statusCode = code;
       return res;
     }),
-    json: jest.fn(body => {
+    json: jest.fn((body: unknown) => {
       res.body = body;
       return res;
     }),
@@ -86,11 +124,11 @@ function apiRes() {
   return res;
 }
 
-async function seedUser(userId) {
+async function seedUser(userId: string): Promise<void> {
   await mysql("user").insert({ platform: "line", platform_id: userId });
 }
 
-async function seedCoupon(cardKey = "month_plus") {
+async function seedCoupon(cardKey = "month_plus"): Promise<string> {
   const serial = uuid();
   await mysql("subscribe_card_coupon").insert({
     subscribe_card_key: cardKey,
@@ -101,7 +139,10 @@ async function seedCoupon(cardKey = "month_plus") {
   return serial;
 }
 
-async function seedPreference(userId, overrides = {}) {
+async function seedPreference(
+  userId: string,
+  overrides: Record<string, unknown> = {}
+): Promise<void> {
   await mysql("user_auto_preference").insert({
     user_id: userId,
     auto_daily_gacha: 1,
@@ -117,16 +158,28 @@ async function seedPreference(userId, overrides = {}) {
   });
 }
 
-function preference(userId) {
+function preference(userId: string) {
   return mysql("user_auto_preference").where({ user_id: userId }).first();
 }
 
-const inflight = new Map();
-mysql.on("query", query => query.__knexQueryUid && inflight.set(query.__knexQueryUid, query.sql));
-mysql.on("query-response", (_result, query) => inflight.delete(query.__knexQueryUid));
-mysql.on("query-error", (_error, query) => inflight.delete(query.__knexQueryUid));
+interface QueryEvent {
+  __knexQueryUid: string;
+  sql: string;
+}
+const inflight = new Map<string, string>();
+mysql.on("query", (query: Partial<QueryEvent>) => {
+  if (query.__knexQueryUid !== undefined && query.sql !== undefined) {
+    inflight.set(query.__knexQueryUid, query.sql);
+  }
+});
+mysql.on("query-response", (_result: unknown, query: QueryEvent) =>
+  inflight.delete(query.__knexQueryUid)
+);
+mysql.on("query-error", (_error: unknown, query: QueryEvent) =>
+  inflight.delete(query.__knexQueryUid)
+);
 
-async function waitUntil(predicate, timeout = 15000) {
+async function waitUntil(predicate: () => boolean, timeout = 15000): Promise<boolean> {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (predicate()) return true;
@@ -181,8 +234,10 @@ describe("SubscribeController re-consent (isolated DB)", () => {
       },
     ]);
     const serial = await seedCoupon();
-    const sql = [];
-    const capture = query => query.__knexQueryUid && sql.push(query.sql);
+    const sql: string[] = [];
+    const capture = (query: Partial<QueryEvent>): void => {
+      if (query.__knexQueryUid !== undefined && query.sql !== undefined) sql.push(query.sql);
+    };
     mysql.on("query", capture);
     try {
       await callExchange(ctx(userId), serial);
@@ -318,28 +373,28 @@ describe("SubscribeController re-consent (isolated DB)", () => {
     await seedUser(userId);
     await seedPreference(userId);
     const serial = await seedCoupon("month_plus");
-    const holder = await mysql.transaction();
-    let pending;
+    const holder: Knex.Transaction = await mysql.transaction();
+    let pending: Promise<unknown> | undefined;
     try {
       await holder("user").where({ platform_id: userId }).forUpdate().first();
       const res = apiRes();
       pending = Promise.all([
         callExchange(ctx(userId), serial),
         AutoPreferenceHandler.setMatchPreference(
-          { profile: { userId }, body: { enabled: false } },
-          res
+          stub({ profile: { userId }, body: { enabled: false } }),
+          stub(res)
         ),
       ]);
       const overlapped = await waitUntil(
         () =>
-          [...inflight.values()].filter(sql => /from `user`.*for update/i.test(sql)).length === 2
+          [...inflight.values()].filter(text => /from `user`.*for update/i.test(text)).length === 2
       );
       expect(overlapped).toBe(true);
       await holder.rollback();
       await pending;
     } finally {
-      if (!holder.isCompleted()) await holder.rollback().catch(() => {});
-      if (pending) await pending.catch(() => {});
+      if (!holder.isCompleted()) await holder.rollback().catch(() => undefined);
+      if (pending) await pending.catch(() => undefined);
     }
 
     expect(await preference(userId)).toMatchObject({

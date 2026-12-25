@@ -1,3 +1,8 @@
+import type { Request, Response } from "express";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+import * as handler from "../../../handler/GlobalOrders";
+import * as GlobalOrderService from "../../../service/GlobalOrderService";
+
 jest.mock("../../../service/GlobalOrderService", () => ({
   insertData: jest.fn(),
   updateData: jest.fn(),
@@ -5,23 +10,27 @@ jest.mock("../../../service/GlobalOrderService", () => ({
   fetchAllData: jest.fn(),
 }));
 
-const OrderService = require("../../../service/GlobalOrderService");
-const handler = require("../../../handler/GlobalOrders");
+const OrderService = jest.mocked(GlobalOrderService);
 
-function mockReqRes(body = {}) {
+function mockReqRes(body: Record<string, unknown> = {}) {
   let status = 200;
-  let payload;
+  let payload: unknown;
   const res = {
-    status(c) {
+    status(c: number) {
       status = c;
       return this;
     },
-    json(o) {
+    json(o: unknown) {
       payload = o;
     },
   };
   const next = jest.fn();
-  return { req: { body, params: {} }, res, next, get: () => ({ status, payload }) };
+  return {
+    req: partial<Request>({ body, params: {} }),
+    res: stub(res) as Response,
+    next,
+    get: () => ({ status, payload }),
+  };
 }
 
 describe("GlobalOrders handler insertGlobalOrders", () => {
@@ -40,10 +49,10 @@ describe("GlobalOrders handler insertGlobalOrders", () => {
     await handler.insertGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
-    const passed = OrderService.insertData.mock.calls[0][0];
-    expect(passed.senderName).toBeNull();
-    expect(passed.senderIcon).toBeNull();
-    expect(passed.replyDatas[0].messageType).toBe("text");
+    const passed = OrderService.insertData.mock.calls[0]?.[0];
+    expect(passed?.senderName).toBeNull();
+    expect(passed?.senderIcon).toBeNull();
+    expect(passed?.replyDatas[0]?.messageType).toBe("text");
   });
 
   it("defaults missing replyData.messageType to 'text'", async () => {
@@ -58,9 +67,9 @@ describe("GlobalOrders handler insertGlobalOrders", () => {
 
     await handler.insertGlobalOrders(req, res, next);
 
-    const passed = OrderService.insertData.mock.calls[0][0];
-    expect(passed.replyDatas[0].messageType).toBe("text");
-    expect(passed.replyDatas[0].reply).toBe("yo");
+    const passed = OrderService.insertData.mock.calls[0]?.[0];
+    expect(passed?.replyDatas[0]?.messageType).toBe("text");
+    expect(passed?.replyDatas[0]?.reply).toBe("yo");
   });
 
   it("rejects empty replyDatas with 400 (not 5xx)", async () => {
@@ -98,13 +107,16 @@ describe("GlobalOrders handler insertGlobalOrders", () => {
       orderKey: "",
       order: "hi",
       touchType: "1",
-      replyDatas: Array.from({ length: 8 }, (_, i) => ({ messageType: "text", reply: `r${i}` })),
+      replyDatas: Array.from({ length: 8 }, (_, i) => ({
+        messageType: "text",
+        reply: `r${String(i)}`,
+      })),
     });
 
     await handler.insertGlobalOrders(req, res, next);
 
-    const passed = OrderService.insertData.mock.calls[0][0];
-    expect(passed.replyDatas).toHaveLength(5);
+    const passed = OrderService.insertData.mock.calls[0]?.[0];
+    expect(passed?.replyDatas).toHaveLength(5);
   });
 });
 
@@ -139,10 +151,10 @@ describe("GlobalOrders handler updateGlobalOrders", () => {
     await handler.updateGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
-    const passed = OrderService.updateData.mock.calls[0][0];
-    expect(passed.orderKey).toBe("abc");
-    expect(passed.senderName).toBeNull();
-    expect(passed.senderIcon).toBeNull();
-    expect(passed.replyDatas[0].messageType).toBe("text");
+    const passed = OrderService.updateData.mock.calls[0]?.[0];
+    expect(passed?.orderKey).toBe("abc");
+    expect(passed?.senderName).toBeNull();
+    expect(passed?.senderIcon).toBeNull();
+    expect(passed?.replyDatas[0]?.messageType).toBe("text");
   });
 });

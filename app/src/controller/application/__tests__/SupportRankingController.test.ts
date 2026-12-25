@@ -1,19 +1,27 @@
 // 支持榜 API 的真實 MySQL + 真 verifyToken 證據：/api/support-rankings 三支端點。
-const { execFileSync } = require("child_process");
+import { execFileSync } from "node:child_process";
+import express, { type Express } from "express";
+import request from "supertest";
+import { partial } from "../../../../__tests__/helpers/partial";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import type * as ApiRouter from "../../../router/api";
+import type * as AuthSessionServiceModule from "../../../service/AuthSessionService";
+import { envText } from "../../../util/env";
+import type { SessionProfile } from "../../../util/sessionProfile";
 
-process.env.DOTENV_CONFIG_QUIET = "true";
-process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-const {
-  SETUP_TIMEOUT_MS,
-  createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
 
-function assertIsolatedLocalMysql() {
-  if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-    throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
+function assertIsolatedLocalMysql(): void {
+  const host = envText("DB_HOST", "");
+  if (!["localhost", "127.0.0.1"].includes(host)) {
+    throw new Error(`refuse: DB_HOST is not local (${host})`);
   }
-  const port = process.env.DB_PORT || "3306";
+  const port = envText("DB_PORT", "3306");
   const names = execFileSync(
     "docker",
     ["ps", "--filter", `publish=${port}`, "--format", "{{.Names}}"],
@@ -24,40 +32,44 @@ function assertIsolatedLocalMysql() {
 assertIsolatedLocalMysql();
 
 const testDatabase = createWorldBossTestDatabase("support_rank_api");
-if (!/^Princess_wbtest_support_rank_api_/.test(testDatabase.databaseName)) {
+if (!testDatabase.databaseName.startsWith("Princess_wbtest_support_rank_api_")) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 jest.unmock("../../../middleware/validation");
 jest.mock("../../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../../service/AuthSessionService"
+  );
   return { ...actual, getSession: jest.fn() };
 });
 
 // Runtime router loads only after the local guard and isolated mysql mock above.
-const express = require("express");
-const request = require("supertest");
-const AuthSessionService = require("../../../service/AuthSessionService");
+const AuthSessionService = jest.mocked(
+  jest.requireMock<typeof AuthSessionServiceModule>("../../../service/AuthSessionService")
+);
 
 jest.setTimeout(90000);
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string): string => "U" + ch.repeat(32);
 const A = U("a");
 const B = U("b");
 
-function createApp() {
-  const app = express();
-  app.use(express.json());
-  app.use("/api", require("../../../router/api").router);
-  return app;
+function createApp(): Express {
+  const server = express();
+  server.use(express.json());
+  server.use("/api", jest.requireActual<typeof ApiRouter>("../../../router/api").router);
+  return server;
 }
 
-function auth(userId = A) {
-  AuthSessionService.getSession.mockResolvedValue({ userId, displayName: "fixture" });
+function auth(userId = A): void {
+  AuthSessionService.getSession.mockResolvedValue(
+    partial<SessionProfile>({ userId, displayName: "fixture" })
+  );
 }
 
-function api(method, path) {
+function api(method: "get" | "put", path: string): request.Test {
   return request(app)
     [method](path)
     .set("Cookie", "redive_session=fixture-token")
@@ -65,9 +77,13 @@ function api(method, path) {
 }
 
 async function seedUser(
-  platformId,
-  { displayName = null, pictureUrl = null, hidden = false } = {}
-) {
+  platformId: string,
+  {
+    displayName = null,
+    pictureUrl = null,
+    hidden = false,
+  }: { displayName?: string | null; pictureUrl?: string | null; hidden?: boolean } = {}
+): Promise<number> {
   const [id] = await mysql("user").insert({
     platform: "line",
     platform_id: platformId,
@@ -75,12 +91,25 @@ async function seedUser(
     picture_url: pictureUrl,
     hide_support_ranking: hidden,
   });
+  if (id === undefined) throw new Error("no id for the new user");
   return id;
 }
 
-function sponsorship({ userId, cardKey = null, cardCount = 0, amount = "0.00", receivedAt }) {
+function sponsorship({
+  userId,
+  cardKey = null,
+  cardCount = 0,
+  amount = "0.00",
+  receivedAt,
+}: {
+  userId: number;
+  cardKey?: string | null;
+  cardCount?: number;
+  amount?: string;
+  receivedAt: string;
+}) {
   return mysql("sponsorship").insert({
-    request_id: `sr-api-${userId}-${cardKey || "none"}-${Math.random()}`,
+    request_id: `sr-api-${String(userId)}-${cardKey ?? "none"}-${String(Math.random())}`,
     fingerprint: "test",
     type: userId ? "new" : "history",
     user_id: userId,
@@ -93,7 +122,7 @@ function sponsorship({ userId, cardKey = null, cardCount = 0, amount = "0.00", r
   });
 }
 
-let app;
+let app: Express;
 const OLD_ENV = process.env;
 
 describe("support-rankings API (isolated DB + real verifyToken)", () => {

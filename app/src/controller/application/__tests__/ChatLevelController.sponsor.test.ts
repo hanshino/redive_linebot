@@ -1,10 +1,13 @@
-// mysql + bot mocks live in __tests__/setup.js (global setupFile).
+// mysql + bot mocks live in __tests__/setup.ts (global setupFile).
+import * as SponsorshipModule from "../../../model/application/Sponsorship";
+import * as UserModelModule from "../../../model/application/UserModel";
+import { getSponsorAmount } from "../../../service/PlayerStatusService";
+
 jest.mock("../../../model/application/UserModel", () => ({ getId: jest.fn() }));
 jest.mock("../../../model/application/Sponsorship", () => ({ sumAmountByUser: jest.fn() }));
 
-const UserModel = require("../../../model/application/UserModel");
-const Sponsorship = require("../../../model/application/Sponsorship");
-const { getSponsorAmount } = require("../../../service/PlayerStatusService");
+const UserModel = jest.mocked(UserModelModule);
+const Sponsorship = jest.mocked(SponsorshipModule);
 
 describe("PlayerStatusService.getSponsorAmount", () => {
   beforeEach(() => jest.clearAllMocks());

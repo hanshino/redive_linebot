@@ -1,8 +1,7 @@
-// mysql + bot mocks live in __tests__/setup.js (global setupFile).
-const {
-  buildPrestigeFlags,
-  buildSubscriptionCards,
-} = require("../../../service/PlayerStatusService");
+// mysql + bot mocks live in __tests__/setup.ts (global setupFile).
+import { buildPrestigeFlags, buildSubscriptionCards } from "../../../service/PlayerStatusService";
+
+type Subscription = NonNullable<Parameters<typeof buildSubscriptionCards>[0]>[number];
 
 describe("PlayerStatusService.buildPrestigeFlags", () => {
   it("returns 蜜月 for fresh user (prestige_count=0, no trial)", () => {
@@ -41,7 +40,12 @@ describe("PlayerStatusService.buildPrestigeFlags", () => {
 describe("PlayerStatusService.buildSubscriptionCards", () => {
   const now = new Date("2026-09-16T12:00:00Z");
   const day = 86400000;
-  const sub = (key, effects, startOffset, endOffset) => ({
+  const sub = (
+    key: string,
+    effects: { type: string; value: number }[],
+    startOffset: number,
+    endOffset: number
+  ): Subscription => ({
     key,
     effects,
     start_at: new Date(+now + startOffset),
@@ -74,9 +78,9 @@ describe("PlayerStatusService.buildSubscriptionCards", () => {
     );
     const month = cards.find(c => c.key === "month");
     const plus = cards.find(c => c.key === "month_plus");
-    expect(month.paused).toBe("resume");
-    expect(plus.paused).toBeNull();
-    expect(plus.effects).toEqual([
+    expect(month?.paused).toBe("resume");
+    expect(plus?.paused).toBeNull();
+    expect(plus?.effects).toEqual([
       { text: "message.subscribe.effects_row_feature", exclusive: true },
     ]);
   });
@@ -90,7 +94,7 @@ describe("PlayerStatusService.buildSubscriptionCards", () => {
       now
     );
     const month = cards.find(c => c.key === "month");
-    expect(month.paused).toBe("expire");
+    expect(month?.paused).toBe("expire");
   });
 
   it("season never gets paused, even alongside an active Plus", () => {
@@ -101,7 +105,7 @@ describe("PlayerStatusService.buildSubscriptionCards", () => {
       ],
       now
     );
-    expect(cards.find(c => c.key === "season").paused).toBeNull();
+    expect(cards.find(c => c.key === "season")?.paused).toBeNull();
   });
 
   it("sorts unpaused before paused; within each group by rank month_plus=0, month=1, season=2", () => {

@@ -1,4 +1,9 @@
 // ATM 轉帳確認：同一筆申請不論被確認幾次都只轉一次。
+import * as AchievementEngine from "../../../service/AchievementEngine";
+import * as StoneLedgerModule from "../../../service/StoneLedger";
+import { redis as redisClient } from "../../../util/redis";
+import * as MarketController from "../MarketController";
+
 jest.mock("../../../service/StoneLedger", () => {
   class InsufficientStoneError extends Error {}
   return { transfer: jest.fn(), getBalance: jest.fn(), InsufficientStoneError };
@@ -9,10 +14,8 @@ jest.mock("../../../service/AchievementEngine", () => ({
 jest.mock("../unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/application/Market", () => ({}));
 
-const { redis } = require("../../../util/redis");
-const StoneLedger = require("../../../service/StoneLedger");
-const AchievementEngine = require("../../../service/AchievementEngine");
-const MarketController = require("../MarketController");
+const StoneLedger = jest.mocked(StoneLedgerModule);
+const redis = jest.mocked(redisClient);
 
 const SOURCE = "U" + "a".repeat(32);
 const TARGET = "U" + "b".repeat(32);
@@ -28,7 +31,7 @@ const makeContext = (userId = SOURCE) => ({
   event: { source: { userId, displayName: "Alice" } },
   replyText: jest.fn(),
 });
-const confirm = context =>
+const confirm = (context: ReturnType<typeof makeContext>) =>
   MarketController.doTransfer(context, { payload: { transferId: TRANSFER_ID } });
 
 describe("MarketController.doTransfer", () => {
@@ -36,7 +39,7 @@ describe("MarketController.doTransfer", () => {
     jest.clearAllMocks();
     redis.get.mockResolvedValue(stored);
     redis.del.mockResolvedValue(1);
-    StoneLedger.transfer.mockResolvedValue();
+    StoneLedger.transfer.mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
   });
 
   test("a confirmed request transfers once and reports success", async () => {
@@ -88,7 +91,9 @@ describe("MarketController.doTransfer", () => {
   });
 
   test("insufficient 餘額 consumes the request", async () => {
-    StoneLedger.transfer.mockRejectedValue(new StoneLedger.InsufficientStoneError());
+    StoneLedger.transfer.mockRejectedValue(
+      new StoneLedger.InsufficientStoneError({ userId: SOURCE, balance: 0, amount: 500 })
+    );
     const context = makeContext();
 
     await confirm(context);

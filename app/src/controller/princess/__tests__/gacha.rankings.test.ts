@@ -3,6 +3,13 @@
 // row (N LINE calls per request). It must now resolve all names in a
 // single UserModel.getProfiles(ids) call and preserve the JSON shape /
 // order / 未知N fallback.
+import type { Request } from "express";
+import * as gacha from "../../../handler/Gacha";
+import * as bot from "../../../lib/bot";
+import * as UserModelModule from "../../../model/application/UserModel";
+import * as StoneLedgerModule from "../../../service/StoneLedger";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+
 jest.mock("../../../service/StoneLedger", () => ({
   topBalances: jest.fn(),
 }));
@@ -10,11 +17,26 @@ jest.mock("../../../model/application/UserModel", () => ({
   getProfiles: jest.fn(),
 }));
 
-const StoneLedger = require("../../../service/StoneLedger");
-const UserModel = require("../../../model/application/UserModel");
-const gacha = require("../../../handler/Gacha");
+const StoneLedger = jest.mocked(StoneLedgerModule);
+const UserModel = jest.mocked(UserModelModule);
 
-function createRes() {
+interface RankRow {
+  amount: number;
+  displayName: string;
+  pictureUrl: string | null;
+}
+
+interface FakeResponse {
+  statusCode: number;
+  body: RankRow[] | undefined;
+  status: (code: number) => FakeResponse;
+  json: (payload: RankRow[]) => FakeResponse;
+}
+
+const showGodStoneRank = (res: FakeResponse) =>
+  gacha.showGodStoneRank(partial<Request>({}), stub(res));
+
+function createRes(): FakeResponse {
   return {
     statusCode: 200,
     body: undefined,
@@ -50,9 +72,8 @@ describe("gacha.showGodStoneRank", () => {
       ])
     );
 
-    const req = {};
     const res = createRes();
-    await gacha.showGodStoneRank(req, res);
+    await showGodStoneRank(res);
 
     expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
     expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
@@ -70,9 +91,9 @@ describe("gacha.showGodStoneRank", () => {
     );
 
     const res = createRes();
-    await gacha.showGodStoneRank({}, res);
+    await showGodStoneRank(res);
 
-    expect(res.body[0].pictureUrl).toBe("https://profile.line-scdn.net/a");
+    expect(res.body?.[0]?.pictureUrl).toBe("https://profile.line-scdn.net/a");
   });
 
   it("falls back to 未知N (1-indexed) when the batch lookup has no name for a row", async () => {
@@ -85,9 +106,8 @@ describe("gacha.showGodStoneRank", () => {
       new Map([[A, { displayName: "Alice", pictureUrl: null }]])
     );
 
-    const req = {};
     const res = createRes();
-    await gacha.showGodStoneRank(req, res);
+    await showGodStoneRank(res);
 
     expect(res.body).toEqual([
       { amount: 300, displayName: "Alice", pictureUrl: null },
@@ -100,7 +120,7 @@ describe("gacha.showGodStoneRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map([[A, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
-    await gacha.showGodStoneRank({}, res);
+    await showGodStoneRank(res);
 
     expect(res.body).toEqual([{ amount: 300, displayName: "未知1", pictureUrl: null }]);
   });
@@ -110,7 +130,7 @@ describe("gacha.showGodStoneRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map());
 
     const res = createRes();
-    await expect(gacha.showGodStoneRank({}, res)).resolves.toBeUndefined();
+    await expect(showGodStoneRank(res)).resolves.toBeUndefined();
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual([{ amount: 300, displayName: "未知1", pictureUrl: null }]);
   });
@@ -119,20 +139,19 @@ describe("gacha.showGodStoneRank", () => {
     StoneLedger.topBalances.mockRejectedValue(new Error("db down"));
 
     const res = createRes();
-    await gacha.showGodStoneRank({}, res);
+    await showGodStoneRank(res);
 
     expect(UserModel.getProfiles).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(400);
   });
 
   it("never touches the LINE client (module no longer imports getClient)", async () => {
-    const bot = require("../../../lib/bot");
     StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(
       new Map([[A, { displayName: "Alice", pictureUrl: null }]])
     );
 
-    await gacha.showGodStoneRank({}, createRes());
+    await showGodStoneRank(createRes());
 
     // The handler does not require the bot getClient at module scope
     // (removed alongside the per-row profile lookup); getClient must never

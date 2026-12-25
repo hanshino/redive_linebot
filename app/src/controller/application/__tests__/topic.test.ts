@@ -1,16 +1,15 @@
-// mysql + bot mocks live in __tests__/setup.js (global setupFile).
+// mysql + bot mocks live in __tests__/setup.ts (global setupFile).
 // Mock the query module so the controller is tested in isolation (no real DB).
-// jest.mock is NOT hoisted here (jest config has transform:{}), so it must come
-// before requiring the controller.
+import * as queryModule from "../../../service/topic/query";
+import { _internal } from "../topic";
+
 jest.mock("../../../service/topic/query", () => ({
   topUserKeywords: jest.fn(),
   topGroupKeywords: jest.fn(),
 }));
 
-const query = require("../../../service/topic/query");
-const {
-  _internal: { showMyWordCloud, showGroupTopics, resolveDays },
-} = require("../topic");
+const query = jest.mocked(queryModule);
+const { showMyWordCloud, showGroupTopics, resolveDays } = _internal;
 
 function makeContext({
   type = "group",

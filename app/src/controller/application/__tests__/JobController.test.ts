@@ -1,10 +1,14 @@
+import * as MinigameServiceModule from "../../../service/MinigameService";
+import type { ProgressWithJob } from "../../../service/MinigameService";
+import * as Controller from "../JobController";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+
 jest.mock("../../../service/MinigameService", () => ({
   findByUserId: jest.fn(),
   changeUserJob: jest.fn(),
 }));
 
-const MinigameService = require("../../../service/MinigameService");
-const Controller = require("../JobController");
+const MinigameService = jest.mocked(MinigameServiceModule);
 
 function ctx(userId = "Ujob") {
   return { event: { source: { userId } }, replyText: jest.fn(), replyFlex: jest.fn() };
@@ -16,11 +20,13 @@ beforeEach(() => {
 
 describe("JobController.showMyJob", () => {
   it("reports job, level, skill and the mage effect for a player with progress", async () => {
-    MinigameService.findByUserId.mockResolvedValue({
-      level: 42,
-      job_key: "mage",
-      job_name: "法師",
-    });
+    MinigameService.findByUserId.mockResolvedValue(
+      partial<ProgressWithJob>({
+        level: 42,
+        job_key: "mage",
+        job_name: "法師",
+      })
+    );
     const c = ctx();
 
     await Controller.showMyJob(c);
@@ -34,11 +40,13 @@ describe("JobController.showMyJob", () => {
   });
 
   it("reports 'no lingering effect' for swordman/thief", async () => {
-    MinigameService.findByUserId.mockResolvedValue({
-      level: 30,
-      job_key: "swordman",
-      job_name: "劍士",
-    });
+    MinigameService.findByUserId.mockResolvedValue(
+      partial<ProgressWithJob>({
+        level: 30,
+        job_key: "swordman",
+        job_name: "劍士",
+      })
+    );
     const c = ctx();
 
     await Controller.showMyJob(c);
@@ -49,7 +57,7 @@ describe("JobController.showMyJob", () => {
   });
 
   it("falls back to Lv.1 adventurer for a brand-new player with no progress row", async () => {
-    MinigameService.findByUserId.mockResolvedValue(null);
+    MinigameService.findByUserId.mockResolvedValue(stub(null));
     const c = ctx();
 
     await expect(Controller.showMyJob(c)).resolves.not.toThrow();
@@ -61,11 +69,13 @@ describe("JobController.showMyJob", () => {
   });
 
   it("never includes personal progress fields (quota, EXP, score, ranking)", async () => {
-    MinigameService.findByUserId.mockResolvedValue({
-      level: 10,
-      job_key: "thief",
-      job_name: "盜賊",
-    });
+    MinigameService.findByUserId.mockResolvedValue(
+      partial<ProgressWithJob>({
+        level: 10,
+        job_key: "thief",
+        job_name: "盜賊",
+      })
+    );
     const c = ctx();
 
     await Controller.showMyJob(c);

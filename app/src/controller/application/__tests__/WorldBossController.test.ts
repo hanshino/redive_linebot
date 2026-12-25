@@ -1,22 +1,40 @@
-const mockLineClient = {
-  getGroupMemberProfile: jest.fn(),
-  getProfile: jest.fn(),
-  pushMessage: jest.fn(),
-  multicast: jest.fn(),
-  broadcast: jest.fn(),
-  replyMessage: jest.fn(),
-  reply: jest.fn(),
-};
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+import * as Bot from "../../../lib/bot";
+import * as WorldBossAttackService from "../../../service/WorldBossAttackService";
+import type { AttackOutcome } from "../../../service/WorldBossAttackService";
+import * as WorldBossBattleService from "../../../service/WorldBossBattleService";
+import type { AttackResult } from "../../../service/WorldBossBattleService";
+import * as WorldBossSeasonService from "../../../service/WorldBossSeasonService";
+import type { BattleStatus } from "../../../service/WorldBossSeasonService";
+import * as WorldBossTemplateModule from "../../../templates/application/WorldBoss";
+import * as commonTemplateModule from "../../../templates/common";
+import { redis as realRedis } from "../../../util/redis";
+import { HandlePostback } from "../PostbackController";
+import * as Controller from "../WorldBossController";
 
-jest.mock("../../../lib/bot", () => ({
-  ...jest.requireActual("../../../lib/bot"),
-  getClient: jest.fn(() => mockLineClient),
-  chain: jest.fn(),
-  withProps: (handler, providedProps) => (context, props) =>
-    handler(context, { ...props, ...providedProps }),
-  Context: jest.fn(),
-  LineContext: jest.fn(),
-}));
+type Handler = (context: unknown, props: object) => unknown;
+
+jest.mock("../../../lib/bot", () => {
+  // Made in here: the controllers ask for the client while they load.
+  const lineClient = {
+    getGroupMemberProfile: jest.fn(),
+    getProfile: jest.fn(),
+    pushMessage: jest.fn(),
+    multicast: jest.fn(),
+    broadcast: jest.fn(),
+    replyMessage: jest.fn(),
+    reply: jest.fn(),
+  };
+  return {
+    ...jest.requireActual<typeof Bot>("../../../lib/bot"),
+    getClient: jest.fn(() => lineClient),
+    chain: jest.fn(),
+    withProps: (handler: Handler, providedProps: object) => (ctx: unknown, props: object) =>
+      handler(ctx, { ...props, ...providedProps }),
+    Context: jest.fn(),
+    LineContext: jest.fn(),
+  };
+});
 jest.mock("../../../templates/application/Job", () => ({}));
 jest.mock("../../../controller/application/OpenaiController", () => ({ recordSession: jest.fn() }));
 jest.mock("../../../service/WorldBossBattleService", () => ({
@@ -30,7 +48,9 @@ jest.mock("../../../service/WorldBossSeasonService", () => ({
 jest.mock("../../../service/WorldBossAttackService", () => ({
   attack: jest.fn(),
   // The real wording: the group reply and the queued announcement must read the same.
-  clearText: jest.requireActual("../../../service/WorldBossAttackService").clearText,
+  clearText: jest.requireActual<typeof WorldBossAttackService>(
+    "../../../service/WorldBossAttackService"
+  ).clearText,
 }));
 jest.mock("../../../templates/application/WorldBoss", () => ({
   generateWorldBossReply: jest.fn(),
@@ -44,16 +64,18 @@ jest.mock("../../../util/redis", () => ({
   },
 }));
 
-const BattleService = require("../../../service/WorldBossBattleService");
-const SeasonService = require("../../../service/WorldBossSeasonService");
-const AttackService = require("../../../service/WorldBossAttackService");
-const WorldBossTemplate = require("../../../templates/application/WorldBoss");
-const commonTemplate = require("../../../templates/common");
-const { redis } = require("../../../util/redis");
-const Controller = require("../WorldBossController");
-const { HandlePostback } = require("../PostbackController");
+const BattleService = jest.mocked(WorldBossBattleService);
+const SeasonService = jest.mocked(WorldBossSeasonService);
+const AttackService = jest.mocked(WorldBossAttackService);
+const WorldBossTemplate = jest.mocked(WorldBossTemplateModule);
+const commonTemplate = jest.mocked(commonTemplateModule);
+const redis = jest.mocked(realRedis);
+const mockLineClient: Record<
+  "getGroupMemberProfile" | "pushMessage" | "multicast" | "broadcast",
+  jest.Mock
+> = stub(Bot.getClient("line"));
 
-const activeStatus = {
+const activeStatus = partial<BattleStatus>({
   season: { id: 1, name: "夏日討伐" },
   cycleNo: 1,
   rounds: [1, 2, 3, 4, 5].map(position => ({
@@ -62,12 +84,16 @@ const activeStatus = {
     position,
     max_hp: 1000,
     current_hp: 800,
-    name: `王${position}`,
+    name: `王${String(position)}`,
   })),
   ended: false,
-};
+});
 
-function context(userId = "Uworldboss", type = "user", guildConfig) {
+interface GuildConfig {
+  WorldBossAttack?: string;
+}
+
+function context(userId = "Uworldboss", type = "user", guildConfig?: GuildConfig) {
   return {
     event: { source: { userId, type, groupId: "Cgroup" } },
     ...(guildConfig === undefined ? {} : { state: { guildConfig } }),
@@ -76,7 +102,13 @@ function context(userId = "Uworldboss", type = "user", guildConfig) {
   };
 }
 
-function postbackContext(action, userId = "Uworldboss", cooldown = 1, extra = {}, type = "group") {
+function postbackContext(
+  action: string,
+  userId = "Uworldboss",
+  cooldown = 1,
+  extra: Record<string, unknown> = {},
+  type = "group"
+) {
   return {
     event: {
       isPayload: true,
@@ -89,17 +121,17 @@ function postbackContext(action, userId = "Uworldboss", cooldown = 1, extra = {}
   };
 }
 
-async function runPostback(ctx) {
+async function runPostback(ctx: ReturnType<typeof postbackContext>): Promise<void> {
   let next = await HandlePostback(ctx, { next: jest.fn() });
   while (typeof next === "function") next = await next(ctx, {});
 }
 
-function error(code, message = code) {
+function error(code: string, message = code): Error & { code: string } {
   return Object.assign(new Error(message), { code });
 }
 
-function attackResult(overrides = {}) {
-  return {
+function attackResult(overrides: Record<string, unknown> = {}): AttackResult {
+  return partial<AttackResult>({
     effectiveDamage: "12345",
     attackedCycleNo: 3,
     cleared: false,
@@ -111,10 +143,10 @@ function attackResult(overrides = {}) {
     seasonTotalDamage: "99999999",
     cost: 10,
     ...overrides,
-  };
+  });
 }
 
-function expectReplyOnlyDelivery() {
+function expectReplyOnlyDelivery(): void {
   expect(mockLineClient.pushMessage).not.toHaveBeenCalled();
   expect(mockLineClient.multicast).not.toHaveBeenCalled();
   expect(mockLineClient.broadcast).not.toHaveBeenCalled();
@@ -125,9 +157,11 @@ beforeEach(() => {
   SeasonService.getBattleStatus.mockResolvedValue(activeStatus);
   redis.set.mockResolvedValue("OK");
   commonTemplate.getLiffUri.mockReturnValue("https://liff.example/worldboss");
-  WorldBossTemplate.generateWorldBossReply.mockReturnValue({ type: "world-reply" });
+  WorldBossTemplate.generateWorldBossReply.mockReturnValue(stub({ type: "world-reply" }));
   mockLineClient.getGroupMemberProfile.mockResolvedValue({ displayName: "群組玩家" });
-  AttackService.attack.mockResolvedValue({ result: attackResult(), latestReward: null });
+  AttackService.attack.mockResolvedValue(
+    partial<AttackOutcome>({ result: attackResult(), latestReward: null })
+  );
 });
 
 describe("WorldBossController.showBattleStatus — public board only", () => {
@@ -230,39 +264,40 @@ describe("worldBossAttack postback — group attack", () => {
       attackType: "skill",
       displayName: "群組玩家",
     });
-    expect(AttackService.attack.mock.calls[0][0]).not.toHaveProperty("groupId");
+    expect(AttackService.attack.mock.calls[0]?.[0]).not.toHaveProperty("groupId");
     expectReplyOnlyDelivery();
   });
 
   it("does not trust a malicious payload userId", async () => {
     const ctx = context("Usource", "group", { WorldBossAttack: "Y" });
-    await Controller.attackOnBoss(ctx, {
-      payload: { roundId: 22, attackType: "standard", userId: "Uattacker" },
-    });
-    expect(AttackService.attack.mock.calls[0][0].userId).toBe("Usource");
+    const payload = { roundId: 22, attackType: "standard", userId: "Uattacker" };
+    await Controller.attackOnBoss(ctx, { payload });
+    expect(AttackService.attack.mock.calls[0]?.[0].userId).toBe("Usource");
   });
 
   it("falls back to 未知玩家 when profile lookup fails", async () => {
     mockLineClient.getGroupMemberProfile.mockRejectedValue(new Error("LINE down"));
     const ctx = context("Usource", "group", { WorldBossAttack: "Y" });
     await Controller.attackOnBoss(ctx, { payload: { roundId: 22, attackType: "standard" } });
-    expect(AttackService.attack.mock.calls[0][0].displayName).toBe("未知玩家");
+    expect(AttackService.attack.mock.calls[0]?.[0].displayName).toBe("未知玩家");
   });
 
   it("replies with public status only and uses effective damage", async () => {
-    AttackService.attack.mockResolvedValue({
-      result: attackResult({ latestReward: "not-public" }),
-      latestReward: { stoneAmount: 100 },
-    });
+    AttackService.attack.mockResolvedValue(
+      stub({
+        result: attackResult({ latestReward: "not-public" }),
+        latestReward: { stoneAmount: 100 },
+      })
+    );
     const ctx = context("Usource", "group", { WorldBossAttack: "Y" });
     await Controller.attackOnBoss(ctx, { payload: { roundId: 22, attackType: "standard" } });
-    const reply = ctx.replyText.mock.calls[0][0];
+    const reply = ctx.replyText.mock.calls[0]?.[0];
     expect(reply).toContain("群組玩家");
     expect(reply).toContain("12,345");
     expect(reply).toContain("3 輪 2 號王「炎王」剩餘 50%");
-    ["99999999", "77", "55", "10", "not-public", "100"].forEach(value =>
-      expect(reply).not.toContain(value)
-    );
+    ["99999999", "77", "55", "10", "not-public", "100"].forEach(value => {
+      expect(reply).not.toContain(value);
+    });
     expectReplyOnlyDelivery();
   });
 
@@ -270,9 +305,9 @@ describe("worldBossAttack postback — group attack", () => {
     [false, "⚔️ 群組玩家 擊破了第 3 輪 2 號王「炎王」！"],
     [true, "🎊 群組玩家 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"],
   ])("uses the correct clear text when cycleAdvanced=%s", async (cycleAdvanced, expected) => {
-    AttackService.attack.mockResolvedValue({
-      result: attackResult({ cleared: true, cycleAdvanced }),
-    });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({ result: attackResult({ cleared: true, cycleAdvanced }) })
+    );
     const ctx = context("Usource", "group", { WorldBossAttack: "Y" });
     await Controller.attackOnBoss(ctx, { payload: { roundId: 22, attackType: "standard" } });
     expect(ctx.replyText).toHaveBeenCalledWith(expect.stringContaining(expected));

@@ -7,10 +7,21 @@
 // 此檔不重複那份證據，只覆蓋不需要真實 DB 也能驗證的決策分支，兩者並存、
 // 用途不同、互不取代。
 //
-// 使用 facade 的真 router symbols 取得 action，保留全域 fake getClient/chain。
-const mockBot = jest.requireMock("../../../lib/bot");
-const { router, route, text, line } = jest.requireActual("../../../lib/bot");
-Object.assign(mockBot, { router, route, text, line });
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+import type * as Bot from "../../../lib/bot";
+import * as SubscribeCardModule from "../../../model/application/SubscribeCard";
+import type { SubscribeCardRow } from "../../../model/application/SubscribeCard";
+import * as SubscribeCardCouponModule from "../../../model/application/SubscribeCardCoupon";
+import type { SubscribeCardCouponRow } from "../../../model/application/SubscribeCardCoupon";
+import * as SubscribeUserModule from "../../../model/application/SubscribeUser";
+import type { SubscribeUserRow } from "../../../model/application/SubscribeUser";
+import * as UserAutoPreferenceModule from "../../../model/application/UserAutoPreference";
+import type { UserAutoPreferenceRow } from "../../../model/application/UserAutoPreference";
+import * as GachaServiceModule from "../../../service/GachaService";
+import { DefaultLogger } from "../../../util/Logger";
+import { mysql } from "../../../util/mysql";
+import type * as SubscribeControllerModule from "../SubscribeController";
+
 jest.mock("../../../model/application/SubscribeCard", () => ({
   findByKey: jest.fn(),
   SUPERSEDED_BY: {},
@@ -21,12 +32,10 @@ jest.mock("../../../model/application/SubscribeCardCoupon", () => ({
   markUsed: jest.fn(),
 }));
 jest.mock("../../../model/application/SubscribeUser", () => {
-  const model = jest.requireActual("../../../model/application/SubscribeUser");
-  model.lockByUserAndCard = jest.fn();
-  model.lockAllByUser = jest.fn();
-  model.create = jest.fn();
-  model.update = jest.fn();
-  return model;
+  const model = jest.requireActual<typeof SubscribeUserModule>(
+    "../../../model/application/SubscribeUser"
+  );
+  return { ...model, lockAllByUser: jest.fn(), create: jest.fn(), update: jest.fn() };
 });
 jest.mock("../../../model/application/UserAutoPreference", () => ({
   lockByUserId: jest.fn().mockResolvedValue(undefined),
@@ -43,15 +52,41 @@ jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
-const SubscribeCard = require("../../../model/application/SubscribeCard");
-const SubscribeCardCoupon = require("../../../model/application/SubscribeCardCoupon");
-const SubscribeUser = require("../../../model/application/SubscribeUser");
-const { mysql } = require("../../../util/mysql");
-const { DefaultLogger } = require("../../../util/Logger");
-const GachaService = require("../../../service/GachaService");
-const SubscribeController = require("../SubscribeController");
+const SubscribeCard = jest.mocked(SubscribeCardModule);
+const SubscribeCardCoupon = jest.mocked(SubscribeCardCouponModule);
+const SubscribeUser = jest.mocked(SubscribeUserModule);
+const Preference = jest.mocked(UserAutoPreferenceModule);
+const GachaService = jest.mocked(GachaServiceModule);
+const raw = jest.mocked(mysql.raw);
 
-function ctx(userId = "U" + "1".repeat(32)) {
+// 使用 facade 的真 router symbols 取得 action，保留全域 fake getClient/chain；
+// controller 載入時就會用到 router symbols，所以在換好之後才載入。
+const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
+const { router, route, text, line } = jest.requireActual<typeof Bot>("../../../lib/bot");
+Object.assign(mockBot, { router, route, text, line });
+const SubscribeController =
+  jest.requireActual<typeof SubscribeControllerModule>("../SubscribeController");
+
+/** The player's row for the redeemed card, which lockAllByUser below answers with. */
+const lockByUserAndCard = jest.fn<
+  Promise<Partial<SubscribeUserRow> | undefined>,
+  [userId: string, cardKey: string, trx: unknown]
+>();
+
+const card = (fields: Partial<SubscribeCardRow>): SubscribeCardRow =>
+  partial<SubscribeCardRow>(fields);
+const coupon = (fields: Partial<SubscribeCardCouponRow>): SubscribeCardCouponRow =>
+  partial<SubscribeCardCouponRow>(fields);
+const subscription = (fields: Partial<SubscribeUserRow>): SubscribeUserRow =>
+  partial<SubscribeUserRow>(fields);
+
+interface FakeContext {
+  event: { source: { userId: string } };
+  replyText: jest.Mock;
+  sendText: jest.Mock;
+}
+
+function ctx(userId = "U" + "1".repeat(32)): FakeContext {
   return {
     event: { source: { userId } },
     replyText: jest.fn().mockResolvedValue(undefined),
@@ -63,57 +98,62 @@ function props(serialNumber = "s".repeat(36)) {
   return { match: { groups: { serial_number: serialNumber } } };
 }
 
-function callExchange(context, serialNumber) {
+function callExchange(context: FakeContext, serialNumber: string): Promise<void> {
   const handler = SubscribeController.router.find(
     r => typeof r.predicate === "function" && r.action.name === "subscribeCouponExchange"
   );
-  return handler.action(context, props(serialNumber));
+  if (!handler) throw new Error("no subscribeCouponExchange route");
+  return handler.action(stub(context), stub(props(serialNumber))) as Promise<void>;
+}
+
+/** When `mock` was first called, among all calls of all mocks. */
+function firstCallOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
+  const [order] = mock.mock.invocationCallOrder;
+  if (order === undefined) throw new Error("the mock was never called");
+  return order;
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mysql.raw.mockResolvedValue([[{ id: 1 }]]);
-  mysql.transaction.mockImplementation(cb => cb(mysql));
-  SubscribeCard.findByKey.mockResolvedValue({
-    key: "month",
-    name: "月卡",
-    duration: 30,
-    effects: [],
-  });
+  raw.mockResolvedValue([[{ id: 1 }]]);
+  jest
+    .mocked(mysql.transaction)
+    .mockImplementation(stub((work: (trx: unknown) => unknown) => work(mysql)));
+  SubscribeCard.findByKey.mockResolvedValue(
+    card({ key: "month", name: "月卡", duration: 30, effects: [] })
+  );
   GachaService.clearDailyQuotaCache.mockResolvedValue(undefined);
   SubscribeUser.lockAllByUser.mockImplementation(async (userId, trx) => {
-    const row = await SubscribeUser.lockByUserAndCard(userId, "month", trx);
-    return row ? [{ subscribe_card_key: "month", ...row }] : [];
+    const row = await lockByUserAndCard(userId, "month", trx);
+    return row ? [subscription({ subscribe_card_key: "month", ...row })] : [];
   });
-  SubscribeUser.create.mockResolvedValue(1);
-  SubscribeUser.update.mockResolvedValue(1);
+  SubscribeUser.create.mockResolvedValue(undefined);
+  SubscribeUser.update.mockResolvedValue(undefined);
 });
 
 describe("Plus eligibility does not change ordinary renewal", () => {
-  const Preference = require("../../../model/application/UserAutoPreference");
   const now = new Date("2026-09-16T12:00:00Z");
   const day = 86400000;
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(now);
-    Preference.lockByUserId.mockResolvedValue({
-      auto_match_generation: 4,
-      auto_match_bet_generation: 7,
-    });
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({ id: 1, status: 0 });
+    Preference.lockByUserId.mockResolvedValue(
+      partial<UserAutoPreferenceRow>({ auto_match_generation: 4, auto_match_bet_generation: 7 })
+    );
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(coupon({ id: 1, status: 0 }));
   });
   afterEach(() => jest.useRealTimers());
 
   test.each(["month", "season"])(
     "%s renews existing row without INSERT or consent reset",
     async key => {
-      SubscribeCard.findByKey.mockResolvedValue({ key, duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue(card({ key, duration: 30, effects: [] }));
       SubscribeUser.lockAllByUser.mockResolvedValue([
-        {
+        subscription({
           id: 9,
           subscribe_card_key: key,
           start_at: new Date(+now - day),
           end_at: new Date(+now + day),
-        },
+        }),
       ]);
       await callExchange(ctx(), "serial");
       expect(SubscribeUser.create).not.toHaveBeenCalled();
@@ -132,15 +172,22 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   test.each(["month", "season"])(
     "expired Plus requires reconsent despite active %s",
     async baseKey => {
-      SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue(
+        card({ key: "month_plus", duration: 30, effects: [] })
+      );
       SubscribeUser.lockAllByUser.mockResolvedValue([
-        {
+        subscription({
           id: 8,
           subscribe_card_key: baseKey,
           start_at: new Date(+now - day),
           end_at: new Date(+now + day),
-        },
-        { id: 9, subscribe_card_key: "month_plus", start_at: new Date(+now - day), end_at: now },
+        }),
+        subscription({
+          id: 9,
+          subscribe_card_key: "month_plus",
+          start_at: new Date(+now - day),
+          end_at: now,
+        }),
       ]);
       await callExchange(ctx(), "serial");
       expect(SubscribeUser.create).not.toHaveBeenCalled();
@@ -154,24 +201,24 @@ describe("Plus eligibility does not change ordinary renewal", () => {
         },
         mysql
       );
-      expect(mysql.raw.mock.invocationCallOrder[0]).toBeLessThan(
-        SubscribeUser.lockAllByUser.mock.invocationCallOrder[0]
-      );
-      expect(SubscribeUser.lockAllByUser.mock.invocationCallOrder[0]).toBeLessThan(
-        Preference.lockByUserId.mock.invocationCallOrder[0]
-      );
+      const locksUserAt = firstCallOrder(raw);
+      const locksSubscriptionsAt = firstCallOrder(SubscribeUser.lockAllByUser);
+      expect(locksUserAt).toBeLessThan(locksSubscriptionsAt);
+      expect(locksSubscriptionsAt).toBeLessThan(firstCallOrder(Preference.lockByUserId));
     }
   );
 
   test("continuous Plus renewal preserves consent", async () => {
-    SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+    SubscribeCard.findByKey.mockResolvedValue(
+      card({ key: "month_plus", duration: 30, effects: [] })
+    );
     SubscribeUser.lockAllByUser.mockResolvedValue([
-      {
+      subscription({
         id: 9,
         subscribe_card_key: "month_plus",
         start_at: now,
         end_at: new Date(+now + day),
-      },
+      }),
     ]);
     await callExchange(ctx(), "serial");
     expect(SubscribeUser.update).toHaveBeenCalledTimes(1);
@@ -182,7 +229,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
 
 describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", () => {
   it("序號查無資料：不進交易，回覆查無此序號", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(null);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(stub(null));
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -194,7 +241,7 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
   });
 
   it("序號已使用：不進行任何寫入，回覆已使用", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({ id: 1, status: 1 });
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(coupon({ id: 1, status: 1 }));
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -206,12 +253,10 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
   });
 
   it("卡片資料查無：回覆聯絡管理員，不寫入", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "ghost",
-    });
-    SubscribeCard.findByKey.mockResolvedValue(null);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "ghost" })
+    );
+    SubscribeCard.findByKey.mockResolvedValue(stub(null));
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -225,12 +270,10 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
 
 describe("subscribeCouponExchange：首次建立 vs 延長", () => {
   it("查無既有 subscribe_user：走建立路徑（isContinue=false）", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -242,12 +285,10 @@ describe("subscribeCouponExchange：首次建立 vs 延長", () => {
 
   it("已有未過期的 subscribe_user：走延長路徑（isContinue=true），呼叫 update 不呼叫 create", async () => {
     const future = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue({ id: 9, end_at: future });
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue({ id: 9, end_at: future });
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -261,12 +302,10 @@ describe("subscribeCouponExchange：首次建立 vs 延長", () => {
 
   it("已有但已過期的 subscribe_user：走重新開始路徑（isContinue=false），仍是 update 不是 create", async () => {
     const past = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue({ id: 9, end_at: past });
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue({ id: 9, end_at: past });
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -281,12 +320,13 @@ describe("subscribeCouponExchange：首次建立 vs 延長", () => {
 describe("subscribeCouponExchange：重試分類與次數上限", () => {
   it("ER_LOCK_DEADLOCK 會重試，最終成功則總嘗試不超過 3 次", async () => {
     let call = 0;
-    SubscribeCardCoupon.lockBySerialNumber.mockImplementation(async () => {
+    SubscribeCardCoupon.lockBySerialNumber.mockImplementation(() => {
       call += 1;
-      if (call < 3) throw Object.assign(new Error("deadlock"), { code: "ER_LOCK_DEADLOCK" });
-      return { id: 1, status: 0, subscribe_card_key: "month" };
+      return call < 3
+        ? Promise.reject(Object.assign(new Error("deadlock"), { code: "ER_LOCK_DEADLOCK" }))
+        : Promise.resolve(coupon({ id: 1, status: 0, subscribe_card_key: "month" }));
     });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
+    lockByUserAndCard.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -310,12 +350,10 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
   });
 
   it("ER_DUP_ENTRY 但不是 subscribe_user 複合唯一鍵 —— 不重試，直接回報失敗", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue(undefined);
     SubscribeUser.create.mockRejectedValue(
       Object.assign(new Error("dup"), {
         code: "ER_DUP_ENTRY",
@@ -334,22 +372,22 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
 
   it("subscribe_user 複合唯一鍵 ER_DUP_ENTRY 會重試（首次建立時的 INSERT 競態）", async () => {
     let createCalls = 0;
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValueOnce(undefined).mockResolvedValueOnce({
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValueOnce(undefined).mockResolvedValueOnce({
       id: 9,
       end_at: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
     });
-    SubscribeUser.create.mockImplementation(async () => {
+    SubscribeUser.create.mockImplementation(() => {
       createCalls += 1;
-      throw Object.assign(new Error("dup"), {
-        code: "ER_DUP_ENTRY",
-        sqlMessage:
-          "Duplicate entry for key 'subscribe_user.subscribe_user_user_id_subscribe_card_key_unique'",
-      });
+      return Promise.reject(
+        Object.assign(new Error("dup"), {
+          code: "ER_DUP_ENTRY",
+          sqlMessage:
+            "Duplicate entry for key 'subscribe_user.subscribe_user_user_id_subscribe_card_key_unique'",
+        })
+      );
     });
     const c = ctx();
 
@@ -374,7 +412,7 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
   });
 
   it("sentinel：Knex 例外 message/sqlMessage 帶假金額/序號時，log 絕不能印出該原始字串", async () => {
-    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     const SENTINEL_AMOUNT = "8888888.88";
     const SENTINEL_SERIAL = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     const sqlLikeError = Object.assign(
@@ -401,12 +439,10 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
 
 describe("subscribeCouponExchange：副作用在交易之外", () => {
   it("成功後才呼叫 clearDailyQuotaCache / AchievementEngine.evaluate", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -415,7 +451,7 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
   });
 
   it("失敗時不呼叫任何成功副作用", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(null);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(stub(null));
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -428,12 +464,10 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
     // 重試（deadlock/唯一鍵競態）只包在 SubscribeCardExchangeService.redeem 內；一旦交易 commit
     // 成功，後續的快取清除等副作用即使失敗，也絕不能倒回去重跑整筆兌換交易
     // （否則同一張序號可能被判定「已使用」而重複觸發 SubscribeUser 的建立/更新）。
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({
-      id: 1,
-      status: 0,
-      subscribe_card_key: "month",
-    });
-    SubscribeUser.lockByUserAndCard.mockResolvedValue(undefined);
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
+      coupon({ id: 1, status: 0, subscribe_card_key: "month" })
+    );
+    lockByUserAndCard.mockResolvedValue(undefined);
     GachaService.clearDailyQuotaCache.mockRejectedValue(new Error("cache down"));
     const c = ctx();
 

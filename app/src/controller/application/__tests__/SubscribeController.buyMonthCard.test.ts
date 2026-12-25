@@ -3,10 +3,15 @@
 // 另含購卡競態修正的決策分支：交易內先鎖 user 列 → 同交易讀餘額 → 判斷 → issue → debit；
 // 查無 user 列 fail closed。真實鎖/併發行為見 SubscribeController.redeem.test.js（真 DB）。
 //
-// 使用 facade 的真 router symbols 取得 buyMonthCard handler，保留全域 fake getClient/chain。
-const mockBot = jest.requireMock("../../../lib/bot");
-const { router, route, text, line } = jest.requireActual("../../../lib/bot");
-Object.assign(mockBot, { router, route, text, line });
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+import type * as Bot from "../../../lib/bot";
+import type { NewSubscribeCardCoupon } from "../../../model/application/SubscribeCardCoupon";
+import * as StoneLedgerModule from "../../../service/StoneLedger";
+import * as SubscribeCardCouponServiceModule from "../../../service/SubscribeCardCouponService";
+import { DefaultLogger } from "../../../util/Logger";
+import { mysql } from "../../../util/mysql";
+import type * as SubscribeControllerModule from "../SubscribeController";
+
 jest.mock("../../../service/StoneLedger", () => ({
   grant: jest.fn(),
   deduct: jest.fn(),
@@ -24,16 +29,29 @@ jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
-const StoneLedger = require("../../../service/StoneLedger");
+const StoneLedger = jest.mocked(StoneLedgerModule);
 // 餘額解析（DECIMAL 字串、null、壞值）是帳本的責任；這裡借用真的 lockBalance 讀一條假的 trx，
 // 讓 controller 在「帳本實際會回什麼」之上做決策，而不是在測試裡自己假設解析結果。
-const { lockBalance: realLockBalance } = jest.requireActual("../../../service/StoneLedger");
-const SubscribeCardCouponService = require("../../../service/SubscribeCardCouponService");
-const { mysql } = require("../../../util/mysql");
-const { DefaultLogger } = require("../../../util/Logger");
-const SubscribeController = require("../SubscribeController");
+const { lockBalance: realLockBalance } = jest.requireActual<typeof StoneLedgerModule>(
+  "../../../service/StoneLedger"
+);
+const SubscribeCardCouponService = jest.mocked(SubscribeCardCouponServiceModule);
+const transaction = jest.mocked(mysql.transaction);
 
-function ctx(userId = "U" + "1".repeat(32)) {
+// 使用 facade 的真 router symbols 取得 buyMonthCard handler，保留全域 fake getClient/chain；
+// controller 載入時就會用到 router symbols，所以在換好之後才載入。
+const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
+const { router, route, text, line } = jest.requireActual<typeof Bot>("../../../lib/bot");
+Object.assign(mockBot, { router, route, text, line });
+const SubscribeController =
+  jest.requireActual<typeof SubscribeControllerModule>("../SubscribeController");
+
+interface FakeContext {
+  event: { source: { userId: string } };
+  replyText: jest.Mock;
+}
+
+function ctx(userId = "U" + "1".repeat(32)): FakeContext {
   return {
     event: { source: { userId } },
     replyText: jest.fn().mockResolvedValue(undefined),
@@ -44,29 +62,39 @@ function props(number = "1") {
   return { match: { groups: { number } } };
 }
 
-function callBuyMonthCard(context, number) {
-  const handler = SubscribeController.privateRouter[0].action;
-  return handler(context, props(number));
+function callBuyMonthCard(context: FakeContext, number: string): Promise<void> {
+  const [buy] = SubscribeController.privateRouter;
+  if (!buy) throw new Error("no buyMonthCard route");
+  return buy.action(stub(context), stub(props(number))) as Promise<void>;
 }
 
 // amount 以字串傳入，模擬 mysql2 回傳字串型態的數值；null 代表讀不到數值。
-function setBalance(amount) {
+function setBalance(amount: string | null): void {
   StoneLedger.lockBalance.mockImplementation(userId =>
-    realLockBalance(userId, { raw: async () => [[{ balance: amount }]] })
+    realLockBalance(userId, stub({ raw: () => Promise.resolve([[{ balance: amount }]]) }))
   );
 }
 
 const userLock = jest.fn();
 
+/** When `mock` was first called, among all calls of all mocks. */
+function firstCallOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
+  const [order] = mock.mock.invocationCallOrder;
+  if (order === undefined) throw new Error("the mock was never called");
+  return order;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   setBalance(String(300 * 10000));
   StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
-  SubscribeCardCouponService.issue.mockResolvedValue([{ serial_number: "s1" }]);
-  mysql.transaction.mockImplementation(cb => cb(mysql));
+  SubscribeCardCouponService.issue.mockResolvedValue([
+    partial<NewSubscribeCardCoupon>({ serial_number: "s1" }),
+  ]);
+  transaction.mockImplementation(stub((work: (trx: unknown) => unknown) => work(mysql)));
   // 唯一直接打到 mysql mock 的查詢是 user 列鎖（UserModel.lockByPlatformId）。
   userLock.mockResolvedValue([[{ id: 1 }]]);
-  mysql.raw.mockImplementation(userLock);
+  jest.mocked(mysql.raw).mockImplementation(userLock);
 });
 
 describe("SubscribeController.buyMonthCard", () => {
@@ -150,7 +178,7 @@ describe("SubscribeController.buyMonthCard", () => {
 
   it("餘額不是可解析整數：fail closed 拒絕，不放行", async () => {
     setBalance("not-a-number");
-    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
@@ -167,7 +195,7 @@ describe("SubscribeController.buyMonthCard", () => {
 
   it("查無 user 列（鎖不到玩家）：fail closed，不讀餘額、不 issue、不扣款，回 error_contact_admin", async () => {
     userLock.mockResolvedValue([[]]);
-    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
@@ -187,12 +215,12 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(ctx(), "1");
 
     expect(userLock).toHaveBeenCalledTimes(1);
-    expect(userLock.mock.calls[0][0]).toMatch(/from `user`.*for update/i);
+    expect(userLock.mock.calls[0]?.[0]).toMatch(/from `user`.*for update/i);
     const order = [
-      userLock.mock.invocationCallOrder[0],
-      StoneLedger.lockBalance.mock.invocationCallOrder[0],
-      SubscribeCardCouponService.issue.mock.invocationCallOrder[0],
-      StoneLedger.deduct.mock.invocationCallOrder[0],
+      firstCallOrder(userLock),
+      firstCallOrder(StoneLedger.lockBalance),
+      firstCallOrder(SubscribeCardCouponService.issue),
+      firstCallOrder(StoneLedger.deduct),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(mysql.transaction).toHaveBeenCalledTimes(1);
@@ -226,7 +254,7 @@ describe("SubscribeController.buyMonthCard", () => {
   });
 
   it("sentinel：例外 message 帶假金額/序號時，log 絕不能印出該原始字串", async () => {
-    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     const SENTINEL_AMOUNT = "9999999.99";
     const SENTINEL_SERIAL = "11111111-2222-3333-4444-555555555555";
     const sqlLikeError = Object.assign(

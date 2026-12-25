@@ -1,3 +1,7 @@
+import * as Manual from "../../../handler/Manual";
+import { redis as redisClient } from "../../../util/redis";
+import { throughApi } from "../../../../__tests__/helpers/throughApi";
+
 jest.mock("../../../util/redis", () => ({
   redis: {
     keys: jest.fn(),
@@ -5,25 +9,28 @@ jest.mock("../../../util/redis", () => ({
   },
 }));
 
-const { redis } = require("../../../util/redis");
-const { throughApi } = require("../../../../__tests__/helpers/throughApi");
-const ManualHandler = throughApi(require("../../../handler/Manual"));
+const redis = jest.mocked(redisClient);
+const ManualHandler = throughApi(Manual);
 
 function mockRes() {
-  const res = {};
-  res.status = jest.fn(() => res);
-  res.json = jest.fn(() => res);
-  res.set = jest.fn(() => res);
-  return res;
+  return {
+    status: jest.fn().mockReturnThis(),
+    json: jest.fn().mockReturnThis(),
+    set: jest.fn().mockReturnThis(),
+  };
 }
 
 describe("ManualHandler.show", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("returns aliases from redis with the prefix stripped, plus gacha costs", async () => {
-    const store = { "alias:抽": "#抽", "alias:爆": "#消耗抽", "alias:壞": null };
+    const store: Record<string, string | null> = {
+      "alias:抽": "#抽",
+      "alias:爆": "#消耗抽",
+      "alias:壞": null,
+    };
     redis.keys.mockResolvedValue(Object.keys(store));
-    redis.get.mockImplementation(async key => store[key]);
+    redis.get.mockImplementation(key => Promise.resolve(store[String(key)] ?? null));
     const res = mockRes();
 
     await ManualHandler.show({}, res);

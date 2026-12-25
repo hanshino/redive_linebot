@@ -26,27 +26,60 @@
 // pre-ordered mock rows prove DB sorting — they only prove the service
 // trusts whatever order the DB query already returned and never re-sorts
 // client-side (name resolution, rank numbering, JSON shape).
+import { stub } from "../../../../__tests__/helpers/partial";
+import * as ChatLevelHandler from "../../../handler/ChatLevel";
+import type { ChatUserDataRow } from "../../../model/application/ChatUserData";
+import * as UserModelModule from "../../../model/application/UserModel";
+import type { ChatLevelRank } from "../../../service/ChatLevelRankingService";
+import { mysql } from "../../../util/mysql";
+
 jest.mock("../../../model/application/UserModel", () => ({
   getProfiles: jest.fn(),
 }));
 
-const { mysql } = require("../../../util/mysql");
-const UserModel = require("../../../model/application/UserModel");
-const ChatLevelHandler = require("../../../handler/ChatLevel");
+const UserModel = jest.mocked(UserModelModule);
+const raw = jest.mocked(mysql.raw);
 
-const isRankQuery = ([sql]) => sql.includes("from `chat_user_data`");
-const isBlessingQuery = ([sql]) => sql.includes("from `user_blessings`");
+const isRankQuery = ([sql]: readonly unknown[]): boolean =>
+  String(sql).includes("from `chat_user_data`");
+const isBlessingQuery = ([sql]: readonly unknown[]): boolean =>
+  String(sql).includes("from `user_blessings`");
 
 // Answers the two queries behind the ranking; every call stays on mysql.raw.mock.
-function stubMysql({ rankRows, blessingRows = [] }) {
-  mysql.raw.mockImplementation(async (sql, params) => {
-    if (isRankQuery([sql, params])) return [rankRows];
-    if (isBlessingQuery([sql, params])) return [blessingRows];
-    throw new Error(`unexpected query: ${sql}`);
-  });
+function stubMysql({
+  rankRows,
+  blessingRows = [],
+}: {
+  rankRows: object[];
+  blessingRows?: object[];
+}): void {
+  raw.mockImplementation(
+    stub((sql: string) => {
+      if (isRankQuery([sql])) return Promise.resolve([rankRows]);
+      if (isBlessingQuery([sql])) return Promise.resolve([blessingRows]);
+      return Promise.reject(new Error(`unexpected query: ${sql}`));
+    })
+  );
 }
 
-function createRes() {
+interface FakeResponse {
+  statusCode: number;
+  body: ChatLevelRank[] | undefined;
+  status: (code: number) => FakeResponse;
+  json: (payload: ChatLevelRank[]) => FakeResponse;
+}
+
+/** The columns the ORDER BY clause reads. */
+type RankedRow = Pick<
+  ChatUserDataRow,
+  | "user_id"
+  | "current_exp"
+  | "prestige_count"
+  | "final_max_level_reached_at"
+  | "final_max_level_legacy_order"
+>;
+
+function createRes(): FakeResponse {
   return {
     statusCode: 200,
     body: undefined,
@@ -73,9 +106,9 @@ describe("ChatLevelHandler.queryRank", () => {
     stubMysql({ rankRows: [] });
     UserModel.getProfiles.mockResolvedValue(new Map());
 
-    await ChatLevelHandler.queryRank({}, createRes());
+    await ChatLevelHandler.queryRank(stub({}), stub(createRes()));
 
-    const [[sql, bindings]] = mysql.raw.mock.calls.filter(isRankQuery);
+    const [[sql, bindings] = []] = raw.mock.calls.filter(isRankQuery);
     expect(sql).toBe(
       "select `user_id`, `current_level`, `current_exp`, `prestige_count` " +
         "from `chat_user_data` where `current_exp` > ? " +
@@ -94,17 +127,17 @@ describe("ChatLevelHandler.queryRank", () => {
     // Faithful re-implementation of the ORDER BY clause asserted above, key
     // by key, so this test can run without any DB connection while still
     // proving the *semantics* the SQL contract test only proves as a string.
-    function compareRows(a, b) {
+    function compareRows(a: RankedRow, b: RankedRow): number {
       if (a.prestige_count !== b.prestige_count) return b.prestige_count - a.prestige_count;
       if (a.current_exp !== b.current_exp) return b.current_exp - a.current_exp;
 
-      const aTsNull = a.final_max_level_reached_at == null;
-      const bTsNull = b.final_max_level_reached_at == null;
+      const aReachedAt = a.final_max_level_reached_at;
+      const bReachedAt = b.final_max_level_reached_at;
+      const aTsNull = aReachedAt == null;
+      const bTsNull = bReachedAt == null;
       if (aTsNull !== bTsNull) return aTsNull ? -1 : 1; // ASC: NULL first
-      if (!aTsNull) {
-        const diff =
-          new Date(a.final_max_level_reached_at).getTime() -
-          new Date(b.final_max_level_reached_at).getTime();
+      if (aReachedAt != null && bReachedAt != null) {
+        const diff = new Date(aReachedAt).getTime() - new Date(bReachedAt).getTime();
         if (diff !== 0) return diff;
       }
 
@@ -112,13 +145,13 @@ describe("ChatLevelHandler.queryRank", () => {
       const aFlag = aTsNull ? (a.final_max_level_legacy_order == null ? 1 : 0) : null;
       const bFlag = bTsNull ? (b.final_max_level_legacy_order == null ? 1 : 0) : null;
       if ((aFlag === null) !== (bFlag === null)) return aFlag === null ? -1 : 1;
-      if (aFlag !== null && aFlag !== bFlag) return aFlag - bFlag;
+      if (aFlag !== null && bFlag !== null && aFlag !== bFlag) return aFlag - bFlag;
 
       // CASE WHEN ts IS NULL THEN legacy_order END ASC
       const aOrder = aTsNull ? a.final_max_level_legacy_order : null;
       const bOrder = bTsNull ? b.final_max_level_legacy_order : null;
       if ((aOrder == null) !== (bOrder == null)) return aOrder == null ? -1 : 1;
-      if (aOrder != null && aOrder !== bOrder) return aOrder - bOrder;
+      if (aOrder != null && bOrder != null && aOrder !== bOrder) return aOrder - bOrder;
 
       return a.user_id < b.user_id ? -1 : a.user_id > b.user_id ? 1 : 0;
     }
@@ -224,15 +257,15 @@ describe("ChatLevelHandler.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelHandler.queryRank({}, res);
+    await ChatLevelHandler.queryRank(stub({}), stub(res));
 
     // Whatever order the DB returned (rowA, rowB) is preserved verbatim as
     // rank 1/2 — the actual sorting correctness is established by the two
     // tests above, not by this fixture's row order.
-    expect(res.body.map(r => r.displayName)).toEqual(["First", "Second"]);
-    expect(res.body.map(r => r.rank)).toEqual([1, 2]);
-    expect(res.body[0].awakened).toBe(true);
-    expect(res.body[1].awakened).toBe(true);
+    expect(res.body?.map(r => r.displayName)).toEqual(["First", "Second"]);
+    expect(res.body?.map(r => r.rank)).toEqual([1, 2]);
+    expect(res.body?.[0]?.awakened).toBe(true);
+    expect(res.body?.[1]?.awakened).toBe(true);
   });
 
   it("resolves all displayNames via a single UserModel.getProfiles call, not per-row LINE lookups", async () => {
@@ -250,11 +283,11 @@ describe("ChatLevelHandler.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelHandler.queryRank({}, res);
+    await ChatLevelHandler.queryRank(stub({}), stub(res));
 
     expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
     expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
-    expect(res.body.map(r => r.displayName)).toEqual(["Alice", "Bob"]);
+    expect(res.body?.map(r => r.displayName)).toEqual(["Alice", "Bob"]);
   });
 
   it("falls back to 未知N (1-indexed) when a name is missing or empty; never fails the request", async () => {
@@ -268,21 +301,21 @@ describe("ChatLevelHandler.queryRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map([[B, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
-    await expect(ChatLevelHandler.queryRank({}, res)).resolves.toBeUndefined();
+    await expect(ChatLevelHandler.queryRank(stub({}), stub(res))).resolves.toBeUndefined();
 
     expect(res.statusCode).toBe(200);
-    expect(res.body.map(r => r.displayName)).toEqual(["未知1", "未知2"]);
+    expect(res.body?.map(r => r.displayName)).toEqual(["未知1", "未知2"]);
   });
 
   it("returns [] and skips both blessing lookup and getProfiles when there are no ranked rows", async () => {
     stubMysql({ rankRows: [] });
 
     const res = createRes();
-    await ChatLevelHandler.queryRank({}, res);
+    await ChatLevelHandler.queryRank(stub({}), stub(res));
 
     expect(res.body).toEqual([]);
-    expect(mysql.raw.mock.calls.filter(isRankQuery)).toHaveLength(1);
-    expect(mysql.raw.mock.calls.filter(isBlessingQuery)).toHaveLength(0);
+    expect(raw.mock.calls.filter(isRankQuery)).toHaveLength(1);
+    expect(raw.mock.calls.filter(isBlessingQuery)).toHaveLength(0);
     expect(UserModel.getProfiles).not.toHaveBeenCalled();
   });
 });

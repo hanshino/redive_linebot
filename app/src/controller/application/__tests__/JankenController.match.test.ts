@@ -1,4 +1,13 @@
 // 猜拳 controller 只做解析與渲染：對局結果由 JankenMatchService 決定。
+import { partial, stub, type DeepPartial } from "../../../../__tests__/helpers/partial";
+import * as bot from "../../../lib/bot";
+import * as JankenMatchServiceModule from "../../../service/JankenMatchService";
+import type { SettledOutcome, StartedDuel } from "../../../service/JankenMatchService";
+import * as jankenTemplate from "../../../templates/application/Janken";
+import * as i18n from "../../../util/i18n";
+import type * as JankenControllerModule from "../JankenController";
+import { notifyUnlocks } from "../unlockNotice";
+
 jest.mock("../../../service/JankenMatchService", () => ({
   startDuel: jest.fn(),
   playDuel: jest.fn(),
@@ -6,72 +15,79 @@ jest.mock("../../../service/JankenMatchService", () => ({
 }));
 jest.mock("../unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/application/Janken", () => ({
-  generateResultCard: jest.fn(args => ({ card: "result", args })),
-  generateDuelCard: jest.fn(args => ({ card: "duel", args })),
+  generateResultCard: jest.fn((args: unknown) => ({ card: "result", args })),
+  generateDuelCard: jest.fn((args: unknown) => ({ card: "duel", args })),
 }));
 
 const mockLineClient = { getGroupMemberProfile: jest.fn() };
-const bot = require("../../../lib/bot");
-bot.getClient.mockReturnValue(mockLineClient);
+jest.mocked(bot.getClient).mockReturnValue(stub(mockLineClient));
 // The router is built from text(pattern, handler); keep the handlers so the commands can be called.
-const handlers = [];
-bot.text.mockImplementation((pattern, handler) => {
+const handlers: { pattern: unknown; handler: bot.BotAction }[] = [];
+jest.mocked(bot.text).mockImplementation((pattern, handler) => {
   handlers.push({ pattern, handler });
-  return handler;
+  return stub(handler);
 });
 
-const JankenMatchService = require("../../../service/JankenMatchService");
-const { notifyUnlocks } = require("../unlockNotice");
-const jankenTemplate = require("../../../templates/application/Janken");
-const JankenController = require("../JankenController");
+const JankenMatchService = jest.mocked(JankenMatchServiceModule);
+// Loaded after the two mocks above are in place: it uses both while it loads.
+const JankenController = jest.requireActual<typeof JankenControllerModule>("../JankenController");
 
-const duel = handlers.find(({ pattern }) => pattern.test("/決鬥")).handler;
+function duel(context: ReturnType<typeof duelContext>): Promise<void> {
+  const command = handlers.find(
+    ({ pattern }) => pattern instanceof RegExp && pattern.test("/決鬥")
+  );
+  if (!command) throw new Error("no command answers /決鬥");
+  return command.handler(stub(context), stub(undefined)) as Promise<void>;
+}
 
 const ALICE = "U" + "a".repeat(32);
 const BOB = "U" + "b".repeat(32);
 const GROUP = "C" + "1".repeat(32);
-const names = { [ALICE]: "Alice", [BOB]: "Bob" };
+const names: Record<string, string> = { [ALICE]: "Alice", [BOB]: "Bob" };
+
+const nameOf = (userId: string): string => names[userId] ?? "";
 
 const makeContext = (userId = ALICE) => ({
-  event: { source: { type: "group", groupId: GROUP, userId, displayName: names[userId] } },
+  event: { source: { type: "group", groupId: GROUP, userId, displayName: nameOf(userId) } },
   replyText: jest.fn(),
   replyFlex: jest.fn(),
 });
 
-const settled = overrides => ({
-  status: "settled",
-  p1UserId: ALICE,
-  p2UserId: BOB,
-  p1Choice: "rock",
-  p2Choice: "scissors",
-  p1Result: "win",
-  winnerUserId: ALICE,
-  loserUserId: BOB,
-  betAmount: 100,
-  betWinAmount: 180,
-  winnerStreak: 1,
-  winnerBounty: 0,
-  loserPreviousStreak: 0,
-  loserBounty: 0,
-  p1EloChange: 8,
-  p2EloChange: -6,
-  p1NewElo: 1008,
-  p2NewElo: 994,
-  unlocked: [
-    { userId: ALICE, achievements: [{ key: "first_win" }] },
-    { userId: BOB, achievements: [] },
-  ],
-  ...overrides,
-});
+const settled = (overrides: DeepPartial<SettledOutcome> = {}): SettledOutcome =>
+  partial<SettledOutcome>({
+    status: "settled",
+    p1UserId: ALICE,
+    p2UserId: BOB,
+    p1Choice: "rock",
+    p2Choice: "scissors",
+    p1Result: "win",
+    winnerUserId: ALICE,
+    loserUserId: BOB,
+    betAmount: 100,
+    betWinAmount: 180,
+    winnerStreak: 1,
+    winnerBounty: 0,
+    loserPreviousStreak: 0,
+    loserBounty: 0,
+    p1EloChange: 8,
+    p2EloChange: -6,
+    p1NewElo: 1008,
+    p2NewElo: 994,
+    unlocked: [
+      { userId: ALICE, achievements: [{ key: "first_win" }] },
+      { userId: BOB, achievements: [] },
+    ],
+    ...overrides,
+  });
 
-const duelContext = (text, mentionText = "@Bob") => {
+const duelContext = (text: string, mentionText = "@Bob") => {
   const context = makeContext(ALICE);
   const index = text.indexOf(mentionText);
-  context.event.message = {
+  const message = {
     text,
     mention: { mentionees: [{ userId: BOB, index, length: mentionText.length }] },
   };
-  return context;
+  return { ...context, event: { ...context.event, message } };
 };
 
 const duelPayload = { uuid: "match-1", userId: ALICE, targetUserId: BOB, betAmount: 100 };
@@ -79,9 +95,9 @@ const duelPayload = { uuid: "match-1", userId: ALICE, targetUserId: BOB, betAmou
 describe("JankenController match replies", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockLineClient.getGroupMemberProfile.mockImplementation(async (_groupId, userId) => ({
-      displayName: names[userId],
-    }));
+    mockLineClient.getGroupMemberProfile.mockImplementation((_groupId: string, userId: string) =>
+      Promise.resolve({ displayName: names[userId] })
+    );
   });
 
   test("duel starts a match with the bet typed after the mention and posts the duel card", async () => {
@@ -120,7 +136,7 @@ describe("JankenController match replies", () => {
     );
   });
 
-  test.each([
+  test.each<[StartedDuel]>([
     [{ status: "invalid_bet", error: "message.duel.bet_too_high", errorParams: { max: 50 } }],
     [{ status: "insufficient_funds", balance: 5 }],
   ])("duel that cannot start explains why and posts no card: %j", async started => {
@@ -131,7 +147,7 @@ describe("JankenController match replies", () => {
 
     expect(context.replyText).toHaveBeenCalledTimes(1);
     expect(context.replyText).toHaveBeenCalledWith(
-      started.error || "message.duel.insufficient_funds"
+      "error" in started ? started.error : "message.duel.insufficient_funds"
     );
     expect(context.replyFlex).not.toHaveBeenCalled();
     expect(mockLineClient.getGroupMemberProfile).not.toHaveBeenCalled();
@@ -178,7 +194,7 @@ describe("JankenController match replies", () => {
     ["expired", {}, "message.duel.match_expired"],
     ["insufficient_funds", { balance: 5 }, "message.duel.insufficient_funds"],
   ])("decide explains a %s click", async (status, extra, message) => {
-    JankenMatchService.playDuel.mockResolvedValue({ status, ...extra });
+    JankenMatchService.playDuel.mockResolvedValue(stub({ status, ...extra }));
     const context = makeContext(BOB);
 
     await JankenController.decide(context, { payload: duelPayload });
@@ -223,7 +239,6 @@ describe("JankenController match replies", () => {
       })
     );
     const context = makeContext();
-    const i18n = require("../../../util/i18n");
 
     await JankenController.decide(context, { payload: duelPayload });
 
@@ -279,7 +294,7 @@ describe("JankenController match replies", () => {
     });
     expect(queued.replyText).toHaveBeenCalledWith("message.duel.challenge_success");
 
-    for (const status of ["rejected", "updated", "no_challenger", "ignored"]) {
+    for (const status of ["rejected", "updated", "no_challenger", "ignored"] as const) {
       JankenMatchService.playArena.mockResolvedValue({ status });
       const context = makeContext(BOB);
       await JankenController.challenge(context, { payload });

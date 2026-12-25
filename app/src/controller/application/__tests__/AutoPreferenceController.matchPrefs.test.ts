@@ -1,19 +1,27 @@
 // U8 / KTD12：新 match/match-bet API 的真 verifyToken + 隔離 MySQL 證據。
-const { execFileSync } = require("child_process");
+import { execFileSync } from "node:child_process";
+import express, { type Express } from "express";
+import request from "supertest";
+import { partial } from "../../../../__tests__/helpers/partial";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import type * as ApiRouter from "../../../router/api";
+import type * as AuthSessionServiceModule from "../../../service/AuthSessionService";
+import { envText } from "../../../util/env";
+import type { SessionProfile } from "../../../util/sessionProfile";
 
-process.env.DOTENV_CONFIG_QUIET = "true";
-process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-const {
-  SETUP_TIMEOUT_MS,
-  createWorldBossTestDatabase,
-} = require("../../../__tests__/helpers/worldBossFixture");
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
 
-function assertIsolatedLocalMysql() {
-  if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-    throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
+function assertIsolatedLocalMysql(): void {
+  const host = envText("DB_HOST", "");
+  if (!["localhost", "127.0.0.1"].includes(host)) {
+    throw new Error(`refuse: DB_HOST is not local (${host})`);
   }
-  const port = process.env.DB_PORT || "3306";
+  const port = envText("DB_PORT", "3306");
   const names = execFileSync(
     "docker",
     ["ps", "--filter", `publish=${port}`, "--format", "{{.Names}}"],
@@ -24,50 +32,57 @@ function assertIsolatedLocalMysql() {
 assertIsolatedLocalMysql();
 
 const testDatabase = createWorldBossTestDatabase("match_prefs");
-if (!/^Princess_wbtest_match_prefs_/.test(testDatabase.databaseName)) {
+if (!testDatabase.databaseName.startsWith("Princess_wbtest_match_prefs_")) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 jest.unmock("../../../middleware/validation");
 jest.mock("../../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../../service/AuthSessionService"
+  );
   return { ...actual, getSession: jest.fn() };
 });
 
 // Runtime router loads only after guard and isolated mysql mock.
-const express = require("express");
-const request = require("supertest");
-const AuthSessionService = require("../../../service/AuthSessionService");
+const AuthSessionService = jest.mocked(
+  jest.requireMock<typeof AuthSessionServiceModule>("../../../service/AuthSessionService")
+);
 
 jest.setTimeout(90000);
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string): string => "U" + ch.repeat(32);
 const A = U("a");
 const B = U("b");
 const DAY = 24 * 60 * 60 * 1000;
 const OLD_ENV = process.env;
-let app;
+let app: Express;
 
-function createApp() {
-  const app = express();
-  app.use(express.json());
-  app.use("/api", require("../../../router/api").router);
-  return app;
+function createApp(): Express {
+  const server = express();
+  server.use(express.json());
+  server.use("/api", jest.requireActual<typeof ApiRouter>("../../../router/api").router);
+  return server;
 }
 
-function auth(userId = A) {
-  AuthSessionService.getSession.mockResolvedValue({ userId, displayName: "fixture" });
+function auth(userId = A): void {
+  AuthSessionService.getSession.mockResolvedValue(
+    partial<SessionProfile>({ userId, displayName: "fixture" })
+  );
 }
 
-function api(method, path) {
+function api(method: "get" | "put", path: string): request.Test {
   return request(app)
     [method](path)
     .set("Cookie", "redive_session=fixture-token")
     .set("Origin", "https://pudding.example");
 }
 
-async function seedUser(userId, { active = true, pref = {} } = {}) {
+async function seedUser(
+  userId: string,
+  { active = true, pref = {} }: { active?: boolean; pref?: Record<string, unknown> } = {}
+): Promise<void> {
   await mysql("user").insert({ platform: "line", platform_id: userId });
   if (active) {
     await mysql("subscribe_user").insert({
@@ -91,7 +106,7 @@ async function seedUser(userId, { active = true, pref = {} } = {}) {
   });
 }
 
-function preference(userId) {
+function preference(userId: string) {
   return mysql("user_auto_preference").where({ user_id: userId }).first();
 }
 
@@ -180,7 +195,7 @@ describe("AutoPreference match APIs (isolated DB + real verifyToken)", () => {
     await seedUser(A);
     auth(A);
 
-    const cases = [
+    const cases: [path: string, payload: object, error: string][] = [
       ["/api/auto-preference/match", { enabled: true }, "acknowledgement_required"],
       ["/api/auto-preference/match", { enabled: "true", acknowledged: true }, "invalid_type"],
       ["/api/auto-preference/match", { enabled: 1, acknowledged: true }, "invalid_type"],

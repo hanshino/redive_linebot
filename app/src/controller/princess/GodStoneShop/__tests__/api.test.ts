@@ -1,5 +1,14 @@
 // router/GodStoneShop 的接線測試：async handler 的 rejection 必須交給 Express，
 // 不能變成 unhandled rejection（請求永遠掛著，且 Node 預設會讓 bot 行程結束）。
+import express, { type Request, type Response } from "express";
+import request from "supertest";
+import type * as GodStoneShopHandler from "../../../../handler/GodStoneShop";
+import * as handlerModule from "../../../../handler/GodStoneShop";
+import { apiErrorHandler } from "../../../../middleware/apiError";
+import * as GodStoneShopModelModule from "../../../../model/princess/GodStoneShop";
+import type { ShopItem } from "../../../../model/princess/GodStoneShop";
+import { admin, shop } from "../../../../router/GodStoneShop";
+import { partial } from "../../../../../__tests__/helpers/partial";
 
 jest.mock("../../../../model/princess/GodStoneShop", () => ({
   all: jest.fn(),
@@ -10,7 +19,8 @@ jest.mock("../../../../model/princess/GodStoneShop", () => ({
 }));
 
 jest.mock("../../../../handler/GodStoneShop", () => ({
-  listItems: jest.requireActual("../../../../handler/GodStoneShop").listItems,
+  listItems: jest.requireActual<typeof GodStoneShopHandler>("../../../../handler/GodStoneShop")
+    .listItems,
   exchangeItem: jest.fn(),
   history: jest.fn(),
   addGodStoneShopItem: jest.fn(),
@@ -18,12 +28,17 @@ jest.mock("../../../../handler/GodStoneShop", () => ({
   updateGodStoneShopItem: jest.fn(),
 }));
 
-const request = require("supertest");
-const express = require("express");
-const { shop, admin } = require("../../../../router/GodStoneShop");
-const { apiErrorHandler } = require("../../../../middleware/apiError");
-const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
-const handler = require("../../../../handler/GodStoneShop");
+const GodStoneShopModel = jest.mocked(GodStoneShopModelModule);
+const handler = jest.mocked(handlerModule);
+
+type Method = "get" | "post" | "delete" | "put";
+
+const respond =
+  (body: object, status = 200) =>
+  (_req: Request, res: Response) => {
+    res.status(status).json(body);
+    return Promise.resolve();
+  };
 
 function createApp() {
   const app = express();
@@ -35,7 +50,7 @@ function createApp() {
 }
 
 /** 讓未捕捉的 rejection 直接讓測試失敗，而不是安靜地污染後續測試。 */
-let unhandled;
+let unhandled: jest.Mock;
 beforeAll(() => {
   unhandled = jest.fn();
   process.on("unhandledRejection", unhandled);
@@ -46,12 +61,12 @@ afterAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  GodStoneShopModel.all.mockResolvedValue([{ itemId: 101, price: 3000 }]);
-  handler.exchangeItem.mockImplementation((req, res) => res.json({ ok: true }));
-  handler.history.mockImplementation((req, res) => res.json({ history: [] }));
-  handler.addGodStoneShopItem.mockImplementation((req, res) => res.status(201).json({ id: 1 }));
-  handler.destroyGodStoneShopItem.mockImplementation((req, res) => res.json({}));
-  handler.updateGodStoneShopItem.mockImplementation((req, res) => res.json({}));
+  GodStoneShopModel.all.mockResolvedValue([partial<ShopItem>({ itemId: 101, price: 3000 })]);
+  handler.exchangeItem.mockImplementation(respond({ ok: true }));
+  handler.history.mockImplementation(respond({ history: [] }));
+  handler.addGodStoneShopItem.mockImplementation(respond({ id: 1 }, 201));
+  handler.destroyGodStoneShopItem.mockImplementation(respond({}));
+  handler.updateGodStoneShopItem.mockImplementation(respond({}));
 });
 
 describe("正常路徑仍照舊", () => {
@@ -78,7 +93,7 @@ describe("正常路徑仍照舊", () => {
     expect(res.body).toEqual({ history: [] });
   });
 
-  it.each([
+  it.each<[Method, string, number]>([
     ["post", "/api/admin/god-stone-shop/items", 201],
     ["delete", "/api/admin/god-stone-shop/items/10", 200],
     ["put", "/api/admin/god-stone-shop/items/10", 200],
@@ -99,7 +114,7 @@ describe("async rejection 交給 Express，不變成 unhandled rejection", () =>
     expect(unhandled).not.toHaveBeenCalled();
   });
 
-  it.each([
+  it.each<[Exclude<keyof typeof handlerModule, "listItems">, Method, string]>([
     ["exchangeItem", "post", "/api/god-stone-shop/purchase"],
     ["history", "get", "/api/god-stone-shop/history"],
     ["addGodStoneShopItem", "post", "/api/admin/god-stone-shop/items"],

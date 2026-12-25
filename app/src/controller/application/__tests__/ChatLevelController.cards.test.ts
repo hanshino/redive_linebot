@@ -1,26 +1,45 @@
 // The two bot cards that show a player's chat level: both render from PrestigeService's status.
 // mysql + bot mocks live in __tests__/setup.js (global setupFile).
-const moment = require("moment");
-const PrestigeService = require("../../../service/PrestigeService");
-const PrestigeStatusTemplate = require("../../../templates/application/Prestige/Status");
-const MeTemplate = require("../../../templates/application/Me");
-const ChatExpDaily = require("../../../model/application/ChatExpDaily");
-const GachaModel = require("../../../model/princess/gacha");
-const GachaRecord = require("../../../model/princess/GachaRecord");
-const StoneLedger = require("../../../service/StoneLedger");
-const JankenResult = require("../../../model/application/JankenResult");
-const SigninService = require("../../../service/SigninService");
-const DailyQuestModel = require("../../../model/application/DailyQuest");
-const UserModel = require("../../../model/application/UserModel");
-const InventoryModel = require("../../../model/application/Inventory");
-const SubscriptionService = require("../../../service/SubscriptionService");
-const { DefaultLogger } = require("../../../util/Logger");
-const ChatLevelController = require("../ChatLevelController");
+import moment from "moment";
+import { partial, type DeepPartial } from "../../../../__tests__/helpers/partial";
+import * as ChatExpDaily from "../../../model/application/ChatExpDaily";
+import type { ChatExpDailyRow } from "../../../model/application/ChatExpDaily";
+import * as ChatExpUnit from "../../../model/application/ChatExpUnit";
+import type { ChatExpUnitRow } from "../../../model/application/ChatExpUnit";
+import * as ChatUserData from "../../../model/application/ChatUserData";
+import type { ChatUserDataRow } from "../../../model/application/ChatUserData";
+import * as DailyQuestModel from "../../../model/application/DailyQuest";
+import * as InventoryModel from "../../../model/application/Inventory";
+import * as JankenResult from "../../../model/application/JankenResult";
+import * as PrestigeBlessing from "../../../model/application/PrestigeBlessing";
+import type { PrestigeBlessingRow } from "../../../model/application/PrestigeBlessing";
+import * as PrestigeTrial from "../../../model/application/PrestigeTrial";
+import type { PrestigeTrialRow } from "../../../model/application/PrestigeTrial";
+import * as UserBlessing from "../../../model/application/UserBlessing";
+import * as UserModel from "../../../model/application/UserModel";
+import * as UserPrestigeHistory from "../../../model/application/UserPrestigeHistory";
+import type { UserPrestigeHistoryRow } from "../../../model/application/UserPrestigeHistory";
+import * as UserPrestigeTrial from "../../../model/application/UserPrestigeTrial";
+import type { UserPrestigeTrialRow } from "../../../model/application/UserPrestigeTrial";
+import * as GachaRecord from "../../../model/princess/GachaRecord";
+import * as GachaModel from "../../../model/princess/gacha";
+import { resolveTierUppers } from "../../../service/chatXp/diminishTier";
+import * as PrestigeService from "../../../service/PrestigeService";
+import type { PrestigeStatus } from "../../../service/PrestigeService";
+import * as SigninService from "../../../service/SigninService";
+import type { SigninSummary } from "../../../service/SigninService";
+import * as StoneLedger from "../../../service/StoneLedger";
+import * as SubscriptionService from "../../../service/SubscriptionService";
+import * as MeTemplate from "../../../templates/application/Me";
+import * as PrestigeStatusTemplate from "../../../templates/application/Prestige/Status";
+import { DefaultLogger } from "../../../util/Logger";
+import { mysql } from "../../../util/mysql";
+import * as ChatLevelController from "../ChatLevelController";
 
 const USER = "U" + "1".repeat(32);
 
-function status(overrides = {}) {
-  return {
+function status(overrides: DeepPartial<PrestigeStatus> = {}): PrestigeStatus {
+  return partial<PrestigeStatus>({
     userId: USER,
     prestigeCount: 1,
     awakened: false,
@@ -34,7 +53,7 @@ function status(overrides = {}) {
     ownedBlessings: [],
     ownedBlessingDetails: [],
     ...overrides,
-  };
+  });
 }
 
 function privateContext() {
@@ -47,11 +66,18 @@ function privateContext() {
   };
 }
 
-let errorSpy;
+/** The card the template was asked to build. */
+function firstCard<Card>(template: jest.MockInstance<unknown, [Card]>): Card {
+  const [call] = template.mock.calls;
+  if (!call) throw new Error("the template was never called");
+  return call[0];
+}
+
+let errorSpy: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
   // Both handlers swallow errors; a logged one means the card was not sent.
-  errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+  errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
 });
 afterEach(() => {
   expect(errorSpy).not.toHaveBeenCalled();
@@ -59,20 +85,20 @@ afterEach(() => {
 });
 
 describe("showPrestigeStatus", () => {
-  let build;
+  let build: jest.SpiedFunction<typeof PrestigeStatusTemplate.build>;
   beforeEach(() => {
     build = jest
       .spyOn(PrestigeStatusTemplate, "build")
-      .mockReturnValue({ altText: "轉生狀態", contents: { type: "bubble" } });
+      .mockReturnValue({ altText: "轉生狀態", contents: partial({ type: "bubble" }) });
   });
 
-  async function render(statusValue) {
+  async function render(statusValue: PrestigeStatus) {
     jest.spyOn(PrestigeService, "getPrestigeStatus").mockResolvedValue(statusValue);
     const context = privateContext();
     await ChatLevelController.showPrestigeStatus(context);
     expect(PrestigeService.getPrestigeStatus).toHaveBeenCalledWith(USER);
     expect(context.replyFlex).toHaveBeenCalledWith("轉生狀態", { type: "bubble" });
-    return build.mock.calls[0][0];
+    return firstCard(build);
   }
 
   it("shows level, progress and prestige count from the status", async () => {
@@ -196,39 +222,40 @@ describe("showPrestigeStatus", () => {
 
     await ChatLevelController.showPrestigeStatus(context);
 
-    const [, contents] = context.replyFlex.mock.calls[0];
+    const [, contents] = context.replyFlex.mock.calls[0] ?? [];
     expect(JSON.stringify(contents)).toContain("★3 律動");
   });
 });
 
 describe("showPrestigeStatus on the real status", () => {
-  const ChatUserData = require("../../../model/application/ChatUserData");
-  const ChatExpUnit = require("../../../model/application/ChatExpUnit");
-  const PrestigeTrial = require("../../../model/application/PrestigeTrial");
-  const PrestigeBlessing = require("../../../model/application/PrestigeBlessing");
-  const UserPrestigeTrial = require("../../../model/application/UserPrestigeTrial");
-  const UserPrestigeHistory = require("../../../model/application/UserPrestigeHistory");
-  const UserBlessing = require("../../../model/application/UserBlessing");
+  const trial = (fields: Partial<PrestigeTrialRow>): PrestigeTrialRow =>
+    partial<PrestigeTrialRow>(fields);
+  const blessing = (fields: Partial<PrestigeBlessingRow>): PrestigeBlessingRow =>
+    partial<PrestigeBlessingRow>(fields);
 
   it("renders level, active trial, ready trial and blessings read from the tables", async () => {
     const startedAt = moment().subtract(50, "days").subtract(1, "hour").toDate();
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValue({
-      user_id: USER,
-      prestige_count: 1,
-      current_level: 40,
-      current_exp: 4265,
-      active_trial_id: 3,
-      active_trial_started_at: startedAt,
-      active_trial_exp_progress: 1100,
-    });
-    jest.spyOn(ChatExpUnit, "all").mockResolvedValue([
-      { unit_level: 40, total_exp: 4160 },
-      { unit_level: 41, total_exp: 4370 },
-    ]);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValue(
+      partial<ChatUserDataRow>({
+        user_id: USER,
+        prestige_count: 1,
+        current_level: 40,
+        current_exp: 4265,
+        active_trial_id: 3,
+        active_trial_started_at: startedAt,
+        active_trial_exp_progress: 1100,
+      })
+    );
+    jest
+      .spyOn(ChatExpUnit, "all")
+      .mockResolvedValue([
+        partial<ChatExpUnitRow>({ unit_level: 40, total_exp: 4160 }),
+        partial<ChatExpUnitRow>({ unit_level: 41, total_exp: 4370 }),
+      ]);
     jest.spyOn(PrestigeTrial, "all").mockResolvedValue([
-      { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
-      { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
-      {
+      trial({ id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 }),
+      trial({ id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 }),
+      trial({
         id: 3,
         slug: "rhythm",
         star: 3,
@@ -236,18 +263,25 @@ describe("showPrestigeStatus on the real status", () => {
         required_exp: 2500,
         duration_days: 60,
         restriction_meta: '{"type":"xp_multiplier","value":0.7}',
-      },
+      }),
     ]);
-    jest.spyOn(PrestigeBlessing, "all").mockResolvedValue([
-      { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
-      { id: 4, slug: "torrent", display_name: "奔流", effect_meta: {} },
-    ]);
+    jest
+      .spyOn(PrestigeBlessing, "all")
+      .mockResolvedValue([
+        blessing({ id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} }),
+        blessing({ id: 4, slug: "torrent", display_name: "奔流", effect_meta: {} }),
+      ]);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValue([{ trial_id: 1 }, { trial_id: 2 }]);
+      .mockResolvedValue([
+        partial<UserPrestigeTrialRow>({ trial_id: 1 }),
+        partial<UserPrestigeTrialRow>({ trial_id: 2 }),
+      ]);
     jest
       .spyOn(UserPrestigeHistory, "listByUserId")
-      .mockResolvedValue([{ trial_id: 1, blessing_id: 4, prestige_count_after: 1 }]);
+      .mockResolvedValue([
+        partial<UserPrestigeHistoryRow>({ trial_id: 1, blessing_id: 4, prestige_count_after: 1 }),
+      ]);
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValue([4]);
     const build = jest.spyOn(PrestigeStatusTemplate, "build");
     const context = privateContext();
@@ -255,7 +289,7 @@ describe("showPrestigeStatus on the real status", () => {
     await ChatLevelController.showPrestigeStatus(context);
 
     expect(context.replyFlex).toHaveBeenCalledTimes(1);
-    expect(build.mock.calls[0][0]).toEqual(
+    expect(firstCard(build)).toEqual(
       expect.objectContaining({
         prestigeCount: 1,
         awakened: false,
@@ -280,8 +314,7 @@ describe("showPrestigeStatus on the real status", () => {
   });
 
   it("reads blessing ids in the order they were acquired", async () => {
-    const { mysql } = require("../../../util/mysql");
-    mysql.raw.mockResolvedValueOnce([[{ blessing_id: 4 }, { blessing_id: 1 }]]);
+    jest.mocked(mysql.raw).mockResolvedValueOnce([[{ blessing_id: 4 }, { blessing_id: 1 }]]);
 
     expect(await UserBlessing.listBlessingIdsByUserId(USER)).toEqual([4, 1]);
     expect(mysql.raw).toHaveBeenLastCalledWith(
@@ -292,16 +325,22 @@ describe("showPrestigeStatus on the real status", () => {
 });
 
 describe("showStatus", () => {
-  let buildBubbles;
+  let buildBubbles: jest.SpiedFunction<typeof MeTemplate.buildBubbles>;
   beforeEach(() => {
-    buildBubbles = jest.spyOn(MeTemplate, "buildBubbles").mockReturnValue([{ type: "bubble" }]);
-    jest.spyOn(ChatExpDaily, "findByUserDate").mockResolvedValue({ raw_exp: 123 });
+    buildBubbles = jest
+      .spyOn(MeTemplate, "buildBubbles")
+      .mockReturnValue([partial({ type: "bubble" })]);
+    jest
+      .spyOn(ChatExpDaily, "findByUserDate")
+      .mockResolvedValue(partial<ChatExpDailyRow>({ raw_exp: 123 }));
     jest.spyOn(GachaModel, "getUserCollectedCharacterCount").mockResolvedValue(10);
     jest.spyOn(GachaModel, "getPrincessCharacterCount").mockResolvedValue(100);
     jest.spyOn(StoneLedger, "getBalance").mockResolvedValue(5000);
     jest.spyOn(JankenResult, "findUserGrade").mockResolvedValue([]);
     jest.spyOn(JankenResult, "all").mockResolvedValue([]);
-    jest.spyOn(SigninService, "getSummary").mockResolvedValue({ streak: 2 });
+    jest
+      .spyOn(SigninService, "getSummary")
+      .mockResolvedValue(partial<SigninSummary>({ streak: 2 }));
     jest.spyOn(DailyQuestModel, "all").mockResolvedValue([]);
     jest.spyOn(GachaRecord, "findLatestRainbow").mockResolvedValue(undefined);
     jest.spyOn(GachaRecord, "findLatestWithNew").mockResolvedValue(undefined);
@@ -311,13 +350,13 @@ describe("showStatus", () => {
     jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);
   });
 
-  async function render(statusValue) {
+  async function render(statusValue: PrestigeStatus) {
     jest.spyOn(PrestigeService, "getPrestigeStatus").mockResolvedValue(statusValue);
     const context = privateContext();
     await ChatLevelController.showStatus(context);
     expect(PrestigeService.getPrestigeStatus).toHaveBeenCalledWith(USER);
     expect(context.replyFlex).toHaveBeenCalledTimes(1);
-    return buildBubbles.mock.calls[0][0];
+    return firstCard(buildBubbles);
   }
 
   it("shows level and progress from the status", async () => {
@@ -356,7 +395,7 @@ describe("showStatus", () => {
   it("shows the player's active subscriptions, with a superseded card marked as paused", async () => {
     const day = 86400000;
     const now = Date.now();
-    SubscriptionService.listActive.mockResolvedValue([
+    jest.mocked(SubscriptionService.listActive).mockResolvedValue([
       {
         key: "month",
         subscribe_card_key: "month",
@@ -380,17 +419,16 @@ describe("showStatus", () => {
     const input = await render(status());
 
     expect(SubscriptionService.listActive).toHaveBeenCalledWith(USER);
-    expect(input.subscriptionCards.map(card => [card.key, card.paused])).toEqual([
+    expect(input.subscriptionCards?.map(card => [card.key, card.paused])).toEqual([
       ["month_plus", null],
       ["month", "resume"],
     ]);
-    expect(input.subscriptionCards[0].effects).toEqual([
+    expect(input.subscriptionCards?.[0]?.effects).toEqual([
       expect.objectContaining({ exclusive: true }),
     ]);
   });
 
   it("derives the daily XP tiers from the blessings in the status", async () => {
-    const { resolveTierUppers } = require("../../../service/chatXp/diminishTier");
     const input = await render(status({ ownedBlessings: [4, 5] }));
 
     expect({ tier1Upper: input.tier1Upper, tier2Upper: input.tier2Upper }).toEqual(
