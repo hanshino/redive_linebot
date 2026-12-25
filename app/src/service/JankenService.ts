@@ -452,7 +452,10 @@ export async function submitArenaChallenge(
   if (queued === null) {
     const existing = await redis.get(redisKey);
     if (existing !== null && parseChallenge(existing)?.challengerUserId === challengerUserId) {
-      await redis.set(redisKey, challenge);
+      // A plain SET drops the expiry, and the challenge would then hold the arena forever.
+      await redis.set(redisKey, challenge, {
+        expiration: { type: "EX", value: CHALLENGE_TTL_SECONDS },
+      });
       return { accepted: true, updated: true };
     }
     return { accepted: false };

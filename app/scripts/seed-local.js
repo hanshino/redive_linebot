@@ -232,13 +232,7 @@ async function removeAll() {
   fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2));
   const keys = await withRedis(async r => {
     let n = 0;
-    for (const p of [
-      "*C5eed000000*",
-      "*U5eed000000*",
-      "AchievementRanking_v2",
-      "GachaRank_0",
-      "GachaRank_1",
-    ])
+    for (const p of ["*C5eed000000*", "*U5eed000000*", "AchievementRanking_v2", "GachaRank_*"])
       n += await delPattern(r, p);
     return n;
   });
@@ -1677,17 +1671,12 @@ async function seed() {
   );
   const deleted = await withRedis(async r => {
     let n = 0;
-    for (const p of [
-      "*C5eed000000*",
-      "*U5eed000000*",
-      "AchievementRanking_v2",
-      "GachaRank_0",
-      "GachaRank_1",
-    ])
+    for (const p of ["*C5eed000000*", "*U5eed000000*", "AchievementRanking_v2", "GachaRank_*"])
       n += await delPattern(r, p);
     for (const [k, v] of redisSets) await r.set(k, JSON.stringify(v), { EX: 30 * 86400 });
+    // The key GachaRankService reads for the default top ten with names.
     await r.set(
-      "GachaRank_0",
+      "GachaRank_0_10_named",
       JSON.stringify(gachaRank.map(x => ({ ...x, displayName: names[x.userId] || "路人甲" }))),
       { EX: 86400 }
     );
@@ -1698,7 +1687,7 @@ async function seed() {
     deleted +
     " stale keys; set " +
     redisSets.length +
-    " group/member caches (30d) + GachaRank_0 (24h)";
+    " group/member caches (30d) + GachaRank_0_10_named (24h)";
 }
 
 (async () => {
