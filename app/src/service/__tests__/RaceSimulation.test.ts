@@ -1,29 +1,18 @@
 /**
- * Race parameter simulation test.
+ * Race parameter simulation.
  *
- * Validates that the current config produces races within acceptable bounds.
- * Run this after changing any race parameters (trackLength, stamina, movement, events)
- * to catch issues like stamina depletion deadlocks or runaway race duration.
- *
- * For detailed exploration, use: node scripts/race-simulation.js --races 100
+ * Plays whole races through RaceService.advanceRound, the code the cron runs, with the tables
+ * replaced by an in-memory race. Run it after changing any race parameter (trackLength, stamina,
+ * movement, events) or the round logic: it catches stamina deadlocks and runaway durations.
  */
-
-import config from "config";
-
-interface RaceConfig {
-  runnerCount: number;
-  trackLength: number;
-  stamina: { initial: number; minCost: number; maxCost: number; recovery: number };
-  movement: { baseMin: number; baseMax: number; guaranteedMin?: number };
-  event: { triggerChance: number };
-}
-
-interface Runner {
-  id: number;
-  position: number;
-  stamina: number;
-  status: string;
-}
+import { partial } from "../../../__tests__/helpers/partial";
+import * as Race from "../../model/application/Race";
+import type { RaceRow } from "../../model/application/Race";
+import * as RaceEvent from "../../model/application/RaceEvent";
+import * as RaceRunner from "../../model/application/RaceRunner";
+import type { RunnerWithCharacter } from "../../model/application/RaceRunner";
+import { raceConfig } from "../raceConfig";
+import * as RaceService from "../RaceService";
 
 interface SimulatedRace {
   round: number;
@@ -31,71 +20,59 @@ interface SimulatedRace {
   finished: boolean;
 }
 
-const raceConfig = config.get<RaceConfig>("minigame.race");
+const MAX_ROUNDS = 500;
+const RACE_ID = 1;
 
-// Inline lodash utilities (test should not depend on lodash import path)
-function random(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-function clamp(val: number, lower: number, upper: number): number {
-  return Math.min(Math.max(val, lower), upper);
-}
-
-function calcMovement(runner: Runner): number {
-  const base = random(raceConfig.movement.baseMin, raceConfig.movement.baseMax);
-  const factor = runner.stamina / 100;
-  const move = Math.round(base * factor);
-  const guaranteedMin = raceConfig.movement.guaranteedMin ?? 0;
-  if (guaranteedMin > 0 && move < guaranteedMin) {
-    return random(0, 1) === 1 ? guaranteedMin : 0;
-  }
-  return move;
-}
-
-function simulateRace(): SimulatedRace {
-  const runners: Runner[] = Array.from({ length: raceConfig.runnerCount }, (_, i) => ({
-    id: i + 1,
-    position: 0,
-    stamina: raceConfig.stamina.initial,
-    status: "normal",
-  }));
-
+async function simulateRace(): Promise<SimulatedRace> {
+  const runners = Array.from({ length: raceConfig.runnerCount }, (_, index) =>
+    partial<RunnerWithCharacter>({
+      id: index + 1,
+      lane: index + 1,
+      position: 0,
+      stamina: raceConfig.stamina.initial,
+      status: "normal",
+      character_name: `runner ${String(index + 1)}`,
+    })
+  );
   let round = 0;
+
+  jest
+    .spyOn(Race, "find")
+    .mockImplementation(() =>
+      Promise.resolve(partial<RaceRow>({ id: RACE_ID, status: "running", round }))
+    );
+  jest.spyOn(RaceRunner, "getByRace").mockImplementation(() => Promise.resolve(runners));
+  jest.spyOn(RaceRunner, "updateProgress").mockImplementation((id, progress) => {
+    Object.assign(runners.find(runner => runner.id === id) ?? {}, progress);
+    return Promise.resolve();
+  });
+  jest.spyOn(RaceEvent, "create").mockResolvedValue(undefined);
+  jest.spyOn(Race, "setRound").mockImplementation((_raceId, newRound) => {
+    round = newRound;
+    return Promise.resolve();
+  });
+  jest.spyOn(Race, "finish").mockResolvedValue(undefined);
+
   let eventCount = 0;
-  const MAX_ROUNDS = 500;
-
   while (round < MAX_ROUNDS) {
-    round++;
-
-    if (Math.random() < raceConfig.event.triggerChance) {
-      eventCount++;
-    }
-
-    for (const runner of runners) {
-      let move = calcMovement(runner);
-      if (runner.status === "stunned") move = 0;
-      if (runner.status === "slowed") move = Math.max(0, move - 1);
-
-      runner.position = Math.min(runner.position + move, raceConfig.trackLength);
-      const staminaCost = random(raceConfig.stamina.minCost, raceConfig.stamina.maxCost);
-      runner.stamina = clamp(runner.stamina - staminaCost + raceConfig.stamina.recovery, 0, 100);
-      runner.status = "normal";
-    }
-
-    if (runners.some(r => r.position >= raceConfig.trackLength)) {
-      return { round, eventCount, finished: true };
-    }
+    const result = await RaceService.advanceRound(RACE_ID);
+    if (!result) throw new Error("the simulated race stopped running");
+    eventCount += result.events.length;
+    if (result.finished) return { round: result.round, eventCount, finished: true };
   }
-
-  return { round: MAX_ROUNDS, eventCount, finished: false };
+  return { round, eventCount, finished: false };
 }
 
 describe("Race simulation parameter validation", () => {
   const NUM_RACES = 50;
-  let results: SimulatedRace[];
+  const results: SimulatedRace[] = [];
 
-  beforeAll(() => {
-    results = Array.from({ length: NUM_RACES }, () => simulateRace());
+  beforeAll(async () => {
+    for (let race = 0; race < NUM_RACES; race++) results.push(await simulateRace());
+  });
+
+  afterAll(() => {
+    jest.restoreAllMocks();
   });
 
   test("all races finish within 500 rounds (no deadlocks)", () => {

@@ -76,4 +76,54 @@ describe("JankenRecords trx / source (isolated DB)", () => {
     });
     expect(await JankenRecords.find("r-commit")).toMatchObject({ source: "auto" });
   });
+  test("getRecentMatches：手動與競技場的已出拳對戰，新到舊，帶雙方結果與名稱", async () => {
+    await mysql("user").insert([
+      { platform: "line", platform_id: U("c"), display_name: "Chika" },
+      { platform: "line", platform_id: U("d"), display_name: null },
+    ]);
+    const match = (id: string, minutesAgo: number, fields: Record<string, unknown> = {}) => ({
+      id,
+      user_id: U("c"),
+      target_user_id: U("d"),
+      bet_amount: 30,
+      bet_fee: 0,
+      p1_choice: "rock",
+      p2_choice: "scissors",
+      created_at: new Date(Date.now() - minutesAgo * 60_000),
+      ...fields,
+    });
+    await mysql("janken_records").insert([
+      match("m-old", 30),
+      match("m-arena", 20, { source: "arena", elo_change: 8 }),
+      match("m-auto", 10, { source: "auto" }),
+      match("m-unplayed", 5, { p1_choice: null, p2_choice: null }),
+      match("m-new", 1),
+    ]);
+    await mysql("janken_result").insert(
+      ["m-old", "m-arena", "m-auto", "m-unplayed", "m-new"].flatMap(record_id => [
+        { record_id, user_id: U("c"), result: 1 },
+        { record_id, user_id: U("d"), result: 2 },
+      ])
+    );
+
+    const matches = await JankenRecords.getRecentMatches();
+
+    expect(matches.map(row => row.id)).toEqual(["m-new", "m-arena", "m-old"]);
+    expect(matches[1]).toMatchObject({
+      p1_user_id: U("c"),
+      p2_user_id: U("d"),
+      p1_choice: "rock",
+      p2_choice: "scissors",
+      p1_result: 1,
+      p2_result: 2,
+      p1_display_name: "Chika",
+      p2_display_name: null,
+      bet_amount: 30,
+      elo_change: 8,
+    });
+    expect((await JankenRecords.getRecentMatches(2)).map(row => row.id)).toEqual([
+      "m-new",
+      "m-arena",
+    ]);
+  });
 });

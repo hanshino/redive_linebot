@@ -24,7 +24,7 @@ describe("chat_level.dailyWeather config", () => {
     expect(cfg.weights).toEqual({ buff: 60, debuff: 40 });
   });
 
-  it("has 3 debuff + 4 buff weathers, only debuffs are protectable", () => {
+  it("has 3 debuff + 5 buff weathers, only debuffs are protectable", () => {
     const pool = cfg.pool;
     const entries = Object.values(pool);
     expect(entries.filter(w => w.category === "debuff")).toHaveLength(3);
