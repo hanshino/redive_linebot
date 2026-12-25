@@ -333,7 +333,8 @@ export async function challenge(
 
 export const router = [
   text(/^[.#/](猜拳段位|猜拳rank)/, queryRank),
+  // 放在 /猜拳 之前：它只比對開頭，會先攔走 /猜拳擂台
+  text(/^[.#/](猜拳(擂台|(大|比)賽)|hold)/, holdingChallenge),
   text(/^[.#/](猜拳)/, duel),
   text(/^[.#/](決鬥|duel)/, duel),
-  text(/^[.#/](猜拳(擂台|(大|比)賽)|hold)/, holdingChallenge),
 ];
