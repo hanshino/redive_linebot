@@ -1,9 +1,9 @@
 import { HTTPFetchError } from "@line/bot-sdk";
 import type * as LineSdk from "@line/bot-sdk";
-import { stub } from "../../../../../__tests__/helpers/partial";
+import { partial, stub } from "../../../../../__tests__/helpers/partial";
 import { createLineClient, getClient as getSharedClient, type LineClient } from "../client";
 import type * as ClientModule from "../client";
-import { createStateStore } from "../state-store";
+import { createStateStore, type StateRedis } from "../state-store";
 
 const createApi = () => ({
   getProfile: jest.fn(),
@@ -146,7 +146,10 @@ describe("native LINE client adapter", () => {
         })
       )
     );
-    const store = createStateStore({ redis: stub({}), logger: { debug: jest.fn() } });
+    const store = createStateStore({
+      redis: partial<StateRedis>({}),
+      logger: { debug: jest.fn() },
+    });
     const source = { type: "group", groupId: "C1" };
     const first = store.runSerial(source, () => client.getMessageContent("M1"));
     const rejection = expect(first).rejects.toBe(error);

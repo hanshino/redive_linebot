@@ -281,7 +281,7 @@ describe("socketVerifyAdmin", () => {
   });
 
   it("merges admin data and passes when the user is an admin", async () => {
-    AdminModel.getList.mockResolvedValue([stub({ userId: USER_ID, privilege: 9 })]);
+    AdminModel.getList.mockResolvedValue([{ ID: 1, userId: USER_ID, privilege: "9" }]);
     const socket = partial<GuardedSocket>({ data: { profile: PROFILE } });
     const next = jest.fn();
 
@@ -289,7 +289,7 @@ describe("socketVerifyAdmin", () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledWith();
-    expect(socket.data.profile?.privilege).toBe(9);
+    expect(socket.data.profile?.privilege).toBe("9");
   });
 
   it("rejects when the admin lookup blows up", async () => {

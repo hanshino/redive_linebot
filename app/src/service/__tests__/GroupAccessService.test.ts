@@ -36,25 +36,25 @@ describe("GroupAccessService.resolve", () => {
     });
   });
 
-  it.each([5, "9"])("site admin with privilege %p -> admin but not member", async privilege => {
-    AdminModel.find.mockResolvedValue(
-      partial<AdminRow>({ userId: USER_ID, privilege: stub(privilege) })
-    );
+  it.each(["5", "9"])("site admin with privilege %p -> admin but not member", async privilege => {
+    AdminModel.find.mockResolvedValue(partial<AdminRow>({ userId: USER_ID, privilege }));
     await expect(GroupAccessService.resolve(GROUP_ID, USER_ID)).resolves.toEqual({
       member: false,
       admin: true,
     });
   });
 
-  it.each(["1", "4", "x", null])("site admin with privilege %p is not enough", async privilege => {
-    AdminModel.find.mockResolvedValue(
-      partial<AdminRow>({ userId: USER_ID, privilege: stub(privilege) })
-    );
-    await expect(GroupAccessService.resolve(GROUP_ID, USER_ID)).resolves.toEqual({
-      member: false,
-      admin: false,
-    });
-  });
+  // The column is NOT NULL; the guard refuses a null all the same.
+  it.each<string>(["1", "4", "x", stub(null)])(
+    "site admin with privilege %p is not enough",
+    async privilege => {
+      AdminModel.find.mockResolvedValue(partial<AdminRow>({ userId: USER_ID, privilege }));
+      await expect(GroupAccessService.resolve(GROUP_ID, USER_ID)).resolves.toEqual({
+        member: false,
+        admin: false,
+      });
+    }
+  );
 
   it.each([
     [undefined, USER_ID],

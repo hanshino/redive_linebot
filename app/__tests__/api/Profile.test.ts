@@ -3,7 +3,7 @@ import { getProfile } from "../../src/handler/Profile";
 import { redis } from "../../src/util/redis";
 import * as UserModelModule from "../../src/model/application/UserModel";
 import { getClient } from "../../src/lib/bot";
-import { partial, stub } from "../helpers/partial";
+import { partial } from "../helpers/partial";
 
 jest.mock("../../src/model/application/UserModel", () => ({
   getProfile: jest.fn(),
@@ -26,7 +26,7 @@ describe("Profile handler GET /:userId", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     lineClient = { getUserProfile: jest.fn() };
-    jest.mocked(getClient).mockReturnValue(stub(lineClient));
+    jest.mocked(getClient).mockReturnValue(partial<ReturnType<typeof getClient>>(lineClient));
   });
 
   it("serves from redis cache when available", async () => {

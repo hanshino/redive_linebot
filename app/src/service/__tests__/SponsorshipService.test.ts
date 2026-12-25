@@ -1,7 +1,7 @@
 // SponsorshipService 的輸入驗證、指紋計算、冪等/補綁決策測試。
 // model 層全部 mock，測的是 service 的決策分支，不是交易/併發（那是 integration test 的範圍）。
 
-import { partial, stub } from "../../../__tests__/helpers/partial";
+import { partial } from "../../../__tests__/helpers/partial";
 import * as SponsorshipModule from "../../model/application/Sponsorship";
 import type { SponsorshipRow } from "../../model/application/Sponsorship";
 import * as SponsorshipAuditModule from "../../model/application/SponsorshipAudit";
@@ -264,7 +264,7 @@ describe("指紋計算（computeFingerprint）", () => {
 
 describe("建立（create）：新玩家驗證", () => {
   it("new 型玩家不存在時拒絕（不得用 ensureUser 自動建號）", async () => {
-    UserModel.findById.mockResolvedValue(stub(null));
+    UserModel.findById.mockResolvedValue(undefined);
 
     await expect(Service.create(VALID_NEW_INPUT, "req-1", "Uowner")).rejects.toMatchObject({
       code: "USER_NOT_FOUND",
@@ -383,7 +383,7 @@ describe("建立（create）：冪等處理", () => {
 
   it("唯一鍵衝突但交易外查無此 request_id 時仍視為衝突（不應發生，但防禦性拒絕）", async () => {
     Sponsorship.create.mockRejectedValue(duplicateEntryError());
-    Sponsorship.findByRequestId.mockResolvedValue(stub(null));
+    Sponsorship.findByRequestId.mockResolvedValue(undefined);
 
     await expect(Service.create(VALID_NEW_INPUT, "req-1", "Uowner")).rejects.toMatchObject({
       code: "CONFLICT",
@@ -477,7 +477,7 @@ describe("補綁（bind）：狀態機", () => {
   });
 
   it("查無此贊助紀錄回 SPONSORSHIP_NOT_FOUND", async () => {
-    Sponsorship.lockById.mockResolvedValue(stub(null));
+    Sponsorship.lockById.mockResolvedValue(undefined);
 
     await expect(Service.bind(999, 42, "Uowner")).rejects.toMatchObject({
       code: "SPONSORSHIP_NOT_FOUND",
@@ -485,7 +485,7 @@ describe("補綁（bind）：狀態機", () => {
   });
 
   it("target 玩家不存在時拒絕", async () => {
-    UserModel.findById.mockResolvedValue(stub(null));
+    UserModel.findById.mockResolvedValue(undefined);
 
     await expect(Service.bind(10, 999, "Uowner")).rejects.toMatchObject({
       code: "USER_NOT_FOUND",
@@ -530,7 +530,7 @@ describe("帳本總覽（overview）", () => {
   });
 
   it("空帳本回零值而不是 null", async () => {
-    Sponsorship.overview.mockResolvedValue(stub({ total: null, month: null, c: 0, unbound: null }));
+    Sponsorship.overview.mockResolvedValue({ total: "0", month: "0", c: 0, unbound: "0" });
 
     await expect(Service.overview()).resolves.toMatchObject({
       totalAmount: "0.00",

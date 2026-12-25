@@ -1,4 +1,4 @@
-import { partial, stub, type DeepPartial } from "../../../__tests__/helpers/partial";
+import { partial, type DeepPartial } from "../../../__tests__/helpers/partial";
 import type { ChatExpEventRow } from "../../model/application/ChatExpEvent";
 import { shapeDay, shapeEvent, type XpDayRow } from "../XpHistoryService";
 
@@ -7,7 +7,7 @@ describe("shapeEvent weather", () => {
     const e = shapeEvent(
       partial<ChatExpEventRow>({
         id: 1,
-        ts: stub("2026-07-10 10:00:00"),
+        ts: new Date("2026-07-10T10:00:00+08:00"),
         group_id: "C1",
         raw_exp: 20,
         effective_exp: 18,
@@ -23,7 +23,7 @@ describe("shapeEvent weather", () => {
     const e = shapeEvent(
       partial<ChatExpEventRow>({
         id: 2,
-        ts: stub("x"),
+        ts: new Date("2026-07-10T10:00:00+08:00"),
         raw_exp: 5,
         effective_exp: 5,
         modifiers: null,
@@ -36,7 +36,7 @@ describe("shapeEvent weather", () => {
 describe("shapeDay weather", () => {
   const debuffDay = (extra: DeepPartial<XpDayRow> = {}): XpDayRow =>
     partial<XpDayRow>({
-      date: stub("2026-07-10"),
+      date: new Date("2026-07-10T00:00:00+08:00"),
       raw_exp: 100,
       effective_exp: 80,
       msg_count: 5,
@@ -74,7 +74,7 @@ describe("shapeDay weather", () => {
   it("weather_protection null on a buff day regardless of count", () => {
     const d = shapeDay(
       partial<XpDayRow>({
-        date: stub("x"),
+        date: new Date("2026-07-10T00:00:00+08:00"),
         msg_count: 5,
         protected_msg_count: 5,
         weather_key: "mana_tailwind",
@@ -86,7 +86,9 @@ describe("shapeDay weather", () => {
   });
 
   it("null weather + null protection for days without a weather row", () => {
-    const d = shapeDay(partial<XpDayRow>({ date: stub("2026-01-01"), weather_key: null }));
+    const d = shapeDay(
+      partial<XpDayRow>({ date: new Date("2026-01-01T00:00:00+08:00"), weather_key: null })
+    );
     expect(d.weather).toBeNull();
     expect(d.weather_protection).toBeNull();
   });
@@ -95,7 +97,7 @@ describe("shapeDay weather", () => {
 describe("shapeDay alchemy", () => {
   const alchemyDay = (extra: DeepPartial<XpDayRow> = {}): XpDayRow =>
     partial<XpDayRow>({
-      date: stub("2026-07-11"),
+      date: new Date("2026-07-11T00:00:00+08:00"),
       raw_exp: 3500,
       effective_exp: 0,
       alchemy_exp: 220,
@@ -129,7 +131,7 @@ describe("shapeDay alchemy", () => {
   it("non-alchemy weather day → alchemy_exp/stones 0", () => {
     const d = shapeDay(
       partial<XpDayRow>({
-        date: stub("2026-07-10"),
+        date: new Date("2026-07-10T00:00:00+08:00"),
         raw_exp: 100,
         effective_exp: 80,
         msg_count: 5,
@@ -143,7 +145,9 @@ describe("shapeDay alchemy", () => {
   });
 
   it("no weather row → alchemy fields default to 0, never NaN", () => {
-    const d = shapeDay(partial<XpDayRow>({ date: stub("2026-01-01"), weather_key: null }));
+    const d = shapeDay(
+      partial<XpDayRow>({ date: new Date("2026-01-01T00:00:00+08:00"), weather_key: null })
+    );
     expect(d.alchemy_exp).toBe(0);
     expect(d.alchemy_stones).toBe(0);
   });

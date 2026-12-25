@@ -1,6 +1,5 @@
 import { redis as redisClient } from "../../src/util/redis";
 import * as replyTokenQueue from "../../src/util/replyTokenQueue";
-import { stub } from "../helpers/partial";
 
 const redis = jest.mocked(redisClient);
 
@@ -49,9 +48,10 @@ describe("replyTokenQueue.saveToken", () => {
     const before = Date.now();
     await replyTokenQueue.saveToken("Gabc", "tok-1");
     const after = Date.now();
-    const args: { score: number } = stub(redis.zAdd.mock.calls[0]?.[1]);
-    expect(args.score).toBeGreaterThanOrEqual(before);
-    expect(args.score).toBeLessThanOrEqual(after);
+    const member = redis.zAdd.mock.calls[0]?.[1];
+    if (!member || Array.isArray(member)) throw new Error("zAdd did not get a single member");
+    expect(member.score).toBeGreaterThanOrEqual(before);
+    expect(member.score).toBeLessThanOrEqual(after);
   });
 });
 

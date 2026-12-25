@@ -1,6 +1,5 @@
 import express, { type Express } from "express";
 import request, { type Response } from "supertest";
-import { stub } from "../../../__tests__/helpers/partial";
 import * as AuthSessionServiceModule from "../../service/AuthSessionService";
 import type { SessionProfile } from "../../util/sessionProfile";
 import type * as AuthRouterModule from "../auth";
@@ -24,7 +23,7 @@ const PROFILE: SessionProfile = { userId: USER_ID, displayName: "Alice", picture
 const OLD_ENV = process.env;
 
 /** `set-cookie` is the one header Node keeps as a list; supertest types it as text. */
-const cookiesOf = (res: Response): string[] => stub(res.headers["set-cookie"]);
+const cookiesOf = (res: Response): string[] => res.get("Set-Cookie") ?? [];
 
 function createApp() {
   const app = express();

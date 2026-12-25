@@ -13,6 +13,7 @@ import * as AttackService from "../WorldBossAttackService";
 import * as BattleServiceModule from "../WorldBossBattleService";
 import type { AttackResult } from "../WorldBossBattleService";
 import * as SeasonServiceModule from "../WorldBossSeasonService";
+import type { SettledReward } from "../../model/application/WorldBossSeasonReward";
 
 jest.mock("../WorldBossBattleService", () => ({
   attack: jest.fn(),
@@ -57,7 +58,7 @@ const OTHER_GROUP = `C${"b".repeat(32)}`;
 const ROOM = `R${"c".repeat(32)}`;
 
 function character({ standard = 100, skill = 200, skillCost = 7 } = {}): Character {
-  return stub({
+  return partial<Character>({
     getStandardDamage: jest.fn(() => standard),
     getSkillOneDamage: jest.fn(() => skill),
     skillOne: { cost: skillCost },
@@ -70,7 +71,7 @@ function characterWithSkill(skillOne: {
   name: string;
   description?: string;
 }): Character {
-  return stub({ skillOne });
+  return partial<Character>({ skillOne });
 }
 
 /** The arguments of one of a mock's calls. */
@@ -130,9 +131,9 @@ beforeEach(() => {
   );
   RPGCharacter.make.mockReturnValue(character());
   BattleService.attack.mockResolvedValue(result());
-  SeasonService.getLatestSettledResult.mockResolvedValue(stub(null));
+  SeasonService.getLatestSettledResult.mockResolvedValue(undefined);
   AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
-  UserModel.getProfile.mockResolvedValue(stub(null));
+  UserModel.getProfile.mockResolvedValue(null);
   broadcastQueue.pushEvent.mockResolvedValue(true);
 });
 
@@ -325,7 +326,7 @@ describe("WorldBossAttackService — the shared attack seam", () => {
   });
 
   it("uses a level-one adventurer without creating missing minigame progress", async () => {
-    MinigameService.findByUserId.mockResolvedValue(stub(null));
+    MinigameService.findByUserId.mockResolvedValue(undefined);
     RPGCharacter.make.mockReturnValue(character({ standard: 20 }));
 
     await AttackService.attack({ userId: USER, roundId: 2, attackType: "standard" });
@@ -357,7 +358,7 @@ describe("WorldBossAttackService — the shared attack seam", () => {
   });
 
   it("fails with ATTACK_COOLDOWN and no work when the NX reservation misses", async () => {
-    redis.set.mockResolvedValue(stub(null));
+    redis.set.mockResolvedValue(null);
 
     await expect(
       AttackService.attack({ userId: USER, roundId: 2, attackType: "standard" })
@@ -469,8 +470,8 @@ describe("WorldBossAttackService — the shared attack seam", () => {
   );
 
   it("returns the attack result, latest reward and announcement flag", async () => {
-    const reward = { rewardId: 9, seasonName: "春季" };
-    SeasonService.getLatestSettledResult.mockResolvedValue(stub(reward));
+    const reward = partial<SettledReward>({ rewardId: "9", seasonName: "春季" });
+    SeasonService.getLatestSettledResult.mockResolvedValue(reward);
 
     const response = await AttackService.attack({
       userId: USER,
@@ -529,7 +530,7 @@ describe("WorldBossAttackService.getLoadout", () => {
 
   it("is a level 1 adventurer for a player who never picked a job", async () => {
     RPGCharacter.make.mockReturnValue(characterWithSkill({ cost: 8, name: "奮力揮擊" }));
-    MinigameService.findByUserId.mockResolvedValue(stub(null));
+    MinigameService.findByUserId.mockResolvedValue(undefined);
     EquipmentService.getEquipmentBonuses.mockResolvedValue(partial<EquipmentBonuses>({}));
 
     const loadout = await AttackService.getLoadout(USER);
@@ -541,7 +542,9 @@ describe("WorldBossAttackService.getLoadout", () => {
 
   it("reports level 1 for a progress row without a level", async () => {
     RPGCharacter.make.mockReturnValue(characterWithSkill({ cost: 8, name: "奮力揮擊" }));
-    MinigameService.findByUserId.mockResolvedValue(stub({ level: null, job_key: "thief" }));
+    MinigameService.findByUserId.mockResolvedValue(
+      partial<ProgressWithJob>({ level: stub(null), job_key: "thief" })
+    );
     EquipmentService.getEquipmentBonuses.mockResolvedValue(partial<EquipmentBonuses>({}));
 
     expect(await AttackService.getLoadout(USER)).toMatchObject({ jobKey: "thief", level: 1 });
@@ -821,7 +824,7 @@ describe("WorldBossAttackService — announcement gating", () => {
   });
 
   it("does not enqueue when the server has no record of a last group", async () => {
-    redis.get.mockResolvedValue(stub(null));
+    redis.get.mockResolvedValue(null);
     BattleService.attack.mockResolvedValue(result(cleared));
 
     const response = await AttackService.attack({
@@ -921,11 +924,11 @@ describe("WorldBossAttackService — display name resolution", () => {
     }
   );
 
-  it.each([
+  it.each<[string, UserProfile | null]>([
     ["no row", null],
-    ["a blank name", { displayName: "  " }],
+    ["a blank name", { displayName: "  ", pictureUrl: null }],
   ])("falls back to 未知玩家 when the user table returns %s", async (_l, profile) => {
-    UserModel.getProfile.mockResolvedValue(stub(profile));
+    UserModel.getProfile.mockResolvedValue(profile);
 
     await AttackService.attack({
       userId: USER,
@@ -952,7 +955,7 @@ describe("WorldBossAttackService — display name resolution", () => {
   });
 
   it("never calls a LINE profile API to resolve a name", async () => {
-    UserModel.getProfile.mockResolvedValue(stub(null));
+    UserModel.getProfile.mockResolvedValue(null);
 
     await AttackService.attack({
       userId: USER,
@@ -1057,8 +1060,8 @@ describe("WorldBossAttackService.autoAttack — cron-only, no cooldown", () => {
   });
 
   it("still returns latestReward, degrading to null on lookup failure like attack()", async () => {
-    const reward = { rewardId: 3, seasonName: "夏季" };
-    SeasonService.getLatestSettledResult.mockResolvedValueOnce(stub(reward));
+    const reward = partial<SettledReward>({ rewardId: "3", seasonName: "夏季" });
+    SeasonService.getLatestSettledResult.mockResolvedValueOnce(reward);
     const withReward = await AttackService.autoAttack({
       userId: USER,
       roundId: 2,

@@ -1,9 +1,10 @@
 // U7 / KTD11：兌換後 re-consent 與 redeem/opt-out 線性化的真實 MySQL 證據。
 // DB 只使用隨機 Princess_wbtest_reconsent_*；所有 LINE/Redis/成就副作用皆 mock。
 import { execFileSync } from "node:child_process";
+import type { Request } from "express";
 import type { Knex } from "knex";
 import uuid from "uuid-random";
-import { stub } from "../../../../__tests__/helpers/partial";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
 import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
 import type * as AutoPreferenceHandlerModule from "../../../handler/AutoPreference";
 import type * as Bot from "../../../lib/bot";
@@ -47,9 +48,6 @@ Object.assign(mockBot, {
   text: realBot.text,
   line: realBot.line,
 });
-jest.mock("../../princess/gacha", () => ({
-  purgeDailyGachaCache: jest.fn().mockResolvedValue(undefined),
-}));
 jest.mock("../../../service/DailyRationService", () => ({
   grantDailyRations: jest.fn().mockResolvedValue(undefined),
 }));
@@ -381,7 +379,7 @@ describe("SubscribeController re-consent (isolated DB)", () => {
       pending = Promise.all([
         callExchange(ctx(userId), serial),
         AutoPreferenceHandler.setMatchPreference(
-          stub({ profile: { userId }, body: { enabled: false } }),
+          partial<Request>({ profile: { userId }, body: { enabled: false } }),
           stub(res)
         ),
       ]);

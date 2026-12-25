@@ -1,7 +1,7 @@
 import * as MinigameServiceModule from "../../../service/MinigameService";
 import type { ProgressWithJob } from "../../../service/MinigameService";
 import * as Controller from "../JobController";
-import { partial, stub } from "../../../../__tests__/helpers/partial";
+import { partial } from "../../../../__tests__/helpers/partial";
 
 jest.mock("../../../service/MinigameService", () => ({
   findByUserId: jest.fn(),
@@ -57,7 +57,7 @@ describe("JobController.showMyJob", () => {
   });
 
   it("falls back to Lv.1 adventurer for a brand-new player with no progress row", async () => {
-    MinigameService.findByUserId.mockResolvedValue(stub(null));
+    MinigameService.findByUserId.mockResolvedValue(undefined);
     const c = ctx();
 
     await expect(Controller.showMyJob(c)).resolves.not.toThrow();

@@ -1,9 +1,7 @@
-import { Readable } from "node:stream";
 import { redis } from "../../src/util/redis";
 import * as broadcastQueueModule from "../../src/util/broadcastQueue";
 import { DefaultLogger } from "../../src/util/Logger";
 import { main } from "../../bin/BroadcastQueueDrainer";
-import { stub } from "../helpers/partial";
 
 jest.mock("../../src/util/broadcastQueue", () => ({
   drain: jest.fn().mockResolvedValue({ drained: 0 }),
@@ -15,10 +13,9 @@ jest.mock("../../src/util/replyTokenQueue", () => ({
 
 const broadcastQueue = jest.mocked(broadcastQueueModule);
 
-function makeAsyncIterator(
-  values: readonly (string | string[])[]
-): ReturnType<typeof redis.scanIterator> {
-  return stub(Readable.from(values));
+/** The client yields the keys of one SCAN page at a time. */
+async function* scanPages(pages: readonly string[][]): ReturnType<typeof redis.scanIterator> {
+  for (const page of pages) yield await Promise.resolve(page);
 }
 
 describe("BroadcastQueueDrainer", () => {
@@ -29,7 +26,7 @@ describe("BroadcastQueueDrainer", () => {
   it("drains every matching BROADCAST_QUEUE_* key", async () => {
     jest
       .mocked(redis.scanIterator)
-      .mockReturnValueOnce(makeAsyncIterator(["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Rrm1"]));
+      .mockReturnValueOnce(scanPages([["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Rrm1"]]));
 
     await main();
 
@@ -38,14 +35,11 @@ describe("BroadcastQueueDrainer", () => {
     expect(broadcastQueue.drain).toHaveBeenCalledWith("Rrm1", expect.any(Object));
   });
 
-  it("drains every key of a page, which is what the redis client yields", async () => {
+  it("drains every key of every page", async () => {
     jest
       .mocked(redis.scanIterator)
       .mockReturnValueOnce(
-        makeAsyncIterator([
-          ["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"],
-          ["BROADCAST_QUEUE_Rrm1"],
-        ])
+        scanPages([["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"], ["BROADCAST_QUEUE_Rrm1"]])
       );
 
     await main();
@@ -60,7 +54,7 @@ describe("BroadcastQueueDrainer", () => {
   it("continues iteration when a single drain rejects", async () => {
     jest
       .mocked(redis.scanIterator)
-      .mockReturnValueOnce(makeAsyncIterator(["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"]));
+      .mockReturnValueOnce(scanPages([["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"]]));
     broadcastQueue.drain
       .mockRejectedValueOnce(new Error("db blip"))
       .mockResolvedValueOnce({ drained: 1 });
@@ -70,7 +64,7 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("passes MATCH/COUNT to scanIterator", async () => {
-    jest.mocked(redis.scanIterator).mockReturnValueOnce(makeAsyncIterator([]));
+    jest.mocked(redis.scanIterator).mockReturnValueOnce(scanPages([]));
     await main();
     expect(redis.scanIterator).toHaveBeenCalledWith(
       expect.objectContaining({ MATCH: "BROADCAST_QUEUE_*" })
@@ -88,7 +82,7 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("no-ops cleanly when no keys match", async () => {
-    jest.mocked(redis.scanIterator).mockReturnValueOnce(makeAsyncIterator([]));
+    jest.mocked(redis.scanIterator).mockReturnValueOnce(scanPages([]));
     await expect(main()).resolves.toBeUndefined();
     expect(broadcastQueue.drain).not.toHaveBeenCalled();
   });

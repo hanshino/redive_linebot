@@ -157,7 +157,7 @@ beforeEach(() => {
   SeasonService.getBattleStatus.mockResolvedValue(activeStatus);
   redis.set.mockResolvedValue("OK");
   commonTemplate.getLiffUri.mockReturnValue("https://liff.example/worldboss");
-  WorldBossTemplate.generateWorldBossReply.mockReturnValue(stub({ type: "world-reply" }));
+  WorldBossTemplate.generateWorldBossReply.mockReturnValue({ type: "world-reply" });
   mockLineClient.getGroupMemberProfile.mockResolvedValue({ displayName: "群組玩家" });
   AttackService.attack.mockResolvedValue(
     partial<AttackOutcome>({ result: attackResult(), latestReward: null })
@@ -284,7 +284,7 @@ describe("worldBossAttack postback — group attack", () => {
 
   it("replies with public status only and uses effective damage", async () => {
     AttackService.attack.mockResolvedValue(
-      stub({
+      partial<AttackOutcome>({
         result: attackResult({ latestReward: "not-public" }),
         latestReward: { stoneAmount: 100 },
       })

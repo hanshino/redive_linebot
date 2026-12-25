@@ -3,7 +3,7 @@ import * as MarketController from "../../src/handler/Market";
 import * as MarketDetailModelModule from "../../src/model/application/MarketDetail";
 import type { MarketListing } from "../../src/model/application/MarketDetail";
 import * as UserModelModule from "../../src/model/application/UserModel";
-import { partial, stub } from "../helpers/partial";
+import { partial } from "../helpers/partial";
 
 jest.mock("../../src/model/application/MarketDetail");
 jest.mock("../../src/model/application/UserModel", () => ({
@@ -36,7 +36,7 @@ describe("MarketController.show enrichment", () => {
         status: 0,
         name: "Pecorine",
         image: "img.png",
-        star: stub(3),
+        star: "3",
       })
     );
     UserModel.getProfile.mockImplementation(userId => {
@@ -53,7 +53,7 @@ describe("MarketController.show enrichment", () => {
     const payload = res.json.mock.calls[0]?.[0];
     expect(payload.seller_display_name).toBe("Alice");
     expect(payload.buyer_display_name).toBe("Bob");
-    expect(payload.star).toBe(3);
+    expect(payload.star).toBe("3");
   });
 
   it("falls back to User-XXXX when profile lookup returns null", async () => {
@@ -67,7 +67,7 @@ describe("MarketController.show enrichment", () => {
         status: 0,
         name: "x",
         image: "x",
-        star: stub(1),
+        star: "1",
       })
     );
     UserModel.getProfile.mockResolvedValue(null);

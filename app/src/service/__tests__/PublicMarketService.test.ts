@@ -1182,18 +1182,19 @@ describe("star 欄位輸出", () => {
     expect(character).toMatchObject({ itemId: 770, star: 3, listingCount: 2, bestPrice: 500 });
   });
 
-  it.each([
-    [undefined, 1],
+  // The column is a nullable varchar; the stubs are the shapes baseStarOf also copes with.
+  it.each<[string | null, number]>([
+    [stub(undefined), 1],
     [null, 1],
     ["", 1],
     ["0", 1],
-    [0, 1],
+    [stub(0), 1],
     ["abc", 1],
     ["2", 2],
-    [3, 3],
+    [stub(3), 3],
   ])("Star=%p 時 star 輸出 %i（baseStarOf 既有 fallback 契約）", async (rawStar, expected) => {
     PublicMarketModel.getOpenListingsByItemId.mockResolvedValue(
-      partial<NamedListing[]>([{ ...baseRow, star: stub(rawStar) }])
+      partial<NamedListing[]>([{ ...baseRow, star: rawStar }])
     );
 
     const [listing] = await Service.getListingsByItemId(101, BUYER);
@@ -1698,7 +1699,7 @@ describe("最近成交", () => {
         {
           id: "9",
           itemId: "7",
-          orderType: stub("BUY"),
+          orderType: "buy",
           sellerId: SELLER,
           buyerId: BUYER,
           name: "佩可",
@@ -1707,7 +1708,7 @@ describe("最近成交", () => {
           price: "1200",
           fee: "60",
           status: "sold",
-          soldAt: stub("2026-12-01T00:00:00.000Z"),
+          soldAt: new Date("2026-12-01T00:00:00.000Z"),
         },
       ])
     );
@@ -1724,7 +1725,7 @@ describe("最近成交", () => {
         star: 3,
         headImage: "https://img/7.png",
         price: 1200,
-        soldAt: "2026-12-01T00:00:00.000Z",
+        soldAt: new Date("2026-12-01T00:00:00.000Z"),
       },
     ]);
   });

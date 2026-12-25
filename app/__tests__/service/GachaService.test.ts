@@ -217,7 +217,7 @@ describe("GachaService.runDailyDraw", () => {
 
     it("still returns a result when signin achievement evaluation yields nothing", async () => {
       AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
-      signinService.evaluateAchievements.mockResolvedValue(stub({ unlocked: undefined }));
+      signinService.evaluateAchievements.mockResolvedValue({ unlocked: [] });
       const result = await GachaService.runDailyDraw("Uempty");
       expect(result.unlocks).toEqual([]);
     });

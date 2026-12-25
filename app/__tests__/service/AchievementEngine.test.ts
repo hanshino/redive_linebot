@@ -13,7 +13,7 @@ import * as AchievementEngine from "../../src/service/AchievementEngine";
 import * as StoneLedger from "../../src/service/StoneLedger";
 import { DefaultLogger as Logger } from "../../src/util/Logger";
 import { mysql as knexMock } from "../../src/util/mysql";
-import { partial, stub } from "../helpers/partial";
+import { partial } from "../helpers/partial";
 
 jest.mock("../../src/model/application/Achievement", () => ({
   allWithCategories: jest.fn(),
@@ -1084,9 +1084,9 @@ describe("AchievementEngine", () => {
         );
         UserAchievementModel.findByUser.mockResolvedValue([]);
         UserProgressModel.findByUser.mockResolvedValue([]);
-        UserAchievementModel.getRecentByUser.mockResolvedValue(
-          stub([{ ...SECRET_ROW, unlocked_at: 1 }])
-        );
+        UserAchievementModel.getRecentByUser.mockResolvedValue([
+          { ...SECRET_ROW, unlocked_at: new Date("2026-01-03") },
+        ]);
         UserProgressModel.getNearCompletion.mockResolvedValue(
           partial<NearCompletion[]>([{ ...SECRET_ROW, current_value: 5, percentage: 17 }])
         );
@@ -1140,7 +1140,7 @@ describe("AchievementEngine", () => {
           icon: "🗝",
           name: "秘密成就",
           rarity: 3,
-          unlocked_at: 1,
+          unlocked_at: new Date("2026-01-03"),
         });
         expect(summary.nearCompletion[0]).toMatchObject({
           current_value: 5,

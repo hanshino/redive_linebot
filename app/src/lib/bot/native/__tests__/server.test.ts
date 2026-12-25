@@ -415,7 +415,7 @@ test("drain includes ACKed callbacks not yet enqueued in the store", async () =>
 });
 
 test("missing entry fails at startup", () => {
-  expect(() => createWebhookReceiver(stub({ channelSecret }))).toThrow(
+  expect(() => createWebhookReceiver(partial<WebhookOptions>({ channelSecret }))).toThrow(
     "Missing native bot entry action"
   );
 });

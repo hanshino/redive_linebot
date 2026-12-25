@@ -100,7 +100,7 @@ describe("LineEvent contract", () => {
   test("missing token differs from a present undefined token; getters preserve raw nullability", () => {
     const event = new Event({ type: "unknown" });
     expect(event.destination).toBeNull();
-    expect(new Event(stub({}), { destination: "" }).destination).toBeNull();
+    expect(new Event(partial<RawLineEvent>({}), { destination: "" }).destination).toBeNull();
     expect(event.timestamp).toBeUndefined();
     expect(event.replyToken).toBeNull();
     event._rawEvent.replyToken = undefined;

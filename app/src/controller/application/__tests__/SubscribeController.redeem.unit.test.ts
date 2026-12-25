@@ -229,7 +229,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
 
 describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", () => {
   it("序號查無資料：不進交易，回覆查無此序號", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(stub(null));
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -256,7 +256,7 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
     SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
       coupon({ id: 1, status: 0, subscribe_card_key: "ghost" })
     );
-    SubscribeCard.findByKey.mockResolvedValue(stub(null));
+    SubscribeCard.findByKey.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -451,7 +451,7 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
   });
 
   it("失敗時不呼叫任何成功副作用", async () => {
-    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(stub(null));
+    SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(undefined);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));

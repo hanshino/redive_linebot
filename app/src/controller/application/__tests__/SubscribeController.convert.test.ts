@@ -62,9 +62,6 @@ const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual<typeof Bot>("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
 
-jest.mock("../../princess/gacha", () => ({
-  purgeDailyGachaCache: jest.fn().mockResolvedValue(undefined),
-}));
 jest.mock("../../../service/DailyRationService", () => ({
   grantDailyRations: jest.fn().mockResolvedValue(undefined),
 }));

@@ -76,7 +76,7 @@ test.each(["month", "season", "expired_plus", "month_plus"])(
         user_id: id,
         role: index ? "p2" : "p1",
         status: "not_started",
-        run_date: stub("2026-09-16"),
+        run_date: new Date("2026-09-16T00:00:00+08:00"),
         match_generation: 1,
         bet_generation: 1,
         bet_enabled: 1,
@@ -140,9 +140,9 @@ test("completed result remains readable without current eligibility", async () =
     .spyOn(SubscribeUser, "findAllByUser")
     .mockResolvedValue([row("month_plus", +now - 1, +now)]);
   mysql.raw
-    .mockResolvedValueOnce(stub([[{ p1_choice: "rock", p2_choice: "scissors" }]]))
-    .mockResolvedValueOnce(stub([[{ result: 1 }]]))
-    .mockResolvedValueOnce(stub([[{ display_name: "opponent" }]]));
+    .mockResolvedValueOnce([[{ p1_choice: "rock", p2_choice: "scissors" }]])
+    .mockResolvedValueOnce([[{ result: 1 }]])
+    .mockResolvedValueOnce([[{ display_name: "opponent" }]]);
   const result = await ResultService.getTodayResult("u", now);
   expect(result.status).toBe("completed");
   expect(result.match?.result).toBe("win");
