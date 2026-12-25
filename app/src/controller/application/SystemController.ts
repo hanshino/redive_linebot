@@ -1,7 +1,5 @@
 import config from "config";
 import { genActionBubble, genLinkMenu, getLiffUri } from "../../templates/common";
-import { DefaultLogger } from "../../util/Logger";
-import * as traffic from "../../util/traffic";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -30,11 +28,6 @@ export async function showMention(context: BotContext): Promise<void> {
 
 export function resetState(context: { resetState: () => void }): void {
   context.resetState();
-}
-
-/** Only for the log: the chat gets no answer. */
-export async function logPeopleTraffic(): Promise<void> {
-  DefaultLogger.info("[traffic] people", await traffic.getPeopleData());
 }
 
 export async function showPrestigeEntry(context: BotContext): Promise<void> {

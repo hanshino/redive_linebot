@@ -35,20 +35,6 @@
 | `bot:native:v1:line:<type>:<id>`    | 1 小時                 | 對話狀態                                       |
 | `group:session:<id>`                | 1 小時                 | AI 對話紀錄；樣板從 config 移到 `redisKeys.ts` |
 
-### 統計
-
-| 現在                            | 之後                             | TTL               | 換法                                     |
-| ------------------------------- | -------------------------------- | ----------------- | ---------------------------------------- |
-| `GuildCount_<日>`               | `stats:guild-count`              | 1 小時            | #915 已完成                              |
-| `UserCount_<日>`                | `stats:user-count`               | 原本無，改 1 小時 | #915 已完成                              |
-| `CustomerOrder_<日>`            | `stats:custom-command-count`     | 1 小時            | #915 已完成                              |
-| `SpeakTimes_<日>`               | `stats:speak-count`              | 1 小時            | #915 已完成                              |
-| `GuildData_<userId>`            | `stats:user-groups:<userId>`     | 1 小時            | A                                        |
-| `SpeakTimes_<分鐘>`             | `traffic:speak:<分鐘>`           | 1 小時            | A                                        |
-| `OnlinePeople_<分鐘>`           | `traffic:online:<分鐘>`          | 1 小時            | A                                        |
-| `PersonTraffic_<userId>_<分鐘>` | `traffic:person:<userId>:<分鐘>` | 1 天              | A                                        |
-| `SignRecord_<sign>`             | 移除                             | 無，累計值        | 讀寫端與 `/traffic` 指令一併移除，不搬移 |
-
 ### 群組、LINE、指令
 
 | 現在                                | 之後                                                          | TTL                    | 換法 |
@@ -136,4 +122,5 @@
 ## 已決定（2026-12-26）
 
 - `SignRecord_*` 不再需要，連同讀寫端移除。
+- 統計功能沒有人使用，整組移除，所以 `stats:*`、`GuildData_*`、`SpeakTimes_*`、`OnlinePeople_*`、`PersonTraffic_*` 不用改名。
 - 猜拳改名不保留部署當下進行中的對戰。

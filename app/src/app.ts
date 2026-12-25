@@ -15,13 +15,11 @@ import { rateLimit } from "./middleware/rateLimit";
 import { statistics } from "./middleware/statistics";
 import { umamiTrack } from "./middleware/umamiTrack";
 import { withTiming, wrapChain } from "./util/timing";
-import { recordPeople } from "./util/traffic";
 
 axios.defaults.timeout = 5000;
 
 /** The entry of every LINE event. The order of the chain is behaviour. */
-export function App(context: Parameters<typeof recordPeople>[0]): unknown {
-  recordPeople(context);
+export function App(): unknown {
   return wrapChain(
     chain([
       withTiming("setProfile", setProfile),
