@@ -1,4 +1,4 @@
-import * as AchievementEngine from "../src/service/AchievementEngine";
+import * as AchievementEngine from "../src/service/achievement/AchievementEngine";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

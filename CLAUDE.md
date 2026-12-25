@@ -52,7 +52,7 @@ Order matters — this is the actual chain:
 4. `GlobalOrderBase` → `OrderBased` (main command router) → `CustomerOrderBased` (user-defined commands)
 5. `interactWithBot` (mention-triggered Gemini fallback) → `OpenaiController.recordSession` → `Nothing`
 
-Command routing in `OrderBased` (`app/src/controller/application/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
+Command routing in `OrderBased` (`app/src/controller/command/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
 
 ### TypeScript
 
@@ -62,7 +62,7 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 - Plain `node` cannot load the source tree any more. Locally, `yarn dev` / `yarn dev:worker` run through `tsx`, and a test that spawns `node` passes `--import tsx`. `yarn start` / `yarn worker` are for the image, where `yarn build` (`tsc -p tsconfig.build.json`) has compiled each `.ts` to a `.js` beside it; existing `.js` ships untouched.
 - Jest runs tests through ts-jest (transpile only; `yarn typecheck` checks the types). `jest.mock` is hoisted above the imports, so a module that must load after some setup is loaded with `jest.requireActual<typeof Mod>(path)` and `import type * as Mod`.
 - Tests: the global mocks are in `app/__tests__/setup.ts`. A mocked module is used through `jest.mocked(Module)`. A fixture carries its real type; `partial<T>()` and `stub()` from `app/__tests__/helpers/partial.ts` are for a double with only some fields, and for a shape that is wrong on purpose. The `no-unsafe-*` lint rules are off in test files; everything else applies.
-- A test that needs MySQL builds its own throwaway database with `createWorldBossTestDatabase(label)` from `app/src/__tests__/helpers/worldBossFixture.ts` (all migrations, dropped afterwards) and mocks `util/mysql` with it. No test writes to the shared local `Princess` database.
+- A test that needs MySQL builds its own throwaway database with `createWorldBossTestDatabase(label)` from `app/__tests__/helpers/worldBossFixture.ts` (all migrations, dropped afterwards) and mocks `util/mysql` with it. No test writes to the shared local `Princess` database.
 
 ### Architecture rules
 
@@ -72,9 +72,13 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 
 ### Layers
 
-`app/src/` splits into `controller/`, `service/`, `model/`, `templates/` (LINE Flex builders), `middleware/`, `router/`. Inside `controller/`, `model/`, and `templates/` the same two-way split repeats: `princess/` = game features, `application/` = group/system features.
+Files are `app/src/<layer>/<domain>/<File>.ts`. The layers are `controller/` (LINE commands), `handler/` + `router/` (HTTP), `service/`, `model/`, `templates/` (LINE Flex builders) and `schema/`; `middleware/`, `lib/` and `util/` have no domains. A domain (`janken`, `worldboss`, `chatlevel`, ...) has the same name in every layer.
 
-- **Models (target shape)**: a model is a module of named, typed query functions for one table or one join, each taking an optional `trx` last (or a required one first when it only makes sense inside a transaction). Queries are written with Kysely through `queryBuilder(trx)` from `app/src/model/queryBuilder.ts`, which builds the SQL against `schema.generated.ts` and runs it through the knex connection, so it joins any knex transaction it is handed. A service opens a transaction with `transaction(async trx => ...)` from the same file (knex underneath) and passes `trx` to every model call inside. The World Boss models (`app/src/model/application/WorldBoss*.ts`) are the reference.
+- The domain list, the files allowed at a layer's root and the file naming are `DOMAINS` and `LAYOUT` in `app/eslint/architecture.js`, enforced by `arch/folder-layout`. Adding a domain means adding it there.
+- Names: `XxxController`, `XxxHandler`, `xxxRouter`, `XxxService` (or a domain noun such as `StoneLedger`), models named after their rows without a `Model` suffix, camelCase for a helper module. No `index.ts` re-exports.
+- A unit test sits in the `__tests__/` beside its module as `<Module>[.<topic>].test.ts`. The top-level `app/__tests__/` holds only API, migration, seed, lint-rule and entry-point tests, plus setup and helpers.
+
+- **Models (target shape)**: a model is a module of named, typed query functions for one table or one join, each taking an optional `trx` last (or a required one first when it only makes sense inside a transaction). Queries are written with Kysely through `queryBuilder(trx)` from `app/src/model/queryBuilder.ts`, which builds the SQL against `schema.generated.ts` and runs it through the knex connection, so it joins any knex transaction it is handed. A service opens a transaction with `transaction(async trx => ...)` from the same file (knex underneath) and passes `trx` to every model call inside. The World Boss models (`app/src/model/worldboss/WorldBoss*.ts`) are the reference.
 - **`schema.generated.ts`** is produced by `cd app && yarn db:types` from a throwaway database built by the migrations; run it after adding a migration (CI runs `--verify`). A BIGINT reads as `number | string` (mysql2 `supportBigNumbers`), which is why ids and sums go through `util/decimalInteger`.
 - **Kysely is pinned to 0.28**: 0.29 is ESM-only and jest cannot `require` it without `--experimental-vm-modules`. Move up when the backend is ESM.
 - **Shared clients**: `app/src/util/mysql.ts` exports `mysql` (the knex pool), which only `queryBuilder.ts` imports, and `app/src/util/redis.ts` exports `redis`. A `jest.mock` factory for either returns `{ mysql }` / `{ redis }`.
@@ -84,7 +88,7 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 
 - **MySQL** via Knex (`app/knexfile.js`) — database is hardcoded `Princess`. Host-run migrations read the root `.env` (`DB_HOST=mysql` maps to the docker-exposed port 3306 on localhost).
 - **Redis** — per-source bot state + general cache (`app/src/util/redis.ts`). Every key is built in `app/src/util/redisKeys.ts`, named `<domain>:<use>[:<id>...]` (rule, full list and how to rename one: `docs/plans/redis-keys.md`). State TTL is 3600 seconds, refreshed on write (`app/src/lib/bot/native/state-store.ts`); defaults live in `app/bot.config.ts`. There is no separate 15-minute state TTL.
-- **SQLite** — read-only game data (`app/assets/redive_tw.db`) and a local task log (`app/assets/task.db`); accessed via `better-sqlite3`: the game data through `app/src/model/princess/character/UnitProfile.ts`, with `app/src/util/sqlite.ts` as the connection factory, and the task log through `app/src/model/application/Task.ts`.
+- **SQLite** — read-only game data (`app/assets/redive_tw.db`) and a local task log (`app/assets/task.db`); accessed via `better-sqlite3`: the game data through `app/src/model/character/UnitProfile.ts`, with `app/src/util/sqlite.ts` as the connection factory, and the task log through `app/src/model/system/Task.ts`.
 - **Migrations** — `app/migrations/`. Create new ones with `cd app && yarn knex migrate:make <name>` — never hand-write. knex is the single schema source (the old docker `Princess.sql` init was folded into the `20210101000000_baseline_initial_schema` migration). **Fresh DB bootstrap**: `cd app && yarn migrate && yarn knex seed:run` (migrate builds all tables, seeders fill `chat_exp_unit` / `GachaPool` / etc.) — there is no more SQL injected at container first-boot. **Do not specify a collation when creating the database** (or specify `utf8mb4_0900_ai_ci` explicitly) — MySQL 8's default must match what `20260327_unify_all_collation_to_0900.js` assumes, or later migrations fail with `Illegal mix of collations`; see the comment in `20210101000000_baseline_initial_schema.js` for the full story.
 
 ### Socket.IO

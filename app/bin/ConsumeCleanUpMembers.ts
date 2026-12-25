@@ -1,4 +1,4 @@
-import { consumeAuditQueue } from "../src/service/MemberAuditService";
+import { consumeAuditQueue } from "../src/service/group/MemberAuditService";
 import { DefaultLogger } from "../src/util/Logger";
 
 let running = false;

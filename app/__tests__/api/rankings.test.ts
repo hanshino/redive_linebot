@@ -1,9 +1,9 @@
 import type { Express } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as RankingServiceModule from "../../src/service/RankingService";
+import * as RankingServiceModule from "../../src/service/user/RankingService";
 
-jest.mock("../../src/service/RankingService", () => ({
+jest.mock("../../src/service/user/RankingService", () => ({
   getMyRanks: jest.fn(),
 }));
 

@@ -3,25 +3,25 @@ import request from "supertest";
 import { partial, stub } from "../../../__tests__/helpers/partial";
 import { apiErrorHandler } from "../../middleware/apiError";
 import { requireAdmin } from "../../middleware/validation";
-import * as AdminModule from "../../model/application/Admin";
-import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import * as AdminModule from "../../model/system/Admin";
+import * as AuthSessionServiceModule from "../../service/user/AuthSessionService";
 import type { SessionProfile } from "../../util/sessionProfile";
 import { router as adminRouter } from "../admin";
 import { router as apiRouter } from "../api";
-import { admin as couponRouter } from "../Coupon";
-import { admin as equipmentRouter } from "../Equipment";
-import { admin as godStoneShopRouter } from "../GodStoneShop";
-import { adminRouter as worldBossRouter } from "../WorldBoss";
+import { admin as couponRouter } from "../subscription/couponRouter";
+import { admin as equipmentRouter } from "../inventory/equipmentRouter";
+import { admin as godStoneShopRouter } from "../stone/godStoneShopRouter";
+import { adminRouter as worldBossRouter } from "../worldboss/worldBossRouter";
 
 // Every /api/admin endpoint sits behind the admin guard, with the real middleware.
 jest.unmock("../../middleware/validation");
-jest.mock("../../service/AuthSessionService", () => {
+jest.mock("../../service/user/AuthSessionService", () => {
   const actual = jest.requireActual<typeof AuthSessionServiceModule>(
-    "../../service/AuthSessionService"
+    "../../service/user/AuthSessionService"
   );
   return { ...actual, getSession: jest.fn() };
 });
-jest.mock("../../model/application/Admin", () => ({ getList: jest.fn(), find: jest.fn() }));
+jest.mock("../../model/system/Admin", () => ({ getList: jest.fn(), find: jest.fn() }));
 
 const AuthSessionService = jest.mocked(AuthSessionServiceModule);
 const AdminModel = jest.mocked(AdminModule);

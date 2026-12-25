@@ -2,7 +2,7 @@ import "./src/util/loadEnv";
 import { createRequire } from "node:module";
 import { CronJob } from "cron";
 import { crontab } from "./config/crontab.config";
-import * as TaskLogService from "./src/service/TaskLogService";
+import * as TaskLogService from "./src/service/system/TaskLogService";
 import { fieldsOf } from "./src/util/requestBody";
 
 // A bin is loaded on its first tick, so a job that is switched off never loads.

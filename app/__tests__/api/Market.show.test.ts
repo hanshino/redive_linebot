@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
-import * as MarketController from "../../src/handler/Market";
-import * as MarketDetailModelModule from "../../src/model/application/MarketDetail";
-import type { MarketListing } from "../../src/model/application/MarketDetail";
-import * as UserModelModule from "../../src/model/application/UserModel";
+import * as MarketController from "../../src/handler/market/MarketHandler";
+import * as MarketDetailModelModule from "../../src/model/market/MarketDetail";
+import type { MarketListing } from "../../src/model/market/MarketDetail";
+import * as UserModelModule from "../../src/model/user/User";
 import { partial } from "../helpers/partial";
 
-jest.mock("../../src/model/application/MarketDetail");
-jest.mock("../../src/model/application/UserModel", () => ({
+jest.mock("../../src/model/market/MarketDetail");
+jest.mock("../../src/model/user/User", () => ({
   getProfile: jest.fn(),
 }));
 

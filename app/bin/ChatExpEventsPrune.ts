@@ -1,4 +1,4 @@
-import { pruneEvents } from "../src/service/chatXp/retention";
+import { pruneEvents } from "../src/service/chatlevel/chatXp/retention";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

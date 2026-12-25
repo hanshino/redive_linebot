@@ -2,8 +2,11 @@ import "../src/util/loadEnv";
 import fs from "node:fs";
 import path from "node:path";
 import moment from "moment";
-import * as PrestigeRollbackService from "../src/service/PrestigeRollbackService";
-import { RollbackAbort, type RollbackAudit } from "../src/service/PrestigeRollbackService";
+import * as PrestigeRollbackService from "../src/service/chatlevel/PrestigeRollbackService";
+import {
+  RollbackAbort,
+  type RollbackAudit,
+} from "../src/service/chatlevel/PrestigeRollbackService";
 import { errorInfo } from "../src/util/errorInfo";
 import { DefaultLogger } from "../src/util/Logger";
 

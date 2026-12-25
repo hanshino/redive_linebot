@@ -1,4 +1,4 @@
-import * as DailyRationService from "../src/service/DailyRationService";
+import * as DailyRationService from "../src/service/quest/DailyRationService";
 
 export async function main(): Promise<void> {
   await DailyRationService.grantDailyRations();

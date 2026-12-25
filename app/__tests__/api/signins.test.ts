@@ -1,11 +1,11 @@
 import type { Express } from "express";
 import request from "supertest";
-import * as SigninServiceModule from "../../src/service/SigninService";
-import type { MakeupErrorCode, SigninCalendar } from "../../src/service/SigninService";
+import * as SigninServiceModule from "../../src/service/user/SigninService";
+import type { MakeupErrorCode, SigninCalendar } from "../../src/service/user/SigninService";
 import { createApp } from "../helpers/createApp";
 import { stub } from "../helpers/partial";
 
-jest.mock("../../src/service/SigninService", () => ({
+jest.mock("../../src/service/user/SigninService", () => ({
   getCalendar: jest.fn(),
   makeup: jest.fn(),
 }));

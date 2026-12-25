@@ -20,7 +20,7 @@
 
 ## Tracked Sets (for unique-count achievements)
 
-For achievements that count unique items (e.g. "chat in 5 different groups"), register the key in `TRACKED_CONTEXT_KEYS` in `app/src/service/AchievementEngine.ts`, naming the context field that holds the item:
+For achievements that count unique items (e.g. "chat in 5 different groups"), register the key in `TRACKED_CONTEXT_KEYS` in `app/src/service/achievement/AchievementEngine.ts`, naming the context field that holds the item:
 
 ```ts
 const TRACKED_CONTEXT_KEYS = Object.freeze({

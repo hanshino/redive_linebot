@@ -1,5 +1,5 @@
 import "../src/util/loadEnv";
-import { runNightlyAttacks } from "../src/service/WorldBossAutoAttackService";
+import { runNightlyAttacks } from "../src/service/worldboss/WorldBossAutoAttackService";
 import { errorInfo } from "../src/util/errorInfo";
 import { DefaultLogger } from "../src/util/Logger";
 
@@ -7,7 +7,7 @@ export {
   attackForUser,
   loadTargets,
   pickLowestHpRound,
-} from "../src/service/WorldBossAutoAttackService";
+} from "../src/service/worldboss/WorldBossAutoAttackService";
 
 let running = false;
 

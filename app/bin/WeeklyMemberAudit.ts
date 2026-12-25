@@ -1,4 +1,4 @@
-import { queueAudit } from "../src/service/MemberAuditService";
+import { queueAudit } from "../src/service/group/MemberAuditService";
 
 export async function main(): Promise<void> {
   await queueAudit();

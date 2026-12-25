@@ -1,12 +1,12 @@
 import { Router } from "express";
-import * as GachaHandler from "../handler/Gacha";
-import * as GachaBannerHandler from "../handler/GachaBanner";
-import * as GlobalOrdersHandler from "../handler/GlobalOrders";
+import * as GachaHandler from "../handler/gacha/GachaHandler";
+import * as GachaBannerHandler from "../handler/gacha/GachaBannerHandler";
+import * as GlobalOrdersHandler from "../handler/command/GlobalOrderHandler";
 import { requireAdmin, verifyPrivilege } from "../middleware/validation";
-import { admin as CouponRouter } from "./Coupon";
-import { admin as EquipmentRouter } from "./Equipment";
-import { admin as GodStoneShopRouter } from "./GodStoneShop";
-import { adminRouter as WorldBossRouter } from "./WorldBoss";
+import { admin as CouponRouter } from "./subscription/couponRouter";
+import { admin as EquipmentRouter } from "./inventory/equipmentRouter";
+import { admin as GodStoneShopRouter } from "./stone/godStoneShopRouter";
+import { adminRouter as WorldBossRouter } from "./worldboss/worldBossRouter";
 
 /**
  * Every /api/admin endpoint lives under this router, and its first layer is the admin guard:

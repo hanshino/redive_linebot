@@ -1,4 +1,4 @@
-import * as GroupSpeakerService from "../service/GroupSpeakerService";
+import * as GroupSpeakerService from "../service/group/GroupSpeakerService";
 import { DefaultLogger } from "../util/Logger";
 
 /** What this middleware uses of the bot context. */

@@ -1,5 +1,5 @@
-import * as AdminService from "../service/AdminService";
-import * as GroupConfigService from "../service/GroupConfigService";
+import * as AdminService from "../service/system/AdminService";
+import * as GroupConfigService from "../service/group/GroupConfigService";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {

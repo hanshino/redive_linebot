@@ -1,12 +1,12 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import path from "node:path";
 import { crontab } from "../../config/crontab.config";
-import * as serviceModule from "../../src/service/WorldBossSeasonService";
-import type { SettlementResult } from "../../src/service/WorldBossSeasonService";
+import * as serviceModule from "../../src/service/worldboss/WorldBossSeasonService";
+import type { SettlementResult } from "../../src/service/worldboss/WorldBossSeasonService";
 import { DefaultLogger } from "../../src/util/Logger";
 import * as cron from "../WorldBossSeasonSettle";
 
-jest.mock("../../src/service/WorldBossSeasonService", () => ({
+jest.mock("../../src/service/worldboss/WorldBossSeasonService", () => ({
   settleExpiredSeasons: jest.fn(),
 }));
 jest.mock("../../src/util/Logger", () => ({
@@ -84,7 +84,7 @@ describe("WorldBossSeasonSettle CLI", () => {
     const result = runCli(`
       delete process.env.DB_USER;
       delete process.env.DB_USER_PASSWORD;
-      const servicePath = require.resolve("./src/service/WorldBossSeasonService");
+      const servicePath = require.resolve("./src/service/worldboss/WorldBossSeasonService");
       require.cache[servicePath] = {
         id: servicePath,
         filename: servicePath,

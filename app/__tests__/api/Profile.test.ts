@@ -1,11 +1,11 @@
 import type { Request, Response } from "express";
-import { getProfile } from "../../src/handler/Profile";
+import { getProfile } from "../../src/handler/user/ProfileHandler";
 import { redis } from "../../src/util/redis";
-import * as UserModelModule from "../../src/model/application/UserModel";
+import * as UserModelModule from "../../src/model/user/User";
 import { getClient } from "../../src/lib/bot";
 import { partial } from "../helpers/partial";
 
-jest.mock("../../src/model/application/UserModel", () => ({
+jest.mock("../../src/model/user/User", () => ({
   getProfile: jest.fn(),
   updateProfile: jest.fn(),
 }));

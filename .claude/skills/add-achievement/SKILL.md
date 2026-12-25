@@ -19,7 +19,7 @@ Business Logic (e.g. GachaController)
 
 Key files:
 
-- `app/src/service/AchievementEngine.ts` — Event mapping, strategies, evaluate/unlock logic
+- `app/src/service/achievement/AchievementEngine.ts` — Event mapping, strategies, evaluate/unlock logic
 - `app/migrations/` — Achievement definitions (seed data)
 - `frontend/src/pages/Achievements/index.tsx` — Category icons (only for a new category)
 
@@ -121,7 +121,7 @@ For custom logic, write a plain function:
 In the relevant controller or service, add the fire-and-forget call:
 
 ```js
-import * as AchievementEngine from "./AchievementEngine"; // path from app/src/service/
+import * as AchievementEngine from "../achievement/AchievementEngine"; // path from app/src/service/<domain>/
 
 // After the action completes:
 void AchievementEngine.evaluate(userId, "purchase", {/* optional context */});
@@ -155,7 +155,7 @@ Before finishing, verify:
 - [ ] Strategy defined in `ACHIEVEMENT_STRATEGY`
 - [ ] `evaluate()` called from the relevant business logic (skip for `mention_keyword` — `statistics.ts` dispatches it automatically)
 - [ ] If `condition` is needed, `JSON.stringify(...)` the object before insert
-- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` from `app/src/controller/application/unlockNotice.ts` (already wired for `statistics.ts`, gacha, janken, subscribe, coupon, race, market)
+- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` from `app/src/controller/achievement/unlockNotice.ts` (already wired for `statistics.ts`, gacha, janken, subscribe, coupon, race, market)
 - [ ] Migration runs cleanly: `cd app && yarn migrate`
 - [ ] (Optional) Icon mapped in `CATEGORY_ICONS` for a new category
 - [ ] (Optional) Batch evaluation added if retroactive check is needed

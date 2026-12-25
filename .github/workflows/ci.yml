@@ -99,7 +99,7 @@ jobs:
       DB_USER_PASSWORD: root
       # The World Boss suites create throwaway databases as root and read the
       # password from DB_PASSWORD, not DB_USER_PASSWORD — see
-      # src/__tests__/helpers/worldBossFixture.js:34. Omitting it fails 7 suites.
+      # __tests__/helpers/worldBossFixture.js:34. Omitting it fails 7 suites.
       DB_PASSWORD: root
     steps:
       - uses: actions/checkout@v7

@@ -1,12 +1,12 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
-import * as AdminService from "../service/AdminService";
+import * as AdminService from "../service/system/AdminService";
 import {
   SAFE_METHODS,
   getSession,
   isAllowedOrigin,
   readSessionToken,
-} from "../service/AuthSessionService";
-import { isSponsorshipOwner, sponsorshipOwnerId } from "../service/SponsorshipOwner";
+} from "../service/user/AuthSessionService";
+import { isSponsorshipOwner, sponsorshipOwnerId } from "../service/subscription/SponsorshipOwner";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { callerOf, type SessionProfile } from "../util/sessionProfile";

@@ -1,6 +1,6 @@
 // Read side of the chat word cloud: keyword totals from topic_daily over a UTC+8 date window.
 // See docs/plans/2026-06-22-topic-heat-keywords-concept.md.
-import * as TopicDaily from "../../model/application/TopicDaily";
+import * as TopicDaily from "../../model/topic/TopicDaily";
 import { daysAgoUtc8 } from "../../util/date";
 
 export interface KeywordCount {

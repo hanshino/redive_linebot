@@ -1,6 +1,6 @@
 import "../src/util/loadEnv";
-import * as AutoGachaBackfillService from "../src/service/AutoGachaBackfillService";
-import type { BackfillResult } from "../src/service/AutoGachaBackfillService";
+import * as AutoGachaBackfillService from "../src/service/gacha/AutoGachaBackfillService";
+import type { BackfillResult } from "../src/service/gacha/AutoGachaBackfillService";
 import { errorInfo } from "../src/util/errorInfo";
 import { CustomLogger } from "../src/util/Logger";
 

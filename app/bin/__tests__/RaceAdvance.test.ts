@@ -1,18 +1,18 @@
 import { partial, stub } from "../../__tests__/helpers/partial";
-import * as raceModule from "../../src/model/application/Race";
-import type { RaceRow } from "../../src/model/application/Race";
-import * as RaceServiceModule from "../../src/service/RaceService";
+import * as raceModule from "../../src/model/race/Race";
+import type { RaceRow } from "../../src/model/race/Race";
+import * as RaceServiceModule from "../../src/service/race/RaceService";
 import { DefaultLogger } from "../../src/util/Logger";
 import * as RaceAdvance from "../RaceAdvance";
 
-jest.mock("../../src/model/application/Race", () => ({
+jest.mock("../../src/model/race/Race", () => ({
   getReadyToStart: jest.fn(),
   getNeedAdvance: jest.fn(),
   getFinishedUnsettled: jest.fn(),
   getActive: jest.fn(),
   findCreatedSince: jest.fn(),
 }));
-jest.mock("../../src/service/RaceService", () => ({
+jest.mock("../../src/service/race/RaceService", () => ({
   startRace: jest.fn(),
   advanceRound: jest.fn(),
   settleBets: jest.fn(),

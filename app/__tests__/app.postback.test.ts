@@ -1,6 +1,6 @@
-import * as JankenControllerModule from "../src/controller/application/JankenController";
-import * as JobControllerModule from "../src/controller/application/JobController";
-import type * as PostbackController from "../src/controller/application/PostbackController";
+import * as JankenControllerModule from "../src/controller/janken/JankenController";
+import * as JobControllerModule from "../src/controller/job/JobController";
+import type * as PostbackController from "../src/controller/command/PostbackController";
 import type * as Bot from "../src/lib/bot";
 import { DefaultLogger } from "../src/util/Logger";
 
@@ -8,7 +8,7 @@ const mockBot = jest.requireMock<typeof Bot>("../src/lib/bot");
 const { router, route, text, line, withProps } = jest.requireActual<typeof Bot>("../src/lib/bot");
 Object.assign(mockBot, { router, route, text, line, withProps });
 
-jest.mock("../src/controller/application/JobController", () => ({
+jest.mock("../src/controller/job/JobController", () => ({
   startSwordmanJobMission: jest.fn(),
   swordmanAttackTarget: jest.fn(),
   startMageChangeJobMission: jest.fn(),
@@ -16,15 +16,15 @@ jest.mock("../src/controller/application/JobController", () => ({
   startThiefChangeJobMission: jest.fn(),
   thiefSteal: jest.fn(),
 }));
-jest.mock("../src/controller/application/JankenController", () => ({
+jest.mock("../src/controller/janken/JankenController", () => ({
   decide: jest.fn(),
   challenge: jest.fn(),
 }));
-jest.mock("../src/controller/application/OpenaiController", () => ({ recordSession: jest.fn() }));
+jest.mock("../src/controller/ai/OpenaiController", () => ({ recordSession: jest.fn() }));
 
 // Loaded here, not at the top: it reads the real router and withProps put on the bot mock above.
 const { HandlePostback } = jest.requireActual<typeof PostbackController>(
-  "../src/controller/application/PostbackController"
+  "../src/controller/command/PostbackController"
 );
 const JobController = jest.mocked(JobControllerModule);
 const JankenController = jest.mocked(JankenControllerModule);

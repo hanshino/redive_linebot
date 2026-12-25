@@ -1,6 +1,8 @@
 // Local rules for the conventions no off-the-shelf plugin states. Import direction between layers
 // is eslint-plugin-boundaries' job (see ./architecture.js); these cover what a file may contain.
 
+const path = require("node:path");
+
 const JS_FILE = /\.[cm]?js$/;
 
 const isNamed = (param, name) => {
@@ -64,6 +66,38 @@ const isSpelledOut = (node, scope, seen = new Set()) => {
   }
 };
 
+// `file` is relative to the app root, with forward slashes. Returns [messageId, data] or null.
+const layoutProblem = (file, { domains, layers, topLevelTests }) => {
+  const parts = file.split("/");
+  if (parts[0] === "__tests__") {
+    const ok = parts.length === 2 || topLevelTests.includes(parts[1]);
+    return ok ? null : ["testPlace", { dir: parts[1] }];
+  }
+  if (parts[0] !== "src") return null;
+  if (parts[1] === "__tests__") return ["testPlace", { dir: "src/__tests__" }];
+
+  const layer = layers[parts[1]];
+  if (!layer) return null;
+  const isTest = parts.includes("__tests__");
+  const [domain, ...rest] = parts.slice(2);
+  // The layer root: the few files that serve every domain, and their tests.
+  if (rest.length === 0) {
+    return layer.root?.includes(domain) ? null : ["root", { layer: parts[1], file: domain }];
+  }
+  if (domain === "__tests__" && layer.root) return null;
+  if (!domains.includes(domain) && !layer.shared?.includes(domain)) {
+    return ["domain", { domain, layer: parts[1] }];
+  }
+  const inside = rest.join("/");
+  if (isTest || layer.shared?.includes(domain) || layer.except?.includes(`${domain}/${inside}`)) {
+    return null;
+  }
+  const name = rest[rest.length - 1].replace(/\.[jt]s$/, "");
+  return layer.name.test(name)
+    ? null
+    : ["name", { name, layer: parts[1], expected: layer.expected }];
+};
+
 const FUNCTIONS = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression";
 
 module.exports = {
@@ -81,6 +115,34 @@ module.exports = {
           Program(node) {
             if (!JS_FILE.test(context.filename)) return;
             context.report({ node, loc: { line: 1, column: 0 }, messageId: "js" });
+          },
+        };
+      },
+    },
+
+    // Where a file goes: src/<layer>/<domain>/<File>. The lists are in ./architecture.js.
+    "folder-layout": {
+      meta: {
+        type: "problem",
+        docs: { description: "Files are filed by layer, then domain, and named after their role." },
+        schema: [{ type: "object" }],
+        messages: {
+          root: "src/{{layer}}/{{file}} belongs to a domain: move it to src/{{layer}}/<domain>/.",
+          domain:
+            "'{{domain}}' is not a domain (src/{{layer}}): use one from DOMAINS in eslint/architecture.js.",
+          name: "'{{name}}' does not follow the naming of src/{{layer}}: {{expected}}.",
+          testPlace:
+            "Put a unit test in the __tests__/ beside the module it covers; '{{dir}}' is not a place for tests.",
+        },
+      },
+      create(context) {
+        return {
+          Program(node) {
+            const file = path.relative(context.cwd, context.filename).split(path.sep).join("/");
+            const problem = layoutProblem(file, context.options[0]);
+            if (!problem) return;
+            const [messageId, data] = problem;
+            context.report({ node, loc: { line: 1, column: 0 }, messageId, data });
           },
         };
       },

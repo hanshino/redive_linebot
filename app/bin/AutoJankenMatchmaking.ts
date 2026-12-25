@@ -1,7 +1,7 @@
 import "../src/util/loadEnv";
 import moment from "moment";
-import * as JankenAutoMatchmakingService from "../src/service/JankenAutoMatchmakingService";
-import type { DailyRunResult } from "../src/service/JankenAutoMatchmakingService";
+import * as JankenAutoMatchmakingService from "../src/service/janken/JankenAutoMatchmakingService";
+import type { DailyRunResult } from "../src/service/janken/JankenAutoMatchmakingService";
 import { toUtc8Date } from "../src/util/date";
 import { errorCodeText } from "../src/util/errorInfo";
 import { DefaultLogger } from "../src/util/Logger";

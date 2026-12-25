@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
 
-jest.mock("../../src/handler/Trade", () => ({
+jest.mock("../../src/handler/market/TradeHandler", () => ({
   create: jest.fn((_req: Request, res: Response) => res.status(201).json({ success: true })),
   all: jest.fn((_req: Request, res: Response) => res.json({ trades: [] })),
 }));

@@ -4,7 +4,7 @@
 // That is the compiled file in the image; from the source tree, run the .ts with `npx tsx`.
 import "../src/util/loadEnv";
 import { format } from "node:util";
-import * as YearRecapService from "../src/service/YearRecapService";
+import * as YearRecapService from "../src/service/yearrecap/YearRecapService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export {
@@ -12,7 +12,7 @@ export {
   maxWinStreak,
   percentiles,
   summarizeChat,
-} from "../src/service/yearRecapAssembly";
+} from "../src/service/yearrecap/yearRecapAssembly";
 
 export interface BuildOptions {
   /** This year when left out. */

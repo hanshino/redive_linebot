@@ -1,22 +1,22 @@
 import { partial, stub } from "../../../__tests__/helpers/partial";
-import * as AdminModelModule from "../../model/application/Admin";
-import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import * as AdminModelModule from "../../model/system/Admin";
+import * as AuthSessionServiceModule from "../../service/user/AuthSessionService";
 import type { SessionProfile } from "../../util/sessionProfile";
 import type * as Validation from "../validation";
 
 // The global setup.ts mocks this module to bypass auth everywhere else;
 // these tests are about the real thing.
 jest.unmock("../validation");
-jest.mock("../../service/AuthSessionService", () => {
+jest.mock("../../service/user/AuthSessionService", () => {
   const actual = jest.requireActual<typeof AuthSessionServiceModule>(
-    "../../service/AuthSessionService"
+    "../../service/user/AuthSessionService"
   );
   return {
     ...actual,
     getSession: jest.fn(),
   };
 });
-jest.mock("../../model/application/Admin", () => ({
+jest.mock("../../model/system/Admin", () => ({
   getList: jest.fn().mockResolvedValue([]),
 }));
 

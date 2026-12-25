@@ -1,4 +1,4 @@
-import * as TitleDeliveryService from "../src/service/TitleDeliveryService";
+import * as TitleDeliveryService from "../src/service/achievement/TitleDeliveryService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

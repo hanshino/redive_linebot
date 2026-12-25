@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
 
-jest.mock("../../src/handler/ChatLevel", () => ({
+jest.mock("../../src/handler/chatlevel/ChatLevelHandler", () => ({
   queryRank: jest.fn((_req: Request, res: Response) => res.json({ rankings: [] })),
 }));
 

@@ -1,10 +1,10 @@
 import axios from "axios";
-import { CustomerOrderBased, OrderBased } from "./controller/application/CommandController";
-import { interactWithBot, Nothing } from "./controller/application/ConversationController";
-import { GlobalOrderBase } from "./controller/application/GlobalOrders";
-import { recordSession } from "./controller/application/OpenaiController";
-import { HandlePostback } from "./controller/application/PostbackController";
-import { lineEvent } from "./controller/lineEvent";
+import { CustomerOrderBased, OrderBased } from "./controller/command/CommandController";
+import { interactWithBot, Nothing } from "./controller/ai/ConversationController";
+import { GlobalOrderBase } from "./controller/command/GlobalOrderController";
+import { recordSession } from "./controller/ai/OpenaiController";
+import { HandlePostback } from "./controller/command/PostbackController";
+import { lineEvent } from "./controller/system/LineEventController";
 import { chain } from "./lib/bot";
 import { alias } from "./middleware/alias";
 import { config } from "./middleware/config";

@@ -4,7 +4,7 @@ import {
   rememberProfile,
   resolveUserRowId,
   writeProfileToRedis,
-} from "../service/ProfileService";
+} from "../service/user/ProfileService";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { fieldsOf } from "../util/requestBody";

@@ -1,9 +1,9 @@
 // U9(a)：bin → U3 service 的隔離 MySQL 證據。只使用 Princess_wbtest_auto_janken_bin_*。
 // Redis 是 Jest 全域 mock；不啟動真 scheduler/worker/server，不 monkeypatch mysql.transaction。
 import { execFileSync } from "node:child_process";
-import type * as WorldBossFixture from "../../src/__tests__/helpers/worldBossFixture";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
 import { getClient } from "../../src/lib/bot";
-import type * as JankenAutoMatchmakingService from "../../src/service/JankenAutoMatchmakingService";
+import type * as JankenAutoMatchmakingService from "../../src/service/janken/JankenAutoMatchmakingService";
 import { redis } from "../../src/util/redis";
 import type * as AutoJankenMatchmakingBin from "../AutoJankenMatchmaking";
 
@@ -12,7 +12,7 @@ process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
 const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
   typeof WorldBossFixture
->("../../src/__tests__/helpers/worldBossFixture");
+>("../../__tests__/helpers/worldBossFixture");
 
 function assertIsolatedLocalMysql(): void {
   const host = process.env["DB_HOST"] ?? "";
@@ -39,7 +39,7 @@ jest.doMock("../../src/util/mysql", () => ({ mysql }));
 
 // Runtime service/bin load only after guard + isolated mysql mock.
 const Service = jest.requireActual<typeof JankenAutoMatchmakingService>(
-  "../../src/service/JankenAutoMatchmakingService"
+  "../../src/service/janken/JankenAutoMatchmakingService"
 );
 const runSpy = jest.spyOn(Service, "runDailyAutoMatch");
 const AutoJankenMatchmaking = jest.requireActual<typeof AutoJankenMatchmakingBin>(
