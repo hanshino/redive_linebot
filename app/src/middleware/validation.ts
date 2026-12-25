@@ -44,6 +44,16 @@ export const lineGroupIdParam = paramGuard(/^C[a-f0-9]{32}$/);
 /** LINE 使用者 id */
 export const lineUserIdParam = paramGuard(/^U[a-f0-9]{32}$/);
 
+/** Cookie auth is ambient, so a request that changes something must come from our own origin (CSRF). */
+const isForeignWrite = (req: Request): boolean =>
+  !SAFE_METHODS.has(req.method) && !isAllowedOrigin(req.get("Origin"));
+
+/** For a route that writes without `verifyToken`, which makes the same check. */
+export function requireSameOrigin(req: Request, res: Response, next: NextFunction): void {
+  if (isForeignWrite(req)) forbidden(res);
+  else next();
+}
+
 /**
  * Cookie session authentication. No Authorization bearer fallback exists —
  * the only credential the browser holds is the HttpOnly `redive_session`
@@ -53,8 +63,7 @@ export const lineUserIdParam = paramGuard(/^U[a-f0-9]{32}$/);
  * carries `{ userId, displayName, pictureUrl }`.
  */
 export async function verifyToken(req: Request, res: Response, next: NextFunction): Promise<void> {
-  // Cookie auth is ambient, so unsafe verbs need a same-origin check (CSRF).
-  if (!SAFE_METHODS.has(req.method) && !isAllowedOrigin(req.get("Origin"))) {
+  if (isForeignWrite(req)) {
     forbidden(res);
     return;
   }

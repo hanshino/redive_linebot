@@ -2,8 +2,11 @@ import type { Request, Response } from "express";
 import * as GachaBannerService from "../../service/gacha/GachaBannerService";
 import { bodyFields } from "../../util/requestBody";
 
+export const BANNER_NOT_FOUND = { message: "Banner 不存在" };
+
+/** The banner of the request; the route has checked the id. */
 function bannerId(req: Request): number {
-  return parseInt(String(req.params["id"]));
+  return Number(req.params["id"]);
 }
 
 /** The time a request names; an empty one is left as it came. */
@@ -48,7 +51,7 @@ export async function listBanners(_req: Request, res: Response): Promise<void> {
 export async function getBanner(req: Request, res: Response): Promise<void> {
   const banner = await GachaBannerService.findBanner(bannerId(req));
   if (!banner) {
-    res.status(404).json({ message: "Banner 不存在" });
+    res.status(404).json(BANNER_NOT_FOUND);
     return;
   }
   res.json(banner);

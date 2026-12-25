@@ -1,10 +1,14 @@
 import { Router } from "express";
 import * as handler from "../../handler/subscription/SponsorshipHandler";
+import { positiveIdParam } from "../../middleware/idParam";
 import { noStore } from "../../middleware/noStore";
 import { verifySponsorshipOwner, verifyToken } from "../../middleware/validation";
 import { translateErrors } from "../../middleware/apiError";
 
 export const router = Router();
+
+const playerId = positiveIdParam("id", 400, handler.INVALID_PLAYER_ID);
+const sponsorshipId = positiveIdParam("id", 404, handler.SPONSORSHIP_NOT_FOUND);
 
 // 一律不快取：序號/金額等敏感值不進中間層快取。放在授權 middleware 之前，
 // 讓 401/403/503 的錯誤回應也帶這個 header（見規格 §0）——否則被
@@ -18,12 +22,12 @@ router.use("/owner/sponsorships", verifyToken, verifySponsorshipOwner);
 
 // 固定路徑一律寫在 :id 動態路由之前，避免被吃掉（見規格 §4）。
 router.get("/owner/sponsorships/players", handler.searchPlayers);
-router.get("/owner/sponsorships/players/:id/summary", handler.playerSummary);
+router.get("/owner/sponsorships/players/:id/summary", playerId, handler.playerSummary);
 router.get("/owner/sponsorships/cards", handler.cards);
 router.get("/owner/sponsorships/overview", handler.overview);
 router.get("/owner/sponsorships", handler.list);
-router.get("/owner/sponsorships/:id", handler.detail);
+router.get("/owner/sponsorships/:id", sponsorshipId, handler.detail);
 router.post("/owner/sponsorships", handler.create);
-router.post("/owner/sponsorships/:id/bind", handler.bind);
+router.post("/owner/sponsorships/:id/bind", sponsorshipId, handler.bind);
 
 router.use("/owner/sponsorships", translateErrors(handler.toApiError));

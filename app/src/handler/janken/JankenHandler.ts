@@ -29,10 +29,5 @@ export async function seasons(_req: Request, res: Response): Promise<void> {
 
 // API: GET /api/janken/seasons/:id/top
 export async function seasonTop(req: Request, res: Response): Promise<void> {
-  const id = parseInt(String(req.params["id"]), 10);
-  if (Number.isNaN(id) || id === 0) {
-    res.status(400).json({ message: "Invalid season id" });
-    return;
-  }
-  res.json(await JankenStandingsService.getSeasonTop(id));
+  res.json(await JankenStandingsService.getSeasonTop(Number(req.params["id"])));
 }

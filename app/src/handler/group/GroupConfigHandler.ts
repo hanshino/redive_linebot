@@ -5,7 +5,6 @@ import { webhook as discordWebhook } from "../../util/discord";
 import { DefaultLogger } from "../../util/Logger";
 import { optionalText } from "../../util/optionalText";
 import { bodyFields } from "../../util/requestBody";
-import { Line } from "../../util/validation";
 
 // The server POSTs to the webhook it is given, so only a real Discord webhook URL may be saved or
 // tested: anything else would make it an open relay. The masked value fetchConfig hands to
@@ -22,16 +21,9 @@ function maskWebhook(url: string | null): string | null {
   return base === undefined ? "****" : `${base}****`;
 }
 
-function refuse(res: Response, code: number, errMsg: string): void {
-  res.status(403).json({ status: "fail", code, errMsg });
-}
-
-/** The group of the request; null once it has been refused for a malformed id. */
-function groupIdOf(req: Request, res: Response): string | null {
-  const { groupId } = req.params;
-  if (typeof groupId === "string" && Line.verifyGroupId(groupId)) return groupId;
-  refuse(res, 1, "Invalid groupId");
-  return null;
+/** The group of the request; the route has checked the id. */
+function groupIdOf(req: Request): string {
+  return String(req.params["groupId"]);
 }
 
 /** The switches a group can turn on and off, with their titles and descriptions. */
@@ -41,16 +33,14 @@ export function listConfigs(_req: Request, res: Response): void {
 
 /** 群組功能開關切換 */
 export async function switchConfig(req: Request, res: Response): Promise<void> {
-  const groupId = groupIdOf(req, res);
-  if (groupId === null) return;
+  const groupId = groupIdOf(req);
   const { name, status } = req.params;
   await GroupConfigService.writeConfig(groupId, String(name), Number(status) === 1 ? "Y" : "N");
   res.json({});
 }
 
 export async function fetchConfig(req: Request, res: Response): Promise<void> {
-  const groupId = groupIdOf(req, res);
-  if (groupId === null) return;
+  const groupId = groupIdOf(req);
 
   const [GroupConfig, DiscordWebhook, WelcomeMessage, Sender] = await Promise.all([
     GroupConfigService.fetchConfig(groupId),
@@ -69,8 +59,7 @@ export async function fetchConfig(req: Request, res: Response): Promise<void> {
 
 export async function setDiscordWebhook(req: Request, res: Response): Promise<void> {
   const { webhook } = bodyFields(req.body);
-  const groupId = groupIdOf(req, res);
-  if (groupId === null) return;
+  const groupId = groupIdOf(req);
   if (!discordWebhook.isValid(webhook)) {
     res.status(400).json(INVALID_WEBHOOK);
     return;
@@ -85,8 +74,7 @@ export async function setDiscordWebhook(req: Request, res: Response): Promise<vo
 }
 
 export async function removeDiscordWebhook(req: Request, res: Response): Promise<void> {
-  const groupId = groupIdOf(req, res);
-  if (groupId === null) return;
+  const groupId = groupIdOf(req);
   await GroupConfigService.removeDicordWebhook(groupId);
   res.json({});
 }
@@ -111,8 +99,7 @@ export async function testDiscordWebhook(req: Request, res: Response): Promise<v
 /** 群組加入新成員歡迎語句設定 */
 export async function setWelcomeMessage(req: Request, res: Response): Promise<void> {
   const { message } = bodyFields(req.body);
-  const groupId = groupIdOf(req, res);
-  if (groupId === null) return;
+  const groupId = groupIdOf(req);
   if (message === undefined) throw new TypeError("The request carries no message");
   await GroupConfigService.setWelcomeMessage(groupId, optionalText(message));
   res.json({});
@@ -123,11 +110,11 @@ export async function setSender(req: Request, res: Response): Promise<void> {
   const { name, iconUrl } = bodyFields(req.body);
   const isIcon = iconUrl === "" || /^https:.*?(jpg|jpeg|tiff|png)$/i.test(String(iconUrl));
   if (!/^.{0,20}$/.test(String(name)) || !isIcon) {
-    refuse(res, 400, "Bad Request.");
+    res.status(403).json({ status: "fail", code: 400, errMsg: "Bad Request." });
     return;
   }
 
-  await GroupConfigService.setSender(String(req.params["groupId"]), {
+  await GroupConfigService.setSender(groupIdOf(req), {
     name: name === "" ? null : optionalText(name),
     icon: iconUrl === "" ? null : optionalText(iconUrl),
   });

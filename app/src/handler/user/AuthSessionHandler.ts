@@ -4,7 +4,6 @@ import {
   clearSessionCookie,
   createSession,
   destroySession,
-  isAllowedOrigin,
   readSessionToken,
   setSessionCookie,
   verifyIdToken,
@@ -36,11 +35,6 @@ function isAuthErrorCode(code: unknown): code is AuthErrorCode {
  * verified against LINE and then dropped — it is never stored anywhere.
  */
 export async function login(req: Request, res: Response): Promise<void> {
-  if (!isAllowedOrigin(req.get("Origin"))) {
-    res.status(403).json({ message: "forbidden" });
-    return;
-  }
-
   const { idToken } = fieldsOf(req.body);
   if (typeof idToken !== "string" || idToken === "") {
     res.status(400).json({ message: "idToken is required." });
@@ -92,11 +86,6 @@ export async function login(req: Request, res: Response): Promise<void> {
  * POST /api/auth/logout — idempotent; no session is still a 200.
  */
 export async function logout(req: Request, res: Response): Promise<void> {
-  if (!isAllowedOrigin(req.get("Origin"))) {
-    res.status(403).json({ message: "forbidden" });
-    return;
-  }
-
   const token = readSessionToken(req.headers.cookie);
 
   if (token !== null) {

@@ -4,6 +4,8 @@ import * as AuthSessionServiceModule from "../../../service/user/AuthSessionServ
 import type { SessionProfile } from "../../../util/sessionProfile";
 import type * as AuthRouterModule from "../authRouter";
 
+// The global setup.ts lets every request through; the origin check is part of these routes.
+jest.unmock("../../../middleware/validation");
 jest.mock("../../../service/user/AuthSessionService", () => {
   const actual = jest.requireActual<typeof AuthSessionServiceModule>(
     "../../../service/user/AuthSessionService"

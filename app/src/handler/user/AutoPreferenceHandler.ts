@@ -2,31 +2,22 @@ import type { Request, Response } from "express";
 import * as AutoPreferenceService from "../../service/user/AutoPreferenceService";
 import type { AutoSettingsChanges, MatchKind } from "../../service/user/AutoPreferenceService";
 import { bodyFields } from "../../util/requestBody";
+import { callerOf } from "../../util/sessionProfile";
 
 const HISTORY_DEFAULT_LIMIT = 30;
 const HISTORY_MAX_LIMIT = 100;
 const MAX_AUTO_MATCH_BET_CAP = 0xffffffff;
 const REFUSAL_STATUS = { user_not_found: 404, subscription_required: 403 } as const;
 
-/** The player behind the session, or null once the request has been answered with a 401. */
-function callerOrRefuse(req: Request, res: Response): string | null {
-  const userId = req.profile?.userId ?? "";
-  if (userId !== "") return userId;
-  res.status(401).json({ error: "unauthenticated" });
-  return null;
-}
-
 // API: GET /api/auto-preference
 export async function getPreference(req: Request, res: Response): Promise<void> {
-  const userId = callerOrRefuse(req, res);
-  if (userId === null) return;
+  const { userId } = callerOf(req);
   res.json(await AutoPreferenceService.getSettings(userId));
 }
 
 // API: PUT /api/auto-preference
 export async function setPreference(req: Request, res: Response): Promise<void> {
-  const userId = callerOrRefuse(req, res);
-  if (userId === null) return;
+  const { userId } = callerOf(req);
 
   const body = bodyFields(req.body ?? {});
   const changes: AutoSettingsChanges = {};
@@ -68,8 +59,7 @@ export async function setPreference(req: Request, res: Response): Promise<void> 
 }
 
 async function showMatch(kind: MatchKind, req: Request, res: Response): Promise<void> {
-  const userId = callerOrRefuse(req, res);
-  if (userId === null) return;
+  const { userId } = callerOf(req);
   res.json(await AutoPreferenceService.getMatchPreference(kind, userId));
 }
 
@@ -83,8 +73,7 @@ function isBetCap(value: unknown): value is number {
 }
 
 async function saveMatch(kind: MatchKind, req: Request, res: Response): Promise<void> {
-  const userId = callerOrRefuse(req, res);
-  if (userId === null) return;
+  const { userId } = callerOf(req);
 
   const { enabled, acknowledged, cap: sentCap } = bodyFields(req.body ?? {});
   if (typeof enabled !== "boolean") {
@@ -138,8 +127,7 @@ function queryText(value: unknown): string {
 
 // API: GET /api/auto-history
 export async function getHistory(req: Request, res: Response): Promise<void> {
-  const userId = callerOrRefuse(req, res);
-  if (userId === null) return;
+  const { userId } = callerOf(req);
 
   const requestedType = queryText(req.query["type"]);
   const type = requestedType === "" ? "all" : requestedType.toLowerCase();

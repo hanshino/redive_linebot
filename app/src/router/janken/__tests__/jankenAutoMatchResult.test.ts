@@ -267,21 +267,12 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     expect(AuthSessionService.getSession).not.toHaveBeenCalled();
   });
 
-  test("history 未登入及 session 缺 userId 均為 401 unauthenticated，不讀 participant", async () => {
+  test("history 未登入為 401，不讀 participant", async () => {
     const findRecent = jest.spyOn(JankenAutoMatchParticipant, "findRecentByUser");
     const anonymous = await request(app).get("/api/janken/auto-match/history");
     expect(anonymous.status).toBe(401);
     expect(anonymous.headers["cache-control"]).toBe("no-store");
     expect(AuthSessionService.getSession).not.toHaveBeenCalled();
-
-    AuthSessionService.getSession.mockResolvedValue(
-      partial<SessionProfile>({ displayName: "no userId" })
-    );
-    const incomplete = await request(app)
-      .get("/api/janken/auto-match/history")
-      .set("Cookie", "redive_session=fixture-token");
-    expect(incomplete.status).toBe(401);
-    expect(incomplete.body).toEqual({ error: "unauthenticated" });
     expect(findRecent).not.toHaveBeenCalled();
   });
 

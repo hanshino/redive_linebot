@@ -28,6 +28,7 @@ import * as XpHistoryHandler from "../handler/chatlevel/XpHistoryHandler";
 import * as YearRecapHandler from "../handler/yearrecap/YearRecapHandler";
 import { apiErrorHandler, quietErrors, translateErrors } from "../middleware/apiError";
 import { requireGroupAccess, requireSourceAccess } from "../middleware/groupAccess";
+import { positiveIdParam } from "../middleware/idParam";
 import { noStore } from "../middleware/noStore";
 import {
   lineGroupIdParam,
@@ -301,7 +302,11 @@ router.use(
   quietErrors(req => `janken.auto-match.${req.path.slice(1)}`)
 );
 router.get("/janken/seasons", JankenHandler.seasons);
-router.get("/janken/seasons/:id/top", JankenHandler.seasonTop);
+router.get(
+  "/janken/seasons/:id/top",
+  positiveIdParam("id", 400, { message: "Invalid season id" }),
+  JankenHandler.seasonTop
+);
 
 router.use("/race", RaceRouter);
 
