@@ -31,6 +31,11 @@ interface BotContext extends ReplyContext {
   replyFlex: (altText: string, contents: object) => unknown;
 }
 
+/** The commands mounted for a known player only. */
+interface PlayerContext extends BotContext {
+  event: BotContext["event"] & { source: { userId: string } };
+}
+
 const MANUAL_COOLDOWN_MS = 60 * 1000;
 const MAX_SENDER_NAME = 20;
 
@@ -82,11 +87,6 @@ function getSourceId({ event: { source } }: BotContext): string {
   return sourceId;
 }
 
-function getUserId({ event: { source } }: BotContext): string {
-  if (source.userId === undefined) throw new TypeError("The event has no user id");
-  return source.userId;
-}
-
 /** Sends a how-to card, at most once a minute per chat. */
 async function replyManual(
   context: BotContext,
@@ -120,7 +120,7 @@ async function replyInsertManual(context: BotContext): Promise<void> {
  * @param props.touchType 觸發類型，1:完全符合，2:部分符合
  */
 export async function insertCustomerOrder(
-  context: BotContext,
+  context: PlayerContext,
   { touchType }: { touchType: number }
 ): Promise<void> {
   const { text, mention } = context.event.message;
@@ -153,7 +153,7 @@ export async function insertCustomerOrder(
     replies,
     substitution,
     ...parseSender(args["sender"]),
-    userId: getUserId(context),
+    userId: context.event.source.userId,
   });
   await context.replyText(`${order} 新增成功`);
 }
@@ -202,7 +202,7 @@ export async function CustomerOrderDetect(context: BotContext): Promise<boolean>
 
 /** 移除自訂指令；同名指令不只一個時，列出來讓使用者指定 */
 export async function deleteCustomerOrder(
-  context: BotContext,
+  context: PlayerContext,
   { match }: { match: { groups?: { order?: string; orderKey?: string } } }
 ): Promise<void> {
   const { order, orderKey: keyPrefix } = match.groups ?? {};
@@ -231,7 +231,7 @@ export async function deleteCustomerOrder(
   const target = named ?? (candidates.length === 1 ? first : undefined);
   if (target) {
     await CustomerOrderService.setStatus(
-      { orderKey: target.orderKey, sourceId, modifyUser: getUserId(context) },
+      { orderKey: target.orderKey, sourceId, modifyUser: context.event.source.userId },
       0
     );
     await context.replyText(`"${order}"刪除成功！`);

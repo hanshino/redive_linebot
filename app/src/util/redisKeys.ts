@@ -18,7 +18,8 @@ export const redisKeys = {
   lineProfile: (userId: string): string => `profile:${userId}`,
   postbackCooldown: (userId: string, action: string): string =>
     `postback:cooldown:${userId}:${action}`,
-  rateLimit: (userId: string): string => `rate-limit:${userId}`,
+  /** @param id the player, or the chat of a member without a user id */
+  rateLimit: (id: string): string => `rate-limit:${id}`,
   /** No lifetime: the id of a user row never changes. */
   userRowId: (userId: string): string => `user:${userId}`,
 

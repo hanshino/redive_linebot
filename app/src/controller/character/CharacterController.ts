@@ -7,7 +7,7 @@ import { DefaultLogger } from "../../util/Logger";
 
 /** What these commands use of the bot context. */
 interface BotContext {
-  event: { source: { userId?: string }; message: { text: string } };
+  event: { source: { userId: string }; message: { text: string } };
   replyText: (message: string, options?: object) => Promise<unknown>;
   replyFlex: (altText: string, contents: object) => Promise<unknown>;
 }
@@ -53,14 +53,13 @@ async function handleRankUp(
 
   let result: RankUpQuote | RankUpResult;
   try {
-    if (userId === undefined) throw new TypeError("The event names no player");
     result = confirmed
       ? await CharacterService.rankUp({ userId, name, full })
       : await CharacterService.quoteRankUp({ userId, name, full });
   } catch (error) {
     DefaultLogger.error(error);
     await context.replyText(
-      i18n.__("message.error_contact_admin", { user_id: userId ?? "", error_key: "rank_up" })
+      i18n.__("message.error_contact_admin", { user_id: userId, error_key: "rank_up" })
     );
     return;
   }

@@ -93,7 +93,6 @@
       "paper": "布",
       "scissors": "剪刀",
       "rock": "石頭",
-      "failed_to_get_user_id": "無法取得玩家ID",
       "failed_to_get_target_user_id": "無法取得對手玩家ID",
       "challenge_success": "{{{ displayName }}} 向 {{{ targetDisplayName }}} 發起了挑戰，等待對方出拳！",
       "self_duel": "不能跟自己猜拳啦！",

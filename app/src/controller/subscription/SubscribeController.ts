@@ -13,7 +13,7 @@ import { notifyUnlocks } from "../achievement/unlockNotice";
 
 /** What these commands use of the bot context. */
 interface BotContext {
-  event: { source: { userId?: string; groupId?: string } };
+  event: { source: { userId: string; groupId?: string } };
   replyText: (message: string) => Promise<unknown>;
   sendText: (message: string) => Promise<unknown>;
 }
@@ -59,7 +59,7 @@ async function announceSubscribeUnlocks(context: BotContext, userId: string): Pr
 
 /** 用女神石購買月卡 */
 async function buyMonthCard(context: BotContext, { match }: CommandProps): Promise<void> {
-  const { userId = "" } = context.event.source;
+  const { userId } = context.event.source;
   const count = parseInt(match.groups?.["number"] ?? "1", 10);
 
   try {
@@ -159,7 +159,7 @@ async function subscribeCouponExchange(
   { match }: CommandProps
 ): Promise<void> {
   const serialNumber = match.groups?.["serial_number"] ?? "";
-  const { userId = "" } = context.event.source;
+  const { userId } = context.event.source;
 
   let redemption: Redemption;
   try {

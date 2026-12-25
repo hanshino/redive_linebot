@@ -4,7 +4,7 @@ import { redisKeys } from "../util/redisKeys";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {
-  event: { isText: boolean; source: { userId?: string } };
+  event: { isText: boolean; source: { userId?: string; groupId?: string; roomId?: string } };
 }
 
 /**
@@ -15,14 +15,17 @@ export async function rateLimit(
   { next }: { next?: unknown }
 ): Promise<unknown> {
   if (!context.event.isText) return next;
-  const userId = String(context.event.source.userId);
-  const isSet = await redis.set(redisKeys.rateLimit(userId), 1, {
+  const { userId, groupId, roomId } = context.event.source;
+  // LINE leaves the user id out for some members: those share the limit of their chat.
+  const id = userId ?? groupId ?? roomId;
+  if (id === undefined) return next;
+  const isSet = await redis.set(redisKeys.rateLimit(id), 1, {
     expiration: { type: "PX", value: 500 },
     condition: "NX",
   });
 
   if (isSet === null) {
-    DefaultLogger.info(`[rate-limit] ${userId} is rate limited`);
+    DefaultLogger.info(`[rate-limit] ${id} is rate limited`);
     return undefined;
   }
 

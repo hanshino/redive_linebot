@@ -6,7 +6,7 @@ import { DefaultLogger } from "../../util/Logger";
 
 /** What this command uses of the bot context. */
 interface BotContext {
-  event: { source: { userId?: string | null } };
+  event: { source: { userId: string } };
   replyText: (message: string) => unknown;
   replyFlex: (altText: string, contents: object) => unknown;
 }
@@ -14,7 +14,6 @@ interface BotContext {
 /** 顯示公開市場總覽 */
 export async function showMarket(context: BotContext): Promise<void> {
   const { userId } = context.event.source;
-  if (userId === undefined || userId === null || userId === "") return;
 
   let summary: Summary;
   try {

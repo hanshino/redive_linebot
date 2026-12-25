@@ -4,7 +4,7 @@ import { getLiffUri } from "../../templates/common";
 
 /** What this command uses of the bot context. */
 interface BotContext {
-  event: { source: { userId?: string | null } };
+  event: { source: { userId: string } };
   replyText: (message: string) => Promise<unknown>;
   replyFlex: (altText: string, contents: object) => Promise<unknown>;
 }
@@ -12,10 +12,7 @@ interface BotContext {
 const XP_HISTORY_LIFF_PATH = "/prestige";
 
 export async function showToday(context: BotContext): Promise<unknown> {
-  const userId = context.event.source.userId ?? "";
-  if (userId === "") {
-    return await context.replyText("獲取失敗，無法辨識用戶");
-  }
+  const { userId } = context.event.source;
   const { weather, ...status } = await WeatherService.getTodayStatus(userId);
   if (!weather) {
     return await context.replyText("今日天氣觀測暫停");

@@ -2,6 +2,7 @@ import type * as Bot from "../../../lib/bot";
 import * as AdminServiceModule from "../../../service/system/AdminService";
 import * as GachaControllerModule from "../../gacha/GachaController";
 import type * as CommandController from "../CommandController";
+import { stub } from "../../../../__tests__/helpers/partial";
 
 const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
 const { router, route, text, line, withProps } = jest.requireActual<typeof Bot>("../../../lib/bot");
@@ -77,6 +78,43 @@ describe("/state", () => {
 
     expect(await send(context)).not.toHaveBeenCalled();
     expect(context.replyText).toHaveBeenCalledWith(JSON.stringify(context.state));
+  });
+});
+
+describe("a member LINE gives no user id for", () => {
+  const anonymous = (message: string) => {
+    const context = groupText(message);
+    return {
+      ...context,
+      event: { ...context.event, source: { type: "group", groupId: "Cgroup" } },
+    };
+  };
+
+  test.each([
+    "#抽",
+    "#猜拳段位",
+    "#轉帳 100",
+    "#賽跑下注 1 100",
+    "#我的狀態",
+    "#今天天氣",
+    "#我的女神石",
+    "#新增指令 a b",
+    "#三刀出完",
+  ])("is told so by %s", async command => {
+    const context = anonymous(command);
+
+    expect(await send(stub(context))).not.toHaveBeenCalled();
+    expect(context.replyText.mock.calls).toEqual([["message.user_unreconized"]]);
+    expect(context.replyFlex).not.toHaveBeenCalled();
+    expect(GachaController.play).not.toHaveBeenCalled();
+  });
+
+  test("can still use a command that is not about a player", async () => {
+    const context = anonymous("#轉生");
+    await send(stub(context));
+
+    expect(context.replyText).not.toHaveBeenCalled();
+    expect(context.replyFlex).toHaveBeenCalledTimes(1);
   });
 });
 

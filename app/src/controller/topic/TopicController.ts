@@ -27,10 +27,9 @@ const SHORT_DAYS = 7;
 // 群組話題 is group-only, enforced inside showGroupTopics (so a 1:1 chat still
 // gets a helpful reply), hence it lives in the same router rather than a
 // separately type-gated one.
-export const router = [
-  text(/^[/#.]我的文字雲(\s*(?<days>\d+))?$/, showMyWordCloud),
-  text(/^[/#.]群組話題(\s*(?<days>\d+))?$/, showGroupTopics),
-];
+export const router = [text(/^[/#.]群組話題(\s*(?<days>\d+))?$/, showGroupTopics)];
+
+export const playerRouter = [text(/^[/#.]我的文字雲(\s*(?<days>\d+))?$/, showMyWordCloud)];
 
 // "7" -> 7 天，其餘（含未填）-> 30 天。
 function resolveDays(props: CommandProps): number {

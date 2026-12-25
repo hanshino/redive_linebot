@@ -3,6 +3,7 @@ import * as JobControllerModule from "../src/controller/job/JobController";
 import type * as PostbackController from "../src/controller/command/PostbackController";
 import type * as Bot from "../src/lib/bot";
 import { DefaultLogger } from "../src/util/Logger";
+import { stub } from "./helpers/partial";
 
 const mockBot = jest.requireMock<typeof Bot>("../src/lib/bot");
 const { router, route, text, line, withProps } = jest.requireActual<typeof Bot>("../src/lib/bot");
@@ -59,6 +60,19 @@ async function runPostback(ctx: ReturnType<typeof context>, next: jest.Mock) {
 }
 
 beforeEach(() => jest.clearAllMocks());
+
+test("a postback without a user id is passed on", async () => {
+  const ctx = context("group", { action: "janken" });
+  const next = jest.fn();
+
+  await runPostback(
+    { ...ctx, event: { ...ctx.event, source: stub({ type: "group", groupId: "Cgroup" }) } },
+    next
+  );
+
+  expect(next).toHaveBeenCalledTimes(1);
+  expect(JankenController.decide).not.toHaveBeenCalled();
+});
 
 describe.each(["user", "group", "room"])("job postbacks in %s sources", type => {
   test.each(jobActions)("%s dispatches only in private chats", async (action, handler) => {
