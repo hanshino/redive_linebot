@@ -1,9 +1,7 @@
-const AchievementEngine = require("../src/service/AchievementEngine");
-const { DefaultLogger } = require("../src/util/Logger");
+import * as AchievementEngine from "../src/service/AchievementEngine";
+import { DefaultLogger } from "../src/util/Logger";
 
-module.exports = main;
-
-async function main() {
+export async function main(): Promise<void> {
   DefaultLogger.info("Start achievement batch evaluation");
   try {
     await AchievementEngine.batchEvaluate();
@@ -14,5 +12,5 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().then(() => process.exit(0));
+  void main().then(() => process.exit(0));
 }

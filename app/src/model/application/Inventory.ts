@@ -77,6 +77,21 @@ export async function getAllUserOwnCharacters(
     .execute();
 }
 
+/** The players with the most items, 女神石 aside, best first. */
+export async function topCollectors(
+  limit: number,
+  trx?: Executor | null
+): Promise<{ userId: string; count: number }[]> {
+  return await queryBuilder(trx)
+    .selectFrom("inventory")
+    .select(eb => ["userId", eb.fn.count<number>("itemId").as("count")])
+    .where("itemId", "!=", STONE_ITEM_ID)
+    .groupBy("userId")
+    .orderBy("count", "desc")
+    .limit(limit)
+    .execute();
+}
+
 /** Locks the player's rows of one item and returns the attributes of the first. */
 export async function findAttributesForUpdate(
   userId: string,

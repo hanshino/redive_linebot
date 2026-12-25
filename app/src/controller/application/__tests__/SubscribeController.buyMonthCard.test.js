@@ -20,7 +20,7 @@ jest.mock("../../../service/SubscribeCardCouponService", () => ({
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({
+jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 

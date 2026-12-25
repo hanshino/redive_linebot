@@ -399,13 +399,16 @@ describe("DailyQuestService (isolated DB)", () => {
       const deadline = Date.now() + 15000;
       while (
         Date.now() < deadline &&
-        [...inflight.values()].filter(sql => /insert ignore into achievement_user_lock/i.test(sql))
-          .length < 2
+        [...inflight.values()].filter(sql =>
+          /insert ignore into `achievement_user_lock`/i.test(sql)
+        ).length < 2
       ) {
         await new Promise(resolve => setTimeout(resolve, 20));
       }
       expect(
-        [...inflight.values()].filter(sql => /insert ignore into achievement_user_lock/i.test(sql))
+        [...inflight.values()].filter(sql =>
+          /insert ignore into `achievement_user_lock`/i.test(sql)
+        )
       ).toHaveLength(2);
       await holder.rollback();
       await pending;

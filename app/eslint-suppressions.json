@@ -559,11 +559,6 @@
       "count": 1
     }
   },
-  "bin/AchievementCron.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "bin/AutoGacha.js": {
     "arch/no-javascript": {
       "count": 1
@@ -734,14 +729,6 @@
       "count": 8
     }
   },
-  "bin/TitleDelivery.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "bin/TopicAnalysisUpdate.js": {
     "arch/no-javascript": {
       "count": 1
@@ -902,17 +889,6 @@
       "count": 1
     },
     "prefer-const": {
-      "count": 5
-    }
-  },
-  "src/controller/application/AchievementController.js": {
-    "arch/no-http-handler": {
-      "count": 4
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 5
     }
   },
@@ -1687,16 +1663,6 @@
       "count": 1
     }
   },
-  "src/model/application/Achievement.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/AchievementCategory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/Advertisement.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1956,16 +1922,6 @@
       "count": 1
     }
   },
-  "src/model/application/UserAchievement.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserAchievementProgress.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/UserAutoPreference.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1982,11 +1938,6 @@
     }
   },
   "src/model/application/UserPrestigeTrial.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserTitle.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2273,7 +2224,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 27
+      "count": 26
     },
     "no-console": {
       "count": 1
@@ -2320,14 +2271,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/service/AchievementEngine.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -2707,22 +2650,6 @@
       "count": 1
     }
   },
-  "src/service/achievementNotifier.js": {
-    "arch/no-bot-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/achievementPublicView.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/service/ai/AiResponder.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2866,11 +2793,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Achievement.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },

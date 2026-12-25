@@ -65,7 +65,7 @@ jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({
+jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 // uuid-random 只在「發卡失敗回滾」情境被強制回傳既有序號，讓真 DB 的唯一鍵去拒絕 INSERT。

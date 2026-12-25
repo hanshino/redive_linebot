@@ -25,15 +25,13 @@ export type Executor = Knex | Knex.Transaction;
 export type Id = number | string;
 
 interface OkPacket {
-  insertId: number | string;
+  insertId?: number | string;
   affectedRows: number;
   changedRows?: number;
 }
 
 function isOkPacket(value: unknown): value is OkPacket {
-  return (
-    typeof value === "object" && value !== null && "insertId" in value && "affectedRows" in value
-  );
+  return typeof value === "object" && value !== null && "affectedRows" in value;
 }
 
 class KnexConnection implements DatabaseConnection {
@@ -43,13 +41,14 @@ class KnexConnection implements DatabaseConnection {
     const response: unknown = await this.executor.raw(query.sql, [
       ...query.parameters,
     ] as Knex.RawBinding[]);
-    const result: unknown = Array.isArray(response) ? response[0] : undefined;
+    const result: unknown = Array.isArray(response) ? response[0] : response;
     if (!isOkPacket(result)) return { rows: Array.isArray(result) ? (result as R[]) : [] };
+    const insertId = String(result.insertId ?? 0);
     return {
       rows: [],
       numAffectedRows: BigInt(result.affectedRows),
       ...(result.changedRows === undefined ? {} : { numChangedRows: BigInt(result.changedRows) }),
-      ...(String(result.insertId) === "0" ? {} : { insertId: BigInt(result.insertId) }),
+      ...(insertId === "0" ? {} : { insertId: BigInt(insertId) }),
     };
   }
 

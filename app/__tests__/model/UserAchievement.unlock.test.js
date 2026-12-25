@@ -34,7 +34,7 @@ describe("UserAchievement.unlock", () => {
     await UserAchievement.unlock("Uabc", 7);
 
     const [sql, bindings] = mysql.raw.mock.calls[0];
-    expect(sql).toContain("INSERT IGNORE INTO user_achievements");
+    expect(sql).toContain("insert ignore into `user_achievements`");
     expect(bindings).toEqual(["Uabc", 7]);
   });
 

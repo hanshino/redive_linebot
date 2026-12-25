@@ -1,24 +1,59 @@
-const { getLiffUri } = require("../common");
-const { SURFACE, RARITY, FEATURE } = require("../common/theme");
+import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
+import { FEATURE, RARITY, SURFACE } from "../common/theme";
+
+interface AchievementItem {
+  icon: string;
+  name: string;
+}
+
+interface RecentUnlock extends AchievementItem {
+  rarity: number;
+  unlocked_at: Date;
+}
+
+interface NearCompletion extends AchievementItem {
+  current_value: number;
+  target_value: number;
+}
+
+interface TitleItem extends AchievementItem {
+  rarity: number;
+}
+
+export interface AchievementSummary {
+  total: number;
+  unlocked: number;
+  percentage: number;
+  recentUnlocks: readonly RecentUnlock[];
+  nearCompletion: readonly NearCompletion[];
+  displayName?: string | undefined;
+}
+
+interface RarityStyle {
+  main: string;
+  bg: string;
+  label: string;
+}
 
 const ACCENT = FEATURE.achievement;
 
-const RARITY_CONFIG = {
-  0: { ...RARITY.common, label: "普通" },
-  1: { ...RARITY.rare, label: "稀有" },
-  2: { ...RARITY.epic, label: "史詩" },
-  3: { ...RARITY.legendary, label: "傳說" },
-};
+const COMMON: RarityStyle = { ...RARITY.common, label: "普通" };
+const RARITY_CONFIG: readonly RarityStyle[] = [
+  COMMON,
+  { ...RARITY.rare, label: "稀有" },
+  { ...RARITY.epic, label: "史詩" },
+  { ...RARITY.legendary, label: "傳說" },
+];
 
-exports.generateSummaryFlex = ({
+export function generateSummaryFlex({
   total,
   unlocked,
   percentage,
   recentUnlocks,
   nearCompletion,
   displayName,
-}) => {
-  const contents = [
+}: AchievementSummary): FlexBubble {
+  const contents: FlexNode[] = [
     generateHeaderSection(unlocked, total, percentage),
     { type: "separator", margin: "lg" },
   ];
@@ -42,7 +77,8 @@ exports.generateSummaryFlex = ({
       contents: [
         {
           type: "text",
-          text: displayName ? `${displayName} 的成就` : "成就系統",
+          text:
+            displayName === undefined || displayName === "" ? "成就系統" : `${displayName} 的成就`,
           weight: "bold",
           size: "xl",
           color: ACCENT.contrast,
@@ -76,16 +112,16 @@ exports.generateSummaryFlex = ({
       ],
     },
   };
-};
+}
 
-function generateHeaderSection(unlocked, total, percentage) {
+function generateHeaderSection(unlocked: number, total: number, percentage: number): FlexNode {
   return {
     type: "box",
     layout: "vertical",
     contents: [
       {
         type: "text",
-        text: `${unlocked} / ${total}`,
+        text: `${String(unlocked)} / ${String(total)}`,
         size: "xxl",
         weight: "bold",
         align: "center",
@@ -98,7 +134,7 @@ function generateHeaderSection(unlocked, total, percentage) {
             type: "box",
             layout: "vertical",
             contents: [{ type: "filler" }],
-            width: `${percentage}%`,
+            width: `${String(percentage)}%`,
             backgroundColor: ACCENT.main,
             height: "6px",
             cornerRadius: "3px",
@@ -111,7 +147,7 @@ function generateHeaderSection(unlocked, total, percentage) {
       },
       {
         type: "text",
-        text: `${percentage}% 完成`,
+        text: `${String(percentage)}% 完成`,
         size: "xs",
         color: SURFACE.textMuted,
         align: "center",
@@ -121,9 +157,9 @@ function generateHeaderSection(unlocked, total, percentage) {
   };
 }
 
-function generateRecentSection(recentUnlocks) {
+function generateRecentSection(recentUnlocks: readonly RecentUnlock[]): FlexNode {
   const items = recentUnlocks.map(achievement => {
-    const rarity = RARITY_CONFIG[achievement.rarity] || RARITY_CONFIG[0];
+    const rarity = RARITY_CONFIG[achievement.rarity] ?? COMMON;
     const timeAgo = getTimeAgo(achievement.unlocked_at);
 
     return {
@@ -172,7 +208,7 @@ function generateRecentSection(recentUnlocks) {
   };
 }
 
-function generateNearCompletionSection(nearCompletion) {
+function generateNearCompletionSection(nearCompletion: readonly NearCompletion[]): FlexNode {
   const items = nearCompletion.map(achievement => {
     const pct = Math.min(
       Math.round((achievement.current_value / achievement.target_value) * 100),
@@ -198,7 +234,7 @@ function generateNearCompletionSection(nearCompletion) {
                   type: "box",
                   layout: "vertical",
                   contents: [{ type: "filler" }],
-                  width: `${pct}%`,
+                  width: `${String(pct)}%`,
                   backgroundColor: ACCENT.light,
                   height: "4px",
                   cornerRadius: "2px",
@@ -213,7 +249,7 @@ function generateNearCompletionSection(nearCompletion) {
         },
         {
           type: "text",
-          text: `${pct}%`,
+          text: `${String(pct)}%`,
           size: "xs",
           color: SURFACE.textMuted,
           flex: 1,
@@ -243,9 +279,9 @@ function generateNearCompletionSection(nearCompletion) {
   };
 }
 
-exports.generateTitlesFlex = titles => {
+export function generateTitlesFlex(titles: readonly TitleItem[]): FlexBubble {
   const rows = titles.map(title => {
-    const rarity = RARITY_CONFIG[title.rarity] || RARITY_CONFIG[0];
+    const rarity = RARITY_CONFIG[title.rarity] ?? COMMON;
     return {
       type: "box",
       layout: "horizontal",
@@ -287,18 +323,22 @@ exports.generateTitlesFlex = titles => {
       paddingAll: "lg",
     },
   };
-};
+}
 
-exports.generateNoDataText = () => "還沒有任何成就，快去探索各種功能吧！";
-exports.generateNoTitlesText = () => "目前沒有持有任何稱號";
+export function generateNoDataText(): string {
+  return "還沒有任何成就，快去探索各種功能吧！";
+}
 
-function getTimeAgo(date) {
-  const now = new Date();
-  const diff = now - new Date(date);
+export function generateNoTitlesText(): string {
+  return "目前沒有持有任何稱號";
+}
+
+function getTimeAgo(date: Date): string {
+  const diff = Date.now() - new Date(date).getTime();
   const days = Math.floor(diff / (1000 * 60 * 60 * 24));
   if (days === 0) return "今天";
   if (days === 1) return "昨天";
-  if (days < 7) return `${days} 天前`;
-  if (days < 30) return `${Math.floor(days / 7)} 週前`;
-  return `${Math.floor(days / 30)} 月前`;
+  if (days < 7) return `${String(days)} 天前`;
+  if (days < 30) return `${String(Math.floor(days / 7))} 週前`;
+  return `${String(Math.floor(days / 30))} 月前`;
 }

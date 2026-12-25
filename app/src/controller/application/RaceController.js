@@ -1,6 +1,6 @@
 const { text } = require("../../lib/bot");
 const RaceService = require("../../service/RaceService");
-const { notifyUnlocks } = require("../../service/achievementNotifier");
+const { notifyUnlocks } = require("./unlockNotice");
 const { race } = require("../../model/application/Race");
 const { raceRunner } = require("../../model/application/RaceRunner");
 const { raceBet } = require("../../model/application/RaceBet");

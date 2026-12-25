@@ -412,10 +412,10 @@ router.get("/janken/me/today-reward", JankenController.api.todayReward);
 const RaceRouter = require("./race");
 router.use("/race", RaceRouter);
 
-const AchievementController = require("../controller/application/AchievementController");
+const AchievementHandler = require("../handler/Achievement");
 
-router.get("/achievements", AchievementController.api.getAll);
-router.get("/achievements/rankings", AchievementController.api.getRanking);
+router.get("/achievements", AchievementHandler.getAll);
+router.get("/achievements/rankings", AchievementHandler.getRanking);
 /**
  * 刻意公開：v1/v2 成就頁支援 ?userId= 看別人的收藏。回應只走
  * AchievementEngine.getUserSummary → achievementPublicView 的 allowlist
@@ -425,9 +425,9 @@ router.get("/achievements/rankings", AchievementController.api.getRanking);
 router.get(
   "/achievements/user/:userId",
   lineUserIdParam("userId"),
-  AchievementController.api.getUserAchievements
+  AchievementHandler.getUserAchievements
 );
-router.get("/achievements/stats", AchievementController.api.getStats);
+router.get("/achievements/stats", AchievementHandler.getStats);
 
 /**
  * 訂閱者自動行為偏好 / 歷史

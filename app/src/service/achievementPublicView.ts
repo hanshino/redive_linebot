@@ -1,4 +1,4 @@
-const { pick } = require("lodash");
+import { pick } from "lodash";
 
 /**
  * Public projections for achievement rows.
@@ -18,7 +18,7 @@ const { pick } = require("lodash");
  */
 
 // Everything the achievement browser legitimately renders.
-const PUBLIC_FIELDS = [
+export const PUBLIC_FIELDS = [
   "id",
   "key",
   "name",
@@ -31,7 +31,7 @@ const PUBLIC_FIELDS = [
   "category_key",
   "category_name",
   "category_icon",
-];
+] as const;
 
 // Composite/joined fields assembled by the callers on top of a base row.
 const DERIVED_FIELDS = [
@@ -41,10 +41,10 @@ const DERIVED_FIELDS = [
   "unlocked_at",
   "current_value",
   "percentage",
-];
+] as const;
 
 // A freshly unlocked achievement only needs enough to render a toast.
-const UNLOCK_NOTICE_FIELDS = [
+export const UNLOCK_NOTICE_FIELDS = [
   "id",
   "key",
   "name",
@@ -52,36 +52,57 @@ const UNLOCK_NOTICE_FIELDS = [
   "rarity",
   "reward_stones",
   "category_key",
-];
+] as const;
 
-const toPublic = (achievement, options = {}) => {
-  if (!achievement) return achievement;
-  const { includeDescription = false } = options;
-  return pick(achievement, [
-    ...PUBLIC_FIELDS,
-    ...DERIVED_FIELDS,
-    ...(includeDescription ? ["description"] : []),
-  ]);
-};
+type PublicField = (typeof PUBLIC_FIELDS)[number] | (typeof DERIVED_FIELDS)[number];
+type NoticeField = (typeof UNLOCK_NOTICE_FIELDS)[number];
 
-const toPublicList = (rows, options) =>
-  Array.isArray(rows) ? rows.map(row => toPublic(row, options)) : [];
+export interface PublicViewOptions {
+  includeDescription?: boolean;
+}
+
+export type PublicView<T> = Pick<T, PublicField & keyof T> & { description?: unknown };
+export type UnlockNotice<T> = Pick<T, NoticeField & keyof T>;
+
+/** Only the `fields` that `row` has. */
+function project<T extends object, F extends string>(
+  row: T,
+  fields: readonly F[]
+): Pick<T, F & keyof T> {
+  return pick(
+    row,
+    fields.filter((field): field is F & keyof T => field in row)
+  );
+}
+
+export function toPublic<T extends object>(
+  achievement: T,
+  { includeDescription = false }: PublicViewOptions = {}
+): PublicView<T> {
+  return {
+    ...project(achievement, [...PUBLIC_FIELDS, ...DERIVED_FIELDS]),
+    ...(includeDescription ? project(achievement, ["description"]) : {}),
+  };
+}
+
+export function toPublicList<T extends object>(
+  rows: readonly T[] | null | undefined,
+  options?: PublicViewOptions
+): PublicView<T>[] {
+  return rows ? rows.map(row => toPublic(row, options)) : [];
+}
 
 /**
  * Shape used when telling a client "you just unlocked this".
  * Deliberately narrower than toPublic — no description/target_value, since the
  * unlock toast does not need the criteria and they may be secret.
  */
-const toUnlockNotice = achievement =>
-  achievement ? pick(achievement, UNLOCK_NOTICE_FIELDS) : achievement;
+export function toUnlockNotice<T extends object>(achievement: T): UnlockNotice<T> {
+  return project(achievement, UNLOCK_NOTICE_FIELDS);
+}
 
-const toUnlockNoticeList = rows => (Array.isArray(rows) ? rows.map(toUnlockNotice) : []);
-
-module.exports = {
-  PUBLIC_FIELDS,
-  UNLOCK_NOTICE_FIELDS,
-  toPublic,
-  toPublicList,
-  toUnlockNotice,
-  toUnlockNoticeList,
-};
+export function toUnlockNoticeList<T extends object>(
+  rows: readonly T[] | null | undefined
+): UnlockNotice<T>[] {
+  return rows ? rows.map(toUnlockNotice) : [];
+}

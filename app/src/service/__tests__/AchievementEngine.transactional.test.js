@@ -113,7 +113,7 @@ async function provePathUsesMutex(userId, action) {
 
     // Wrapper 的 trx 外 INSERT IGNORE 會先被同一 mutex row 擋住；不是 sleep 假定重疊。
     const blocked = await waitUntil(
-      () => countInflight(/insert ignore into achievement_user_lock/i) === 1
+      () => countInflight(/insert ignore into `achievement_user_lock`/i) === 1
     );
     expect(blocked).toBe(true);
     await holder.rollback();
@@ -167,7 +167,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
       ]);
       // 兩個 autocommit ensure 都已送到不同 pool connection，且同時等待 holder 的 mutex row。
       const overlapped = await waitUntil(
-        () => countInflight(/insert ignore into achievement_user_lock/i) === 2
+        () => countInflight(/insert ignore into `achievement_user_lock`/i) === 2
       );
       expect(overlapped).toBe(true);
       await holder.rollback();

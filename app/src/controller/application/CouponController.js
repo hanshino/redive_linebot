@@ -4,7 +4,7 @@ const minimist = require("minimist");
 const i18n = require("../../util/i18n");
 const CouponService = require("../../service/CouponService");
 const { DefaultLogger } = require("../../util/Logger");
-const { notifyUnlocks } = require("../../service/achievementNotifier");
+const { notifyUnlocks } = require("./unlockNotice");
 
 exports.adminRouter = [text(/^[!]coupon add/, adminAdd)];
 

@@ -1,4 +1,4 @@
-import type { Selectable, Updateable } from "kysely";
+import { sql, type Selectable, type Updateable } from "kysely";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { User } from "../schema.generated";
 
@@ -128,6 +128,29 @@ export async function getProfiles(
       { displayName: nameOrNull(row.display_name), pictureUrl: textOrNull(row.picture_url) },
     ])
   );
+}
+
+/** 依平台 ID 取得整列，欄位原樣不整理（名字可能是 null） */
+export async function findByPlatformId(
+  platformId: string,
+  trx?: Executor | null
+): Promise<UserRow | undefined> {
+  return await queryBuilder(trx)
+    .selectFrom("user")
+    .selectAll()
+    .where("platform_id", "=", platformId)
+    .limit(1)
+    .executeTakeFirst();
+}
+
+/** 註冊至少 `days` 天的使用者平台 ID */
+export async function listIdsRegisteredFor(days: number, trx?: Executor | null): Promise<string[]> {
+  const rows = await queryBuilder(trx)
+    .selectFrom("user")
+    .select("platform_id")
+    .where("created_at", "<=", sql<Date>`DATE_SUB(NOW(), INTERVAL ${days} DAY)`)
+    .execute();
+  return rows.map(row => row.platform_id);
 }
 
 /** 依資料庫編號查找使用者（sponsorship 後台用：user_id 是 int PK，不是 platformId）。 */

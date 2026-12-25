@@ -2,7 +2,7 @@ const { get } = require("lodash");
 const { io } = require("../util/connection");
 const redis = require("../util/redis");
 const AchievementEngine = require("../service/AchievementEngine");
-const { notifyUnlocks } = require("../service/achievementNotifier");
+const { unlockTexts } = require("../service/achievementNotifier");
 const { DefaultLogger } = require("../util/Logger");
 const MessageIO = io.of("/admin/messages");
 
@@ -68,6 +68,16 @@ async function runBackground(context) {
   await Promise.all(evaluations);
   for (const [uid, unlocked] of Object.entries(unlocksByUser)) {
     if (unlocked.length) await notifyUnlocks(context, uid, unlocked);
+  }
+}
+
+// Never throws: one player's failed announcement must not stop the next player's.
+async function notifyUnlocks(context, userId, unlocked) {
+  try {
+    const texts = await unlockTexts(userId, unlocked, context.event.source.groupId);
+    for (const message of texts) await context.replyText(message);
+  } catch (err) {
+    DefaultLogger.error("achievementNotifier.notifyUnlocks error:", err);
   }
 }
 

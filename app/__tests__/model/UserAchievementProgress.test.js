@@ -27,8 +27,8 @@ describe("UserAchievementProgress.upsertMany", () => {
     const [sql, bindings] = mysql.raw.mock.calls[0];
     const groups = sql.match(/\(\?, \?, \?, NOW\(\)\)/g) || [];
     expect(groups).toHaveLength(1);
-    expect(sql).toMatch(/INSERT INTO user_achievement_progress/);
-    expect(sql).toMatch(/ON DUPLICATE KEY UPDATE current_value = VALUES\(current_value\)/);
+    expect(sql).toMatch(/insert into `user_achievement_progress`/);
+    expect(sql).toMatch(/on duplicate key update `current_value` = VALUES\(current_value\)/);
     expect(bindings).toEqual(["U1", 7, 42]);
   });
 

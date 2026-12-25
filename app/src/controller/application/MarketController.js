@@ -11,7 +11,7 @@ const redis = require("../../util/redis");
 const config = require("config");
 const { DefaultLogger } = require("../../util/Logger");
 const AchievementEngine = require("../../service/AchievementEngine");
-const { notifyUnlocks } = require("../../service/achievementNotifier");
+const { notifyUnlocks } = require("./unlockNotice");
 
 exports.router = [
   text(/^[./#](轉帳|atm)/i, transferMoney),
