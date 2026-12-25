@@ -2,6 +2,7 @@ import { Router } from "express";
 import * as GachaHandler from "../handler/gacha/GachaHandler";
 import * as GachaBannerHandler from "../handler/gacha/GachaBannerHandler";
 import * as GlobalOrdersHandler from "../handler/command/GlobalOrderHandler";
+import { positiveIdParam } from "../middleware/idParam";
 import { requireAdmin, verifyPrivilege } from "../middleware/validation";
 import { admin as CouponRouter } from "./subscription/couponRouter";
 import { admin as EquipmentRouter } from "./inventory/equipmentRouter";
@@ -46,11 +47,22 @@ router.delete("/gacha-pool/:id", verifyPrivilege(9), GachaHandler.deleteCharacte
 /**
  * 轉蛋 Banner 管理
  */
+const validBannerId = positiveIdParam("id", 404, GachaBannerHandler.BANNER_NOT_FOUND);
 router.get("/gacha-banners", GachaBannerHandler.listBanners);
-router.get("/gacha-banners/:id", GachaBannerHandler.getBanner);
+router.get("/gacha-banners/:id", validBannerId, GachaBannerHandler.getBanner);
 router.post("/gacha-banners", verifyPrivilege(9), GachaBannerHandler.createBanner);
-router.put("/gacha-banners/:id", verifyPrivilege(9), GachaBannerHandler.updateBanner);
-router.delete("/gacha-banners/:id", verifyPrivilege(9), GachaBannerHandler.deleteBanner);
+router.put(
+  "/gacha-banners/:id",
+  verifyPrivilege(9),
+  validBannerId,
+  GachaBannerHandler.updateBanner
+);
+router.delete(
+  "/gacha-banners/:id",
+  verifyPrivilege(9),
+  validBannerId,
+  GachaBannerHandler.deleteBanner
+);
 
 /**
  * 取得管理員全群指令

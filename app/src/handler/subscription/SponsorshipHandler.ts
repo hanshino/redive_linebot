@@ -60,9 +60,13 @@ export function toApiError(error: unknown): ApiError {
   return new ApiError(500, INTERNAL_ERROR_BODY);
 }
 
-function parseId(raw: unknown): number | null {
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
+/** The answers to an id that is not one, for the guards on the routes. */
+export const INVALID_PLAYER_ID = { message: "玩家 ID 不正確" };
+export const SPONSORSHIP_NOT_FOUND = { message: "找不到此贊助紀錄" };
+
+/** The id in the path; the route has checked it. */
+function pathId(req: Request): number {
+  return Number(req.params["id"]);
 }
 
 /** A page number of the query string: 0 and anything that is not a number count as absent. */
@@ -82,22 +86,13 @@ function fieldsOf(body: unknown): Readonly<Record<string, unknown>> {
   return typeof body === "object" && body !== null ? { ...body } : {};
 }
 
-function notFound(res: Response): void {
-  res.status(404).json({ message: "找不到此贊助紀錄" });
-}
-
 export async function searchPlayers(req: Request, res: Response): Promise<void> {
   const q = typeof req.query["q"] === "string" ? req.query["q"] : "";
   res.json({ items: await SponsorshipService.searchPlayers(q) });
 }
 
 export async function playerSummary(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  if (id === null) {
-    res.status(400).json({ message: "玩家 ID 不正確" });
-    return;
-  }
-  res.json(await SponsorshipService.getPlayerSummary(id));
+  res.json(await SponsorshipService.getPlayerSummary(pathId(req)));
 }
 
 export async function cards(_req: Request, res: Response): Promise<void> {
@@ -121,10 +116,9 @@ export async function list(req: Request, res: Response): Promise<void> {
 }
 
 export async function detail(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  const item = id === null ? null : await SponsorshipService.detail(id);
+  const item = await SponsorshipService.detail(pathId(req));
   if (!item) {
-    notFound(res);
+    res.status(404).json(SPONSORSHIP_NOT_FOUND);
     return;
   }
   res.json(item);
@@ -151,14 +145,8 @@ export async function create(req: Request, res: Response): Promise<void> {
 }
 
 export async function bind(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  if (id === null) {
-    notFound(res);
-    return;
-  }
-
   const { userId } = fieldsOf(req.body);
-  const result = await SponsorshipService.bind(id, userId, callerOf(req).userId);
+  const result = await SponsorshipService.bind(pathId(req), userId, callerOf(req).userId);
   res.json({
     bound: result.bound,
     sponsorship: SponsorshipService.shapeSponsorship(result.sponsorship),

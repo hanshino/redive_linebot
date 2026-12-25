@@ -52,6 +52,14 @@ function fail(res: Response, code: RefusalCode, extra: object = {}): void {
   res.status(STATUSES[code] ?? 409).json({ message: MESSAGES[code], code, ...extra });
 }
 
+/** The answer to a listing id that is not one, for the guard on the routes. */
+export const LISTING_NOT_FOUND = { message: MESSAGES.NOT_FOUND, code: "NOT_FOUND" };
+
+/** The listing of the request; the route has checked the id. */
+function listingId(req: Request): number {
+  return Number(req.params["id"]);
+}
+
 /** 解析正整數 id，不合法回傳 null。 */
 function parseId(raw: unknown): number | null {
   const id = Number(raw);
@@ -91,9 +99,7 @@ export async function myListings(req: Request, res: Response): Promise<void> {
 }
 
 export async function show(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  const detail =
-    id === null ? null : await PublicMarketService.getListingDetail(id, callerOf(req).userId);
+  const detail = await PublicMarketService.getListingDetail(listingId(req), callerOf(req).userId);
   if (detail) res.json(detail);
   else fail(res, "NOT_FOUND");
 }
@@ -138,21 +144,15 @@ export async function create(req: Request, res: Response): Promise<void> {
 }
 
 export async function cancel(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  if (id === null) {
-    fail(res, "NOT_FOUND");
-    return;
-  }
-
-  const result = await PublicMarketService.cancelListing(id, callerOf(req).userId);
+  const result = await PublicMarketService.cancelListing(listingId(req), callerOf(req).userId);
   if (!result.ok) {
     fail(res, result.code);
     return;
   }
 
-  const { listingId, refundedAmount } = result;
+  const { refundedAmount } = result;
   res.json({
-    listingId,
+    listingId: result.listingId,
     status: "cancelled",
     // 賣單沒有退款這回事，欄位就不出現，前端用 `?? price` 自己處理。
     ...(refundedAmount === undefined ? {} : { refundedAmount }),
@@ -160,17 +160,11 @@ export async function cancel(req: Request, res: Response): Promise<void> {
 }
 
 export async function purchase(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  if (id === null) {
-    fail(res, "NOT_FOUND");
-    return;
-  }
-
-  const result = await PublicMarketService.purchase(id, callerOf(req).userId);
+  const result = await PublicMarketService.purchase(listingId(req), callerOf(req).userId);
   if (result.ok) {
     // 欄位白名單：賣家的 LINE userId 不外流。
-    const { listingId, itemId, name, price, fee, netProceeds, balanceAfter } = result;
-    res.json({ listingId, itemId, name, price, fee, netProceeds, balanceAfter });
+    const { itemId, name, price, fee, netProceeds, balanceAfter } = result;
+    res.json({ listingId: result.listingId, itemId, name, price, fee, netProceeds, balanceAfter });
     return;
   }
 
@@ -183,17 +177,11 @@ export async function purchase(req: Request, res: Response): Promise<void> {
 }
 
 export async function fulfill(req: Request, res: Response): Promise<void> {
-  const id = parseId(req.params["id"]);
-  if (id === null) {
-    fail(res, "NOT_FOUND");
-    return;
-  }
-
-  const result = await PublicMarketService.fulfill(id, callerOf(req).userId);
+  const result = await PublicMarketService.fulfill(listingId(req), callerOf(req).userId);
   if (result.ok) {
     // 履約者不扣款也不需要餘額快照：service 沒讀他的餘額，回傳 netProceeds 就夠前端算。
-    const { listingId, itemId, name, price, fee, netProceeds } = result;
-    res.json({ listingId, itemId, name, price, fee, netProceeds });
+    const { itemId, name, price, fee, netProceeds } = result;
+    res.json({ listingId: result.listingId, itemId, name, price, fee, netProceeds });
     return;
   }
 

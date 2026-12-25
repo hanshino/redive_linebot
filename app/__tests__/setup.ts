@@ -70,6 +70,7 @@ jest.mock("../src/middleware/validation", () => ({
     req.profile = { ...req.profile, privilege: 9 };
     next();
   },
+  requireSameOrigin: mockPass,
   verifyPrivilege: () => mockPass,
   requireAdmin: () => [
     (req: AuthedRequest, _res: unknown, next: Next) => {

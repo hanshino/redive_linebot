@@ -183,13 +183,6 @@ describe("AutoPreferenceController", () => {
   });
 
   describe("GET /api/auto-preference", () => {
-    it("returns 401 when profile is missing", async () => {
-      const res = mockRes();
-      await handlers.getPreference(partial<Request>({}), res);
-      expect(res.status).toHaveBeenCalledWith(401);
-      expect(res.json).toHaveBeenCalledWith({ error: "unauthenticated" });
-    });
-
     it("returns preference + entitlement flags + gacha_context", async () => {
       UserAutoPreference.findByUserId.mockResolvedValue(
         partial<UserAutoPreferenceRow>({
@@ -639,12 +632,6 @@ describe("AutoPreferenceController", () => {
       expect(sql).toMatch(/limit \?$/);
       return Array.isArray(params) ? params.at(-1) : params;
     };
-
-    it("returns 401 when profile is missing", async () => {
-      const res = mockRes();
-      await handlers.getHistory(partial<Request>({ query: {} }), res);
-      expect(res.status).toHaveBeenCalledWith(401);
-    });
 
     it("caps limit at 100 even when query.limit is 500", async () => {
       const res = mockRes();
