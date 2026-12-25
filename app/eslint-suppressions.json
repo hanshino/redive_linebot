@@ -987,14 +987,6 @@
       "count": 1
     }
   },
-  "src/controller/application/MarketController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/controller/application/OpenaiController.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1219,30 +1211,6 @@
     },
     "prefer-const": {
       "count": 18
-    }
-  },
-  "src/handler/Inventory/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
-  "src/handler/Market/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 5
-    }
-  },
-  "src/handler/Trade/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
     }
   },
   "src/handler/WorldBoss/__tests__/handlers.test.js": {
@@ -1500,11 +1468,6 @@
       "count": 1
     }
   },
-  "src/model/application/MarketDetail.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/PublicMarket.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1566,11 +1529,6 @@
       "count": 1
     },
     "no-console": {
-      "count": 1
-    }
-  },
-  "src/model/application/TradeHistory.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -1703,16 +1661,6 @@
       "count": 1
     }
   },
-  "src/router/Inventory/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/router/Market/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/router/PublicMarket/index.js": {
     "arch/no-http-handler": {
       "count": 10
@@ -1736,11 +1684,6 @@
     },
     "boundaries/dependencies": {
       "count": 2
-    }
-  },
-  "src/router/Trade/index.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "src/router/__tests__/PublicMarket.test.js": {
@@ -2261,11 +2204,6 @@
     }
   },
   "src/templates/application/Job.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Market.js": {
     "arch/no-javascript": {
       "count": 1
     }

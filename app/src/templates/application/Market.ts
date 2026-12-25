@@ -1,12 +1,24 @@
-const { PALETTE, SEMANTIC, SURFACE, OVERLAY } = require("../common/theme");
-exports.generateTransferOrderBubble = ({
+import type { FlexBubble } from "../../util/flexNode";
+import { OVERLAY, PALETTE, SEMANTIC, SURFACE } from "../common/theme";
+
+export interface TransferOrder {
+  sourceName: string;
+  targetName: string;
+  /** already formatted, "13.5K" */
+  amount: string;
+  sourceId: string;
+  targetId: string;
+  transferId: string;
+}
+
+export const generateTransferOrderBubble = ({
   sourceName,
   targetName,
   amount,
   sourceId,
   targetId,
   transferId,
-}) => ({
+}: TransferOrder): FlexBubble => ({
   type: "bubble",
   header: {
     type: "box",
@@ -24,7 +36,7 @@ exports.generateTransferOrderBubble = ({
           },
           {
             type: "text",
-            text: `${sourceName}`,
+            text: sourceName,
             color: PALETTE.white,
             size: "xl",
             flex: 4,
@@ -44,7 +56,7 @@ exports.generateTransferOrderBubble = ({
           },
           {
             type: "text",
-            text: `${targetName}`,
+            text: targetName,
             color: PALETTE.white,
             size: "xl",
             flex: 4,
@@ -74,7 +86,7 @@ exports.generateTransferOrderBubble = ({
           },
           {
             type: "span",
-            text: `${amount}`,
+            text: amount,
           },
         ],
       },
@@ -110,7 +122,7 @@ exports.generateTransferOrderBubble = ({
             gravity: "center",
             flex: 4,
             size: "sm",
-            text: `${sourceName}`,
+            text: sourceName,
           },
         ],
         spacing: "lg",
@@ -189,7 +201,7 @@ exports.generateTransferOrderBubble = ({
           },
           {
             type: "text",
-            text: `${targetName}`,
+            text: targetName,
             gravity: "center",
             flex: 4,
             size: "sm",

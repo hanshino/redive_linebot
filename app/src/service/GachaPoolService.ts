@@ -1,5 +1,5 @@
 import * as GachaPool from "../model/princess/gacha";
-import type { CharacterFields, PoolCharacter } from "../model/princess/gacha";
+import type { CharacterFields, PoolCharacter, PrincessCharacter } from "../model/princess/gacha";
 import type { Id } from "../model/queryBuilder";
 import { filterPool } from "./gachaDrawUtil";
 
@@ -11,6 +11,10 @@ export async function listCharacters(): Promise<PoolCharacter[]> {
 /** The characters a draw with `tag` is made from. */
 export async function loadPool(tag: string | undefined): Promise<PoolCharacter[]> {
   return filterPool(await GachaPool.getDatabasePool(), tag);
+}
+
+export async function listPrincessCharacters(): Promise<PrincessCharacter[]> {
+  return await GachaPool.getPrincessCharacter();
 }
 
 /** 公主池的角色總數 */
