@@ -9,6 +9,7 @@ import type { PrestigeTrialRow } from "../model/application/PrestigeTrial";
 import * as UserBlessing from "../model/application/UserBlessing";
 import * as UserPrestigeHistory from "../model/application/UserPrestigeHistory";
 import * as UserPrestigeTrial from "../model/application/UserPrestigeTrial";
+import { transaction, type Transaction } from "../model/queryBuilder";
 import * as broadcastQueue from "../util/broadcastQueue";
 import { redis } from "../util/redis";
 import * as AchievementEngine from "./AchievementEngine";
@@ -184,62 +185,11 @@ function deadlineOf(startedAt: Date, trial: PrestigeTrialRow): Date {
 }
 
 /**
- * Start a trial for the user.
- *
- * TOCTOU note: the active_trial_id check and the upsert are not wrapped in a
- * transaction. LIFF's single-submit UI is the primary guard; a racing caller
- * would create a dangling 'active' row. M3.5 can tighten this if needed.
+ * Start a trial for the user. The checks and both writes share one transaction that holds the
+ * player's row, so two requests cannot both start a trial.
  */
 export async function startTrial(userId: string, trialId: number): Promise<StartTrialResult> {
-  const row = await ChatUserData.findByUserId(userId);
-  if (!row || row.prestige_count >= PRESTIGE_CAP) {
-    throw new PrestigeError("AWAKENED", "User is awakened or not initialized");
-  }
-
-  const trial = await PrestigeTrial.findById(trialId);
-  if (!trial) {
-    throw new PrestigeError("INVALID_TRIAL", `Trial ${String(trialId)} does not exist`);
-  }
-
-  if (row.active_trial_id !== null) {
-    throw new PrestigeError("ALREADY_ACTIVE", "An active trial already exists");
-  }
-
-  const passed = await UserPrestigeTrial.listPassedByUserId(userId);
-  if (passed.some(p => p.trial_id === trialId)) {
-    throw new PrestigeError("ALREADY_PASSED", `Trial ${String(trialId)} already passed`);
-  }
-
-  // One-trial-per-prestige-cycle: any passed trial that hasn't been consumed
-  // by a prestige() call locks out new starts until the player prestiges.
-  if (passed.length > 0) {
-    const consumedRows = await UserPrestigeHistory.listByUserId(userId);
-    const consumedSet = new Set(consumedRows.map(h => h.trial_id));
-    if (passed.some(p => !consumedSet.has(p.trial_id))) {
-      throw new PrestigeError("PENDING_PRESTIGE", "Must prestige before starting another trial");
-    }
-  }
-
-  // Level gate: trial selection is locked until Lv.50 every cycle, including
-  // the first one — keeps the milestone aligned with the Lv.50 CTA broadcast.
-  if (row.current_level < 50) {
-    throw new PrestigeError("LEVEL_GATE", "Must reach Lv.50 to unlock trial selection");
-  }
-
-  const now = new Date();
-  await UserPrestigeTrial.create({
-    user_id: userId,
-    trial_id: trialId,
-    started_at: now,
-    status: "active",
-    final_exp_progress: 0,
-  });
-
-  await ChatUserData.upsert(userId, {
-    active_trial_id: trialId,
-    active_trial_started_at: now,
-    active_trial_exp_progress: 0,
-  });
+  const { trial, now } = await transaction(trx => startTrialIn(trx, userId, trialId));
 
   await chatUserState.invalidate(userId);
 
@@ -263,31 +213,93 @@ export async function startTrial(userId: string, trialId: number): Promise<Start
   return { ok: true, trial, groupId };
 }
 
-export async function forfeitTrial(userId: string): Promise<ForfeitTrialResult> {
-  const row = await ChatUserData.findByUserId(userId);
-  if (!row || row.active_trial_id === null) {
-    throw new PrestigeError("NO_ACTIVE_TRIAL", "User has no active trial");
+async function startTrialIn(
+  trx: Transaction,
+  userId: string,
+  trialId: number
+): Promise<{ trial: PrestigeTrialRow; now: Date }> {
+  const row = await ChatUserData.findByUserId(userId, trx);
+  if (!row || row.prestige_count >= PRESTIGE_CAP) {
+    throw new PrestigeError("AWAKENED", "User is awakened or not initialized");
   }
 
-  const active = await UserPrestigeTrial.findActiveByUserId(userId);
-  if (!active) {
-    throw new PrestigeError("NO_ACTIVE_TRIAL", "Active trial row missing");
+  const trial = await PrestigeTrial.findById(trialId, trx);
+  if (!trial) {
+    throw new PrestigeError("INVALID_TRIAL", `Trial ${String(trialId)} does not exist`);
   }
 
-  const trialId = row.active_trial_id;
-  const progress = row.active_trial_exp_progress;
+  if (row.active_trial_id !== null) {
+    throw new PrestigeError("ALREADY_ACTIVE", "An active trial already exists");
+  }
+
+  const passed = await UserPrestigeTrial.listPassedByUserId(userId, trx);
+  if (passed.some(p => p.trial_id === trialId)) {
+    throw new PrestigeError("ALREADY_PASSED", `Trial ${String(trialId)} already passed`);
+  }
+
+  // One-trial-per-prestige-cycle: any passed trial that hasn't been consumed
+  // by a prestige() call locks out new starts until the player prestiges.
+  if (passed.length > 0) {
+    const consumedRows = await UserPrestigeHistory.listByUserId(userId, trx);
+    const consumedSet = new Set(consumedRows.map(h => h.trial_id));
+    if (passed.some(p => !consumedSet.has(p.trial_id))) {
+      throw new PrestigeError("PENDING_PRESTIGE", "Must prestige before starting another trial");
+    }
+  }
+
+  // Level gate: trial selection is locked until Lv.50 every cycle, including
+  // the first one — keeps the milestone aligned with the Lv.50 CTA broadcast.
+  if (row.current_level < 50) {
+    throw new PrestigeError("LEVEL_GATE", "Must reach Lv.50 to unlock trial selection");
+  }
+
   const now = new Date();
+  await UserPrestigeTrial.create(
+    {
+      user_id: userId,
+      trial_id: trialId,
+      started_at: now,
+      status: "active",
+      final_exp_progress: 0,
+    },
+    trx
+  );
 
-  await UserPrestigeTrial.update(active.id, {
-    status: "forfeited",
-    ended_at: now,
-    final_exp_progress: progress,
-  });
+  await ChatUserData.upsert(
+    userId,
+    { active_trial_id: trialId, active_trial_started_at: now, active_trial_exp_progress: 0 },
+    trx
+  );
+  return { trial, now };
+}
 
-  await ChatUserData.upsert(userId, {
-    active_trial_id: null,
-    active_trial_started_at: null,
-    active_trial_exp_progress: 0,
+export async function forfeitTrial(userId: string): Promise<ForfeitTrialResult> {
+  const trialId = await transaction(async trx => {
+    const row = await ChatUserData.findByUserId(userId, trx);
+    if (!row || row.active_trial_id === null) {
+      throw new PrestigeError("NO_ACTIVE_TRIAL", "User has no active trial");
+    }
+
+    const active = await UserPrestigeTrial.findActiveByUserId(userId, trx);
+    if (!active) {
+      throw new PrestigeError("NO_ACTIVE_TRIAL", "Active trial row missing");
+    }
+
+    const progress = row.active_trial_exp_progress;
+    const now = new Date();
+
+    await UserPrestigeTrial.update(
+      active.id,
+      { status: "forfeited", ended_at: now, final_exp_progress: progress },
+      trx
+    );
+
+    await ChatUserData.upsert(
+      userId,
+      { active_trial_id: null, active_trial_started_at: null, active_trial_exp_progress: 0 },
+      trx
+    );
+    return row.active_trial_id;
   });
 
   await chatUserState.invalidate(userId);
@@ -314,30 +326,35 @@ export async function checkTrialCompletion(
   userId: string,
   groupIdHint?: string | null
 ): Promise<TrialCompletion> {
-  const row = await ChatUserData.findByUserId(userId);
-  if (!row || row.active_trial_id === null) return { completed: false };
+  // Decided and written under the player's row lock: a trial is passed once, and a pass is never
+  // left without the row that clears the active trial.
+  const trial = await transaction(async trx => {
+    const row = await ChatUserData.findByUserId(userId, trx);
+    if (!row || row.active_trial_id === null) return null;
 
-  const trial = await PrestigeTrial.findById(row.active_trial_id);
+    const found = await PrestigeTrial.findById(row.active_trial_id, trx);
+    if (!found) return null;
+
+    const progress = row.active_trial_exp_progress;
+    if (progress < found.required_exp) return null;
+
+    const active = await UserPrestigeTrial.findActiveByUserId(userId, trx);
+    if (!active) return null;
+
+    await UserPrestigeTrial.update(
+      active.id,
+      { status: "passed", ended_at: new Date(), final_exp_progress: progress },
+      trx
+    );
+
+    await ChatUserData.upsert(
+      userId,
+      { active_trial_id: null, active_trial_started_at: null, active_trial_exp_progress: 0 },
+      trx
+    );
+    return found;
+  });
   if (!trial) return { completed: false };
-
-  const progress = row.active_trial_exp_progress;
-  if (progress < trial.required_exp) return { completed: false };
-
-  const active = await UserPrestigeTrial.findActiveByUserId(userId);
-  if (!active) return { completed: false };
-
-  const now = new Date();
-  await UserPrestigeTrial.update(active.id, {
-    status: "passed",
-    ended_at: now,
-    final_exp_progress: progress,
-  });
-
-  await ChatUserData.upsert(userId, {
-    active_trial_id: null,
-    active_trial_started_at: null,
-    active_trial_exp_progress: 0,
-  });
 
   await chatUserState.invalidate(userId);
 
@@ -363,69 +380,14 @@ export async function checkTrialCompletion(
   return { completed: true, trialId: trial.id, trialStar: trial.star };
 }
 
+/**
+ * Prestige: one blessing, one history row and the level reset, or none of them. The player's row
+ * is held from the first check to the last write, so a repeated request finds the trial consumed.
+ */
 export async function prestige(userId: string, blessingId: number): Promise<PrestigeResult> {
-  const row = await ChatUserData.findByUserId(userId);
-  if (!row || row.prestige_count >= PRESTIGE_CAP) {
-    throw new PrestigeError("AWAKENED", "User is awakened or not initialized");
-  }
-  if (row.current_level < 100) {
-    throw new PrestigeError("NOT_LEVEL_100", "User must be Lv.100 to prestige");
-  }
-
-  const blessing = await PrestigeBlessing.findById(blessingId);
-  if (!blessing) {
-    throw new PrestigeError("INVALID_BLESSING", `Blessing ${String(blessingId)} does not exist`);
-  }
-
-  const ownedBlessingIds = await UserBlessing.listBlessingIdsByUserId(userId);
-  if (ownedBlessingIds.includes(blessingId)) {
-    throw new PrestigeError(
-      "BLESSING_ALREADY_OWNED",
-      `Blessing ${String(blessingId)} already owned`
-    );
-  }
-
-  const passedRows = await UserPrestigeTrial.listPassedByUserId(userId);
-  const historyRows = await UserPrestigeHistory.listByUserId(userId);
-  const consumedTrialIds = new Set(historyRows.map(h => h.trial_id));
-  // FIFO — earliest-passed first
-  const claimed = passedRows.find(p => !consumedTrialIds.has(p.trial_id));
-  if (!claimed) {
-    throw new PrestigeError("NO_PASSED_TRIAL", "No passed trial available to consume");
-  }
-
-  const newPrestigeCount = row.prestige_count + 1;
-  const awakened = newPrestigeCount === PRESTIGE_CAP;
-
-  // A cycle starts where the previous prestige ended; the first one, when the player's row was made.
-  const latest =
-    row.prestige_count === 0 ? undefined : await UserPrestigeHistory.latestByUserId(userId);
-  const cycleStartedAt = latest?.prestiged_at ?? row.created_at;
-
-  const now = new Date();
-
-  await UserBlessing.create({
-    user_id: userId,
-    blessing_id: blessingId,
-    acquired_at_prestige: newPrestigeCount,
-    acquired_at: now,
-  });
-
-  await UserPrestigeHistory.create({
-    user_id: userId,
-    prestige_count_after: newPrestigeCount,
-    trial_id: claimed.trial_id,
-    blessing_id: blessingId,
-    cycle_started_at: cycleStartedAt,
-    prestiged_at: now,
-  });
-
-  await ChatUserData.upsert(userId, {
-    prestige_count: newPrestigeCount,
-    current_level: 0,
-    current_exp: 0,
-    awakened_at: awakened ? now : null,
-  });
+  const { blessing, ownedBlessingIds, claimed, newPrestigeCount, awakened } = await transaction(
+    trx => prestigeIn(trx, userId, blessingId)
+  );
 
   await chatUserState.invalidate(userId);
 
@@ -472,6 +434,94 @@ export async function prestige(userId: string, blessingId: number): Promise<Pres
     awakened,
     groupId,
   };
+}
+
+interface PrestigeWrites {
+  blessing: PrestigeBlessingRow;
+  ownedBlessingIds: number[];
+  claimed: UserPrestigeTrial.UserPrestigeTrialRow;
+  newPrestigeCount: number;
+  awakened: boolean;
+}
+
+async function prestigeIn(
+  trx: Transaction,
+  userId: string,
+  blessingId: number
+): Promise<PrestigeWrites> {
+  const row = await ChatUserData.findByUserId(userId, trx);
+  if (!row || row.prestige_count >= PRESTIGE_CAP) {
+    throw new PrestigeError("AWAKENED", "User is awakened or not initialized");
+  }
+  if (row.current_level < 100) {
+    throw new PrestigeError("NOT_LEVEL_100", "User must be Lv.100 to prestige");
+  }
+
+  const blessing = await PrestigeBlessing.findById(blessingId, trx);
+  if (!blessing) {
+    throw new PrestigeError("INVALID_BLESSING", `Blessing ${String(blessingId)} does not exist`);
+  }
+
+  const ownedBlessingIds = await UserBlessing.listBlessingIdsByUserId(userId, trx);
+  if (ownedBlessingIds.includes(blessingId)) {
+    throw new PrestigeError(
+      "BLESSING_ALREADY_OWNED",
+      `Blessing ${String(blessingId)} already owned`
+    );
+  }
+
+  const passedRows = await UserPrestigeTrial.listPassedByUserId(userId, trx);
+  const historyRows = await UserPrestigeHistory.listByUserId(userId, trx);
+  const consumedTrialIds = new Set(historyRows.map(h => h.trial_id));
+  // FIFO — earliest-passed first
+  const claimed = passedRows.find(p => !consumedTrialIds.has(p.trial_id));
+  if (!claimed) {
+    throw new PrestigeError("NO_PASSED_TRIAL", "No passed trial available to consume");
+  }
+
+  const newPrestigeCount = row.prestige_count + 1;
+  const awakened = newPrestigeCount === PRESTIGE_CAP;
+
+  // A cycle starts where the previous prestige ended; the first one, when the player's row was made.
+  const latest =
+    row.prestige_count === 0 ? undefined : await UserPrestigeHistory.latestByUserId(userId, trx);
+  const cycleStartedAt = latest?.prestiged_at ?? row.created_at;
+
+  const now = new Date();
+
+  await UserBlessing.create(
+    {
+      user_id: userId,
+      blessing_id: blessingId,
+      acquired_at_prestige: newPrestigeCount,
+      acquired_at: now,
+    },
+    trx
+  );
+
+  await UserPrestigeHistory.create(
+    {
+      user_id: userId,
+      prestige_count_after: newPrestigeCount,
+      trial_id: claimed.trial_id,
+      blessing_id: blessingId,
+      cycle_started_at: cycleStartedAt,
+      prestiged_at: now,
+    },
+    trx
+  );
+
+  await ChatUserData.upsert(
+    userId,
+    {
+      prestige_count: newPrestigeCount,
+      current_level: 0,
+      current_exp: 0,
+      awakened_at: awakened ? now : null,
+    },
+    trx
+  );
+  return { blessing, ownedBlessingIds, claimed, newPrestigeCount, awakened };
 }
 
 function trialDetail(trial: PrestigeTrialRow): TrialDetail {
