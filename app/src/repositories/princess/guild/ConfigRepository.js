@@ -1,5 +1,5 @@
 const ConfigModel = require("../../../model/princess/guild/config");
-const GuildModel = require("../../../model/application/Guild");
+const GuildSessionService = require("../../../service/GuildSessionService");
 const redis = require("../../../util/redis");
 
 /**
@@ -28,6 +28,6 @@ exports.getConfig = async groupId => {
 };
 
 exports.writeConfig = async (groupId, data) => {
-  await GuildModel.clearLineSession(groupId);
+  await GuildSessionService.clearLineSession(groupId);
   return ConfigModel.updateConfig(groupId, { ...data, modify_date: new Date() });
 };

@@ -69,7 +69,7 @@ describe("middleware/profile setLineProfile", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "profile:Ualice",
       JSON.stringify({ userId: "Ualice", displayName: "Alice" }),
-      { EX: 1800 }
+      { expiration: { type: "EX", value: 1800 } }
     );
   });
 

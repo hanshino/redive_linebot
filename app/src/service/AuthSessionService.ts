@@ -1,20 +1,46 @@
-const crypto = require("crypto");
-const { default: axios } = require("axios");
-const redis = require("../util/redis");
+import { createHash, randomBytes } from "node:crypto";
+import axios from "axios";
+import { envText } from "../util/env";
+import { errorInfo } from "../util/errorInfo";
+import { DefaultLogger } from "../util/Logger";
+import redis from "../util/redis";
+import type { SessionProfile } from "../util/sessionProfile";
 
-const SESSION_COOKIE_NAME = "redive_session";
-const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // fixed absolute TTL, no sliding expiration
+export const SESSION_COOKIE_NAME = "redive_session";
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // fixed absolute TTL, no sliding expiration
 const SESSION_KEY_PREFIX = "auth:session:";
 const VERIFY_URL = "https://api.line.me/oauth2/v2.1/verify";
 const VERIFY_TIMEOUT_MS = 5000;
 const LINE_ISSUER = "https://access.line.me";
 const LINE_USER_ID = /^U[a-f0-9]{32}$/;
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+export const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
 // LINE ID tokens are JWTs, normally well under 2KB. The cap is a guard on the
 // outbound request body, not a validity check — anything longer cannot be a
 // token we would accept anyway, so reject it before spending a call on LINE.
-const MAX_ID_TOKEN_LENGTH = 4096;
+export const MAX_ID_TOKEN_LENGTH = 4096;
+
+export type AuthErrorCode = "AUTH_CONFIG" | "INVALID_ID_TOKEN" | "LINE_UNAVAILABLE";
+
+interface CookieOptions {
+  httpOnly: boolean;
+  sameSite: "lax";
+  path: string;
+  secure: boolean;
+}
+
+/** What setting the session cookie uses of an Express response. */
+interface CookieResponse {
+  cookie: (name: string, value: string, options: CookieOptions & { maxAge: number }) => unknown;
+  clearCookie: (name: string, options: CookieOptions) => unknown;
+}
+
+/** A profile before normalization: only the user id has been checked. */
+interface ProfileClaims {
+  userId: string;
+  displayName?: unknown;
+  pictureUrl?: unknown;
+}
 
 /**
  * Failure classes for the ID-token exchange. The router maps `code` to a
@@ -28,8 +54,10 @@ const MAX_ID_TOKEN_LENGTH = 4096;
  * is dead". Reporting a LINE outage as 401 would make the frontend discard a
  * perfectly good login.
  */
-class AuthError extends Error {
-  constructor(code, message, cause) {
+export class AuthError extends Error {
+  public readonly code: AuthErrorCode;
+
+  public constructor(code: AuthErrorCode, message: string, cause?: unknown) {
     super(message);
     this.name = "AuthError";
     this.code = code;
@@ -42,15 +70,15 @@ class AuthError extends Error {
  * and Socket.IO hands us the raw handshake header anyway, so one shared reader
  * covers both. Writing is done through Express `res.cookie`.
  */
-function parseCookies(header) {
-  const out = {};
+export function parseCookies(header: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
   if (typeof header !== "string" || header === "") return out;
 
   for (const part of header.split(";")) {
     const eq = part.indexOf("=");
     if (eq < 1) continue;
     const key = part.slice(0, eq).trim();
-    if (key === "" || Object.prototype.hasOwnProperty.call(out, key)) continue;
+    if (key === "" || Object.hasOwn(out, key)) continue;
 
     let value = part.slice(eq + 1).trim();
     if (value.length > 1 && value.startsWith('"') && value.endsWith('"')) {
@@ -69,19 +97,20 @@ function parseCookies(header) {
 /**
  * Opaque session token carried by the cookie. Never a LINE credential.
  */
-function readSessionToken(cookieHeader) {
-  return parseCookies(cookieHeader)[SESSION_COOKIE_NAME] || null;
+export function readSessionToken(cookieHeader: unknown): string | null {
+  const token = parseCookies(cookieHeader)[SESSION_COOKIE_NAME];
+  return token === undefined || token === "" ? null : token;
 }
 
-function sessionKey(token) {
-  return SESSION_KEY_PREFIX + crypto.createHash("sha256").update(token).digest("hex");
+function sessionKey(token: string): string {
+  return SESSION_KEY_PREFIX + createHash("sha256").update(token).digest("hex");
 }
 
-function isSecureCookie() {
-  return process.env.NODE_ENV === "production";
+function isSecureCookie(): boolean {
+  return process.env["NODE_ENV"] === "production";
 }
 
-function cookieOptions() {
+function cookieOptions(): CookieOptions {
   return {
     httpOnly: true,
     sameSite: "lax",
@@ -90,14 +119,14 @@ function cookieOptions() {
   };
 }
 
-function setSessionCookie(res, token) {
+export function setSessionCookie(res: CookieResponse, token: string): void {
   res.cookie(SESSION_COOKIE_NAME, token, {
     ...cookieOptions(),
     maxAge: SESSION_TTL_SECONDS * 1000,
   });
 }
 
-function clearSessionCookie(res) {
+export function clearSessionCookie(res: CookieResponse): void {
   res.clearCookie(SESSION_COOKIE_NAME, cookieOptions());
 }
 
@@ -105,8 +134,8 @@ function clearSessionCookie(res) {
  * Canonical browser origin for this deployment. APP_DOMAIN is allowed to carry
  * a scheme or not (`make cf-tunnel` writes a bare host).
  */
-function canonicalOrigin() {
-  const raw = (process.env.APP_DOMAIN || "").trim();
+export function canonicalOrigin(): string | null {
+  const raw = envText("APP_DOMAIN", "").trim();
   if (raw === "") return null;
   const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
   try {
@@ -126,16 +155,16 @@ function canonicalOrigin() {
  * would take the LINE webhook down with it, which is strictly worse than a
  * degraded LIFF frontend.
  */
-function checkOriginConfig() {
-  if (process.env.NODE_ENV !== "production") return true;
-  if (canonicalOrigin()) return true;
+export function checkOriginConfig(): boolean {
+  if (process.env["NODE_ENV"] !== "production") return true;
+  if (canonicalOrigin() !== null) return true;
 
-  console.error(
+  DefaultLogger.error(
     "[auth] FATAL-ish: APP_DOMAIN is missing or unparseable (%j). No canonical " +
       "origin can be derived, so every cookie-authenticated write and every " +
       "Socket.IO handshake carrying an Origin header will be rejected with 403. " +
       "Set APP_DOMAIN to the public host, e.g. pudding.hanshino.dev",
-    process.env.APP_DOMAIN
+    process.env["APP_DOMAIN"]
   );
   return false;
 }
@@ -153,11 +182,11 @@ function checkOriginConfig() {
  * holds the secret. Rejecting it would only break curl and the supertest suite
  * without closing a hole.
  */
-function isAllowedOrigin(origin) {
+export function isAllowedOrigin(origin: unknown): boolean {
   if (origin === undefined || origin === null || origin === "") return true;
   if (typeof origin !== "string") return false;
 
-  let parsed;
+  let parsed: URL;
   try {
     parsed = new URL(origin);
   } catch {
@@ -165,12 +194,12 @@ function isAllowedOrigin(origin) {
   }
 
   const canonical = canonicalOrigin();
-  if (canonical && parsed.origin === canonical) return true;
+  if (canonical !== null && parsed.origin === canonical) return true;
 
   // Dev runs the frontend on the Vite dev server, which proxies /api and
   // /socket.io to the bot while keeping the browser Origin on :3000.
   if (
-    process.env.NODE_ENV !== "production" &&
+    process.env["NODE_ENV"] !== "production" &&
     (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
   ) {
     return true;
@@ -179,12 +208,27 @@ function isAllowedOrigin(origin) {
   return false;
 }
 
-function normalizeProfile(profile) {
+function normalizeProfile(profile: ProfileClaims): SessionProfile {
   return {
     userId: profile.userId,
     displayName: typeof profile.displayName === "string" ? profile.displayName : "",
     pictureUrl: typeof profile.pictureUrl === "string" ? profile.pictureUrl : null,
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isLineUserId(value: unknown): value is string {
+  return typeof value === "string" && LINE_USER_ID.test(value);
+}
+
+/** The HTTP status an axios failure carries; undefined when no response arrived. */
+function responseStatus(error: unknown): number | undefined {
+  const response = isRecord(error) ? error["response"] : undefined;
+  const status = isRecord(response) ? response["status"] : undefined;
+  return typeof status === "number" ? status : undefined;
 }
 
 /**
@@ -194,74 +238,77 @@ function normalizeProfile(profile) {
  * @throws {AuthError} always an AuthError, so the caller can classify without
  * inspecting message strings. See the AuthError docblock for the codes.
  */
-async function verifyIdToken(idToken) {
-  const clientId = process.env.LINE_LOGIN_CHANNEL_ID;
-  if (!clientId) {
+export async function verifyIdToken(idToken: string): Promise<SessionProfile> {
+  const clientId = envText("LINE_LOGIN_CHANNEL_ID", "");
+  if (clientId === "") {
     throw new AuthError("AUTH_CONFIG", "LINE_LOGIN_CHANNEL_ID is not configured");
   }
 
   const body = new URLSearchParams({ id_token: idToken, client_id: clientId });
 
-  let data;
+  let data: unknown;
   try {
-    ({ data } = await axios.post(VERIFY_URL, body.toString(), {
+    ({ data } = await axios.post<unknown>(VERIFY_URL, body.toString(), {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: VERIFY_TIMEOUT_MS,
     }));
   } catch (err) {
-    const status = err.response && err.response.status;
+    const status = responseStatus(err);
 
     // A 4xx is LINE telling us the token is bad (400 invalid_request /
     // 401 invalid token). Anything else — timeout, DNS, socket reset, 5xx —
     // is LINE being unreachable and says nothing about the token.
-    if (status >= 400 && status < 500) {
-      throw new AuthError("INVALID_ID_TOKEN", `LINE rejected the id token (${status})`, err);
+    if (status !== undefined && status >= 400 && status < 500) {
+      throw new AuthError(
+        "INVALID_ID_TOKEN",
+        `LINE rejected the id token (${String(status)})`,
+        err
+      );
     }
 
-    throw new AuthError(
-      "LINE_UNAVAILABLE",
-      `LINE verify endpoint unreachable (${status || err.code || err.message})`,
-      err
-    );
+    const { code, message } = errorInfo(err);
+    const reason = String(status ?? (typeof code === "string" ? code : message));
+    throw new AuthError("LINE_UNAVAILABLE", `LINE verify endpoint unreachable (${reason})`, err);
   }
 
   // From here LINE answered 200; any mismatch is a token problem, not an outage.
-  if (!data || typeof data !== "object") {
+  if (!isRecord(data)) {
     throw new AuthError("INVALID_ID_TOKEN", "id token verify: empty response");
   }
 
-  const aud = Array.isArray(data.aud) ? data.aud : [data.aud];
+  const aud: unknown[] = Array.isArray(data["aud"]) ? data["aud"] : [data["aud"]];
   if (!aud.includes(clientId)) {
     throw new AuthError("INVALID_ID_TOKEN", "id token verify: audience mismatch");
   }
-  if (data.iss !== LINE_ISSUER) {
+  if (data["iss"] !== LINE_ISSUER) {
     throw new AuthError("INVALID_ID_TOKEN", "id token verify: issuer mismatch");
   }
-  if (!LINE_USER_ID.test(data.sub || "")) {
+  const userId = data["sub"];
+  if (!isLineUserId(userId)) {
     throw new AuthError("INVALID_ID_TOKEN", "id token verify: invalid subject");
   }
 
   return normalizeProfile({
-    userId: data.sub,
-    displayName: data.name,
-    pictureUrl: data.picture,
+    userId,
+    displayName: data["name"],
+    pictureUrl: data["picture"],
   });
 }
 
 /**
- * @returns {Promise<string>} the opaque session token (cookie value)
+ * @returns the opaque session token (cookie value)
  * @throws when Redis is unreachable — callers must surface 503, not 401
  */
-async function createSession(profile) {
-  const token = crypto.randomBytes(32).toString("base64url");
+export async function createSession(profile: ProfileClaims): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
   const payload = JSON.stringify({
     profile: normalizeProfile(profile),
     createdAt: new Date().toISOString(),
   });
 
   const stored = await redis.set(sessionKey(token), payload, {
-    EX: SESSION_TTL_SECONDS,
-    NX: true,
+    expiration: { type: "EX", value: SESSION_TTL_SECONDS },
+    condition: "NX",
   });
   if (stored !== "OK") throw new Error("failed to persist session");
 
@@ -269,48 +316,31 @@ async function createSession(profile) {
 }
 
 /**
- * @returns {Promise<object|null>} profile, or null when the session is gone or
+ * @returns profile, or null when the session is gone or
  * unreadable. Redis failures reject so callers can tell 401 from 503.
  */
-async function getSession(token) {
+export async function getSession(token: unknown): Promise<SessionProfile | null> {
   if (typeof token !== "string" || token === "") return null;
 
   const raw = await redis.get(sessionKey(token));
-  if (!raw) return null;
+  if (raw === null || raw === "") return null;
 
-  let parsed;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return null;
   }
 
-  const profile = parsed && parsed.profile;
-  if (!profile || !LINE_USER_ID.test(profile.userId || "")) return null;
+  const profile = isRecord(parsed) ? parsed["profile"] : undefined;
+  if (!isRecord(profile)) return null;
+  const { userId, displayName, pictureUrl } = profile;
+  if (!isLineUserId(userId)) return null;
 
-  return normalizeProfile(profile);
+  return normalizeProfile({ userId, displayName, pictureUrl });
 }
 
-async function destroySession(token) {
+export async function destroySession(token: unknown): Promise<number> {
   if (typeof token !== "string" || token === "") return 0;
   return redis.del(sessionKey(token));
 }
-
-module.exports = {
-  SESSION_COOKIE_NAME,
-  SESSION_TTL_SECONDS,
-  MAX_ID_TOKEN_LENGTH,
-  SAFE_METHODS,
-  AuthError,
-  parseCookies,
-  readSessionToken,
-  setSessionCookie,
-  clearSessionCookie,
-  canonicalOrigin,
-  checkOriginConfig,
-  isAllowedOrigin,
-  verifyIdToken,
-  createSession,
-  getSession,
-  destroySession,
-};

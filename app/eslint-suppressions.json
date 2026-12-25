@@ -1532,14 +1532,6 @@
       "count": 5
     }
   },
-  "src/handler/Profile/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "src/handler/Trade/index.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1680,11 +1672,6 @@
       "count": 2
     }
   },
-  "src/middleware/groupAccess.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/middleware/profile.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1711,17 +1698,6 @@
       "count": 1
     }
   },
-  "src/middleware/validation.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 3
-    }
-  },
   "src/model/application/Achievement.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1730,14 +1706,6 @@
   "src/model/application/AchievementCategory.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/model/application/Admin.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
     }
   },
   "src/model/application/Advertisement.js": {
@@ -1821,14 +1789,6 @@
     },
     "prefer-const": {
       "count": 1
-    }
-  },
-  "src/model/application/Guild.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
     }
   },
   "src/model/application/GuildConfig.js": {
@@ -2031,11 +1991,6 @@
     }
   },
   "src/model/application/UserBlessing.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserModel.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2395,14 +2350,6 @@
       "count": 1
     }
   },
-  "src/service/AuthSessionService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
   "src/service/CharacterService.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2451,11 +2398,6 @@
       "count": 1
     },
     "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/service/GroupAccessService.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -2517,11 +2459,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/ProfileService.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },

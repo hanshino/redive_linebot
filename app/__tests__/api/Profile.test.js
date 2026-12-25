@@ -54,7 +54,7 @@ describe("Profile handler GET /:userId", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "profile:Ubob",
       JSON.stringify({ displayName: "Bob", pictureUrl: "y" }),
-      { EX: 1800 }
+      { expiration: { type: "EX", value: 1800 } }
     );
     expect(res.json).toHaveBeenCalledWith({
       userId: "Ubob",

@@ -1,5 +1,10 @@
-const GuildModel = require("../model/application/Guild");
-const AdminModel = require("../model/application/Admin");
+import * as AdminModel from "../model/application/Admin";
+import * as GuildModel from "../model/application/Guild";
+
+export interface GroupAccess {
+  member: boolean;
+  admin: boolean;
+}
 
 /**
  * Who may see / manage a LINE group from the web (LIFF) side.
@@ -16,19 +21,18 @@ const AdminModel = require("../model/application/Admin");
  */
 const SITE_ADMIN_MIN_PRIVILEGE = 5;
 
-async function isSiteAdmin(userId) {
+async function isSiteAdmin(userId: string): Promise<boolean> {
   const row = await AdminModel.find(userId);
-  const level = Number(row && row.privilege);
+  const level = Number(row?.privilege);
   return Number.isInteger(level) && level >= SITE_ADMIN_MIN_PRIVILEGE;
 }
 
-/**
- * @param {String} groupId
- * @param {String} userId
- * @returns {Promise<{member: Boolean, admin: Boolean}>}
- */
-exports.resolve = async (groupId, userId) => {
-  if (!groupId || !userId) return { member: false, admin: false };
+export async function resolve(
+  groupId: string | undefined,
+  userId: string | undefined
+): Promise<GroupAccess> {
+  if (groupId === undefined || groupId === "" || userId === undefined || userId === "")
+    return { member: false, admin: false };
 
   const [member, siteAdmin] = await Promise.all([
     GuildModel.isActiveMember(groupId, userId),
@@ -36,4 +40,4 @@ exports.resolve = async (groupId, userId) => {
   ]);
 
   return { member, admin: member || siteAdmin };
-};
+}

@@ -79,7 +79,7 @@ The backend is being converted from CommonJS `.js` to TypeScript, one domain at 
 - **`schema.generated.ts`** is produced by `cd app && yarn db:types` from a throwaway database built by the migrations; run it after adding a migration (CI runs `--verify`). A BIGINT reads as `number | string` (mysql2 `supportBigNumbers`), which is why ids and sums go through `util/decimalInteger`.
 - **Kysely is pinned to 0.28**: 0.29 is ESM-only and jest cannot `require` it without `--experimental-vm-modules`. Move up when the backend is ESM.
 - **Models (legacy)**: the rest are still `.js` over knex, and about half of those extend `app/src/model/base.js`; do not add new ones in either style. Those that extend it supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
-- **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.js`).
+- **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.ts`).
 
 ### Data layer
 

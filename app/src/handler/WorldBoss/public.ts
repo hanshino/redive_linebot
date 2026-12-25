@@ -7,7 +7,8 @@ import * as SeasonService from "../../service/WorldBossSeasonService";
 import type { BattleStatus } from "../../service/WorldBossSeasonService";
 import { ATTACK_COOLDOWN_SECONDS } from "../../service/worldBossConfig";
 import { canonicalPositiveInteger, canonicalUnsignedInteger } from "../../util/decimalInteger";
-import { callerOf, fail, parseLeaderboardLimit, toApiDto } from "./index";
+import { callerOf } from "../../util/sessionProfile";
+import { fail, parseLeaderboardLimit, toApiDto } from "./index";
 
 // Group ids only. Rooms (R…) are not a supported announcement destination, so a
 // room id is rejected at the trust boundary rather than silently ignored later.

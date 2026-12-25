@@ -140,13 +140,13 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
   });
 });
 
-test("Guild delegates and preserves the facade return value", () => {
+test("GuildSessionService delegates and preserves the facade return value", () => {
   jest.isolateModules(() => {
     const facade = require("../../index");
     const promise = Promise.resolve(4);
     facade.clearLineSession.mockReturnValueOnce(promise);
-    const Guild = require("../../../../model/application/Guild");
-    expect(Guild.clearLineSession("C1")).toBe(promise);
+    const GuildSessionService = require("../../../../service/GuildSessionService");
+    expect(GuildSessionService.clearLineSession("C1")).toBe(promise);
     expect(facade.clearLineSession).toHaveBeenCalledWith("C1");
   });
 });

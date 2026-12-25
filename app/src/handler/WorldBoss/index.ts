@@ -1,4 +1,3 @@
-import type { Request } from "express";
 import { ApiError } from "../../util/ApiError";
 import { canonicalPositiveInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
@@ -91,15 +90,4 @@ export function parseLeaderboardLimit(value: unknown): number {
     throw fail("INVALID_RANKING_LIMIT");
   }
   return limit;
-}
-
-/** The player behind the session: `verifyToken` puts the profile on the request. */
-export function callerOf(req: Request): { userId: string; displayName: unknown } {
-  const profile = "profile" in req ? req.profile : undefined;
-  if (typeof profile !== "object" || profile === null || !("userId" in profile)) {
-    throw new TypeError("The request carries no session profile");
-  }
-  const { userId } = profile;
-  if (typeof userId !== "string") throw new TypeError("The session profile has no user id");
-  return { userId, displayName: "displayName" in profile ? profile.displayName : undefined };
 }

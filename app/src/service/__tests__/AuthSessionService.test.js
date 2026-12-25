@@ -3,9 +3,10 @@ jest.mock("../../util/redis", () => ({
   set: jest.fn(),
   del: jest.fn(),
 }));
-jest.mock("axios", () => ({ default: { post: jest.fn() }, post: jest.fn() }));
+jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn() } }));
 
 const redis = require("../../util/redis");
+const { DefaultLogger } = require("../../util/Logger");
 const { default: axios } = require("axios");
 const crypto = require("crypto");
 const AuthSessionService = require("../AuthSessionService");
@@ -196,7 +197,10 @@ describe("createSession", () => {
     expect(key).toBe(`auth:session:${expected}`);
     // the raw token must never be the Redis key
     expect(key).not.toContain(token);
-    expect(options).toEqual({ EX: 30 * 24 * 60 * 60, NX: true });
+    expect(options).toEqual({
+      expiration: { type: "EX", value: 30 * 24 * 60 * 60 },
+      condition: "NX",
+    });
 
     const stored = JSON.parse(value);
     expect(stored.profile).toEqual({
@@ -273,18 +277,10 @@ describe("getSession", () => {
 });
 
 describe("checkOriginConfig", () => {
-  beforeEach(() => {
-    jest.spyOn(console, "error").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    console.error.mockRestore();
-  });
-
   it("passes quietly in production with a usable APP_DOMAIN", () => {
     process.env.NODE_ENV = "production";
     expect(AuthSessionService.checkOriginConfig()).toBe(true);
-    expect(console.error).not.toHaveBeenCalled();
+    expect(DefaultLogger.error).not.toHaveBeenCalled();
   });
 
   it("logs loudly in production when APP_DOMAIN cannot yield an origin", () => {
@@ -292,8 +288,8 @@ describe("checkOriginConfig", () => {
     delete process.env.APP_DOMAIN;
 
     expect(AuthSessionService.checkOriginConfig()).toBe(false);
-    expect(console.error).toHaveBeenCalledTimes(1);
-    expect(console.error.mock.calls[0][0]).toContain("APP_DOMAIN");
+    expect(DefaultLogger.error).toHaveBeenCalledTimes(1);
+    expect(DefaultLogger.error.mock.calls[0][0]).toContain("APP_DOMAIN");
   });
 
   it("stays silent outside production, where localhost is allowed anyway", () => {
@@ -301,7 +297,7 @@ describe("checkOriginConfig", () => {
     delete process.env.APP_DOMAIN;
 
     expect(AuthSessionService.checkOriginConfig()).toBe(true);
-    expect(console.error).not.toHaveBeenCalled();
+    expect(DefaultLogger.error).not.toHaveBeenCalled();
   });
 });
 
