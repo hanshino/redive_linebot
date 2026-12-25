@@ -6,8 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "nodemon -L -e js,ts,json --exec tsx server.js",
-    "dev:worker": "tsx tasks.js",
+    "dev": "nodemon -L -e js,ts,json --exec tsx server.ts",
+    "dev:worker": "tsx tasks.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

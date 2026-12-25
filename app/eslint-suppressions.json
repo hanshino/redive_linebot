@@ -549,11 +549,6 @@
       "count": 1
     }
   },
-  "_error.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "bin/__tests__/AutoJankenMatchmaking.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -604,26 +599,6 @@
       "count": 1
     }
   },
-  "bot.config.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "config/crontab.config.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "server.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/__tests__/helpers/stones.js": {
     "arch/no-javascript": {
       "count": 1
@@ -632,23 +607,6 @@
   "src/__tests__/helpers/worldBossFixture.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/app.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
-    },
-    "no-console": {
-      "count": 2
-    },
-    "no-var": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 5
     }
   },
   "src/controller/application/__tests__/AutoPreferenceController.matchPrefs.test.js": {
@@ -776,11 +734,6 @@
       "count": 1
     }
   },
-  "src/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/lib/bot/native/__tests__/client.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -838,17 +791,6 @@
   },
   "src/middleware/__tests__/verifySponsorshipOwner.test.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/Task.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
       "count": 1
     }
   },
@@ -1219,14 +1161,6 @@
   },
   "src/templates/application/__tests__/WorldBoss.test.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "tasks.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   }

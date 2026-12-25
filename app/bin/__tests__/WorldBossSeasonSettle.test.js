@@ -14,7 +14,7 @@ jest.mock("../../src/util/Logger", () => ({
 const service = require("../../src/service/WorldBossSeasonService");
 const { DefaultLogger } = require("../../src/util/Logger");
 const cron = require("../WorldBossSeasonSettle");
-const crontab = require("../../config/crontab.config");
+const { crontab } = require("../../config/crontab.config");
 const appRoot = path.resolve(__dirname, "../..");
 
 // The child is a plain node process, outside jest's transform: tsx lets it load the .ts files

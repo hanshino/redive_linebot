@@ -51,7 +51,7 @@ const WorldBossTemplate = require("../../../templates/application/WorldBoss");
 const commonTemplate = require("../../../templates/common");
 const { redis } = require("../../../util/redis");
 const Controller = require("../WorldBossController");
-const { HandlePostback } = require("../../../app");
+const { HandlePostback } = require("../PostbackController");
 
 const activeStatus = {
   season: { id: 1, name: "夏日討伐" },
@@ -308,8 +308,8 @@ describe("worldBossAttack postback — group attack", () => {
     const ctx = postbackContext("worldBossAttack");
     await runPostback(ctx);
     expect(redis.set).toHaveBeenCalledWith("Postback_Uworldboss_worldBossAttack", 1, {
-      EX: 1,
-      NX: true,
+      expiration: { type: "EX", value: 1 },
+      condition: "NX",
     });
     expect(ctx.replyText).not.toHaveBeenCalled();
     expect(AttackService.attack).not.toHaveBeenCalled();
@@ -320,8 +320,8 @@ describe("worldBossAttack postback — group attack", () => {
     const ctx = postbackContext("janken", "Ulegacy", 7);
     await runPostback(ctx);
     expect(redis.set).toHaveBeenCalledWith("Postback_Ulegacy_janken", 1, {
-      EX: 7,
-      NX: true,
+      expiration: { type: "EX", value: 7 },
+      condition: "NX",
     });
     expect(ctx.replyText).not.toHaveBeenCalled();
   });

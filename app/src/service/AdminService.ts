@@ -6,6 +6,11 @@ export async function isAdmin(userId: string): Promise<boolean> {
   return await AdminModel.isAdmin(userId);
 }
 
+/** The same check for every message: the list of admins is cached for an hour. */
+export async function isAdminFromCache(userId: string): Promise<boolean> {
+  return await AdminModel.isAdminFromCache(userId);
+}
+
 /** The admin row of one player, looked up by id: what `GET /api/me` adds to the profile. */
 export async function getAdminRow(userId: string): Promise<AdminRow | undefined> {
   return await AdminModel.find(userId);

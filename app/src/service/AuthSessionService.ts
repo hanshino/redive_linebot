@@ -146,7 +146,7 @@ export function canonicalOrigin(): string | null {
 }
 
 /**
- * Boot-time sanity check, called from server.js.
+ * Boot-time sanity check, called from server.ts.
  *
  * In production a missing/unparseable APP_DOMAIN leaves `canonicalOrigin()`
  * null, and since the localhost escape hatch is production-disabled, every

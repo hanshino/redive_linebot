@@ -8,25 +8,27 @@ jest.mock("../src/model/application/Task", () => ({
 }));
 const fromMock = jest.fn(() => ({ start: jest.fn(), stop: jest.fn() }));
 jest.mock("cron", () => ({ CronJob: { from: fromMock } }));
-jest.mock("../bin/AutoJankenMatchmaking", () => jest.fn().mockResolvedValue({ claimed: true }));
-jest.mock("../bin/JankenAutoMatchOutboxDrainer", () =>
-  jest.fn().mockResolvedValue({ processed: 0, failed: 0 })
-);
-jest.mock("../bin/DailyCleanup", () => jest.fn().mockResolvedValue(undefined));
-jest.mock("../bin/AutoWorldBossAttack", () => jest.fn().mockResolvedValue(undefined));
+jest.mock("../bin/AutoJankenMatchmaking", () => ({
+  main: jest.fn().mockResolvedValue({ claimed: true }),
+}));
+jest.mock("../bin/JankenAutoMatchOutboxDrainer", () => ({
+  main: jest.fn().mockResolvedValue({ processed: 0, failed: 0 }),
+}));
+jest.mock("../bin/DailyCleanup", () => ({ main: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("../bin/AutoWorldBossAttack", () => ({ main: jest.fn().mockResolvedValue(undefined) }));
 
 const Task = require("../src/model/application/Task");
-const AutoJankenMatchmaking = require("../bin/AutoJankenMatchmaking");
-const JankenAutoMatchOutboxDrainer = require("../bin/JankenAutoMatchOutboxDrainer");
-const DailyCleanup = require("../bin/DailyCleanup");
-const AutoWorldBossAttack = require("../bin/AutoWorldBossAttack");
+const { main: AutoJankenMatchmaking } = require("../bin/AutoJankenMatchmaking");
+const { main: JankenAutoMatchOutboxDrainer } = require("../bin/JankenAutoMatchOutboxDrainer");
+const { main: DailyCleanup } = require("../bin/DailyCleanup");
+const { main: AutoWorldBossAttack } = require("../bin/AutoWorldBossAttack");
 
 function loadScheduler() {
   fromMock.mockClear();
   let config;
   jest.isolateModules(() => {
     require("../tasks");
-    config = require("../config/crontab.config");
+    config = require("../config/crontab.config").crontab;
   });
   return config.map((entry, index) => ({ entry, options: fromMock.mock.calls[index][0] }));
 }

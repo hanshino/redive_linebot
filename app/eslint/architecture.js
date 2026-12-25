@@ -119,7 +119,7 @@ const policies = [
     "The LINE SDK is wrapped by src/lib/bot; import that."
   ),
 ];
-// server.js is the one root that builds the Express app itself.
+// server.ts is the one root that builds the Express app itself.
 policies.push({
   from: { file: { path: "server.{js,ts}" } },
   allow: { to: external("express", "express-rate-limit") },

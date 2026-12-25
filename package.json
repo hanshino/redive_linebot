@@ -21,8 +21,8 @@
     "lint": "yarn lint:app && yarn lint:frontend",
     "lint:app": "yarn --cwd app lint",
     "lint:frontend": "yarn --cwd frontend lint",
-    "format": "app/node_modules/.bin/prettier --write \"app/src/**/*.{js,ts}\" \"app/bin/**/*.{js,ts}\" \"app/config/**/*.js\" \"app/__tests__/**/*.{js,ts}\" \"app/eslint/**/*.js\" \"app/scripts/**/*.js\" \"frontend/src/**/*.{ts,tsx}\"",
-    "format:check": "app/node_modules/.bin/prettier --check \"app/src/**/*.{js,ts}\" \"app/bin/**/*.{js,ts}\" \"app/config/**/*.js\" \"app/__tests__/**/*.{js,ts}\" \"app/eslint/**/*.js\" \"app/scripts/**/*.js\" \"frontend/src/**/*.{ts,tsx}\"",
+    "format": "app/node_modules/.bin/prettier --write \"app/src/**/*.{js,ts}\" \"app/bin/**/*.{js,ts}\" \"app/config/**/*.ts\" \"app/__tests__/**/*.{js,ts}\" \"app/eslint/**/*.js\" \"app/scripts/**/*.js\" \"frontend/src/**/*.{ts,tsx}\"",
+    "format:check": "app/node_modules/.bin/prettier --check \"app/src/**/*.{js,ts}\" \"app/bin/**/*.{js,ts}\" \"app/config/**/*.ts\" \"app/__tests__/**/*.{js,ts}\" \"app/eslint/**/*.js\" \"app/scripts/**/*.js\" \"frontend/src/**/*.{ts,tsx}\"",
     "migrate": "yarn --cwd app migrate"
   },
   "lint-staged": {

@@ -1,4 +1,20 @@
-module.exports = [
+import config from "config";
+
+export interface CronEntry {
+  name: string;
+  description: string;
+  /** The six cron fields, seconds first. */
+  period: string[];
+  /** Run once at startup too. */
+  immediate: boolean;
+  /** `false` keeps the job from running; omitted means enabled. */
+  enabled?: boolean;
+  timeZone?: string;
+  /** The bin script, from the app root. It exports its job as `main`. */
+  require_path: string;
+}
+
+export const crontab: CronEntry[] = [
   {
     name: "Event Dequeue",
     description: "process events from redis queue (user/group tracking, messages, chat exp)",
@@ -133,7 +149,7 @@ module.exports = [
   {
     name: "Auto Gacha",
     description: "nightly auto daily-draw for subscribers with auto_daily_gacha opt-in",
-    period: require("config").get("autoGacha.schedule"),
+    period: config.get<string[]>("autoGacha.schedule"),
     immediate: false,
     require_path: "./bin/AutoGacha",
   },

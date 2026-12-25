@@ -4,16 +4,19 @@ import { envText } from "./env";
 import { DefaultLogger } from "./Logger";
 import * as queryProfiler from "./queryProfiler";
 
-/** What a log line reads from the bot context. */
+/** Every middleware declares its own part of the bot context, so only that much is common. */
 interface TimedContext {
-  event: {
-    isText?: boolean;
-    text?: string | null;
-    isPayload?: boolean;
-    payload?: string | null;
-    _rawEvent?: { type?: string };
-  };
+  event: object;
   client?: unknown;
+}
+
+/** What a log line reads from the event, where it is there. */
+interface TimedEvent {
+  isText?: boolean;
+  text?: string | null;
+  isPayload?: boolean;
+  payload?: string | null;
+  _rawEvent?: { type?: string };
 }
 
 interface TimingEntry {
@@ -37,7 +40,7 @@ const patchedClients = new WeakSet<object>();
 
 function getEventLabel(context: TimedContext): string {
   try {
-    const ev = context.event;
+    const ev: TimedEvent = context.event;
     if (ev.isText === true) return `text:${(ev.text ?? "").slice(0, 24)}`;
     if (ev.isPayload === true) return postbackLabel(ev.payload);
     const type = ev._rawEvent?.type ?? "";
