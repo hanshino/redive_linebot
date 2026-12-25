@@ -180,7 +180,8 @@ describe("PrestigeService — full lifecycle integration", () => {
         trial_id: 1,
         blessing_id: 1,
         cycle_started_at: new Date("2026-04-01T00:00:00Z"),
-      })
+      }),
+      expect.anything()
     );
     expect(broadcastQueue.pushEvent).toHaveBeenLastCalledWith(
       "Gintegration",

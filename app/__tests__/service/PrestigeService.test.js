@@ -44,7 +44,8 @@ describe("PrestigeService.startTrial", () => {
         trial_id: 1,
         status: "active",
         final_exp_progress: 0,
-      })
+      }),
+      expect.anything()
     );
     const upsertArgs = ChatUserData.upsert.mock.calls[0];
     expect(upsertArgs[0]).toBe("Uabc");
@@ -272,7 +273,8 @@ describe("PrestigeService.forfeitTrial", () => {
       expect.objectContaining({
         status: "forfeited",
         final_exp_progress: 1200,
-      })
+      }),
+      expect.anything()
     );
     const updateArgs = UserPrestigeTrial.update.mock.calls[0][1];
     expect(updateArgs.ended_at).toBeInstanceOf(Date);
@@ -388,7 +390,8 @@ describe("PrestigeService.checkTrialCompletion", () => {
       expect.objectContaining({
         status: "passed",
         final_exp_progress: 3100,
-      })
+      }),
+      expect.anything()
     );
     expect(ChatUserData.upsert).toHaveBeenCalledWith(
       "Uabc",
@@ -396,7 +399,8 @@ describe("PrestigeService.checkTrialCompletion", () => {
         active_trial_id: null,
         active_trial_started_at: null,
         active_trial_exp_progress: 0,
-      })
+      }),
+      expect.anything()
     );
     expect(chatUserState.invalidate).toHaveBeenCalledWith("Uabc");
     expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(
@@ -543,7 +547,8 @@ describe("PrestigeService.prestige", () => {
         user_id: "Uabc",
         blessing_id: 1,
         acquired_at_prestige: 1,
-      })
+      }),
+      expect.anything()
     );
     expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -552,7 +557,8 @@ describe("PrestigeService.prestige", () => {
         trial_id: 1,
         blessing_id: 1,
         cycle_started_at: new Date("2026-04-01T00:00:00Z"),
-      })
+      }),
+      expect.anything()
     );
     expect(ChatUserData.upsert).toHaveBeenCalledWith(
       "Uabc",
@@ -561,7 +567,8 @@ describe("PrestigeService.prestige", () => {
         current_level: 0,
         current_exp: 0,
         awakened_at: null,
-      })
+      }),
+      expect.anything()
     );
     expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(
       "Glast",
@@ -633,7 +640,8 @@ describe("PrestigeService.prestige", () => {
         trial_id: 5,
         blessing_id: 5,
         cycle_started_at: new Date("2026-05-10T00:00:00Z"),
-      })
+      }),
+      expect.anything()
     );
     const upsertArgs = ChatUserData.upsert.mock.calls[0][1];
     expect(upsertArgs.prestige_count).toBe(5);
@@ -684,7 +692,8 @@ describe("PrestigeService.prestige", () => {
     await PrestigeService.prestige("Udefer", 1);
 
     expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
-      expect.objectContaining({ trial_id: 1 })
+      expect.objectContaining({ trial_id: 1 }),
+      expect.anything()
     );
   });
 
@@ -794,7 +803,8 @@ describe("PrestigeService.prestige", () => {
     expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
         cycle_started_at: new Date("2026-03-15T00:00:00Z"),
-      })
+      }),
+      expect.anything()
     );
   });
 });
@@ -1304,5 +1314,61 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
 
     expect(result.awakened).toBe(false);
     expect(unlockSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("PrestigeService.prestige — one transaction", () => {
+  const { mysql } = require("../../src/util/mysql");
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(chatUserState, "invalidate").mockResolvedValue(1);
+    jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
+      user_id: "Uabc",
+      prestige_count: 0,
+      current_level: 100,
+      current_exp: 130000,
+      active_trial_id: null,
+      created_at: new Date("2026-04-01T00:00:00Z"),
+    });
+    jest
+      .spyOn(PrestigeBlessing, "findById")
+      .mockResolvedValueOnce({ id: 1, slug: "language_gift", display_name: "語言天賦" });
+    jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
+    jest
+      .spyOn(UserPrestigeTrial, "listPassedByUserId")
+      .mockResolvedValueOnce([
+        { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
+      ]);
+    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+  });
+
+  it("locks the player's row and makes every write in the transaction that read it", async () => {
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
+
+    await PrestigeService.prestige("Uabc", 1);
+
+    expect(mysql.transaction).toHaveBeenCalled();
+    const trx = ChatUserData.findByUserId.mock.calls[0][1];
+    expect(trx).toBeDefined();
+    expect(UserPrestigeTrial.listPassedByUserId.mock.calls[0][1]).toBe(trx);
+    expect(UserPrestigeHistory.listByUserId.mock.calls[0][1]).toBe(trx);
+    expect(UserBlessing.create.mock.calls[0][1]).toBe(trx);
+    expect(UserPrestigeHistory.create.mock.calls[0][1]).toBe(trx);
+    expect(ChatUserData.upsert.mock.calls[0][2]).toBe(trx);
+  });
+
+  it("fails the transaction, and announces nothing, when a write after the blessing fails", async () => {
+    jest.spyOn(UserPrestigeHistory, "create").mockRejectedValueOnce(new Error("history failed"));
+
+    await expect(PrestigeService.prestige("Uabc", 1)).rejects.toThrow("history failed");
+
+    await expect(mysql.transaction.mock.results[0].value).rejects.toThrow("history failed");
+    expect(ChatUserData.upsert).not.toHaveBeenCalled();
+    expect(chatUserState.invalidate).not.toHaveBeenCalled();
+    expect(broadcastQueue.pushEvent).not.toHaveBeenCalled();
   });
 });
