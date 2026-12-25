@@ -18,19 +18,9 @@ jest.mock("../JankenAutoMatchResultService", () => ({
 jest.mock("../../model/application/UserAchievementProgress", () => ({
   getNearCompletion: jest.fn(),
 }));
-jest.mock("../../model/application/PublicMarket", () => {
-  const chain = {};
-  chain.where = jest.fn(arg => {
-    if (typeof arg === "function") arg({});
-    return chain;
-  });
-  chain.orderBy = jest.fn(() => Promise.resolve(global.__MARKET_ROWS__ || []));
-  return {
-    table: "public_market",
-    selectWithName: jest.fn(() => chain),
-    applyRequesterFilter: jest.fn(),
-  };
-});
+jest.mock("../../model/application/PublicMarket", () => ({
+  getSoldByRequester: jest.fn(async () => global.__MARKET_ROWS__ || []),
+}));
 jest.mock("../../model/application/ChatExpUnit", () => {
   const actual = jest.requireActual("../../model/application/ChatExpUnit");
   return {

@@ -1,21 +1,30 @@
-const { PALETTE, SEMANTIC, SURFACE, TINT, OVERLAY } = require("../common/theme");
-const { getLiffUri } = require("../common");
+import { getLiffUri, type FlexBubble } from "../common";
+import { OVERLAY, PALETTE, SEMANTIC, SURFACE, TINT } from "../common/theme";
+
+export interface MarketSummary {
+  /** 我的開放掛單數（賣單 + 收購單合計） */
+  myOpenCount: number;
+  /** 掛單上限（兩種方向共用） */
+  maxOpen: number;
+  /** 全站開放掛單數 */
+  totalOpenCount: number;
+  /** 手續費百分比 */
+  feePercent: number;
+}
 
 /**
  * 公開市場總覽 bubble（`.市場`）。
  * 版型來自設計稿 line-flex-market.json，數字改為由 service 帶入。
- *
- * @param {Object} param0
- * @param {Number} param0.myOpenCount 我的開放掛單數（賣單 + 收購單合計）
- * @param {Number} param0.maxOpen 掛單上限（兩種方向共用）
- * @param {Number} param0.totalOpenCount 全站開放掛單數
- * @param {Number} param0.feePercent 手續費百分比
- * @returns {Object} Flex bubble
  */
-exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePercent }) => {
+export function generateMarketBubble({
+  myOpenCount,
+  maxOpen,
+  totalOpenCount,
+  feePercent,
+}: MarketSummary): FlexBubble {
   // 配額條寬度：0 也給 0%，滿了就 100%，避免超出容器。
   const quotaRatio = maxOpen > 0 ? Math.min(myOpenCount / maxOpen, 1) : 0;
-  const quotaWidth = `${Math.round(quotaRatio * 100)}%`;
+  const quotaWidth = `${String(Math.round(quotaRatio * 100))}%`;
 
   return {
     type: "bubble",
@@ -46,7 +55,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
             },
             {
               type: "text",
-              text: `手續費 ${feePercent}%`,
+              text: `手續費 ${String(feePercent)}%`,
               size: "xs",
               color: PALETTE.white,
               align: "end",
@@ -82,7 +91,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
             },
             {
               type: "text",
-              text: `${myOpenCount} / ${maxOpen}`,
+              text: `${String(myOpenCount)} / ${String(maxOpen)}`,
               size: "md",
               weight: "bold",
               color: SURFACE.text,
@@ -134,7 +143,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
             },
             {
               type: "text",
-              text: `${totalOpenCount} 筆`,
+              text: `${String(totalOpenCount)} 筆`,
               size: "sm",
               weight: "bold",
               color: SURFACE.text,
@@ -156,7 +165,7 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
             },
             {
               type: "text",
-              text: `成交價 ${feePercent}%（向上取整，銷毀）`,
+              text: `成交價 ${String(feePercent)}%（向上取整，銷毀）`,
               size: "xs",
               color: SURFACE.textMuted,
               align: "end",
@@ -239,4 +248,4 @@ exports.generateMarketBubble = ({ myOpenCount, maxOpen, totalOpenCount, feePerce
       },
     },
   };
-};
+}

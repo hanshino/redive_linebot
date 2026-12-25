@@ -992,11 +992,6 @@
       "count": 1
     }
   },
-  "src/controller/application/PublicMarketController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/application/RaceController.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1468,11 +1463,6 @@
       "count": 1
     }
   },
-  "src/model/application/PublicMarket.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/RPGCharacter.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1661,20 +1651,6 @@
       "count": 1
     }
   },
-  "src/router/PublicMarket/index.js": {
-    "arch/no-http-handler": {
-      "count": 10
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
   "src/router/Sponsorship.js": {
     "arch/no-http-handler": {
       "count": 9
@@ -1842,17 +1818,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/PublicMarketService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
       "count": 1
     }
   },
@@ -2266,11 +2231,6 @@
     }
   },
   "src/templates/application/Prestige/__tests__/Status.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/PublicMarket.js": {
     "arch/no-javascript": {
       "count": 1
     }

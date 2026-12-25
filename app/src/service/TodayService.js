@@ -195,13 +195,7 @@ function buildEarned(userId, range) {
 }
 
 async function buildMarket(userId, range) {
-  const table = PublicMarketModel.table;
-  const rows = await PublicMarketModel.selectWithName()
-    .where(`${table}.status`, "sold")
-    .where(qb => PublicMarketModel.applyRequesterFilter(qb, userId))
-    .where(`${table}.sold_at`, ">=", range.start)
-    .where(`${table}.sold_at`, "<", range.end)
-    .orderBy(`${table}.sold_at`, "desc");
+  const rows = await PublicMarketModel.getSoldByRequester(userId, range);
   return {
     trades: rows.map(row => ({
       listingId: Number(row.id),

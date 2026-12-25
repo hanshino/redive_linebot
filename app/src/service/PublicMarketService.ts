@@ -1,39 +1,194 @@
-const PublicMarketModel = require("../model/application/PublicMarket");
-const InventoryModel = require("../model/application/Inventory");
-const GachaPoolModel = require("../model/princess/gacha");
-const { resolveDisplayName } = require("./ProfileService");
-const AchievementEngine = require("./AchievementEngine");
-const mysql = require("../util/mysql");
-const StoneLedger = require("./StoneLedger");
-const { DefaultLogger } = require("../util/Logger");
+import * as InventoryModel from "../model/application/Inventory";
+import * as PublicMarketModel from "../model/application/PublicMarket";
+import type { ListingStatus, NamedListing, OrderType } from "../model/application/PublicMarket";
+import * as GachaPoolModel from "../model/princess/gacha";
+import { transaction, type Executor } from "../model/queryBuilder";
+import { errorInfo } from "../util/errorInfo";
+import { DefaultLogger } from "../util/Logger";
+import { STONE_ITEM_ID } from "../util/stoneItemId";
+import * as AchievementEngine from "./AchievementEngine";
+import { resolveDisplayName } from "./ProfileService";
+import * as StoneLedger from "./StoneLedger";
 
-const FEE_PERCENT = 5;
-const MAX_OPEN_LISTINGS = 10;
-const MIN_PRICE = 1;
-const MAX_PRICE = 10000000;
-const { STONE_ITEM_ID } = require("../util/stoneItemId");
+export type { OrderType };
 
-const SELL = "sell";
-const BUY = "buy";
+export const FEE_PERCENT = 5;
+export const MAX_OPEN_LISTINGS = 10;
+export const MIN_PRICE = 1;
+export const MAX_PRICE = 10000000;
+
+export const SELL = "sell";
+export const BUY = "buy";
+
+/** 成交收尾的條件式 UPDATE 沒改到任何列：丟出去讓整筆交易回滾。 */
+const RACE_LOST = "PUBLIC_MARKET_RACE";
+
+type Names = ReadonlyMap<string, string | null>;
+
+/** gacha_pool 的星數，兩種鍵都認 */
+interface Starred {
+  Star?: string | number | null | undefined;
+  star?: string | number | null | undefined;
+}
+
+/** 一張委託的 API 形狀。選填欄位在對該畫面沒有意義時不會出現。 */
+export interface Listing {
+  id: number;
+  itemId: number;
+  orderType: OrderType;
+  name: string | null;
+  star: number;
+  headImage: string | null;
+  price: number;
+  fee: number;
+  netProceeds: number;
+  status?: ListingStatus;
+  sellerId?: string | null;
+  sellerName?: string | null;
+  buyerId?: string | null;
+  buyerName?: string | null;
+  mine?: boolean;
+  createdAt: Date;
+  soldAt?: Date | null;
+  closedAt?: Date | null;
+  refundedAmount?: number;
+}
+
+export interface ClosedListing extends Listing {
+  role: "seller" | "buyer";
+  counterpartyId: string | null;
+  counterpartyName: string | null;
+}
+
+export interface Summary {
+  balance: number;
+  myOpenCount: number;
+  maxOpen: number;
+  totalOpenCount: number;
+  feePercent: number;
+}
+
+export interface OpenCharacter {
+  itemId: number;
+  orderType: OrderType;
+  name: string | null;
+  star: number;
+  headImage: string | null;
+  listingCount: number;
+  bestPrice: number;
+}
+
+export interface RecentTrade {
+  id: number;
+  itemId: number;
+  orderType: OrderType;
+  name: string | null;
+  star: number;
+  headImage: string | null;
+  price: number;
+  soldAt: Date | null;
+}
+
+export type BlockReason =
+  "NOT_OPEN" | "IS_BUYER" | "NOT_OWNED" | "IS_SELLER" | "ALREADY_OWNED" | "INSUFFICIENT_FUNDS";
+
+export interface ListingDetail extends Listing {
+  viewer: {
+    balance: number;
+    ownsCharacter: boolean;
+    isSeller: boolean;
+    isBuyer: boolean;
+    isRequester: boolean;
+    canBuy: boolean;
+    canFulfill: boolean;
+    blockReason: BlockReason | null;
+  };
+}
+
+interface Refusal<Code extends string> {
+  ok: false;
+  code: Code;
+}
+
+interface Shortfall<Code extends string> extends Refusal<Code> {
+  balance: number;
+  price: number;
+  shortfall: number;
+}
+
+interface CapReached extends Refusal<"LISTING_CAP"> {
+  myOpenCount: number;
+  maxOpen: number;
+}
+
+interface Created {
+  ok: true;
+  listing: Listing & { balanceAfter?: number };
+}
+
+type SellListingResult = Created | CapReached | Refusal<"NOT_OWNED" | "ALREADY_LISTED">;
+
+type BuyOrderRefusal =
+  CapReached | Shortfall<"NOT_ENOUGH_TO_RESERVE"> | Refusal<"ALREADY_OWNED" | "ALREADY_REQUESTED">;
+
+export type CreateResult =
+  | SellListingResult
+  | BuyOrderRefusal
+  | Refusal<"INVALID_ORDER_TYPE" | "INVALID_PRICE" | "INVALID_ITEM">;
+
+export type CancelResult =
+  | { ok: true; listingId: number; refundedAmount?: number }
+  | Refusal<"NOT_FOUND" | "FORBIDDEN" | "NOT_OPEN">;
+
+interface Settled {
+  ok: true;
+  listingId: number;
+  itemId: number;
+  name: string | null;
+  price: number;
+  fee: number;
+  netProceeds: number;
+}
+
+export type PurchaseResult =
+  | (Settled & { sellerId: string; balanceAfter: number })
+  | Shortfall<"INSUFFICIENT_FUNDS">
+  | Refusal<
+      | "NOT_FOUND"
+      | "WRONG_ORDER_TYPE"
+      | "ALREADY_TAKEN"
+      | "IS_SELLER"
+      | "ALREADY_OWNED"
+      | "SELLER_LOST_ITEM"
+    >;
+
+export type FulfillResult =
+  | (Settled & { buyerId: string })
+  | (Refusal<"ALREADY_OWNED_REQUESTER"> & { refundedAmount: number })
+  | Refusal<"NOT_FOUND" | "WRONG_ORDER_TYPE" | "ALREADY_TAKEN" | "IS_BUYER" | "NOT_OWNED">;
+
+function textOrNull(value: string | null | undefined): string | null {
+  return value === undefined || value === "" ? null : value;
+}
+
+function lowerText(value: unknown): string {
+  return String(value).toLowerCase();
+}
 
 /**
  * 委託方向。缺值一律當賣單 —— 第一階段的資料與連結全部沒有這個欄位。
- * @param {*} value
- * @returns {"sell"|"buy"}
  */
-function normalizeOrderType(value) {
-  return String(value == null ? SELL : value).toLowerCase() === BUY ? BUY : SELL;
+export function normalizeOrderType(value?: unknown): OrderType {
+  return lowerText(value) === BUY ? BUY : SELL;
 }
 
 /**
  * 嚴格版：只接受 sell / buy / 缺省，其餘回 null 讓呼叫端擋下來。
  * 發布委託是會動到錢的動作，方向拼錯不能靜靜地當成賣單。
- * @param {*} value
- * @returns {?("sell"|"buy")}
  */
-function parseOrderType(value) {
+export function parseOrderType(value?: unknown): OrderType | null {
   if (value === undefined || value === null || value === "") return SELL;
-  const normalized = String(value).toLowerCase();
+  const normalized = lowerText(value);
   return normalized === SELL || normalized === BUY ? normalized : null;
 }
 
@@ -41,55 +196,48 @@ function parseOrderType(value) {
  * 手續費：成交價的 5%，無條件進位。手續費是「銷毀」的 —— 買家付 price，
  * 賣家收 price - fee，沒有第三方入帳，差額直接從流通量消失。
  * 兩個方向的算法完全一樣，只是誰先付錢不同。
- * @param {Number} price
- * @returns {Number}
  */
-function calcFee(price) {
+export function calcFee(price: number): number {
   return Math.ceil((price * FEE_PERCENT) / 100);
 }
 
 /**
  * 賣家實收。
- * @param {Number} price
- * @returns {Number}
  */
-function calcNetProceeds(price) {
+export function calcNetProceeds(price: number): number {
   return price - calcFee(price);
 }
 
 /**
  * 價格必須是 1 ～ 10000000 的整數。
- * @param {*} price
- * @returns {Boolean}
  */
-function isValidPrice(price) {
-  return Number.isInteger(price) && price >= MIN_PRICE && price <= MAX_PRICE;
+export function isValidPrice(price: unknown): boolean {
+  return (
+    typeof price === "number" && Number.isInteger(price) && price >= MIN_PRICE && price <= MAX_PRICE
+  );
 }
 
 /**
  * 角色的初始星數（升星強化不隨交易轉移）。
- * @param {Object} character gacha_pool 資料列
- * @returns {Number}
+ * @param character gacha_pool 資料列
  */
-function baseStarOf(character) {
-  const raw = character && (character.Star !== undefined ? character.Star : character.star);
-  const star = parseInt(raw, 10);
+export function baseStarOf(character: Starred | null | undefined): number {
+  const raw = character?.Star === undefined ? character?.star : character.Star;
+  const star = parseInt(String(raw), 10);
   return Number.isFinite(star) && star > 0 ? star : 1;
 }
 
 /**
  * 買家取得角色時寫入的 attributes —— 一律基礎星數，不繼承賣家的升星。
  * 形狀與 GachaService / GodStoneShop 一致。
- * @param {Object} character
- * @returns {String}
  */
-function baseAttributes(character) {
+export function baseAttributes(character: Starred | null | undefined): string {
   return JSON.stringify([{ key: "star", value: baseStarOf(character) }]);
 }
 
-async function getBalance(userId, trx) {
-  // 帶 trx 時鎖住餘額，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。
-  return trx ? StoneLedger.lockBalance(userId, trx) : StoneLedger.getBalance(userId);
+/** 帶 trx 時鎖住餘額，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。 */
+export async function getBalance(userId: string, trx?: Executor | null): Promise<number> {
+  return await (trx ? StoneLedger.lockBalance(userId, trx) : StoneLedger.getBalance(userId));
 }
 
 /**
@@ -99,76 +247,81 @@ async function getBalance(userId, trx) {
  * 「檢查完到寫入之間」對方剛拿到角色的話這裡會看不到（賣單購買的既有破口 —— 買家
  * 在同一瞬間抽到同一隻角色，仍會成交而變成重複持有）。FOR UPDATE 讀最新已提交版本
  * 並鎖住，把那個空窗關掉。
- *
- * @param {String} userId
- * @param {Number} itemId
- * @param {import("knex").Knex.Transaction} [trx]
- * @returns {Promise<Boolean>}
  */
-async function ownsCharacter(userId, itemId, trx) {
-  let query = (trx || mysql)("inventory").where({ userId, itemId }).sum({ amount: "itemAmount" });
-
-  if (trx) query = query.forUpdate();
-
-  const row = await query.first();
-  return Number((row && row.amount) || 0) > 0;
+export async function ownsCharacter(
+  userId: string,
+  itemId: number,
+  trx?: Executor | null
+): Promise<boolean> {
+  const amount = trx
+    ? await InventoryModel.sumAmountForUpdate(userId, itemId, trx)
+    : (await InventoryModel.getUserOwnCountByItemId(userId, itemId))?.amount;
+  return Number(amount ?? 0) > 0;
 }
 
 /**
  * 批次解析 displayName，同一個 userId 只查一次。
- * @param {Array<String>} userIds
- * @returns {Promise<Object>} userId -> displayName
+ * @returns userId -> displayName
  */
-async function resolveNames(userIds) {
-  const unique = [...new Set(userIds.filter(Boolean))];
-  const names = await Promise.all(unique.map(id => resolveDisplayName(id)));
-  return unique.reduce((acc, id, i) => ({ ...acc, [id]: names[i] }), {});
+async function resolveNames(userIds: readonly (string | null)[]): Promise<Names> {
+  const unique = [...new Set(userIds)].filter((id): id is string => id !== null && id !== "");
+  return new Map(
+    await Promise.all(unique.map(async id => [id, await resolveDisplayName(id)] as const))
+  );
+}
+
+function nameOf(names: Names, userId: string | null): string | null {
+  return userId === null ? null : textOrNull(names.get(userId));
 }
 
 /**
  * 發布這張單的人：賣單是賣家，收購單是買家。
  * 收購單開放期間 seller_id 是 NULL（還沒人履約），所以不能一律看 seller_id。
- * @param {Object} row model 的 API 形狀資料列（camelCase）
- * @returns {?String}
+ * @param row model 的 API 形狀資料列（camelCase）
  */
-function requesterIdOf(row) {
-  return normalizeOrderType(row.orderType) === BUY ? row.buyerId || null : row.sellerId || null;
+export function requesterIdOf(row: {
+  orderType?: unknown;
+  sellerId?: string | null;
+  buyerId?: string | null;
+}): string | null {
+  return textOrNull(normalizeOrderType(row.orderType) === BUY ? row.buyerId : row.sellerId);
 }
 
 /**
  * 把 model 的資料列整成 API 形狀。
  * star 一律取 gacha_pool 的基礎星數（升星不隨交易轉移），
  * baseStarOf 讀得懂 Star / star 兩種鍵，查無值退回 1。
- * @param {Object} row
- * @param {Object} [param1]
- * @param {String} [param1.viewerId] 觀看者，用來算 mine
- * @param {Object} [param1.names] userId -> displayName 對照
- * @returns {Object}
+ * @param param1.viewerId 觀看者，用來算 mine
+ * @param param1.names userId -> displayName 對照
  */
-function shapeListing(row, { viewerId, names = {} } = {}) {
+function shapeListing(
+  row: NamedListing,
+  { viewerId, names }: { viewerId: string; names: Names }
+): Listing {
   const orderType = normalizeOrderType(row.orderType);
   const price = Number(row.price);
-  const requesterId = requesterIdOf({ ...row, orderType });
+  const sellerId = textOrNull(row.sellerId);
+  const buyerId = textOrNull(row.buyerId);
 
-  const listing = {
+  const listing: Listing = {
     id: Number(row.id),
     itemId: Number(row.itemId),
     orderType,
     name: row.name,
     star: baseStarOf(row),
-    headImage: row.headImage || null,
+    headImage: textOrNull(row.headImage),
     price,
     fee: Number(row.fee),
     netProceeds: price - Number(row.fee),
     status: row.status,
-    sellerId: row.sellerId || null,
-    sellerName: row.sellerId ? names[row.sellerId] || null : null,
-    buyerId: row.buyerId || null,
-    buyerName: row.buyerId ? names[row.buyerId] || null : null,
-    mine: viewerId ? requesterId === viewerId : undefined,
+    sellerId,
+    sellerName: nameOf(names, sellerId),
+    buyerId,
+    buyerName: nameOf(names, buyerId),
+    mine: requesterIdOf(row) === viewerId,
     createdAt: row.createdAt,
-    soldAt: row.soldAt || null,
-    closedAt: row.closedAt || null,
+    soldAt: row.soldAt,
+    closedAt: row.closedAt,
   };
 
   // 收購單一旦取消／失效，預扣的女神石一定已全額退回（退款與狀態變更同一筆交易）。
@@ -183,9 +336,8 @@ function shapeListing(row, { viewerId, names = {} } = {}) {
 /**
  * 首頁／Flex 用的總覽數字。
  * myOpenCount 是賣單 + 收購單「合計」，上限兩者共用。
- * @param {String} userId
  */
-async function getSummary(userId) {
+export async function getSummary(userId: string): Promise<Summary> {
   const [balance, myOpenCount, totalOpenCount] = await Promise.all([
     getBalance(userId),
     PublicMarketModel.countOpenByRequester(userId),
@@ -204,31 +356,30 @@ async function getSummary(userId) {
 /**
  * 掛單簿：某方向目前有開放掛單的角色。
  * bestPrice 的語意隨方向翻轉：賣單是最低售價，收購單是最高收購價。
- * @param {"sell"|"buy"} [orderType]
- * @returns {Promise<Array<Object>>}
  */
-async function getOpenCharacters(orderType = SELL) {
+export async function getOpenCharacters(orderType: OrderType = SELL): Promise<OpenCharacter[]> {
   const type = normalizeOrderType(orderType);
   const rows = await PublicMarketModel.getOpenCharacters(type);
 
   return rows.map(row => ({
-    itemId: Number(row.itemId),
+    itemId: row.itemId,
     orderType: type,
     name: row.name,
     star: baseStarOf(row),
     headImage: row.headImage,
     listingCount: Number(row.listingCount),
-    bestPrice: Number(row.bestPrice),
+    bestPrice: row.bestPrice,
   }));
 }
 
 /**
  * 某角色某方向的開放掛單。賣單價低優先、收購單價高優先。
- * @param {Number} itemId
- * @param {String} viewerId
- * @param {"sell"|"buy"} [orderType]
  */
-async function getListingsByItemId(itemId, viewerId, orderType = SELL) {
+export async function getListingsByItemId(
+  itemId: number,
+  viewerId: string,
+  orderType: OrderType = SELL
+): Promise<Listing[]> {
   const type = normalizeOrderType(orderType);
   const rows = await PublicMarketModel.getOpenListingsByItemId(itemId, type);
   const names = await resolveNames(rows.map(r => (type === BUY ? r.buyerId : r.sellerId)));
@@ -254,11 +405,12 @@ async function getListingsByItemId(itemId, viewerId, orderType = SELL) {
 
 /**
  * 最近成交：角色、價格、方向、時間。不帶買賣雙方 —— 這是定價參考，不是誰跟誰交易的紀錄。
- * @param {Object} [param0]
- * @param {Number} [param0.itemId] 只看某角色
- * @param {Number} [param0.limit]
+ * @param param0.itemId 只看某角色
  */
-async function getRecentTrades({ itemId, limit = 20 } = {}) {
+export async function getRecentTrades({
+  itemId,
+  limit = 20,
+}: { itemId?: number | undefined; limit?: number } = {}): Promise<RecentTrade[]> {
   const rows = await PublicMarketModel.getRecentSold({ itemId, limit });
   return rows.map(row => ({
     id: Number(row.id),
@@ -266,7 +418,7 @@ async function getRecentTrades({ itemId, limit = 20 } = {}) {
     orderType: normalizeOrderType(row.orderType),
     name: row.name,
     star: baseStarOf(row),
-    headImage: row.headImage || null,
+    headImage: textOrNull(row.headImage),
     price: Number(row.price),
     soldAt: row.soldAt,
   }));
@@ -281,12 +433,24 @@ async function getRecentTrades({ itemId, limit = 20 } = {}) {
  *   sell —— 我要付錢買，所以看「是不是自己掛的 / 已經有了 / 錢夠不夠」
  *   buy  —— 我要交出角色換錢，所以看「是不是自己發的 / 有沒有那隻角色」。
  *            買家的錢在發單時就預扣了，履約時不需要再驗餘額。
- *
- * @param {Object} param0
- * @param {"sell"|"buy"} [param0.orderType]
- * @returns {?String}
  */
-function resolveBlockReason({ orderType, status, isSeller, isRequester, owns, balance, price }) {
+export function resolveBlockReason({
+  orderType,
+  status,
+  isSeller,
+  isRequester,
+  owns,
+  balance,
+  price,
+}: {
+  orderType?: OrderType;
+  status: ListingStatus;
+  isSeller: boolean;
+  isRequester: boolean;
+  owns: boolean;
+  balance: number;
+  price: number;
+}): BlockReason | null {
   if (status !== "open") return "NOT_OPEN";
 
   if (normalizeOrderType(orderType) === BUY) {
@@ -303,17 +467,18 @@ function resolveBlockReason({ orderType, status, isSeller, isRequester, owns, ba
 
 /**
  * 單張掛單 + 觀看者情境。
- * @param {Number} id
- * @param {String} viewerId
  */
-async function getListingDetail(id, viewerId) {
+export async function getListingDetail(
+  id: number,
+  viewerId: string
+): Promise<ListingDetail | null> {
   const row = await PublicMarketModel.getById(id);
   if (!row) return null;
 
   const [names, balance, owns] = await Promise.all([
     resolveNames([row.sellerId, row.buyerId]),
     getBalance(viewerId),
-    ownsCharacter(viewerId, row.itemId),
+    ownsCharacter(viewerId, Number(row.itemId)),
   ]);
 
   const listing = shapeListing(row, { viewerId, names });
@@ -349,6 +514,18 @@ async function getListingDetail(id, viewerId) {
   };
 }
 
+/** 剛寫入的掛單列；讀不回來就是壞了，不能當成功回報。 */
+function written(row: NamedListing | undefined): NamedListing {
+  if (!row) throw new Error("The new public_market row could not be read back");
+  return row;
+}
+
+/** 開放委託的發布者。每張單都有，沒有就是壞資料，交易整筆回滾。 */
+function partyOf(userId: string | null): string {
+  if (userId === null) throw new Error("The public_market row has no requester");
+  return userId;
+}
+
 /**
  * 建立賣出委託。
  *
@@ -357,13 +534,11 @@ async function getListingDetail(id, viewerId) {
  * 升星強化留在你手上」）。反正成交當下無論如何都得重驗賣家還在不在（錯誤碼
  * SELLER_LOST_ITEM 就是為此存在），先搬走只是多一條要回滾的路徑，不會少一次驗證。
  * 代價：角色可能同時被別的功能消耗掉，此時該單在成交時自動轉 invalid 下架。
- *
- * @param {String} sellerId
- * @param {Object} param1
- * @param {Number} param1.itemId
- * @param {Number} param1.price
  */
-async function createSellListing(sellerId, { itemId, price }) {
+async function createSellListing(
+  sellerId: string,
+  { itemId, price }: { itemId: number; price: number }
+): Promise<SellListingResult> {
   // 上限是賣單 + 收購單合計，兩種單都佔同一個配額。
   const openCount = await PublicMarketModel.countOpenByRequester(sellerId);
   if (openCount >= MAX_OPEN_LISTINGS) {
@@ -391,7 +566,7 @@ async function createSellListing(sellerId, { itemId, price }) {
   const row = await PublicMarketModel.getById(id);
   const names = await resolveNames([sellerId]);
 
-  return { ok: true, listing: shapeListing(row, { viewerId: sellerId, names }) };
+  return { ok: true, listing: shapeListing(written(row), { viewerId: sellerId, names }) };
 }
 
 /**
@@ -412,50 +587,44 @@ async function createSellListing(sellerId, { itemId, price }) {
  *   5. 預扣
  * 先鎖錢再做其他檢查，是因為之後才鎖的話，兩張同時進來的單會各自讀到扣款前的餘額，
  * 兩張都通過檢查而把餘額扣成負的。
- *
- * @param {String} buyerId
- * @param {Object} param1
- * @param {Number} param1.itemId
- * @param {Number} param1.price
  */
-async function createBuyOrder(buyerId, { itemId, price }) {
-  let result;
-
-  await mysql.transaction(async trx => {
+async function createBuyOrder(
+  buyerId: string,
+  { itemId, price }: { itemId: number; price: number }
+): Promise<Created | BuyOrderRefusal> {
+  const result = await transaction<
+    BuyOrderRefusal | { ok: true; row: NamedListing | undefined; balanceAfter: number }
+  >(async trx => {
     const balance = await getBalance(buyerId, trx);
 
     const openCount = await PublicMarketModel.countOpenByRequester(buyerId, trx);
     if (openCount >= MAX_OPEN_LISTINGS) {
-      result = {
+      return {
         ok: false,
         code: "LISTING_CAP",
         myOpenCount: openCount,
         maxOpen: MAX_OPEN_LISTINGS,
       };
-      return;
     }
 
     // 角色一人一隻：已經有的角色收購回來也不會生效，等於白鎖一筆錢。
     if (await ownsCharacter(buyerId, itemId, trx)) {
-      result = { ok: false, code: "ALREADY_OWNED" };
-      return;
+      return { ok: false, code: "ALREADY_OWNED" };
     }
 
     const duplicated = await PublicMarketModel.findOpenBuyByBuyerAndItem(buyerId, itemId, trx);
     if (duplicated) {
-      result = { ok: false, code: "ALREADY_REQUESTED" };
-      return;
+      return { ok: false, code: "ALREADY_REQUESTED" };
     }
 
     if (balance < price) {
-      result = {
+      return {
         ok: false,
         code: "NOT_ENOUGH_TO_RESERVE",
         balance,
         price,
         shortfall: price - balance,
       };
-      return;
     }
 
     const id = await PublicMarketModel.create(
@@ -481,7 +650,7 @@ async function createBuyOrder(buyerId, { itemId, price }) {
     });
 
     const row = await PublicMarketModel.getById(id, trx);
-    result = { ok: true, id, row, balanceAfter: balance - price };
+    return { ok: true, row, balanceAfter: balance - price };
   });
 
   if (!result.ok) return result;
@@ -491,7 +660,7 @@ async function createBuyOrder(buyerId, { itemId, price }) {
   return {
     ok: true,
     listing: {
-      ...shapeListing(result.row, { viewerId: buyerId, names }),
+      ...shapeListing(written(result.row), { viewerId: buyerId, names }),
       // 前端要立刻寫出「已預扣」後的錢包數字，不用再打一次 summary。
       balanceAfter: result.balanceAfter,
     },
@@ -500,13 +669,11 @@ async function createBuyOrder(buyerId, { itemId, price }) {
 
 /**
  * 建立委託。缺省或 sell 走賣單，buy 走收購單。
- * @param {String} userId
- * @param {Object} param1
- * @param {Number} param1.itemId
- * @param {Number} param1.price
- * @param {"sell"|"buy"} [param1.orderType]
  */
-async function createListing(userId, { itemId, price, orderType }) {
+export async function createListing(
+  userId: string,
+  { itemId, price, orderType }: { itemId: number; price: number; orderType?: unknown }
+): Promise<CreateResult> {
   const type = parseOrderType(orderType);
   if (type === null) {
     return { ok: false, code: "INVALID_ORDER_TYPE" };
@@ -538,46 +705,36 @@ async function createListing(userId, { itemId, price, orderType }) {
  * 收購單：預扣的女神石全額退回，且只能退一次 —— 退款綁在「條件式關閉真的改到那一列」
  * 這件事上（markClosed 回傳受影響列數）。兩個請求同時打進來時只有一個會拿到 1，
  * 另一個看到 0 就當作已結束處理，不會再退第二次。
- *
- * @param {Number} id
- * @param {String} userId
  */
-async function cancelListing(id, userId) {
-  let result;
-
+export async function cancelListing(id: number, userId: string): Promise<CancelResult> {
   try {
-    await mysql.transaction(async trx => {
+    return await transaction<CancelResult>(async trx => {
       const listing = await PublicMarketModel.lockById(id, trx);
       if (!listing) {
-        result = { ok: false, code: "NOT_FOUND" };
-        return;
+        return { ok: false, code: "NOT_FOUND" };
       }
 
       const orderType = normalizeOrderType(listing.order_type);
       const requesterId = orderType === BUY ? listing.buyer_id : listing.seller_id;
 
       if (requesterId !== userId) {
-        result = { ok: false, code: "FORBIDDEN" };
-        return;
+        return { ok: false, code: "FORBIDDEN" };
       }
 
       if (listing.status !== "open") {
-        result = { ok: false, code: "NOT_OPEN" };
-        return;
+        return { ok: false, code: "NOT_OPEN" };
       }
 
       const affected = await PublicMarketModel.markClosed(id, "cancelled", trx);
-      if (!affected) {
-        result = { ok: false, code: "NOT_OPEN" };
-        return;
+      if (affected === 0) {
+        return { ok: false, code: "NOT_OPEN" };
       }
 
       if (orderType !== BUY) {
-        result = { ok: true, listingId: Number(id) };
-        return;
+        return { ok: true, listingId: id };
       }
 
-      const price = Number(listing.price);
+      const price = listing.price;
       await StoneLedger.grant({
         userId,
         amount: price,
@@ -586,14 +743,12 @@ async function cancelListing(id, userId) {
         trx,
       });
 
-      result = { ok: true, listingId: Number(id), refundedAmount: price };
+      return { ok: true, listingId: id, refundedAmount: price };
     });
   } catch (e) {
     DefaultLogger.error(e);
     throw e;
   }
-
-  return result;
 }
 
 /**
@@ -612,40 +767,34 @@ async function cancelListing(id, userId) {
  *
  * 成就結算在 commit 之後（交易外）替買賣雙方結算 trade_complete，與 1 對 1 交易的做法一致。
  *
- * @param {Number} id
- * @param {String} buyerId
- * @returns {Promise<Object>} `{ ok: true, ... }` 或 `{ ok: false, code }`
+ * @returns `{ ok: true, ... }` 或 `{ ok: false, code }`
  */
-async function purchase(id, buyerId) {
-  let result;
+export async function purchase(id: number, buyerId: string): Promise<PurchaseResult> {
+  let result: PurchaseResult;
 
   try {
-    await mysql.transaction(async trx => {
+    result = await transaction<PurchaseResult>(async trx => {
       const listing = await PublicMarketModel.lockById(id, trx);
       if (!listing) {
-        result = { ok: false, code: "NOT_FOUND" };
-        return;
+        return { ok: false, code: "NOT_FOUND" };
       }
 
       // 收購單要用 fulfill 履約，這條路徑只處理賣單。
       if (normalizeOrderType(listing.order_type) === BUY) {
-        result = { ok: false, code: "WRONG_ORDER_TYPE" };
-        return;
+        return { ok: false, code: "WRONG_ORDER_TYPE" };
       }
 
       if (listing.status !== "open") {
-        result = { ok: false, code: "ALREADY_TAKEN" };
-        return;
+        return { ok: false, code: "ALREADY_TAKEN" };
       }
 
-      const sellerId = listing.seller_id;
-      const itemId = Number(listing.item_id);
-      const price = Number(listing.price);
-      const fee = Number(listing.fee);
+      const sellerId = partyOf(listing.seller_id);
+      const itemId = listing.item_id;
+      const price = listing.price;
+      const fee = listing.fee;
 
       if (sellerId === buyerId) {
-        result = { ok: false, code: "IS_SELLER" };
-        return;
+        return { ok: false, code: "IS_SELLER" };
       }
 
       // 鎖序：先鎖餘額，再鎖買方持有的 itemId，最後才動賣方的 itemId。
@@ -656,35 +805,32 @@ async function purchase(id, buyerId) {
       // 這筆交易會動到買賣雙方的餘額（買方扣款、賣方入帳），所以兩人的餘額鎖要照
       // 帳本的固定順序一次取齊；否則跟另一筆同時付款給這兩人的交易（賽馬結算、互相
       // 購買）會互等而死鎖。
-      const balances = {};
-      for (const playerId of StoneLedger.inLockOrder([buyerId, sellerId], id => id)) {
-        balances[playerId] = await getBalance(playerId, trx);
+      let balance = 0;
+      for (const playerId of StoneLedger.inLockOrder([buyerId, sellerId], player => player)) {
+        const locked = await getBalance(playerId, trx);
+        if (playerId === buyerId) balance = locked;
       }
-      const balance = balances[buyerId];
 
       if (await ownsCharacter(buyerId, itemId, trx)) {
-        result = { ok: false, code: "ALREADY_OWNED" };
-        return;
+        return { ok: false, code: "ALREADY_OWNED" };
       }
 
       if (balance < price) {
-        result = {
+        return {
           ok: false,
           code: "INSUFFICIENT_FUNDS",
           balance,
           price,
           shortfall: price - balance,
         };
-        return;
       }
 
       // 賣家可能在掛單後把角色弄丟（其他功能消耗）。刪除受影響列數為 0 即代表已無此角色，
       // 此時把掛單標記 invalid 自動下架，且不動任何女神石。
       const removed = await InventoryModel.deleteUserItem(sellerId, itemId, trx);
-      if (!removed) {
+      if (removed === 0) {
         await PublicMarketModel.markClosed(id, "invalid", trx);
-        result = { ok: false, code: "SELLER_LOST_ITEM" };
-        return;
+        return { ok: false, code: "SELLER_LOST_ITEM" };
       }
 
       const character = await GachaPoolModel.find(itemId, trx);
@@ -696,7 +842,7 @@ async function purchase(id, buyerId) {
           itemId,
           itemAmount: 1,
           attributes: baseAttributes(character),
-          note: `public_market:buy:${id}`,
+          note: `public_market:buy:${String(id)}`,
         },
         trx
       );
@@ -721,14 +867,14 @@ async function purchase(id, buyerId) {
       }
 
       const sold = await PublicMarketModel.markSold(id, buyerId, trx);
-      if (!sold) {
+      if (sold === 0) {
         // 理論上被 FOR UPDATE 擋掉了，走到這裡代表有人繞過鎖，整筆回滾比較安全。
-        throw new Error("PUBLIC_MARKET_RACE");
+        throw new Error(RACE_LOST);
       }
 
-      result = {
+      return {
         ok: true,
-        listingId: Number(id),
+        listingId: id,
         itemId,
         name: character ? character.Name : null,
         // sellerId 只給 commit 後的成就結算用；router 的回應欄位是白名單，不會外流
@@ -740,7 +886,7 @@ async function purchase(id, buyerId) {
       };
     });
   } catch (e) {
-    if (e && e.message === "PUBLIC_MARKET_RACE") {
+    if (errorInfo(e).message === RACE_LOST) {
       return { ok: false, code: "ALREADY_TAKEN" };
     }
     DefaultLogger.error(e);
@@ -749,10 +895,10 @@ async function purchase(id, buyerId) {
 
   // 成就結算一定要在 commit 之後：放在交易內的話，後續 rollback 會留下已發的成就，
   // 而且成就自己的寫入會把掛單的行鎖一路撐住。失敗一律吞掉，不能反過來弄壞已成交的交易。
-  if (result && result.ok) {
+  if (result.ok) {
     await Promise.all([
-      AchievementEngine.evaluate(buyerId, "trade_complete", {}).catch(() => {}),
-      AchievementEngine.evaluate(result.sellerId, "trade_complete", {}).catch(() => {}),
+      AchievementEngine.evaluate(buyerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngine.evaluate(result.sellerId, "trade_complete", {}).catch(() => undefined),
     ]);
   }
 
@@ -775,47 +921,41 @@ async function purchase(id, buyerId) {
  *
  * 鎖序與 purchase 相同：掛單列 → 買方 inventory → 賣方 inventory。
  *
- * @param {Number} id
- * @param {String} sellerId 履約者（交出角色的人）
+ * @param sellerId 履約者（交出角色的人）
  */
-async function fulfill(id, sellerId) {
-  let result;
+export async function fulfill(id: number, sellerId: string): Promise<FulfillResult> {
+  let result: FulfillResult;
 
   try {
-    await mysql.transaction(async trx => {
+    result = await transaction<FulfillResult>(async trx => {
       const listing = await PublicMarketModel.lockById(id, trx);
       if (!listing) {
-        result = { ok: false, code: "NOT_FOUND" };
-        return;
+        return { ok: false, code: "NOT_FOUND" };
       }
 
       if (normalizeOrderType(listing.order_type) !== BUY) {
-        result = { ok: false, code: "WRONG_ORDER_TYPE" };
-        return;
+        return { ok: false, code: "WRONG_ORDER_TYPE" };
       }
 
       if (listing.status !== "open") {
-        result = { ok: false, code: "ALREADY_TAKEN" };
-        return;
+        return { ok: false, code: "ALREADY_TAKEN" };
       }
 
-      const buyerId = listing.buyer_id;
-      const itemId = Number(listing.item_id);
-      const price = Number(listing.price);
-      const fee = Number(listing.fee);
+      const buyerId = partyOf(listing.buyer_id);
+      const itemId = listing.item_id;
+      const price = listing.price;
+      const fee = listing.fee;
 
       if (buyerId === sellerId) {
-        result = { ok: false, code: "IS_BUYER" };
-        return;
+        return { ok: false, code: "IS_BUYER" };
       }
 
       // 買家在發單後自己抽到了：這張單已無意義，作廢並退款。
       if (await ownsCharacter(buyerId, itemId, trx)) {
         const closed = await PublicMarketModel.markClosed(id, "invalid", trx);
-        if (!closed) {
+        if (closed === 0) {
           // 別人先關掉了，退款由那條路徑負責，這裡再退就是退第二次。
-          result = { ok: false, code: "ALREADY_TAKEN" };
-          return;
+          return { ok: false, code: "ALREADY_TAKEN" };
         }
 
         await StoneLedger.grant({
@@ -826,15 +966,13 @@ async function fulfill(id, sellerId) {
           trx,
         });
 
-        result = { ok: false, code: "ALREADY_OWNED_REQUESTER", refundedAmount: price };
-        return;
+        return { ok: false, code: "ALREADY_OWNED_REQUESTER", refundedAmount: price };
       }
 
       // 履約者手上沒有角色：單子原樣留著，不寫任何東西。
       const removed = await InventoryModel.deleteUserItem(sellerId, itemId, trx);
-      if (!removed) {
-        result = { ok: false, code: "NOT_OWNED" };
-        return;
+      if (removed === 0) {
+        return { ok: false, code: "NOT_OWNED" };
       }
 
       const character = await GachaPoolModel.find(itemId, trx);
@@ -846,7 +984,7 @@ async function fulfill(id, sellerId) {
           itemId,
           itemAmount: 1,
           attributes: baseAttributes(character),
-          note: `public_market:buy_order:fulfill:${id}`,
+          note: `public_market:buy_order:fulfill:${String(id)}`,
         },
         trx
       );
@@ -863,13 +1001,13 @@ async function fulfill(id, sellerId) {
       }
 
       const fulfilled = await PublicMarketModel.markFulfilled(id, sellerId, trx);
-      if (!fulfilled) {
-        throw new Error("PUBLIC_MARKET_RACE");
+      if (fulfilled === 0) {
+        throw new Error(RACE_LOST);
       }
 
-      result = {
+      return {
         ok: true,
-        listingId: Number(id),
+        listingId: id,
         itemId,
         name: character ? character.Name : null,
         // buyerId 只給 commit 後的成就結算用；router 的回應欄位是白名單，不會外流
@@ -880,17 +1018,17 @@ async function fulfill(id, sellerId) {
       };
     });
   } catch (e) {
-    if (e && e.message === "PUBLIC_MARKET_RACE") {
+    if (errorInfo(e).message === RACE_LOST) {
       return { ok: false, code: "ALREADY_TAKEN" };
     }
     DefaultLogger.error(e);
     throw e;
   }
 
-  if (result && result.ok) {
+  if (result.ok) {
     await Promise.all([
-      AchievementEngine.evaluate(sellerId, "trade_complete", {}).catch(() => {}),
-      AchievementEngine.evaluate(result.buyerId, "trade_complete", {}).catch(() => {}),
+      AchievementEngine.evaluate(sellerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngine.evaluate(result.buyerId, "trade_complete", {}).catch(() => undefined),
     ]);
   }
 
@@ -899,9 +1037,10 @@ async function fulfill(id, sellerId) {
 
 /**
  * 我的掛單：開放中（賣單 + 收購單）+ 已結束。
- * @param {String} userId
  */
-async function getMyListings(userId) {
+export async function getMyListings(
+  userId: string
+): Promise<{ open: Listing[]; closed: ClosedListing[] }> {
   const [openRows, closedRows] = await Promise.all([
     PublicMarketModel.getOpenListingsByRequester(userId),
     PublicMarketModel.getClosedListingsByUser(userId),
@@ -928,49 +1067,19 @@ async function getMyListings(userId) {
     return listing;
   });
 
-  const closed = closedRows.map(row => {
+  const closed = closedRows.map((row): ClosedListing => {
     const listing = shapeListing(row, { viewerId: userId, names });
     // 角色的流向決定 role，與方向無關：交出角色的是 seller，拿到角色的是 buyer。
     const role = row.sellerId === userId ? "seller" : "buyer";
-    const counterpartyId = role === "seller" ? row.buyerId : row.sellerId;
+    const counterpartyId = textOrNull(role === "seller" ? row.buyerId : row.sellerId);
 
     return {
       ...listing,
       role,
-      counterpartyId: counterpartyId || null,
-      counterpartyName: counterpartyId ? names[counterpartyId] || null : null,
+      counterpartyId,
+      counterpartyName: nameOf(names, counterpartyId),
     };
   });
 
   return { open, closed };
 }
-
-module.exports = {
-  FEE_PERCENT,
-  MAX_OPEN_LISTINGS,
-  MIN_PRICE,
-  MAX_PRICE,
-  SELL,
-  BUY,
-  normalizeOrderType,
-  parseOrderType,
-  calcFee,
-  calcNetProceeds,
-  isValidPrice,
-  baseStarOf,
-  baseAttributes,
-  requesterIdOf,
-  resolveBlockReason,
-  getBalance,
-  ownsCharacter,
-  getSummary,
-  getOpenCharacters,
-  getListingsByItemId,
-  getRecentTrades,
-  getListingDetail,
-  createListing,
-  cancelListing,
-  purchase,
-  fulfill,
-  getMyListings,
-};
