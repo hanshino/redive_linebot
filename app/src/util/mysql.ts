@@ -1,6 +1,8 @@
-const { DefaultLogger } = require("./Logger");
-const knex = require("knex");
-const queryProfiler = require("./queryProfiler");
+import { knex, type Knex } from "knex";
+import { envText } from "./env";
+import { errorInfo } from "./errorInfo";
+import { DefaultLogger } from "./Logger";
+import { attach } from "./queryProfiler";
 
 // 時區約定：連線層明確宣告 +08:00，不依賴容器的 TZ 環境變數。
 //
@@ -16,14 +18,15 @@ const queryProfiler = require("./queryProfiler");
 // 用數字 offset 而非 "Asia/Taipei"，因為後者需要 MySQL 載入時區表，而台灣沒有日光節約。
 const TIMEZONE = "+08:00";
 
-function createDatabase(database = "Princess") {
+/** Opens a pool on `database`. `mysql` below is the one the app runs on. */
+export function createDatabase(database = "Princess"): Knex {
   const connection = knex({
     client: "mysql2",
     connection: {
-      host: process.env.DB_HOST,
-      user: process.env.DB_USER,
-      password: process.env.DB_USER_PASSWORD,
-      port: process.env.DB_PORT,
+      host: envText("DB_HOST", ""),
+      user: envText("DB_USER", ""),
+      password: envText("DB_USER_PASSWORD", ""),
+      port: Number.parseInt(envText("DB_PORT", "3306"), 10),
       database,
       timezone: TIMEZONE,
       supportBigNumbers: true,
@@ -31,25 +34,29 @@ function createDatabase(database = "Princess") {
     pool: {
       min: 0,
       max: 10,
-      afterCreate(connection, done) {
-        connection.query(`SET time_zone = '${TIMEZONE}'`, error => done(error, connection));
+      afterCreate(
+        client: { query: (sql: string, callback: (error: unknown) => void) => void },
+        done: (error: unknown, client: unknown) => void
+      ) {
+        client.query(`SET time_zone = '${TIMEZONE}'`, error => {
+          done(error, client);
+        });
       },
     },
   });
 
-  queryProfiler.attach(connection);
+  attach(connection);
   return connection;
 }
 
-const database = createDatabase();
-database.createDatabase = createDatabase;
+export const mysql = createDatabase();
 
 // 開機自檢：時區設錯是靜默的（查詢照跑、只是答案錯），所以在這裡吵一次。
 // 上一次就是因為沒人發現，過了幾天才從使用者回報追出來。
-database
-  .raw("SELECT TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS offset")
+mysql
+  .raw<[{ offset: unknown }[]]>("SELECT TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS offset")
   .then(([rows]) => {
-    const offset = String(rows[0].offset);
+    const offset = String(rows?.[0]?.offset);
     if (offset !== "08:00:00") {
       DefaultLogger.error(
         `db.timezone.mismatch expected=08:00:00 actual=${offset} — ` +
@@ -57,9 +64,6 @@ database
       );
     }
   })
-  .catch(err => DefaultLogger.warn(`db.timezone.check_failed ${err.message}`));
-
-/**
- * @returns { import("knex").Knex }
- */
-module.exports = database;
+  .catch((error: unknown) => {
+    DefaultLogger.warn(`db.timezone.check_failed ${String(errorInfo(error).message)}`);
+  });

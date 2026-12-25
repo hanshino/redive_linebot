@@ -29,9 +29,9 @@ if (!/^Princess_wbtest_ach_tx_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const stones = require("../../__tests__/helpers/stones")(mysql);
 const AchievementEngine = require("../AchievementEngine");
 

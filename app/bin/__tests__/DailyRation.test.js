@@ -24,7 +24,7 @@ const SubscribeCard = require("../../src/model/application/SubscribeCard");
 const SubscribeUser = require("../../src/model/application/SubscribeUser");
 const SubscribeJobLog = require("../../src/model/application/SubscribeJobLog");
 const StoneLedger = require("../../src/service/StoneLedger");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const { main } = require("../DailyRation");
 
 describe("SubscribeCard whitelist / SUPERSEDED_BY constants", () => {

@@ -14,7 +14,7 @@ if (!/^Princess_wbtest_sub_entitle_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 const moment = require("moment");
 const subscribeCardSeeder = require("../../../seeds/SubscribeCardSeeder");

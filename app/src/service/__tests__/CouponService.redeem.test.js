@@ -12,7 +12,7 @@ if (!/^Princess_wbtest_coupon_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 jest.mock("../AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));

@@ -32,8 +32,10 @@ jest.mock("../../src/util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../src/util/redis", () => ({
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue("OK"),
+  redis: {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue("OK"),
+  },
 }));
 // availableFrom 以台灣日期比對；固定「今天」才能穩定測到期前/後兩側。
 jest.mock("../../src/util/date", () => ({
@@ -67,7 +69,7 @@ jest.mock("../../src/util/mysql", () => {
     trx.raw = knex.raw;
     return cb(trx);
   });
-  return knex;
+  return { mysql: knex };
 });
 
 const AchievementEngine = require("../../src/service/AchievementEngine");
@@ -76,7 +78,7 @@ const UserAchievementModel = require("../../src/model/application/UserAchievemen
 const UserProgressModel = require("../../src/model/application/UserAchievementProgress");
 const CategoryModel = require("../../src/model/application/AchievementCategory");
 const { DefaultLogger } = require("../../src/util/Logger");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const StoneLedger = require("../../src/service/StoneLedger");
 
 const CACHE_DATA = [

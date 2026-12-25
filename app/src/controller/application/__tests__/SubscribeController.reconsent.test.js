@@ -29,7 +29,7 @@ if (!/^Princess_wbtest_reconsent_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../../util/mysql", () => mysql);
+jest.mock("../../../util/mysql", () => ({ mysql }));
 const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });

@@ -1,5 +1,5 @@
 import axios from "axios";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { getClient } from "./bot";
 
 interface MemberProfileClient {

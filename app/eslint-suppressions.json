@@ -349,11 +349,6 @@
       "count": 1
     }
   },
-  "__tests__/model/base.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "__tests__/schema/coupon.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -922,14 +917,6 @@
       "count": 1
     }
   },
-  "src/model/base.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 4
-    }
-  },
   "src/model/platform/__tests__/line.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1282,19 +1269,6 @@
   "src/templates/application/__tests__/WorldBoss.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/util/mysql.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/redis.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 2
     }
   },
   "tasks.js": {

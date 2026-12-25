@@ -1,5 +1,5 @@
-const redis = require("../../src/util/redis");
-const mysql = require("../../src/util/mysql");
+const { redis } = require("../../src/util/redis");
+const { mysql } = require("../../src/util/mysql");
 const TopicAnalysisUpdate = require("../../bin/TopicAnalysisUpdate");
 const { toUtc8Date } = require("../../src/util/date");
 const {

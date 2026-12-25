@@ -1,6 +1,6 @@
 import * as GuildConfig from "../model/application/GuildConfig";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fieldsOf } from "../util/requestBody";
 
 const HOUR_SECONDS = 60 * 60;

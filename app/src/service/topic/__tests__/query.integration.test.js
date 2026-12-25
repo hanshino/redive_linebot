@@ -30,7 +30,7 @@ let query;
 function loadQueryWithRealDb(realDb) {
   let mod;
   jest.isolateModules(() => {
-    jest.doMock("../../../util/mysql", () => realDb);
+    jest.doMock("../../../util/mysql", () => ({ mysql: realDb }));
     mod = require("../query");
   });
   return mod;

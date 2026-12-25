@@ -7,7 +7,7 @@ const UserBlessing = require("../../src/model/application/UserBlessing");
 const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHistory");
 const chatUserState = require("../../src/service/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
 
 describe("PrestigeService — full lifecycle integration", () => {

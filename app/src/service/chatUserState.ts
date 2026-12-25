@@ -3,7 +3,7 @@ import * as ChatUserData from "../model/application/ChatUserData";
 import * as PrestigeTrial from "../model/application/PrestigeTrial";
 import * as UserBlessing from "../model/application/UserBlessing";
 import * as UserPrestigeTrial from "../model/application/UserPrestigeTrial";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 // This module itself: load() calls hydrate() through it, so jest.spyOn(chatUserState, "hydrate")
 // takes effect.
 import * as chatUserState from "./chatUserState";

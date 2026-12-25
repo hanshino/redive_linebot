@@ -1,4 +1,4 @@
-import redis from "./redis";
+import { redis } from "./redis";
 
 export interface PeopleCount {
   onlineCount: string | 0;

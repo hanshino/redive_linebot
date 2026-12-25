@@ -4,11 +4,11 @@ const ChatUserData = require("../../../src/model/application/ChatUserData");
 const ChatExpDaily = require("../../../src/model/application/ChatExpDaily");
 const ChatExpEvent = require("../../../src/model/application/ChatExpEvent");
 const ChatExpUnit = require("../../../src/model/application/ChatExpUnit");
-const redis = require("../../../src/util/redis");
+const { redis } = require("../../../src/util/redis");
 const { PRESTIGE_CAP } = require("../../../src/service/PrestigeService");
 const { LV_MAX_TOTAL_EXP } = require("../../../seeds/ChatExpUnitSeeder");
 const ChatWeatherService = require("../../../src/service/ChatWeatherService");
-const mysql = require("../../../src/util/mysql");
+const { mysql } = require("../../../src/util/mysql");
 
 // 101-row curve used for level lookups in tests
 const EXP_UNIT_ROWS = Array.from({ length: 101 }, (_, i) => ({

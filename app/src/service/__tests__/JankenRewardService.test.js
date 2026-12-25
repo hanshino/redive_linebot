@@ -1,6 +1,6 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../.env") });
 jest.unmock("../../util/mysql");
-const mysql = jest.requireActual("../../util/mysql");
+const { mysql } = jest.requireActual("../../util/mysql");
 const JankenRewardService = require("../JankenRewardService");
 const stoneDb = require("../../__tests__/helpers/stones")(mysql);
 

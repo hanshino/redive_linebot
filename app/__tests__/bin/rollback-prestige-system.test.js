@@ -10,8 +10,8 @@ jest.mock("fs", () => {
 });
 
 const fs = require("fs");
-const mysql = require("../../src/util/mysql");
-const redis = require("../../src/util/redis");
+const { mysql } = require("../../src/util/mysql");
+const { redis } = require("../../src/util/redis");
 const { main } = require("../../bin/rollback-prestige-system");
 const {
   LEGACY_TIERS,

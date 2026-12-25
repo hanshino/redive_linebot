@@ -10,7 +10,7 @@ import * as UserBlessing from "../model/application/UserBlessing";
 import * as UserPrestigeHistory from "../model/application/UserPrestigeHistory";
 import * as UserPrestigeTrial from "../model/application/UserPrestigeTrial";
 import * as broadcastQueue from "../util/broadcastQueue";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import * as AchievementEngine from "./AchievementEngine";
 import * as chatUserState from "./chatUserState";
 import * as TrialEnter from "./prestigeAnnouncement/TrialEnter";

@@ -3,7 +3,7 @@ import type { EquipmentFields, EquipmentRow, Slot } from "../model/application/E
 import * as PlayerEquipment from "../model/application/PlayerEquipment";
 import type { InventoryRow } from "../model/application/PlayerEquipment";
 import type { Id } from "../model/queryBuilder";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 const VALID_SLOTS = ["weapon", "armor", "accessory"] as const satisfies readonly Slot[];
 const BONUS_KEYS = [

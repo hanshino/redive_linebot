@@ -28,10 +28,10 @@ if (!/^Princess_wbtest_ajm_consumer_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 // Runtime modules are deliberately required only after the local guard and mysql mock above.
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const { getClient } = require("../../lib/bot");
 const { DefaultLogger } = require("../../util/Logger");
 const AchievementEngine = require("../AchievementEngine");

@@ -27,7 +27,7 @@ const setRatings = (...rows) => {
 };
 const mockTrxQuery = { transaction: jest.fn(async cb => cb(mockTrxQuery)) };
 
-jest.mock("../../src/util/mysql", () => mockTrxQuery);
+jest.mock("../../src/util/mysql", () => ({ mysql: mockTrxQuery }));
 jest.mock("../../src/model/application/JankenAutoFateLog", () => ({
   create: jest.fn().mockResolvedValue(1),
 }));
@@ -39,7 +39,7 @@ jest.mock("../../src/service/SubscriptionService", () => ({
 }));
 
 const JankenService = require("../../src/service/JankenService");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const JankenRating = require("../../src/model/application/JankenRating");
 
 describe("JankenService", () => {

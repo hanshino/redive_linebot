@@ -29,7 +29,7 @@ const StoneLedger = require("../../../service/StoneLedger");
 // 讓 controller 在「帳本實際會回什麼」之上做決策，而不是在測試裡自己假設解析結果。
 const { lockBalance: realLockBalance } = jest.requireActual("../../../service/StoneLedger");
 const SubscribeCardCouponService = require("../../../service/SubscribeCardCouponService");
-const mysql = require("../../../util/mysql");
+const { mysql } = require("../../../util/mysql");
 const { DefaultLogger } = require("../../../util/Logger");
 const SubscribeController = require("../SubscribeController");
 

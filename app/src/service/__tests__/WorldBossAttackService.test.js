@@ -8,7 +8,9 @@ jest.mock("../AchievementEngine", () => ({ evaluate: jest.fn() }));
 jest.mock("../RPGCharacterService", () => ({ make: jest.fn() }));
 jest.mock("../../model/application/UserModel", () => ({ getProfile: jest.fn() }));
 jest.mock("../../util/broadcastQueue", () => ({ pushEvent: jest.fn() }));
-jest.mock("../../util/redis", () => ({ set: jest.fn(), get: jest.fn(), eval: jest.fn() }));
+jest.mock("../../util/redis", () => ({
+  redis: { set: jest.fn(), get: jest.fn(), eval: jest.fn() },
+}));
 
 const mockLineClient = {
   pushMessage: jest.fn(),
@@ -27,7 +29,7 @@ const AchievementEngine = require("../AchievementEngine");
 const RPGCharacter = require("../RPGCharacterService");
 const UserModel = require("../../model/application/UserModel");
 const broadcastQueue = require("../../util/broadcastQueue");
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const { DefaultLogger } = require("../../util/Logger");
 const AttackService = require("../WorldBossAttackService");
 const ActualRPGCharacter = jest.requireActual("../RPGCharacterService");

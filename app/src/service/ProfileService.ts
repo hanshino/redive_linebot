@@ -3,7 +3,7 @@ import * as UserModel from "../model/application/UserModel";
 import type { LineProfileFields } from "../model/application/UserModel";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 /** What `profile:<userId>` holds: at least a name and a picture, or a whole LINE profile. */
 export type CachedProfile = Readonly<Record<string, unknown>>;

@@ -1,6 +1,6 @@
 import config from "config";
 import type { Selectable } from "kysely";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { Admin } from "../schema.generated";
 

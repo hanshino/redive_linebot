@@ -1,4 +1,4 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const { DefaultLogger } = require("../../src/util/Logger");
 
 const { main } = require("../../bin/TopicDailyPrune");

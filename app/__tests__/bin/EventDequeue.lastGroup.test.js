@@ -1,5 +1,5 @@
 const { __testing } = require("../../bin/EventDequeue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 
 describe("EventDequeue.handleChatExp — CHAT_USER_LAST_GROUP tracking", () => {
   beforeEach(() => {

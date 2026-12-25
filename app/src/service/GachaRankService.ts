@@ -1,7 +1,7 @@
 import * as Inventory from "../model/application/Inventory";
 import type { Amount } from "../model/application/StoneLedger";
 import * as UserModel from "../model/application/UserModel";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fetchLineDisplayName } from "./ProfileService";
 import * as StoneLedger from "./StoneLedger";
 

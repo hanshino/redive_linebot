@@ -1,6 +1,6 @@
 // The Redis list between the bot, which records every group message (ingest.ts), and the
 // XP pipeline, which settles them in batches.
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import * as pipeline from "./pipeline";
 import type { ChatEvent } from "./pipeline";
 

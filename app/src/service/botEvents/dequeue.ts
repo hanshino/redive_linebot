@@ -1,7 +1,7 @@
 // The worker's side of the ChatBotEvent list: every webhook event the bot received is taken off it
 // once a second, to track members, record XP and topics, and keep the reply tokens.
 import { DefaultLogger } from "../../util/Logger";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import * as replyTokenQueue from "../../util/replyTokenQueue";
 import { drainSource } from "../BroadcastDrainService";
 import { handleChatExp } from "../chatXp/ingest";

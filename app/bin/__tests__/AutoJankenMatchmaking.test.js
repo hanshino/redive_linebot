@@ -29,11 +29,11 @@ if (!/^Princess_wbtest_auto_janken_bin_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../src/util/mysql", () => mysql);
+jest.mock("../../src/util/mysql", () => ({ mysql }));
 
 // Runtime service/bin load only after guard + isolated mysql mock.
 const { getClient } = require("../../src/lib/bot");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const Service = require("../../src/service/JankenAutoMatchmakingService");
 const runSpy = jest.spyOn(Service, "runDailyAutoMatch");
 const AutoJankenMatchmaking = require("../AutoJankenMatchmaking");

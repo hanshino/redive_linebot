@@ -1,6 +1,6 @@
 import { format } from "node:util";
 import config from "config";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 
 const groupSessionKeyTemplate = config.get<string>("redis.keys.groupSession");
 export const SESSION_TTL = 3600;

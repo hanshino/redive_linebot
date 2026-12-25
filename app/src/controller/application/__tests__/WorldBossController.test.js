@@ -37,9 +37,11 @@ jest.mock("../../../templates/application/WorldBoss", () => ({
 }));
 jest.mock("../../../templates/common", () => ({ getLiffUri: jest.fn() }));
 jest.mock("../../../util/redis", () => ({
-  set: jest.fn(),
-  get: jest.fn(),
-  incr: jest.fn(),
+  redis: {
+    set: jest.fn(),
+    get: jest.fn(),
+    incr: jest.fn(),
+  },
 }));
 
 const BattleService = require("../../../service/WorldBossBattleService");
@@ -47,7 +49,7 @@ const SeasonService = require("../../../service/WorldBossSeasonService");
 const AttackService = require("../../../service/WorldBossAttackService");
 const WorldBossTemplate = require("../../../templates/application/WorldBoss");
 const commonTemplate = require("../../../templates/common");
-const redis = require("../../../util/redis");
+const { redis } = require("../../../util/redis");
 const Controller = require("../WorldBossController");
 const { HandlePostback } = require("../../../app");
 

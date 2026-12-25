@@ -7,7 +7,7 @@ import * as ChatUserData from "../model/application/ChatUserData";
 import * as LegacySnapshot from "../model/application/ChatUserDataLegacySnapshot";
 import * as Inventory from "../model/application/Inventory";
 import * as UserAchievement from "../model/application/UserAchievement";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 const PAUSE_FLAG = "CHAT_XP_PAUSED";
 const TIER_KEYS = LEGACY_TIERS.map(t => t.key);

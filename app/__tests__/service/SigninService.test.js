@@ -150,7 +150,7 @@ jest.mock("../../src/util/mysql", () => {
     db.inventory = staged.inventory;
     return result;
   });
-  return knex;
+  return { mysql: knex };
 });
 
 const SigninService = require("../../src/service/SigninService");

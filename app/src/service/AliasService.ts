@@ -1,5 +1,5 @@
 import config from "config";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 const TTL_SECONDS = 7 * 24 * 60 * 60; // 7天到期
 

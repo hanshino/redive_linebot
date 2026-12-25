@@ -4,7 +4,7 @@ import type { CustomerOrderRow } from "../model/application/CustomerOrder";
 import { transaction } from "../model/queryBuilder";
 import { DefaultLogger } from "../util/Logger";
 import { optionalText, requiredText } from "../util/optionalText";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fieldsOf } from "../util/requestBody";
 
 const CACHE_SECONDS = 60 * 60;

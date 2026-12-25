@@ -39,7 +39,7 @@ jest.mock("../../model/application/JankenResult", () => ({
   insert: jest.fn().mockResolvedValue(1),
   resultMap: { win: 1, lose: 2, draw: 3 },
 }));
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const StoneLedger = require("../StoneLedger");
 const JankenService = require("../JankenService");
 const JankenSettlementService = require("../JankenSettlementService");

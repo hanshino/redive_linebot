@@ -475,7 +475,7 @@ function withPlayer(
   return { ...view, player: view.userId === null ? null : (players.get(view.userId) ?? null) };
 }
 
-/** 台北時間本月 1 日 00:00 的 Date（DB 連線以 +08:00 序列化，見 util/mysql.js）。 */
+/** 台北時間本月 1 日 00:00 的 Date（DB 連線以 +08:00 序列化，見 util/mysql.ts）。 */
 export function taipeiMonthStart(now = new Date()): Date {
   const TAIPEI_OFFSET_MS = 8 * 3600 * 1000;
   const local = new Date(now.getTime() + TAIPEI_OFFSET_MS);

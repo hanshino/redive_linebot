@@ -3,7 +3,7 @@ jest.mock("../JankenService", () => ({
   settleMatchInTransaction: jest.fn(),
   isRetryableLockError: jest.fn(() => false),
 }));
-const mysql = require("../../util/mysql");
+const { mysql } = require("../../util/mysql");
 const SubscribeUser = require("../../model/application/SubscribeUser");
 const Preference = require("../../model/application/UserAutoPreference");
 const Participant = require("../../model/application/JankenAutoMatchParticipant");

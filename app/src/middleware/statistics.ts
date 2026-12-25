@@ -3,7 +3,7 @@ import type { EventContext } from "../service/AchievementEngine";
 import { unlockTexts, type UnlockedAchievement } from "../service/achievementNotifier";
 import { io } from "../util/connection";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 interface EventSource {
   type: string;

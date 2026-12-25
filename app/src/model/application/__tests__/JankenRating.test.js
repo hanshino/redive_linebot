@@ -3,7 +3,7 @@
 // app/__tests__/model/JankenRating.test.js.
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const mysql = jest.requireActual("../../../util/mysql");
+const { mysql } = jest.requireActual("../../../util/mysql");
 jest.mock("config", () => ({
   get: jest.fn(key => {
     if (key === "minigame.janken.elo.tiers") {

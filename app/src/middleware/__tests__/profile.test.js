@@ -1,6 +1,8 @@
 jest.mock("../../util/redis", () => ({
-  get: jest.fn(),
-  set: jest.fn().mockResolvedValue("OK"),
+  redis: {
+    get: jest.fn(),
+    set: jest.fn().mockResolvedValue("OK"),
+  },
 }));
 jest.mock("../../util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -14,7 +16,7 @@ jest.mock("../../model/application/UserModel", () => ({
   updateProfile: jest.fn().mockResolvedValue(),
 }));
 
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const profileMiddleware = require("../profile");
 const { setLineProfile } = profileMiddleware._internal;
 

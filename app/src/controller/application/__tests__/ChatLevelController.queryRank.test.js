@@ -30,7 +30,7 @@ jest.mock("../../../model/application/UserModel", () => ({
   getProfiles: jest.fn(),
 }));
 
-const mysql = require("../../../util/mysql");
+const { mysql } = require("../../../util/mysql");
 const UserModel = require("../../../model/application/UserModel");
 const ChatLevelHandler = require("../../../handler/ChatLevel");
 

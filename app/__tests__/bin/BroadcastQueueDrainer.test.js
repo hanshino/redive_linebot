@@ -8,7 +8,7 @@ jest.mock("../../src/util/replyTokenQueue", () => ({
   pullFreshToken: jest.fn(),
 }));
 
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const { DefaultLogger } = require("../../src/util/Logger");
 const { main } = require("../../bin/BroadcastQueueDrainer");

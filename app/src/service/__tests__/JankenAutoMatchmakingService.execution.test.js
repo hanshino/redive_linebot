@@ -14,7 +14,7 @@ const {
 const testDatabase = createWorldBossTestDatabase("ajm_exec");
 const mysql = testDatabase.mysql;
 const stonesDb = require("../../__tests__/helpers/stones")(mysql);
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 // 段位上限覆寫（只為了讓 AE2 的 1000／300 與「段位上限 0」有可測的數字），其餘 config 用真的 default.json。
 // tiers：beginner <1100 / challenger <1250 / fighter <1400 / master <1550 / legend

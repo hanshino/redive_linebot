@@ -16,7 +16,7 @@ import type { ChatUserDataChanges } from "../../model/application/ChatUserData";
 import { transaction, type Transaction } from "../../model/queryBuilder";
 import { todayUtc8 } from "../../util/date";
 import { DefaultLogger } from "../../util/Logger";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import * as chatUserState from "../chatUserState";
 import type { ChatUserState } from "../chatUserState";
 import * as ChatWeatherService from "../ChatWeatherService";

@@ -68,7 +68,7 @@ const OWNED_SQL =
   "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ?";
 const LOCKED_OWNED_SQL = `${OWNED_SQL} for update`;
 const lockedOwnedReads = () =>
-  require("../../util/mysql").raw.mock.calls.filter(([sql]) => sql === LOCKED_OWNED_SQL);
+  require("../../util/mysql").mysql.raw.mock.calls.filter(([sql]) => sql === LOCKED_OWNED_SQL);
 
 /**
  * 餘額走帳本（lockBalance / getBalance），ownsCharacter 的查詢經 mysql.raw 送出；
@@ -78,7 +78,7 @@ const lockedOwnedReads = () =>
  * 回傳值是被讀取到的 itemId 順序，測試靠它斷言鎖序。
  */
 function stubInventoryReads({ balance = 0, buyerOwns = false, owns = null } = {}) {
-  const mysql = require("../../util/mysql");
+  const { mysql } = require("../../util/mysql");
   const readOrder = [];
 
   const readBalance = async () => {
@@ -103,7 +103,7 @@ function stubInventoryReads({ balance = 0, buyerOwns = false, owns = null } = {}
 beforeEach(() => {
   jest.clearAllMocks();
 
-  const mysql = require("../../util/mysql");
+  const { mysql } = require("../../util/mysql");
   mysql.raw.mockResolvedValue([[]]);
 
   InventoryModel.deleteUserItem.mockResolvedValue(1);
@@ -711,7 +711,7 @@ describe("購買競態（賣單）", () => {
   });
 
   it("交易內的持有檢查是 locking read（FOR UPDATE），關掉快照空窗", async () => {
-    const mysql = require("../../util/mysql");
+    const { mysql } = require("../../util/mysql");
     PublicMarketModel.lockById.mockResolvedValue(openListing());
     stubInventoryReads({ balance: 5000 });
 

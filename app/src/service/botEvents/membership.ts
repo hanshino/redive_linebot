@@ -4,7 +4,7 @@ import * as MessageRecord from "../../model/application/MessageRecord";
 import type { MessageCounter } from "../../model/application/MessageRecord";
 import * as UserModel from "../../model/application/UserModel";
 import { DefaultLogger } from "../../util/Logger";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import { fieldsOf } from "../../util/requestBody";
 import { hasId, type BotEvent } from "./event";
 

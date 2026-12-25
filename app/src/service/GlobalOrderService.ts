@@ -2,7 +2,7 @@ import uuid from "uuid-random";
 import * as GlobalOrders from "../model/application/GlobalOrders";
 import type { GlobalReplyRow } from "../model/application/GlobalOrders";
 import { transaction } from "../model/queryBuilder";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fieldsOf } from "../util/requestBody";
 
 const CACHE_KEY = "GlobalOrders";

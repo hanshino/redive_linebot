@@ -28,7 +28,7 @@ jest.mock("../../src/model/application/WorldBossRound", () => ({
   listCurrentCycle: jest.fn(),
 }));
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const SubscriptionService = require("../../src/service/SubscriptionService");
 const SeasonService = require("../../src/service/WorldBossSeasonService");
 const BattleService = require("../../src/service/WorldBossBattleService");

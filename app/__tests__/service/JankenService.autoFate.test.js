@@ -38,7 +38,7 @@ jest.mock("../../src/service/StoneLedger", () => ({
 }));
 
 const config = require("config");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
 const JankenAutoFateLog = require("../../src/model/application/JankenAutoFateLog");
 const SubscriptionService = require("../../src/service/SubscriptionService");

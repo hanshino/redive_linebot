@@ -32,7 +32,7 @@ describe("RankingService.getMyRanks", () => {
 });
 
 describe("RankingService.queries (rank = strictly-ahead count + 1)", () => {
-  const mysql = require("../../src/util/mysql");
+  const { mysql } = require("../../src/util/mysql");
   // Every query reaches the mock as mysql.raw(sql, params), in the order it is sent.
   const answer = (...results) => results.forEach(rows => mysql.raw.mockResolvedValueOnce([rows]));
 

@@ -6,7 +6,7 @@
 //   - participant CAS 的 SQL 形狀：只從 not_started 出發、只改 status
 // Kysely 產的 SQL 以 raw(sql, params) 送到 trx 或全域 mysql，直接斷言它，不 mock query builder。
 // 真實 PK 撞鍵 / rollback 不落地 / source 預設 manual 由同目錄 *.test.js 隔離 DB 測試負責。
-const mysql = require("../../../util/mysql"); // 全域 setup.js 的 mock knex
+const { mysql } = require("../../../util/mysql"); // 全域 setup.js 的 mock knex
 const JankenRecords = require("../JankenRecords");
 const JankenResult = require("../JankenResult");
 const JankenAutoMatchRun = require("../JankenAutoMatchRun");

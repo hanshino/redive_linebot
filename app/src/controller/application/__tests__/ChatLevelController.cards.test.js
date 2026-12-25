@@ -280,7 +280,7 @@ describe("showPrestigeStatus on the real status", () => {
   });
 
   it("reads blessing ids in the order they were acquired", async () => {
-    const mysql = require("../../../util/mysql");
+    const { mysql } = require("../../../util/mysql");
     mysql.raw.mockResolvedValueOnce([[{ blessing_id: 4 }, { blessing_id: 1 }]]);
 
     expect(await UserBlessing.listBlessingIdsByUserId(USER)).toEqual([4, 1]);

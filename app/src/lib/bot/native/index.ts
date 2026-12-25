@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import type { Express } from "express";
-import type redisClient from "../../../util/redis";
+import type * as Redis from "../../../util/redis";
 import { getClient, type LineClient } from "./client";
 import type * as Server from "./server";
 import type { WebhookOptions, WebhookReceiver } from "./server";
@@ -20,7 +20,8 @@ let stateStore: StateStore | undefined;
 function getStateStore(): StateStore {
   if (!stateStore) {
     const { createStateStore } = load("./state-store") as typeof StateStoreModule;
-    stateStore = createStateStore({ redis: load("../../../util/redis") as typeof redisClient });
+    const { redis } = load("../../../util/redis") as typeof Redis;
+    stateStore = createStateStore({ redis });
   }
   return stateStore;
 }

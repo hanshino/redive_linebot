@@ -11,7 +11,7 @@ const {
 
 const testDatabase = createWorldBossTestDatabase("ajm_result");
 const mysql = testDatabase.mysql;
-jest.mock("../../../util/mysql", () => mysql);
+jest.mock("../../../util/mysql", () => ({ mysql }));
 
 const JankenResult = require("../JankenResult");
 

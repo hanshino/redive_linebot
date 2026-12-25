@@ -4,7 +4,7 @@ import * as UserAchievementModel from "../model/application/UserAchievement";
 import * as UserModel from "../model/application/UserModel";
 import * as UserTitleModel from "../model/application/UserTitle";
 import type { OwnedTitle } from "../model/application/UserTitle";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { toPublicList, type PublicView } from "./achievementPublicView";
 
 const RANKING_CACHE_KEY = "AchievementRanking_v2";

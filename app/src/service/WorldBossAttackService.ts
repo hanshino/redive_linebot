@@ -5,7 +5,7 @@ import * as broadcastQueue from "../util/broadcastQueue";
 import { canonicalPositiveInteger } from "../util/decimalInteger";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import * as AchievementEngine from "./AchievementEngine";
 import * as EquipmentService from "./EquipmentService";
 import * as MinigameService from "./MinigameService";

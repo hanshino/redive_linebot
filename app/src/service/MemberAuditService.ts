@@ -3,7 +3,7 @@
 import * as line from "../lib/line";
 import * as Guild from "../model/application/Guild";
 import { CustomLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fieldsOf } from "../util/requestBody";
 
 const QUEUE_KEY = "CleanUpMembers";

@@ -1,7 +1,7 @@
 // Producer side of the XP queue; queue.ts takes the events off it. Kept apart from the pipeline so
 // that recording an event does not load it.
 import * as Guild from "../../model/application/Guild";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import { hasId, type BotEvent } from "../botEvents/event";
 
 const QUEUE_KEY = "CHAT_EXP_RECORD";

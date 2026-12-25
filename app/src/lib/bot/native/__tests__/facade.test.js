@@ -45,7 +45,7 @@ test.each([undefined, "native"])(
       ]) {
         expect(facade[name]).toBe(native[name]);
       }
-      const redis = require("../../../../util/redis");
+      const { redis } = require("../../../../util/redis");
       redis.del.mockResolvedValueOnce(7);
       expect(await facade.clearLineSession("C1")).toBe(7);
       expect(redis.del).toHaveBeenLastCalledWith("bot:native:v1:line:group:C1");
@@ -98,7 +98,7 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
   process.env.BOT_ENGINE = "native";
   await jest.isolateModulesAsync(async () => {
     const facade = jest.requireActual("../../index");
-    const redis = require("../../../../util/redis");
+    const { redis } = require("../../../../util/redis");
     const data = new Map([["line:C1", "legacy untouched"]]);
     redis.get.mockImplementation(async key => data.get(key) ?? null);
     redis.set.mockImplementation(async (key, value) => data.set(key, value));
@@ -167,7 +167,7 @@ test("group cache uses axios with the shared timeout, preserving keys, shapes an
       .spyOn(axios, "get")
       .mockResolvedValueOnce({ data: { groupId: "C1", groupName: "name" } })
       .mockResolvedValueOnce({ data: { count: 3 } });
-    redis = require("../../../../util/redis");
+    redis = require("../../../../util/redis").redis;
     redis.get.mockResolvedValue(null);
     line = require("../../../line");
   });

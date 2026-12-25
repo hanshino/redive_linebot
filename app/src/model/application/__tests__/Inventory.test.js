@@ -29,7 +29,7 @@ describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
     jest.isolateModules(() => {
       jest.doMock("../../../util/mysql", () => {
         mysql = makeMysql(resolvedRow);
-        return mysql;
+        return { mysql };
       });
       inventory = require("../Inventory");
     });

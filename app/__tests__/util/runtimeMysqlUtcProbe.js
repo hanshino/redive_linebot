@@ -1,4 +1,4 @@
-const database = require("../../src/util/mysql");
+const { mysql, createDatabase } = require("../../src/util/mysql");
 
 async function run() {
   const testDatabase = process.env.RUNTIME_UTC_TEST_DATABASE;
@@ -9,7 +9,7 @@ async function run() {
     throw new Error("runtime UTC probe requires TZ=Asia/Taipei");
   }
 
-  const runtimeDatabase = database.createDatabase(testDatabase);
+  const runtimeDatabase = createDatabase(testDatabase);
   try {
     await runtimeDatabase.schema.createTable("runtime_utc_probe", table => {
       table.increments("id").primary();
@@ -43,7 +43,7 @@ async function run() {
     );
   } finally {
     await runtimeDatabase.destroy();
-    await database.destroy();
+    await mysql.destroy();
   }
 }
 

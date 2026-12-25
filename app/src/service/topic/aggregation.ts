@@ -7,7 +7,7 @@ import { chunk } from "lodash";
 import * as TopicDaily from "../../model/application/TopicDaily";
 import type { TopicCount } from "../../model/application/TopicDaily";
 import { toUtc8Date } from "../../util/date";
-import redis from "../../util/redis";
+import { redis } from "../../util/redis";
 import { createAnalyzer, loadStopwords, type Analyzer } from "./analyzer";
 import * as seed from "./dictionary.seed";
 

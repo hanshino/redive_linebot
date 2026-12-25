@@ -1,11 +1,13 @@
 jest.mock("../../util/redis", () => ({
-  get: jest.fn(),
-  set: jest.fn(),
-  del: jest.fn(),
+  redis: {
+    get: jest.fn(),
+    set: jest.fn(),
+    del: jest.fn(),
+  },
 }));
 jest.mock("axios", () => ({ __esModule: true, default: { post: jest.fn() } }));
 
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const { DefaultLogger } = require("../../util/Logger");
 const { default: axios } = require("axios");
 const crypto = require("crypto");

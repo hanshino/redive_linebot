@@ -1,6 +1,6 @@
 // GachaBanner.allWithCharacterIds — one extra query attaches characterIds to every banner.
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 
 describe("GachaBanner.allWithCharacterIds", () => {

@@ -9,7 +9,7 @@ jest.mock("../../src/util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../src/util/mysql");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const lineUtil = require("../../src/lib/line");
 const { renderTemplate, getDisplayName } = require("../../src/service/achievementNotifier");
 const { notifyUnlocks } = require("../../src/controller/application/unlockNotice");

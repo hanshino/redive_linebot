@@ -7,7 +7,7 @@ const {
 } = require("../../__tests__/helpers/worldBossFixture");
 const testDatabase = createWorldBossTestDatabase("catalog");
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 const WorldBoss = require("../../model/application/WorldBoss");
 const WorldBossCatalogService = require("../WorldBossCatalogService");
 

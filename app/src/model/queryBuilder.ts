@@ -17,7 +17,7 @@ import {
   type QueryResult,
   type RawBuilder,
 } from "kysely";
-import mysql from "../util/mysql";
+import { mysql } from "../util/mysql";
 import type { DB } from "./schema.generated";
 
 export type Transaction = Knex.Transaction;

@@ -1,5 +1,5 @@
 import * as Statistics from "../model/application/Statistics";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { getPeopleData, type PeopleCount } from "../util/traffic";
 import * as GachaRankService from "./GachaRankService";
 

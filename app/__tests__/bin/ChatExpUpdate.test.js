@@ -1,4 +1,4 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const pipeline = require("../../src/service/chatXp/pipeline");
 const { main: ChatExpUpdate } = require("../../bin/ChatExpUpdate");
 

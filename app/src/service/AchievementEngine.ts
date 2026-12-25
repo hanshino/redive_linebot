@@ -15,7 +15,7 @@ import * as UserModel from "../model/application/UserModel";
 import { transaction, type Transaction } from "../model/queryBuilder";
 import { todayUtc8 } from "../util/date";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { toPublic, toPublicList, type PublicView } from "./achievementPublicView";
 import * as StoneLedger from "./StoneLedger";
 

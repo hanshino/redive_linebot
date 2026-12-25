@@ -1,9 +1,11 @@
 jest.mock("../../../util/redis", () => ({
-  keys: jest.fn(),
-  get: jest.fn(),
+  redis: {
+    keys: jest.fn(),
+    get: jest.fn(),
+  },
 }));
 
-const redis = require("../../../util/redis");
+const { redis } = require("../../../util/redis");
 const { throughApi } = require("../../../../__tests__/helpers/throughApi");
 const ManualHandler = throughApi(require("../../../handler/Manual"));
 

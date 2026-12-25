@@ -1,6 +1,6 @@
 // `gacha_pool`: every character that can be drawn.
 import { sql, type RawBuilder, type Selectable } from "kysely";
-import redis from "../../../util/redis";
+import { redis } from "../../../util/redis";
 import { bound, queryBuilder, type Executor, type Id } from "../../queryBuilder";
 import type { GachaPool } from "../../schema.generated";
 

@@ -38,7 +38,7 @@ const InventoryModel = require("../../../../model/application/Inventory");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../../model/princess/gacha");
 const AchievementEngine = require("../../../../service/AchievementEngine");
-const mysql = require("../../../../util/mysql");
+const { mysql } = require("../../../../util/mysql");
 const StoneLedger = require("../../../../service/StoneLedger");
 
 const USER = "U" + "a".repeat(32);

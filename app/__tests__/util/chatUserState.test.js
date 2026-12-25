@@ -1,6 +1,6 @@
 const chatUserState = require("../../src/service/chatUserState");
-const redis = require("../../src/util/redis");
-const mysql = require("../../src/util/mysql");
+const { redis } = require("../../src/util/redis");
+const { mysql } = require("../../src/util/mysql");
 const ChatUserData = require("../../src/model/application/ChatUserData");
 const UserBlessing = require("../../src/model/application/UserBlessing");
 

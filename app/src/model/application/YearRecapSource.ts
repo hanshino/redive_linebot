@@ -1,6 +1,6 @@
 // What the year recap is built from: whole-table reads of one year, run by hand once a year by
 // bin/YearRecapBuild. Dates are compared on the app connection, which is pinned to +08:00 (see
-// util/mysql.js).
+// util/mysql.ts).
 import { sql, type RawBuilder, type Selectable } from "kysely";
 import { dateValue, queryBuilder, type Executor } from "../queryBuilder";
 import type { Achievements, GachaPool, JankenResult } from "../schema.generated";

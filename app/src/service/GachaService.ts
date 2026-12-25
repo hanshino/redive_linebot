@@ -14,7 +14,7 @@ import { transaction, type Executor, type Transaction } from "../model/queryBuil
 import { errorInfo } from "../util/errorInfo";
 import * as i18n from "../util/i18n";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { time } from "../util/timing";
 import * as AchievementEngine from "./AchievementEngine";
 import type { EvaluationResult } from "./AchievementEngine";

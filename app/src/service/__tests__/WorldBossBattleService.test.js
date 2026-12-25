@@ -7,7 +7,7 @@ const {
 } = require("../../__tests__/helpers/worldBossFixture");
 const testDatabase = createWorldBossTestDatabase("battle");
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 const MinigameLevel = require("../../model/application/MinigameLevel");
 const WorldBossSeasonBoss = require("../../model/application/WorldBossSeasonBoss");
 const WorldBossRound = require("../../model/application/WorldBossRound");

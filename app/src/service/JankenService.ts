@@ -10,7 +10,7 @@ import * as UserModel from "../model/application/UserModel";
 import { transaction } from "../model/queryBuilder";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import * as JankenSettlementService from "./JankenSettlementService";
 import type { Choice, MatchInput, SettledMatch } from "./JankenSettlementService";
 import * as StoneLedger from "./StoneLedger";

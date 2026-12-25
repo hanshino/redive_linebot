@@ -29,7 +29,7 @@ if (!/^Princess_wbtest_support_ranking_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 // Runtime module loads only after the local guard and mysql mock above.
 const Service = require("../SupportRankingService");

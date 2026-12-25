@@ -9,7 +9,7 @@ jest.mock("../../../service/AchievementEngine", () => ({
 jest.mock("../unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/application/Market", () => ({}));
 
-const redis = require("../../../util/redis");
+const { redis } = require("../../../util/redis");
 const StoneLedger = require("../../../service/StoneLedger");
 const AchievementEngine = require("../../../service/AchievementEngine");
 const MarketController = require("../MarketController");

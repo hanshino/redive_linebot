@@ -3,7 +3,7 @@ import axios from "axios";
 import { envText } from "../util/env";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import type { SessionProfile } from "../util/sessionProfile";
 
 export const SESSION_COOKIE_NAME = "redive_session";

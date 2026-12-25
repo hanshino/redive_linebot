@@ -2,7 +2,7 @@
 // jest.config disables babel transform — jest.mock must precede requires.
 // See feedback_jest_mock_hoisting.md
 
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const replyTokenQueue = require("../../src/util/replyTokenQueue");
 

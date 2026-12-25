@@ -1,4 +1,4 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const ChatUserData = require("../../src/model/application/ChatUserData");
 const chatUserState = require("../../src/service/chatUserState");
 

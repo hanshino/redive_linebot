@@ -6,7 +6,7 @@ import * as BattleConfigModel from "../model/princess/guild/config";
 import type { BattleConfig } from "../model/princess/guild/config";
 import { transaction } from "../model/queryBuilder";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import { fieldsOf } from "../util/requestBody";
 import * as GuildSessionService from "./GuildSessionService";
 

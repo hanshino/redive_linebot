@@ -1,4 +1,4 @@
-import redis from "./redis";
+import { redis } from "./redis";
 
 // LINE reply tokens are valid for ~60 seconds. We keep newest 5 per source and
 // drop anything older than 55s so we never hand out an about-to-expire token.

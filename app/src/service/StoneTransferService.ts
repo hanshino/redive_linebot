@@ -2,7 +2,7 @@
 import config from "config";
 import uuid from "uuid-random";
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 import * as AchievementEngine from "./AchievementEngine";
 import type { EvaluationResult } from "./AchievementEngine";
 import * as StoneLedger from "./StoneLedger";

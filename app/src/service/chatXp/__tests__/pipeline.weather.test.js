@@ -1,6 +1,6 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const mysql = jest.requireActual("../../../util/mysql");
+const { mysql } = jest.requireActual("../../../util/mysql");
 
 const WEATHER_CFG = {
   enabled: true,
@@ -27,9 +27,11 @@ jest.mock("config", () => {
 // also uses redis.get/.set (cache miss → hydrate → cache write), so both methods
 // must be present or the pipeline throws mid-batch.
 jest.mock("../../../util/redis", () => ({
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue("OK"),
-  del: jest.fn().mockResolvedValue(0),
+  redis: {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue("OK"),
+    del: jest.fn().mockResolvedValue(0),
+  },
 }));
 // silence level-up notifications
 jest.mock("../../../util/broadcastQueue", () => ({ pushEvent: jest.fn().mockResolvedValue() }));

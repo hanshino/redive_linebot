@@ -1,4 +1,4 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const YearRecapController = require("../../src/controller/application/YearRecapController");
 const YearRecapHandler = require("../../src/handler/YearRecap");
 

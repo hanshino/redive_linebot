@@ -1,5 +1,5 @@
 const ChatUserData = require("../../../src/model/application/ChatUserData");
-const mysql = require("../../../src/util/mysql");
+const { mysql } = require("../../../src/util/mysql");
 const migration = require("../../../migrations/20260925172233_add_final_max_level_reached_at");
 
 afterEach(() => jest.clearAllMocks());

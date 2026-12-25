@@ -1,8 +1,10 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const UserModel = require("../../src/model/application/UserModel");
 
 jest.mock("../../src/util/mysql", () => ({
-  raw: jest.fn(),
+  mysql: {
+    raw: jest.fn(),
+  },
 }));
 
 describe("UserModel.getProfile", () => {

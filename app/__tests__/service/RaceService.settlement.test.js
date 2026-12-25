@@ -4,7 +4,7 @@ const mockBet = {
   getBetStats: jest.fn(),
 };
 jest.mock("../../src/model/application/RaceBet", () => mockBet);
-jest.mock("../../src/util/mysql", () => ({}));
+jest.mock("../../src/util/mysql", () => ({ mysql: {} }));
 jest.mock("../../src/service/AchievementEngine", () => ({ evaluate: jest.fn() }));
 
 const RaceService = require("../../src/service/RaceService");

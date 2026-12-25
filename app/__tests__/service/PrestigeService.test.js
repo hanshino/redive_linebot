@@ -5,7 +5,7 @@ const UserPrestigeTrial = require("../../src/model/application/UserPrestigeTrial
 const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHistory");
 const chatUserState = require("../../src/service/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const AchievementEngine = require("../../src/service/AchievementEngine");
 const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
 

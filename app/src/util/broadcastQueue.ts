@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { errorInfo } from "./errorInfo";
-import redis from "./redis";
+import { redis } from "./redis";
 
 /** What a caller queues. `flex` wins over `text`; the other fields are kept for debugging. */
 export interface BroadcastEvent {

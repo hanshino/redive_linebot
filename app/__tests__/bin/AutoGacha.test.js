@@ -44,7 +44,7 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
 }));
 
 const config = require("config");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const GachaService = require("../../src/service/GachaService");
 const SubscriptionService = require("../../src/service/SubscriptionService");
 const StoneLedger = require("../../src/service/StoneLedger");

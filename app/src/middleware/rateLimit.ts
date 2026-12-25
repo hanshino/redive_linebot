@@ -1,5 +1,5 @@
 import { DefaultLogger } from "../util/Logger";
-import redis from "../util/redis";
+import { redis } from "../util/redis";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {

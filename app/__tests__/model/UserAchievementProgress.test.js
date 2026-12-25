@@ -3,12 +3,10 @@
 jest.mock("../../src/util/mysql", () => {
   const knex = jest.fn();
   knex.raw = jest.fn().mockResolvedValue([{}]);
-  // base.js calls mysql.transactionProvider() at module load.
-  knex.transactionProvider = jest.fn(() => jest.fn());
-  return knex;
+  return { mysql: knex };
 });
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const UserProgress = require("../../src/model/application/UserAchievementProgress");
 
 describe("UserAchievementProgress.upsertMany", () => {

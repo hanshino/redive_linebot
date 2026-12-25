@@ -7,10 +7,10 @@ jest.mock("../../src/util/mysql", () => {
     first: jest.fn().mockResolvedValue(null),
   }));
   knex.raw = jest.fn();
-  return knex;
+  return { mysql: knex };
 });
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const UserAchievement = require("../../src/model/application/UserAchievement");
 
 beforeEach(() => jest.clearAllMocks());

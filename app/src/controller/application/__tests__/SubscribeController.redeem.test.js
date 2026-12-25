@@ -50,7 +50,7 @@ const mysql = testDatabase.mysql;
 const stonesFor = require("../../../__tests__/helpers/stones");
 const stones = stonesFor(mysql);
 // 全域 setup.js 的 mock knex 在這裡被真 knex 取代；必須在任何 model/controller require 之前。
-jest.mock("../../../util/mysql", () => mysql);
+jest.mock("../../../util/mysql", () => ({ mysql }));
 
 // 使用 facade 的真 router symbols 取得 handler，保留全域 fake getClient/chain。
 const mockBot = jest.requireMock("../../../lib/bot");
@@ -246,7 +246,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
   // ---------------------------------------------------------------------------------------
   describe("smoke：fresh migration 與連線目標", () => {
     it("util/mysql 已被真 knex 取代，且連到自己 generated 的測試 DB（非 Princess）", async () => {
-      expect(require("../../../util/mysql")).toBe(mysql);
+      expect(require("../../../util/mysql").mysql).toBe(mysql);
 
       const [rows] = await mysql.raw("SELECT DATABASE() AS db");
       expect(rows[0].db).toBe(testDatabase.databaseName);
