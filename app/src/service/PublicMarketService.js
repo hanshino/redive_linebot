@@ -1,5 +1,5 @@
 const PublicMarketModel = require("../model/application/PublicMarket");
-const { inventory: InventoryModel } = require("../model/application/Inventory");
+const InventoryModel = require("../model/application/Inventory");
 const { model: GachaPoolModel } = require("../model/princess/gacha");
 const { resolveDisplayName } = require("./ProfileService");
 const AchievementEngine = require("./AchievementEngine");
@@ -11,7 +11,7 @@ const FEE_PERCENT = 5;
 const MAX_OPEN_LISTINGS = 10;
 const MIN_PRICE = 1;
 const MAX_PRICE = 10000000;
-const STONE_ITEM_ID = require("./stoneItemId");
+const { STONE_ITEM_ID } = require("../util/stoneItemId");
 
 const SELL = "sell";
 const BUY = "buy";

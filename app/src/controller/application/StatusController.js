@@ -1,5 +1,5 @@
 const { text } = require("../../lib/bot");
-const { inventory: inventoryModel } = require("../../model/application/Inventory");
+const InventoryModel = require("../../model/application/Inventory");
 const StoneLedger = require("../../service/StoneLedger");
 const i18n = require("../../util/i18n");
 
@@ -25,7 +25,7 @@ async function godStone(context) {
  */
 async function ownCharacter(context) {
   const { userId } = context.event.source;
-  const result = await inventoryModel.getAllUserOwn(userId);
+  const result = await InventoryModel.getAllUserOwn(userId);
 
   context.replyText(
     i18n.__("message.user_own_character_count", { character_count: result.length })

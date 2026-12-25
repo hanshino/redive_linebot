@@ -7,7 +7,7 @@ const StoneLedger = require("../../../service/StoneLedger");
 const i18n = require("../../../util/i18n");
 const AchievementEngine = require("../../../service/AchievementEngine");
 
-const STONE_ITEM_ID = require("../../../service/stoneItemId");
+const { STONE_ITEM_ID } = require("../../../util/stoneItemId");
 
 // i18n 的 `updateFiles: false` 讓查無的 key 直接回傳 key 字串本身，
 // 而 locales/zh_tw.json 不在這次的改動範圍內，所以這條訊息先寫死。
@@ -141,7 +141,7 @@ exports.exchangeItem = async function (req, res) {
       return;
     }
 
-    await InventoryModel.inventory.create(
+    await InventoryModel.create(
       {
         userId,
         itemId,

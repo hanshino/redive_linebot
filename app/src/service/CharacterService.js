@@ -6,7 +6,7 @@
  */
 const config = require("config");
 const mysql = require("../util/mysql");
-const { inventory: inventoryModel } = require("../model/application/Inventory");
+const InventoryModel = require("../model/application/Inventory");
 const StoneLedger = require("./StoneLedger");
 
 const MAX_STAR = 5;
@@ -35,7 +35,7 @@ function planRankUp(fromStar, full) {
 }
 
 async function resolveCharacter(userId, name) {
-  const owned = await inventoryModel.getAllUserOwnCharacters(userId);
+  const owned = await InventoryModel.getAllUserOwnCharacters(userId);
   const exact = owned.find(character => character.name === name);
   const partial = owned.filter(character => character.name.includes(name));
   if (!exact && partial.length === 0) return { status: "not_found" };
@@ -84,10 +84,7 @@ exports.rankUp = async function ({ userId, name, full = false }) {
       else await StoneLedger.lockBalance(userId, trx);
       // The 餘額 lock serialises this player's rank-ups: re-read the star under it so a
       // concurrent request that already ranked this character up is not paid for twice.
-      const row = await trx(inventoryModel.table)
-        .where({ userId, itemId: character.itemId })
-        .forUpdate()
-        .first("attributes");
+      const row = await InventoryModel.findAttributesForUpdate(userId, character.itemId, trx);
       const current =
         row && typeof row.attributes === "string" ? JSON.parse(row.attributes) : row?.attributes;
       if (starOf(current) !== fromStar) throw new StaleCharacterError();
@@ -95,7 +92,7 @@ exports.rankUp = async function ({ userId, name, full = false }) {
         ...current.filter(attr => attr.key !== "star"),
         { key: "star", value: toStar },
       ];
-      await inventoryModel.editAttributesByItemId(userId, character.itemId, attributes, trx);
+      await InventoryModel.editAttributesByItemId(userId, character.itemId, attributes, trx);
     });
   } catch (e) {
     if (e instanceof StoneLedger.InsufficientStoneError) {

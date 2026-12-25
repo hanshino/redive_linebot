@@ -2,7 +2,7 @@ const mysql = require("../src/util/mysql");
 const { DefaultLogger } = require("../src/util/Logger");
 const UserTitleModel = require("../src/model/application/UserTitle");
 const StoneLedger = require("../src/service/StoneLedger");
-const STONE_ITEM_ID = require("../src/service/stoneItemId");
+const { STONE_ITEM_ID } = require("../src/util/stoneItemId");
 
 module.exports = main;
 

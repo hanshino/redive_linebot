@@ -734,17 +734,6 @@
       "count": 8
     }
   },
-  "bin/ReconcileStoneLedger.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 3
-    }
-  },
   "bin/TitleDelivery.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1802,14 +1791,6 @@
       "count": 3
     }
   },
-  "src/model/application/Inventory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/model/application/JankenAutoFateLog.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2134,7 +2115,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     },
     "no-var": {
       "count": 8
@@ -2508,14 +2489,6 @@
       "count": 1
     }
   },
-  "src/service/StoneLedger.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/service/SubscribeCardCouponService.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2866,11 +2839,6 @@
     },
     "eqeqeq": {
       "count": 2
-    }
-  },
-  "src/service/stoneItemId.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "src/service/topic/__tests__/analyzer.test.js": {

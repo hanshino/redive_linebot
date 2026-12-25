@@ -51,14 +51,7 @@ function callBuyMonthCard(context, number) {
 // amount 以字串傳入，模擬 mysql2 回傳字串型態的數值；null 代表讀不到數值。
 function setBalance(amount) {
   StoneLedger.lockBalance.mockImplementation(userId =>
-    realLockBalance(userId, () => {
-      const chain = {
-        where: () => chain,
-        forUpdate: () => chain,
-        first: async () => ({ balance: amount }),
-      };
-      return chain;
-    })
+    realLockBalance(userId, { raw: async () => [[{ balance: amount }]] })
   );
 }
 

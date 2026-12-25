@@ -3,10 +3,8 @@ const config = require("config");
 const { countBy, shuffle, uniqBy, difference, sum, uniq, pullAt } = require("lodash");
 
 const GachaModel = require("../model/princess/gacha");
-const InventoryModel = require("../model/application/Inventory");
 const mysql = require("../util/mysql");
 const redis = require("../util/redis");
-const { inventory } = InventoryModel;
 const GachaRecord = require("../model/princess/GachaRecord");
 const GachaRecordDetail = require("../model/princess/GachaRecordDetail");
 const GachaBanner = require("../model/princess/GachaBanner");
@@ -26,9 +24,11 @@ const {
 } = require("./gachaDrawUtil");
 const i18n = require("../util/i18n");
 const StoneLedger = require("./StoneLedger");
-const STONE_ITEM_ID = require("./stoneItemId");
+const { STONE_ITEM_ID } = require("../util/stoneItemId");
 const { DefaultLogger } = require("../util/Logger");
 const { time } = require("../util/timing");
+
+const INVENTORY_TABLE = "inventory";
 
 class DailyQuotaExhaustedError extends Error {
   constructor(userId) {
@@ -300,7 +300,7 @@ async function runDailyDraw(userId, opts = {}) {
       if (usedBefore >= quotaTotal) throw new DailyQuotaExhaustedError(userId);
 
       const ownItems = await time("rd.inventory", () =>
-        trx(inventory.table)
+        trx(INVENTORY_TABLE)
           .where({ userId })
           .select("itemId")
           .andWhereNot("itemId", STONE_ITEM_ID)
@@ -325,7 +325,7 @@ async function runDailyDraw(userId, opts = {}) {
       }
 
       if (newCharacters.length > 0) {
-        await trx(inventory.table).insert(
+        await trx(INVENTORY_TABLE).insert(
           newCharacters.map(character => ({
             userId,
             itemId: character.id,

@@ -7,10 +7,15 @@ const arch = require("./eslint/arch-plugin");
 const architecture = require("./eslint/architecture");
 
 // 女神石 is money, not a 物品: every read or change of a 餘額 goes through the 帳本
-// (src/service/StoneLedger.js). See docs/adr/0001-currency-ledger-separate-from-items.md.
+// (src/service/StoneLedger). See docs/adr/0001-currency-ledger-separate-from-items.md.
 // The itemId 999 rows in `inventory` are the frozen pre-2026-12 history: nothing reads or
 // writes them any more. Leaving them OUT of an item query (whereNot / "<>") stays allowed.
-const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/StoneLedger.js instead.";
+const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/StoneLedger instead.";
+const stoneItemIdDeclared = {
+  selector: "VariableDeclarator[init.value=999]",
+  message:
+    "Import STONE_ITEM_ID from src/util/stoneItemId instead of repeating the 女神石 item id.",
+};
 const stoneLedgerOnly = [
   "error",
   { selector: "Property[key.name='itemId'][value.value=999]", message: LEDGER_ONLY },
@@ -43,13 +48,11 @@ const stoneLedgerOnly = [
       "CallExpression[callee.property.name=/^(whereIn|orWhereIn)$/][arguments.0.value=/itemId$/] > ArrayExpression > :matches(Literal[value=999], Identifier[name=/STONE_ITEM_ID/])",
     message: LEDGER_ONLY,
   },
-  {
-    selector: "VariableDeclarator[init.value=999]",
-    message: "Import src/service/stoneItemId.js instead of repeating the 女神石 item id.",
-  },
+  stoneItemIdDeclared,
   {
     selector: "CallExpression[arguments.0.value=/itemId$/] > Literal[value=999]",
-    message: "Import src/service/stoneItemId.js instead of repeating the 女神石 item id.",
+    message:
+      "Import STONE_ITEM_ID from src/util/stoneItemId instead of repeating the 女神石 item id.",
   },
 ];
 
@@ -131,10 +134,20 @@ module.exports = [
     },
   },
   {
-    // The 帳本 itself and its reconciliation are the two readers of the 帳本 tables.
-    files: ["src/service/StoneLedger.{js,ts}", "bin/ReconcileStoneLedger.{js,ts}"],
+    // The one model behind the 帳本 (and its reconciliation) names the 帳本 tables.
+    files: ["src/model/application/StoneLedger.ts"],
     rules: {
       "no-restricted-syntax": stoneLedgerOnly,
+    },
+  },
+  {
+    // The one place the 女神石 item id is written down.
+    files: ["src/util/stoneItemId.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        ...stoneLedgerOnly.filter(rule => rule !== stoneItemIdDeclared),
+        ledgerTablesOnly,
+      ],
     },
   },
   {

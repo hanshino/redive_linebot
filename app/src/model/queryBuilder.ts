@@ -104,6 +104,14 @@ export async function transaction<T>(work: (trx: Transaction) => Promise<T>): Pr
   return await mysql.transaction(work);
 }
 
+/**
+ * Ends the connection pool, so a script run from the command line can exit. Nothing in this
+ * process can query afterwards.
+ */
+export async function closePool(): Promise<void> {
+  await mysql.destroy();
+}
+
 const builders = new WeakMap<object, Kysely<DB>>();
 
 /**

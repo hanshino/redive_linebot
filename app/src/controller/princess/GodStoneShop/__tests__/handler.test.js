@@ -6,9 +6,7 @@
 
 jest.mock("../../../../model/application/Inventory", () => ({
   fetchUserOwnItems: jest.fn(),
-  inventory: {
-    create: jest.fn(),
-  },
+  create: jest.fn(),
 }));
 
 jest.mock("../../../../service/StoneLedger", () => ({
@@ -92,7 +90,7 @@ beforeEach(() => {
   mysql.first.mockResolvedValue(null);
 
   InventoryModel.fetchUserOwnItems.mockResolvedValue([]);
-  InventoryModel.inventory.create.mockResolvedValue(1);
+  InventoryModel.create.mockResolvedValue(1);
   StoneLedger.lockBalance.mockResolvedValue(0);
   StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   GodStoneShopModel.findByItemId.mockResolvedValue({ itemId: 101, price: 3000 });
@@ -103,7 +101,7 @@ beforeEach(() => {
 const req = () => ({ profile: { userId: USER }, body: { itemId: 101, itemCount: 1 } });
 
 function expectNothingWritten() {
-  expect(InventoryModel.inventory.create).not.toHaveBeenCalled();
+  expect(InventoryModel.create).not.toHaveBeenCalled();
   expect(StoneLedger.deduct).not.toHaveBeenCalled();
   expect(StoneLedger.grant).not.toHaveBeenCalled();
 }
@@ -163,7 +161,7 @@ describe("itemCount 信任邊界", () => {
       createRes()
     );
 
-    expect(InventoryModel.inventory.create).toHaveBeenCalledWith(
+    expect(InventoryModel.create).toHaveBeenCalledWith(
       expect.objectContaining({ itemAmount: 1 }),
       expect.anything()
     );
@@ -362,7 +360,7 @@ describe("女神石兌換金流", () => {
   it("物品與扣款在同一筆交易內寫入（不會扣了錢拿不到東西）", async () => {
     stubTrxReads({ balance: 5000 });
     const order = [];
-    InventoryModel.inventory.create.mockImplementation(async (_data, trx) => {
+    InventoryModel.create.mockImplementation(async (_data, trx) => {
       order.push(["create", trx != null]);
       return 1;
     });

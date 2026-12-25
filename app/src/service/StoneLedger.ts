@@ -1,5 +1,3 @@
-"use strict";
-
 /**
  * 女神石帳本 (Ledger) — the only module allowed to change how many 女神石 a player holds.
  * Vocabulary: GLOSSARY.md. Design: docs/plans/stone-ledger.md.
@@ -31,31 +29,37 @@
  *     locks, a player's first 分錄 takes a gap lock), so a flow that must not lose a payment
  *     has to be safe to run again after a rollback.
  *
- * Storage: `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
+ * Storage (SQL in src/model/application/StoneLedger): `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
  * `stone_balance` holds one 餘額 row per player, changed in the same transaction as the 分錄.
  * The player's 餘額 row is the lock every write takes, so a player's 分錄 are strictly ordered.
  * The `inventory` rows with itemId 999 are the pre-2026-12 history, copied into the 分錄 table
  * and no longer read or written.
  */
-const mysql = require("../util/mysql");
+import * as LedgerModel from "../model/application/StoneLedger";
+import type { Amount, BalanceRow } from "../model/application/StoneLedger";
+import { transaction, type Executor } from "../model/queryBuilder";
+import { errorInfo } from "../util/errorInfo";
 
-const ENTRY = "stone_ledger_entry";
-const BALANCE = "stone_balance";
 const REF_MAX_LENGTH = 191;
 // The unique index on (player, 種類, grant key); see the migration.
 const GRANT_ONCE_INDEX = "uq_stone_entry_grant_once";
 
+interface KindRule {
+  readonly ref: boolean;
+  readonly once: boolean;
+}
+
 // What a 種類 needs from its caller: nothing, a ref, or a ref that it may be granted for once.
-const PLAIN = Object.freeze({ ref: false, once: false });
-const WITH_REF = Object.freeze({ ref: true, once: false });
+const PLAIN: KindRule = Object.freeze({ ref: false, once: false });
+const WITH_REF: KindRule = Object.freeze({ ref: true, once: false });
 /**
  * The ref names the one event this grant pays for (a season, an order), so a second grant with
  * the same ref to the same player is a repeat of the first, not a new payment.
  * migrations/20261224210758_create_stone_ledger_tables.js carries the same list for old 分錄.
  */
-const ONCE_PER_REF = Object.freeze({ ref: true, once: true });
+const ONCE_PER_REF: KindRule = Object.freeze({ ref: true, once: true });
 
-const KINDS = {
+const KIND_RULES = {
   // gacha
   gacha_pickup_cost: PLAIN,
   gacha_ensure_cost: PLAIN,
@@ -103,51 +107,107 @@ const KINDS = {
   // chat weather / sign-in
   weather_protection: WITH_REF,
   signin_makeup: WITH_REF,
-};
+} satisfies Record<string, KindRule>;
 
-class InsufficientStoneError extends Error {
-  constructor({ userId, balance, amount }) {
+export type StoneKind = keyof typeof KIND_RULES;
+/** What a 分錄 is about: an order id, a date, a season id, ... */
+export type Ref = string | number;
+
+export const KINDS: readonly string[] = Object.freeze(Object.keys(KIND_RULES));
+
+export interface Movement {
+  userId: string;
+  /** positive integer */
+  amount: number;
+  kind: StoneKind;
+  ref?: Ref | null | undefined;
+  /** joins this transaction; without one the call opens its own */
+  trx?: Executor | null | undefined;
+}
+
+export interface Transfer {
+  fromUserId: string;
+  toUserId: string;
+  /** positive integer */
+  amount: number;
+  trx?: Executor | null | undefined;
+}
+
+export interface GrantResult {
+  /** false only when a once-only 種類 already reached this player for this ref */
+  granted: boolean;
+  balanceAfter: number;
+}
+
+export interface DeductResult {
+  balanceBefore: number;
+  balanceAfter: number;
+}
+
+export class InsufficientStoneError extends Error {
+  public readonly code = "INSUFFICIENT_STONE";
+  public readonly userId: string;
+  public readonly balance: number;
+  public readonly amount: number;
+
+  public constructor({
+    userId,
+    balance,
+    amount,
+  }: {
+    userId: string;
+    balance: number;
+    amount: number;
+  }) {
     super("INSUFFICIENT_STONE");
     this.name = "InsufficientStoneError";
-    this.code = "INSUFFICIENT_STONE";
     this.userId = userId;
     this.balance = balance;
     this.amount = amount;
   }
 }
 
-/** @returns {{def: {ref: boolean, once: boolean}, ref: ?string}} */
-function describe(kind, ref) {
-  const def = Object.prototype.hasOwnProperty.call(KINDS, kind) ? KINDS[kind] : null;
-  if (!def) throw new Error(`StoneLedger: unknown kind "${kind}"`);
-  const missing = ref === undefined || ref === null || ref === "";
-  if (missing) {
-    if (def.ref) throw new Error("StoneLedger: this kind requires a ref");
-    return { def, ref: null };
+function isKind(kind: string): kind is StoneKind {
+  return Object.hasOwn(KIND_RULES, kind);
+}
+
+// The callers still in .js are not type-checked, so what a caller hands over is checked here.
+function describe(
+  kind: string,
+  ref: Ref | null | undefined
+): { once: boolean; ref: string | null } {
+  if (!isKind(kind)) throw new Error(`StoneLedger: unknown kind "${kind}"`);
+  const rule: KindRule = KIND_RULES[kind];
+  if (ref === undefined || ref === null || ref === "") {
+    if (rule.ref) throw new Error("StoneLedger: this kind requires a ref");
+    return { once: rule.once, ref: null };
   }
   const text = String(ref);
   if (text.length > REF_MAX_LENGTH) throw new Error("StoneLedger: ref is too long");
-  return { def, ref: text };
+  return { once: rule.once, ref: text };
 }
 
-function assertAmount(amount) {
+function assertAmount(amount: number): void {
   if (!Number.isSafeInteger(amount) || amount <= 0) {
-    throw new Error(`StoneLedger: amount must be a positive integer, got ${amount}`);
+    throw new Error(`StoneLedger: amount must be a positive integer, got ${String(amount)}`);
   }
 }
 
-function assertUser(userId) {
+function assertUser(userId: unknown): void {
   if (typeof userId !== "string" || userId === "") {
     throw new Error("StoneLedger: userId is required");
   }
 }
 
-function inTransaction(trx, work) {
-  return trx ? work(trx) : mysql.transaction(work);
+async function inTransaction<T>(
+  trx: Executor | null | undefined,
+  work: (trx: Executor) => Promise<T>
+): Promise<T> {
+  return await (trx ? work(trx) : transaction(work));
 }
 
-function toBalance(row) {
-  const raw = row && row.balance;
+function toBalance(row: { balance: unknown } | undefined): number {
+  const raw = row?.balance;
   if (raw === null || raw === undefined) return 0;
   const value = Number(raw);
   // Fail closed: an unreadable 餘額 must never pass a `balance >= amount` check.
@@ -159,49 +219,68 @@ function toBalance(row) {
  * Locks the player's 餘額 row, creating it first, and returns the 餘額. For writes that add to
  * a 餘額: the row has to exist to be locked, and a player's first 分錄 creates it.
  */
-async function lockOrOpenBalance(trx, userId) {
-  await trx.raw(
-    `INSERT INTO ${BALANCE} (user_id, balance) VALUES (?, 0)
-     ON DUPLICATE KEY UPDATE user_id = user_id`,
-    [userId]
-  );
-  return lockBalance(userId, trx);
+async function lockOrOpenBalance(trx: Executor, userId: string): Promise<number> {
+  await LedgerModel.openBalance(userId, trx);
+  return await lockBalance(userId, trx);
+}
+
+interface Entry {
+  userId: string;
+  signedAmount: number;
+  /** the 餘額 before this 分錄 */
+  balance: number;
+  kind: StoneKind;
+  ref: string | null;
+  grantKey?: string | null;
 }
 
 /**
  * Appends one 分錄 and moves the 餘額 with it. The caller holds the player's 餘額 lock.
  * The 分錄 goes first: if it is refused, the 餘額 has not moved.
  */
-async function append(trx, { userId, signedAmount, balance, kind, ref, grantKey = null }) {
+async function append(
+  trx: Executor,
+  { userId, signedAmount, balance, kind, ref, grantKey = null }: Entry
+): Promise<number> {
   const balanceAfter = balance + signedAmount;
-  await trx(ENTRY).insert({
-    user_id: userId,
-    amount: signedAmount,
-    balance_after: balanceAfter,
-    kind,
-    ref,
-    grant_key: grantKey,
-  });
-  await trx(BALANCE).where({ user_id: userId }).update({ balance: balanceAfter });
+  await LedgerModel.insertEntry(
+    {
+      user_id: userId,
+      amount: signedAmount,
+      balance_after: balanceAfter,
+      kind,
+      ref,
+      grant_key: grantKey,
+    },
+    trx
+  );
+  await LedgerModel.updateBalance(userId, balanceAfter, trx);
   return balanceAfter;
 }
 
-function isRepeatedGrant(error) {
-  return (
-    Boolean(error) &&
-    error.code === "ER_DUP_ENTRY" &&
-    String(error.sqlMessage || error.message).includes(GRANT_ONCE_INDEX)
-  );
+function isRepeatedGrant(error: unknown): boolean {
+  const { code, sqlMessage, message } = errorInfo(error);
+  return code === "ER_DUP_ENTRY" && (sqlMessage || (message ?? "")).includes(GRANT_ONCE_INDEX);
+}
+
+function userIdColumn(row: unknown): string {
+  if (typeof row === "object" && row !== null && "user_id" in row) {
+    if (typeof row.user_id === "string") return row.user_id;
+  }
+  throw new Error("StoneLedger: inLockOrder needs rows with a user_id");
 }
 
 /**
  * The order in which a transaction takes several players' 餘額 locks (the one transfer uses).
- * @template T
- * @param {T[]} rows
- * @param {(row: T) => String} [userIdOf] defaults to `row.user_id`
- * @returns {T[]} a sorted copy; rows of the same player keep their relative order
+ * @param userIdOf defaults to `row.user_id`
+ * @returns a sorted copy; rows of the same player keep their relative order
  */
-function inLockOrder(rows, userIdOf = row => row.user_id) {
+export function inLockOrder<T extends { user_id: string }>(rows: readonly T[]): T[];
+export function inLockOrder<T>(rows: readonly T[], userIdOf: (row: T) => string): T[];
+export function inLockOrder<T>(
+  rows: readonly T[],
+  userIdOf: (row: T) => string = userIdColumn
+): T[] {
   return [...rows].sort((a, b) => {
     const left = userIdOf(a);
     const right = userIdOf(b);
@@ -213,50 +292,40 @@ function inLockOrder(rows, userIdOf = row => row.user_id) {
 /**
  * Unlocked read. Good for showing a number; never use it to decide whether a player can pay —
  * call deduct and handle InsufficientStoneError.
- * @param {String} userId
- * @returns {Promise<Number>}
  */
-async function getBalance(userId) {
+export async function getBalance(userId: string): Promise<number> {
   assertUser(userId);
-  return toBalance(await mysql(BALANCE).where({ user_id: userId }).first("balance"));
+  return toBalance(await LedgerModel.findBalance(userId));
 }
 
 /**
  * Locked read inside the caller's transaction: no other transaction can change this player's
  * 餘額 until `trx` ends. Lock several players in a stable order to avoid deadlocks.
- * @param {String} userId
- * @param {import("knex").Knex.Transaction} trx
- * @returns {Promise<Number>}
  */
-async function lockBalance(userId, trx) {
+export async function lockBalance(
+  userId: string,
+  trx: Executor | null | undefined
+): Promise<number> {
   assertUser(userId);
   if (!trx) throw new Error("StoneLedger: lockBalance needs a transaction");
-  return toBalance(await trx(BALANCE).where({ user_id: userId }).forUpdate().first("balance"));
+  return toBalance(await LedgerModel.findBalanceForUpdate(userId, trx));
 }
 
 /**
- * @param {Object} param0
- * @param {String} param0.userId
- * @param {Number} param0.amount positive integer
- * @param {String} param0.kind one of KINDS
- * @param {String|Number} [param0.ref] what this 分錄 is about (order id, date, ...)
- * @param {import("knex").Knex.Transaction} [param0.trx]
- * @returns {Promise<{granted: Boolean, balanceAfter: Number}>} `granted` is false only when a
- *   once-only 種類 was already granted to this player for this ref; nothing is written then
+ * Appends a positive 分錄. A once-only 種類 that already reached this player for this ref
+ * writes nothing and answers `granted: false`.
  */
-async function grant({ userId, amount, kind, ref, trx }) {
+export async function grant({ userId, amount, kind, ref, trx }: Movement): Promise<GrantResult> {
   assertUser(userId);
   assertAmount(amount);
   const entry = describe(kind, ref);
-  return inTransaction(trx, async t => {
+  return await inTransaction(trx, async t => {
     const balance = await lockOrOpenBalance(t, userId);
-    let grantKey = null;
-    if (entry.def.once) {
+    let grantKey: string | null = null;
+    if (entry.once && entry.ref !== null) {
       grantKey = entry.ref;
       // Under the 餘額 lock, so two identical grants cannot both miss each other.
-      const already = await t(ENTRY)
-        .where({ user_id: userId, kind, grant_key: grantKey })
-        .first("id");
+      const already = await LedgerModel.findGrant(userId, kind, grantKey, t);
       if (already) return { granted: false, balanceAfter: balance };
     }
     try {
@@ -279,15 +348,14 @@ async function grant({ userId, amount, kind, ref, trx }) {
 }
 
 /**
- * @param {Object} param0 same shape as grant
- * @returns {Promise<{balanceBefore: Number, balanceAfter: Number}>}
+ * Checks the 餘額 under its lock and appends a negative 分錄.
  * @throws {InsufficientStoneError} when the 餘額 is lower than `amount`; nothing is written
  */
-async function deduct({ userId, amount, kind, ref, trx }) {
+export async function deduct({ userId, amount, kind, ref, trx }: Movement): Promise<DeductResult> {
   assertUser(userId);
   assertAmount(amount);
   const entry = describe(kind, ref);
-  return inTransaction(trx, async t => {
+  return await inTransaction(trx, async t => {
     const balance = await lockBalance(userId, t);
     if (balance < amount) throw new InsufficientStoneError({ userId, balance, amount });
     const balanceAfter = await append(t, {
@@ -303,27 +371,27 @@ async function deduct({ userId, amount, kind, ref, trx }) {
 
 /**
  * Moves 女神石 from one player to another as two 分錄 in one transaction.
- * @param {Object} param0
- * @param {String} param0.fromUserId
- * @param {String} param0.toUserId
- * @param {Number} param0.amount positive integer
- * @param {import("knex").Knex.Transaction} [param0.trx]
- * @returns {Promise<{balanceBefore: Number, balanceAfter: Number}>} the sender's 餘額
+ * @returns the sender's 餘額
  * @throws {InsufficientStoneError}
  */
-async function transfer({ fromUserId, toUserId, amount, trx }) {
+export async function transfer({
+  fromUserId,
+  toUserId,
+  amount,
+  trx,
+}: Transfer): Promise<DeductResult> {
   assertUser(fromUserId);
   assertUser(toUserId);
   assertAmount(amount);
   if (fromUserId === toUserId) throw new Error("StoneLedger: cannot transfer to the same player");
   const kind = "atm_transfer";
-  return inTransaction(trx, async t => {
-    const balances = {};
+  return await inTransaction(trx, async t => {
+    let balance = 0;
+    let receiverBalance = 0;
     for (const userId of inLockOrder([fromUserId, toUserId], id => id)) {
-      balances[userId] =
-        userId === toUserId ? await lockOrOpenBalance(t, userId) : await lockBalance(userId, t);
+      if (userId === toUserId) receiverBalance = await lockOrOpenBalance(t, userId);
+      else balance = await lockBalance(userId, t);
     }
-    const balance = balances[fromUserId];
     if (balance < amount) {
       throw new InsufficientStoneError({ userId: fromUserId, balance, amount });
     }
@@ -337,7 +405,7 @@ async function transfer({ fromUserId, toUserId, amount, trx }) {
     await append(t, {
       userId: toUserId,
       signedAmount: amount,
-      balance: balances[toUserId],
+      balance: receiverBalance,
       kind,
       ref: null,
     });
@@ -345,29 +413,45 @@ async function transfer({ fromUserId, toUserId, amount, trx }) {
   });
 }
 
-/**
- * The richest players, highest 餘額 first.
- * @param {{limit: Number, trx: ?import("knex").Knex.Transaction}} param0
- * @returns {Promise<Array<{userId: String, amount: (Number|String)}>>}
- */
-function topBalances({ limit, trx }) {
-  return (trx || mysql)(BALANCE)
-    .select({ userId: "user_id", amount: "balance" })
-    .orderBy("balance", "desc")
-    .limit(limit);
+/** The richest players, highest 餘額 first. */
+export async function topBalances({
+  limit,
+  trx,
+}: {
+  limit: number;
+  trx?: Executor | null | undefined;
+}): Promise<{ userId: string; amount: Amount }[]> {
+  return await LedgerModel.topBalances(limit, trx);
 }
 
 /**
  * A player's place among everyone who has ever held 女神石 (ties share a rank).
- * @param {String} userId
- * @returns {Promise<{rank: Number, value: Number}|null>} null when the player has no 分錄
+ * @returns null when the player has no 分錄
  */
-async function rankOf(userId) {
-  const row = await mysql(BALANCE).where({ user_id: userId }).first("balance");
+export async function rankOf(userId: string): Promise<{ rank: number; value: number } | null> {
+  const row: BalanceRow | undefined = await LedgerModel.findBalance(userId);
   if (!row) return null;
   const value = Number(row.balance);
-  const ahead = await mysql(BALANCE).where("balance", ">", value).count({ n: "*" });
-  return { rank: (Number(ahead[0] && ahead[0].n) || 0) + 1, value };
+  const ahead = await LedgerModel.countRicherThan(value);
+  return { rank: ahead + 1, value };
+}
+
+export interface SourceIncome {
+  source: string;
+  label: string;
+  amount: number;
+}
+
+export interface Income {
+  total: number;
+  bySource: SourceIncome[];
+}
+
+interface IncomeSource {
+  source: string;
+  label: string;
+  match: (kind: string) => boolean;
+  net?: boolean;
 }
 
 /**
@@ -375,7 +459,7 @@ async function rankOf(userId) {
  * netted: the stake is a negative 分錄 and the payout returns it, so only the signed sum is
  * profit. Every other source counts positive 分錄 only — spending there is not income.
  */
-const INCOME_SOURCES = [
+const INCOME_SOURCES: readonly IncomeSource[] = [
   { source: "quest", label: "每日任務", match: k => k.startsWith("daily_quest") },
   { source: "janken", label: "猜拳", match: k => k.startsWith("janken_"), net: true },
   { source: "race", label: "賽馬", match: k => k.startsWith("race_"), net: true },
@@ -386,24 +470,20 @@ const INCOME_SOURCES = [
   { source: "weather", label: "天氣", match: k => k === "alchemy_mist" },
   { source: "subscription", label: "訂閱", match: k => k === "daily_ration" },
 ];
-const OTHER_SOURCE = { source: "other", label: "其他" };
+const OTHER_SOURCE: IncomeSource = { source: "other", label: "其他", match: () => true };
 
 // A refund (e.g. a cancelled buy order) gives back the player's own 女神石.
-const isRefund = kind => /refund|rollback/.test(kind);
+const isRefund = (kind: string): boolean => /refund|rollback/.test(kind);
 
-/**
- * @param {Array<{kind: string, amount: number|string}>} rows signed amounts grouped by 種類
- * @returns {{total: number, bySource: Array<{source: string, label: string, amount: number}>}}
- */
-function groupIncome(rows) {
-  const buckets = new Map();
-  for (const row of rows || []) {
-    const kind = String(row.kind || "");
-    const amount = Number(row.amount) || 0;
-    const def = INCOME_SOURCES.find(s => s.match(kind)) || OTHER_SOURCE;
+/** @param rows signed amounts grouped by 種類 */
+export function groupIncome(rows: readonly { kind: string; amount: Amount }[]): Income {
+  const buckets = new Map<string, SourceIncome>();
+  for (const { kind, amount: signed } of rows) {
+    const amount = Number(signed) || 0;
+    const def = INCOME_SOURCES.find(s => s.match(kind)) ?? OTHER_SOURCE;
     // Netted sources keep refunds and stakes: they cancel out inside the bucket.
-    if (!def.net && (amount <= 0 || isRefund(kind))) continue;
-    const bucket = buckets.get(def.source) || { source: def.source, label: def.label, amount: 0 };
+    if (def.net !== true && (amount <= 0 || isRefund(kind))) continue;
+    const bucket = buckets.get(def.source) ?? { source: def.source, label: def.label, amount: 0 };
     bucket.amount += amount;
     buckets.set(def.source, bucket);
   }
@@ -414,34 +494,10 @@ function groupIncome(rows) {
   return { total: bySource.reduce((sum, s) => sum + s.amount, 0), bySource };
 }
 
-/**
- * What a player earned between `start` (inclusive) and `end` (exclusive), by source.
- * @param {String} userId
- * @param {{start: Date, end: Date}} range
- * @returns {Promise<{total: number, bySource: Array<{source: string, label: string, amount: number}>}>}
- */
-async function incomeBySource(userId, { start, end }) {
-  const rows = await mysql(ENTRY)
-    .where({ user_id: userId })
-    .where("created_at", ">=", start)
-    .where("created_at", "<", end)
-    .select("kind")
-    .sum({ amount: "amount" })
-    .groupBy("kind");
-  return groupIncome(rows);
+/** What a player earned between `start` (inclusive) and `end` (exclusive), by source. */
+export async function incomeBySource(
+  userId: string,
+  range: { start: Date; end: Date }
+): Promise<Income> {
+  return groupIncome(await LedgerModel.sumByKind(userId, range));
 }
-
-module.exports = {
-  grant,
-  deduct,
-  transfer,
-  getBalance,
-  lockBalance,
-  inLockOrder,
-  topBalances,
-  rankOf,
-  incomeBySource,
-  groupIncome,
-  InsufficientStoneError,
-  KINDS: Object.freeze(Object.keys(KINDS)),
-};

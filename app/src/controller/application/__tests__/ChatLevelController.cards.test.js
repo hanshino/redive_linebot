@@ -12,7 +12,7 @@ const JankenResult = require("../../../model/application/JankenResult");
 const SigninService = require("../../../service/SigninService");
 const DailyQuestModel = require("../../../model/application/DailyQuest");
 const UserModel = require("../../../model/application/UserModel");
-const { inventory } = require("../../../model/application/Inventory");
+const InventoryModel = require("../../../model/application/Inventory");
 const SubscriptionService = require("../../../service/SubscriptionService");
 const ChatLevelController = require("../ChatLevelController");
 
@@ -306,7 +306,7 @@ describe("showStatus", () => {
       .spyOn(GachaRecord, "first")
       .mockReturnValue(Object.assign(Promise.resolve(null), { andWhereBetween: async () => null }));
     jest.spyOn(UserModel, "getId").mockResolvedValue(null);
-    jest.spyOn(inventory, "getAllUserOwnCharacters").mockResolvedValue([]);
+    jest.spyOn(InventoryModel, "getAllUserOwnCharacters").mockResolvedValue([]);
     jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);
   });
 

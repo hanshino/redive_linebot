@@ -5,7 +5,7 @@ const StoneLedger = require("./StoneLedger");
 // 名次 = 分數嚴格比我高的人數 + 1（同分並列），排序規則跟各榜單 API 一致。
 // 沒上過榜的資料（沒經驗、沒角色、沒成就）回 null，不回 0 或最後一名。
 
-const STONE_ITEM_ID = require("./stoneItemId");
+const { STONE_ITEM_ID } = require("../util/stoneItemId");
 
 // 一群人各自的分數裡，有幾個比 value 高：SELECT COUNT(*) FROM (... HAVING agg > ?) t
 async function countAhead(table, groupColumn, aggregate, value, filter) {

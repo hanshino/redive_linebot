@@ -30,9 +30,7 @@ jest.mock("../../../model/application/UserAutoPreference", () => ({
   updateByUserId: jest.fn(),
   create: jest.fn(),
 }));
-jest.mock("../../../model/application/Inventory", () => ({
-  inventory: {},
-}));
+jest.mock("../../../model/application/Inventory", () => ({}));
 jest.mock("../../../service/GachaService", () => ({ clearDailyQuotaCache: jest.fn() }));
 jest.mock("../../../../bin/DailyRation", () => jest.fn());
 jest.mock("../../../service/AchievementEngine", () => ({

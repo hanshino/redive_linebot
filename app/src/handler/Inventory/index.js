@@ -1,4 +1,4 @@
-const { inventory: InventoryModel } = require("../../model/application/Inventory");
+const InventoryModel = require("../../model/application/Inventory");
 const GachaModel = require("../../model/princess/gacha");
 const StoneLedger = require("../../service/StoneLedger");
 

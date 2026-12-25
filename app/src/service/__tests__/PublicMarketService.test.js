@@ -23,10 +23,8 @@ jest.mock("../../model/application/PublicMarket", () => ({
 }));
 
 jest.mock("../../model/application/Inventory", () => ({
-  inventory: {
-    create: jest.fn(),
-    deleteUserItem: jest.fn(),
-  },
+  create: jest.fn(),
+  deleteUserItem: jest.fn(),
 }));
 
 jest.mock("../StoneLedger", () => ({
@@ -53,7 +51,7 @@ jest.mock("../AchievementEngine", () => ({
 
 const Service = require("../PublicMarketService");
 const PublicMarketModel = require("../../model/application/PublicMarket");
-const { inventory: InventoryModel } = require("../../model/application/Inventory");
+const InventoryModel = require("../../model/application/Inventory");
 const { model: GachaPoolModel } = require("../../model/princess/gacha");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");

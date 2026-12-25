@@ -22,7 +22,7 @@ const SubscriptionService = require("../../service/SubscriptionService");
 const { get } = require("lodash");
 const moment = require("moment");
 const i18n = require("../../util/i18n");
-const { inventory } = require("../../model/application/Inventory");
+const InventoryModel = require("../../model/application/Inventory");
 const { time } = require("../../util/timing");
 
 /**
@@ -242,7 +242,9 @@ exports.showStatus = async (context, props) => {
  * @returns {Promise<{userTotalStar: Number, totalStarInGame: Number, progress: Number}>}
  */
 async function getGachaCollectProgress(userId) {
-  const ownItems = await time("me.gachaProg.inv", () => inventory.getAllUserOwnCharacters(userId));
+  const ownItems = await time("me.gachaProg.inv", () =>
+    InventoryModel.getAllUserOwnCharacters(userId)
+  );
   const princessCountInGame = await time("me.gachaProg.total", () =>
     GachaModel.getPrincessCharacterCount()
   );

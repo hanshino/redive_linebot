@@ -25,7 +25,7 @@ const moment = require("moment");
 const SubscribeCard = require("../../src/model/application/SubscribeCard");
 const SubscribeUser = require("../../src/model/application/SubscribeUser");
 const SubscribeJobLog = require("../../src/model/application/SubscribeJobLog");
-const { inventory: Inventory } = require("../../src/model/application/Inventory");
+const StoneLedger = require("../../src/service/StoneLedger");
 const main = require("../DailyRation");
 
 describe("SubscribeCard whitelist / SUPERSEDED_BY constants", () => {
@@ -125,7 +125,7 @@ describe("DailyRation.main — processes month_plus alongside month/season", () 
       key: "month_plus",
       effects: [{ type: "daily_ration", value: 999 }],
     });
-    jest.spyOn(Inventory.knex, "insert").mockResolvedValue([0]);
+    jest.spyOn(StoneLedger, "grant").mockResolvedValue({ granted: true, balanceAfter: 999 });
     jest.spyOn(SubscribeJobLog.knex, "insert").mockResolvedValue([0]);
 
     await main();

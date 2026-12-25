@@ -4,7 +4,7 @@ const LineClient = getClient("line");
 const redis = require("../../../util/redis");
 const { get } = require("lodash");
 const base = require("../../base");
-const STONE_ITEM_ID = require("../../../service/stoneItemId");
+const { STONE_ITEM_ID } = require("../../../util/stoneItemId");
 exports.table = "gacha_pool";
 
 exports.all = async (options = {}) => {
