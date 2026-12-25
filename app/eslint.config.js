@@ -91,11 +91,18 @@ const typescript = tseslint.config(
     },
   },
   {
-    // A test hands a function partial objects and jest mocks on purpose.
+    // A test hands a function partial objects and jest mocks on purpose. What a mock returns is
+    // `any`, and a test reads it without saying what it is: the compiler still checks every call
+    // into real code, which is the part a test can get wrong.
     files: ["**/*.test.ts", "**/__tests__/**/*.ts"],
     rules: {
       "@typescript-eslint/unbound-method": "off",
       "@typescript-eslint/explicit-module-boundary-types": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
+      "@typescript-eslint/no-unsafe-call": "off",
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-return": "off",
     },
   }
 );
