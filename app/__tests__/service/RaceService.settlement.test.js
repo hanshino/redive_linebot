@@ -1,21 +1,17 @@
 const mockBet = {
   getTotalPool: jest.fn(),
-  knex: { where: jest.fn() },
-  connection: { raw: jest.fn(s => s) },
+  getRunnerPool: jest.fn(),
+  getBetStats: jest.fn(),
 };
-jest.mock("../../src/model/application/RaceBet", () => ({ raceBet: mockBet }));
+jest.mock("../../src/model/application/RaceBet", () => mockBet);
 jest.mock("../../src/util/mysql", () => ({}));
 jest.mock("../../src/service/AchievementEngine", () => ({ evaluate: jest.fn() }));
 
 const RaceService = require("../../src/service/RaceService");
 
 function mockQueries({ winnerPool, stats }) {
-  mockBet.knex.where.mockImplementation(arg => {
-    if (typeof arg === "object") {
-      return { sum: () => ({ first: () => Promise.resolve({ total: winnerPool }) }) };
-    }
-    return { select: () => ({ first: () => Promise.resolve(stats) }) };
-  });
+  mockBet.getRunnerPool.mockResolvedValue(winnerPool);
+  mockBet.getBetStats.mockResolvedValue(stats);
 }
 
 describe("RaceService.getSettlement", () => {

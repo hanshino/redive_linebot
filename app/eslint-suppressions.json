@@ -623,17 +623,6 @@
       "count": 4
     }
   },
-  "bin/RaceAdvance.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 8
-    }
-  },
   "bin/TopicAnalysisUpdate.js": {
     "arch/no-javascript": {
       "count": 1
@@ -943,14 +932,6 @@
   "src/controller/application/OpenaiController.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/controller/application/RaceController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
     }
   },
   "src/controller/application/RankingController.js": {
@@ -1370,31 +1351,6 @@
       "count": 1
     }
   },
-  "src/model/application/Race.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/RaceBet.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/RaceCharacter.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/RaceEvent.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/RaceRunner.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/Sponsorship.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1648,17 +1604,6 @@
       "count": 4
     }
   },
-  "src/router/race.js": {
-    "arch/no-http-handler": {
-      "count": 7
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
-    }
-  },
   "src/router/socket.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1667,17 +1612,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/service/RaceService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   },
@@ -2069,11 +2003,6 @@
     }
   },
   "src/templates/application/Prestige/__tests__/Status.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Race.js": {
     "arch/no-javascript": {
       "count": 1
     }

@@ -1,17 +1,67 @@
-const config = require("config");
-const { getLiffUri } = require("../common");
-const { SEMANTIC, HERO_SURFACE, MEDAL, PALETTE } = require("../common/theme");
+import config from "config";
+import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
+import { HERO_SURFACE, MEDAL, PALETTE, SEMANTIC } from "../common/theme";
 
-const raceConfig = config.get("minigame.race");
-const trackLength = raceConfig.trackLength;
+type RaceStatus = "betting" | "running" | "finished";
 
-const STATUS_LABEL = {
+interface RaceData {
+  status: RaceStatus;
+  round: number;
+  betting_end_at: Date | null;
+}
+
+interface Runner {
+  id: number;
+  lane: number;
+  position: number;
+  stamina: number;
+  status: "normal" | "slowed" | "stunned";
+  character_name: string;
+  avatar_url: string | null;
+}
+
+interface RaceEvent {
+  round: number;
+  /** runner ids: a JSON column, parsed or not */
+  target_runners: unknown;
+  description: string | null;
+}
+
+interface RunnerOdds {
+  runnerId: number;
+  odds: string;
+}
+
+export interface RaceCard {
+  raceData: RaceData;
+  runners: readonly Runner[];
+  events: readonly RaceEvent[];
+  odds: readonly RunnerOdds[];
+}
+
+export interface FinishedRace {
+  round: number;
+  finished_at: Date | null;
+  winner_name: string;
+  winner_avatar: string | null;
+}
+
+export interface RaceCarousel {
+  type: "flex";
+  altText: string;
+  contents: { type: "carousel"; contents: FlexBubble[] };
+}
+
+const trackLength = config.get<number>("minigame.race.trackLength");
+const FALLBACK_AVATAR = "https://i.imgur.com/SGDoCtd.png";
+
+const STATUS_LABEL: Readonly<Record<RaceStatus, string>> = {
   betting: "下注中",
   running: "比賽中",
   finished: "已結束",
 };
 
-const STATUS_COLOR = {
+const STATUS_COLOR: Readonly<Record<RaceStatus, string>> = {
   betting: SEMANTIC.warning.main,
   running: SEMANTIC.success.main,
   finished: PALETTE.gray700,
@@ -21,15 +71,21 @@ const RANK_COLORS = [MEDAL.gold, MEDAL.silver, MEDAL.bronze, PALETTE.gray700, PA
 
 const RULES_BUBBLE = generateRulesBubble();
 
+/** The picture at `url`, or the stand-in when there is none. */
+function avatarOr(url: string | null): string {
+  return url === null || url === "" ? FALLBACK_AVATAR : url;
+}
+
 /**
  * Generate race Flex Message carousel
  */
-exports.generateRaceCarousel = (races, recentFinished = []) => {
-  // Support both single object and array
-  const raceList = Array.isArray(races) ? races : [races];
+export function generateRaceCarousel(
+  races: readonly RaceCard[],
+  recentFinished: readonly FinishedRace[] = []
+): RaceCarousel {
   const allBubbles = [RULES_BUBBLE];
 
-  for (const { raceData, runners, events, odds } of raceList) {
+  for (const { raceData, runners, events, odds } of races) {
     const rankedRunners = [...runners].sort((a, b) =>
       raceData.status === "betting" ? a.lane - b.lane : b.position - a.position
     );
@@ -38,7 +94,7 @@ exports.generateRaceCarousel = (races, recentFinished = []) => {
     const footer = generateFooter(raceData);
     allBubbles.push(
       generateTrackBubble(raceData, rankedRunners, odds),
-      generateEventBubble(raceData, events || [], runners, footer)
+      generateEventBubble(events, runners, footer)
     );
   }
 
@@ -50,7 +106,8 @@ exports.generateRaceCarousel = (races, recentFinished = []) => {
   // LINE carousel max 12 bubbles
   const bubbles = allBubbles.slice(0, 12);
 
-  const altStatus = raceList.length > 0 ? STATUS_LABEL[raceList[0].raceData.status] : "歷史戰績";
+  const [first] = races;
+  const altStatus = first ? STATUS_LABEL[first.raceData.status] : "歷史戰績";
 
   return {
     type: "flex",
@@ -60,27 +117,31 @@ exports.generateRaceCarousel = (races, recentFinished = []) => {
       contents: bubbles,
     },
   };
-};
+}
 
 // ─── Page 1: Race Track ──────────────────────────────────────
 
-function generateTrackBubble(raceData, rankedRunners, odds) {
+function generateTrackBubble(
+  raceData: RaceData,
+  rankedRunners: readonly Runner[],
+  odds: readonly RunnerOdds[]
+): FlexBubble {
   const statusLabel = STATUS_LABEL[raceData.status];
   const statusColor = STATUS_COLOR[raceData.status];
   const winner = rankedRunners.find(r => r.position >= trackLength);
 
-  let subtitle;
+  let subtitle: string;
   if (raceData.status === "betting") {
-    const endTime = new Date(raceData.betting_end_at).toLocaleTimeString("zh-TW");
+    const endTime = new Date(raceData.betting_end_at ?? 0).toLocaleTimeString("zh-TW");
     subtitle = `截止時間: ${endTime}`;
   } else if (raceData.status === "running") {
-    subtitle = `第 ${raceData.round} 回合`;
+    subtitle = `第 ${String(raceData.round)} 回合`;
   } else {
-    subtitle = `共 ${raceData.round} 回合`;
+    subtitle = `共 ${String(raceData.round)} 回合`;
   }
 
   // Winner highlight section (only when finished)
-  const winnerSection =
+  const winnerSection: FlexNode[] =
     winner && raceData.status === "finished"
       ? [
           {
@@ -89,7 +150,7 @@ function generateTrackBubble(raceData, rankedRunners, odds) {
             contents: [
               {
                 type: "image",
-                url: winner.avatar_url || "https://i.imgur.com/SGDoCtd.png",
+                url: avatarOr(winner.avatar_url),
                 size: "xs",
                 aspectMode: "cover",
                 aspectRatio: "1:1",
@@ -126,16 +187,10 @@ function generateTrackBubble(raceData, rankedRunners, odds) {
         ]
       : [];
 
-  const oddsMap = {};
-  if (odds) {
-    odds.forEach(o => {
-      oddsMap[o.runnerId] = o;
-    });
-  }
-
+  const oddsMap = new Map(odds.map(o => [o.runnerId, o.odds]));
   const isBetting = raceData.status === "betting";
   const trackRows = rankedRunners.map((runner, index) =>
-    generateTrackRow(runner, index, oddsMap[runner.id], isBetting)
+    generateTrackRow(runner, index, oddsMap.get(runner.id), isBetting)
   );
 
   return {
@@ -199,15 +254,22 @@ function generateTrackBubble(raceData, rankedRunners, odds) {
   };
 }
 
-function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
+function generateTrackRow(
+  runner: Runner,
+  rankIndex: number,
+  odds: string | undefined,
+  isBetting: boolean
+): FlexNode {
   const isWinner = runner.position >= trackLength;
   const isStunned = runner.status === "stunned";
   const isSlowed = runner.status === "slowed";
 
   const statusIcon = isStunned ? " 💫" : isSlowed ? " 🐌" : "";
   // Betting phase: show character number so users can type .賽跑下注 {number} {amount}
-  const rankNum = isBetting ? `${runner.lane}` : `${rankIndex + 1}`;
-  const rankBgColor = isBetting ? SEMANTIC.primary.main : RANK_COLORS[rankIndex] || PALETTE.gray700;
+  const rankNum = String(isBetting ? runner.lane : rankIndex + 1);
+  const rankBgColor = isBetting
+    ? SEMANTIC.primary.main
+    : (RANK_COLORS[rankIndex] ?? PALETTE.gray700);
   // 金銀銅底色上用深色字，其餘用白字
   const rankTextColor = !isBetting && rankIndex < 3 ? HERO_SURFACE.bg : PALETTE.white;
   const nameColor = isWinner
@@ -224,11 +286,11 @@ function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
         : PALETTE.gray500;
 
   // Right side: odds + stamina
-  const rightContents = [];
-  if (oddsInfo) {
+  const rightContents: FlexNode[] = [];
+  if (odds !== undefined) {
     rightContents.push({
       type: "text",
-      text: `${oddsInfo.odds}x`,
+      text: `${odds}x`,
       size: "xs",
       color: MEDAL.gold,
       align: "end",
@@ -238,7 +300,7 @@ function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
   }
   rightContents.push({
     type: "text",
-    text: `⚡${runner.stamina}`,
+    text: `⚡${String(runner.stamina)}`,
     size: "xs",
     color: HERO_SURFACE.textMuted,
     align: "end",
@@ -276,7 +338,7 @@ function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
           },
           {
             type: "image",
-            url: runner.avatar_url || "https://i.imgur.com/SGDoCtd.png",
+            url: avatarOr(runner.avatar_url),
             size: "xs",
             aspectMode: "cover",
             aspectRatio: "1:1",
@@ -308,7 +370,7 @@ function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
             backgroundColor: barColor,
             height: "6px",
             cornerRadius: "sm",
-            width: `${Math.round((runner.position / trackLength) * 100)}%`,
+            width: `${String(Math.round((runner.position / trackLength) * 100))}%`,
           },
         ],
         backgroundColor: HERO_SURFACE.bgRaised,
@@ -322,9 +384,9 @@ function generateTrackRow(runner, rankIndex, oddsInfo, isBetting = false) {
 
 // ─── History: Recent Finished Races ──────────────────────────
 
-function generateHistoryBubble(recentFinished) {
-  const rows = recentFinished.map((r, i) => {
-    const finishedAt = new Date(r.finished_at).toLocaleString("zh-TW", {
+function generateHistoryBubble(recentFinished: readonly FinishedRace[]): FlexBubble {
+  const rows = recentFinished.map((r, i): FlexNode => {
+    const finishedAt = new Date(r.finished_at ?? 0).toLocaleString("zh-TW", {
       month: "numeric",
       day: "numeric",
       hour: "2-digit",
@@ -341,7 +403,7 @@ function generateHistoryBubble(recentFinished) {
           contents: [
             {
               type: "text",
-              text: `#${i + 1}`,
+              text: `#${String(i + 1)}`,
               size: "xs",
               color: HERO_SURFACE.textMuted,
               align: "center",
@@ -353,7 +415,7 @@ function generateHistoryBubble(recentFinished) {
         },
         {
           type: "image",
-          url: r.winner_avatar || "https://i.imgur.com/SGDoCtd.png",
+          url: avatarOr(r.winner_avatar),
           size: "xs",
           aspectMode: "cover",
           aspectRatio: "1:1",
@@ -372,7 +434,7 @@ function generateHistoryBubble(recentFinished) {
             },
             {
               type: "text",
-              text: `${finishedAt} · ${r.round} 回合`,
+              text: `${finishedAt} · ${String(r.round)} 回合`,
               size: "xs",
               color: HERO_SURFACE.textMuted,
               margin: "xs",
@@ -390,7 +452,7 @@ function generateHistoryBubble(recentFinished) {
   });
 
   // Add separators between rows
-  const bodyContents = [];
+  const bodyContents: FlexNode[] = [];
   rows.forEach((row, i) => {
     bodyContents.push(row);
     if (i < rows.length - 1) {
@@ -414,7 +476,7 @@ function generateHistoryBubble(recentFinished) {
         },
         {
           type: "text",
-          text: `最近 ${recentFinished.length} 場`,
+          text: `最近 ${String(recentFinished.length)} 場`,
           size: "sm",
           color: HERO_SURFACE.textMuted,
           margin: "sm",
@@ -436,20 +498,23 @@ function generateHistoryBubble(recentFinished) {
 
 // ─── Page 2: Event Log ───────────────────────────────────────
 
-function generateEventBubble(raceData, events, runners, footer) {
-  const runnerMap = {};
-  runners.forEach(r => {
-    runnerMap[r.id] = r;
-  });
+/** The first runner an event names. */
+function firstTargetId(targetRunners: unknown): unknown {
+  const targets: unknown =
+    typeof targetRunners === "string" ? JSON.parse(targetRunners) : targetRunners;
+  return Array.isArray(targets) ? targets[0] : undefined;
+}
 
+function generateEventBubble(
+  events: readonly RaceEvent[],
+  runners: readonly Runner[],
+  footer: FlexNode
+): FlexBubble {
   const recentEvents = events.slice(-8).reverse();
 
-  const rows = recentEvents.map(event => {
-    const targetIds =
-      typeof event.target_runners === "string"
-        ? JSON.parse(event.target_runners)
-        : event.target_runners || [];
-    const firstTarget = runnerMap[targetIds[0]];
+  const rows = recentEvents.map((event): FlexNode => {
+    const targetId = firstTargetId(event.target_runners);
+    const avatarUrl = runners.find(r => r.id === targetId)?.avatar_url ?? "";
 
     return {
       type: "box",
@@ -461,7 +526,7 @@ function generateEventBubble(raceData, events, runners, footer) {
           contents: [
             {
               type: "text",
-              text: `R${event.round}`,
+              text: `R${String(event.round)}`,
               size: "xs",
               color: MEDAL.gold,
               align: "center",
@@ -475,11 +540,11 @@ function generateEventBubble(raceData, events, runners, footer) {
           paddingAll: "xs",
           flex: 0,
         },
-        ...(firstTarget && firstTarget.avatar_url
+        ...(avatarUrl !== ""
           ? [
               {
                 type: "image",
-                url: firstTarget.avatar_url,
+                url: avatarUrl,
                 size: "xs",
                 aspectMode: "cover",
                 aspectRatio: "1:1",
@@ -521,7 +586,7 @@ function generateEventBubble(raceData, events, runners, footer) {
         },
         {
           type: "text",
-          text: `共 ${events.length} 則事件`,
+          text: `共 ${String(events.length)} 則事件`,
           size: "sm",
           color: HERO_SURFACE.textMuted,
           margin: "sm",
@@ -547,7 +612,7 @@ function generateEventBubble(raceData, events, runners, footer) {
 
 // ─── Rules: Game Explanation ─────────────────────────────────
 
-function generateRulesBubble() {
+function generateRulesBubble(): FlexBubble {
   return {
     type: "bubble",
     size: "mega",
@@ -612,7 +677,7 @@ function generateRulesBubble() {
   };
 }
 
-function ruleSection(title, items) {
+function ruleSection(title: string, items: readonly string[]): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -639,7 +704,7 @@ function ruleSection(title, items) {
 
 // ─── Shared Footer ───────────────────────────────────────────
 
-function generateFooter(raceData) {
+function generateFooter(raceData: RaceData): FlexNode {
   const isBetting = raceData.status === "betting";
   const liffUrl = isBetting ? getLiffUri("tall", "/race") : getLiffUri("full", "/race");
 

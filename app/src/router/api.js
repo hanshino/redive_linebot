@@ -409,7 +409,7 @@ router.get("/janken/seasons", JankenHandler.seasons);
 router.get("/janken/seasons/:id/top", JankenHandler.seasonTop);
 router.get("/janken/me/today-reward", JankenHandler.todayReward);
 
-const RaceRouter = require("./race");
+const { router: RaceRouter } = require("./race");
 router.use("/race", RaceRouter);
 
 const AchievementHandler = require("../handler/Achievement");

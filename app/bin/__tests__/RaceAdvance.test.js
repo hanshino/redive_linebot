@@ -1,11 +1,9 @@
 jest.mock("../../src/model/application/Race", () => ({
-  race: {
-    getReadyToStart: jest.fn(),
-    getNeedAdvance: jest.fn(),
-    getFinishedUnsettled: jest.fn(),
-    getActive: jest.fn(),
-    knex: { where: jest.fn() },
-  },
+  getReadyToStart: jest.fn(),
+  getNeedAdvance: jest.fn(),
+  getFinishedUnsettled: jest.fn(),
+  getActive: jest.fn(),
+  findCreatedSince: jest.fn(),
 }));
 jest.mock("../../src/service/RaceService", () => ({
   startRace: jest.fn(),
@@ -14,15 +12,16 @@ jest.mock("../../src/service/RaceService", () => ({
   createRace: jest.fn(),
 }));
 
-const { race } = require("../../src/model/application/Race");
+const race = require("../../src/model/application/Race");
 const RaceService = require("../../src/service/RaceService");
+const { DefaultLogger } = require("../../src/util/Logger");
 const RaceAdvance = require("../RaceAdvance");
 
 describe("RaceAdvance", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(console, "log").mockImplementation(() => {});
-    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(DefaultLogger, "info").mockImplementation(() => {});
+    jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     race.getReadyToStart.mockResolvedValue([]);
     race.getNeedAdvance.mockResolvedValue([]);
     race.getFinishedUnsettled.mockResolvedValue([]);
@@ -37,7 +36,7 @@ describe("RaceAdvance", () => {
     race.getNeedAdvance.mockResolvedValue([{ id: 7, round: 4 }]);
     RaceService.advanceRound.mockResolvedValue({ finished: true });
 
-    await RaceAdvance();
+    await RaceAdvance.main();
 
     expect(RaceService.settleBets).toHaveBeenCalledWith(7);
   });
@@ -45,7 +44,7 @@ describe("RaceAdvance", () => {
   it("settles finished races whose settlement did not go through", async () => {
     race.getFinishedUnsettled.mockResolvedValue([{ id: 5 }, { id: 6 }]);
 
-    await RaceAdvance();
+    await RaceAdvance.main();
 
     expect(RaceService.settleBets.mock.calls).toEqual([[5], [6]]);
   });
@@ -59,14 +58,14 @@ describe("RaceAdvance", () => {
       .mockRejectedValueOnce(new Error("deadlock"))
       .mockResolvedValueOnce(undefined);
 
-    await RaceAdvance();
+    await RaceAdvance.main();
 
     expect(RaceService.settleBets.mock.calls).toEqual([[7], [5], [6]]);
     expect(race.getActive).toHaveBeenCalled();
 
     race.getNeedAdvance.mockResolvedValue([]);
     race.getFinishedUnsettled.mockResolvedValue([{ id: 7 }, { id: 5 }]);
-    await RaceAdvance();
+    await RaceAdvance.main();
     expect(RaceService.settleBets.mock.calls.slice(3)).toEqual([[7], [5]]);
   });
 });
