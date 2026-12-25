@@ -1,7 +1,6 @@
 import * as GlobalOrderService from "../../service/GlobalOrderService";
 import type { GlobalOrder } from "../../service/GlobalOrderService";
 import { randomItem } from "../../util/random";
-import { recordSign } from "../../util/traffic";
 import * as umami from "../../util/umami";
 import { send, type ReplyContext } from "./orderReply";
 
@@ -34,7 +33,6 @@ export async function GlobalOrderBase(
   const chosen = randomItem(matchingOrders(orders, context.event.message.text));
   if (!chosen) return next;
 
-  recordSign("GlobalOrder");
   umami.track("global_order_hit", "/bot/application/global_order", umami.getSourceData(context));
   await send(context, chosen.replyDatas, {
     name: chosen.senderName,

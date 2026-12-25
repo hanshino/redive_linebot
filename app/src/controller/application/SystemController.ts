@@ -33,11 +33,6 @@ export function resetState(context: { resetState: () => void }): void {
 }
 
 /** Only for the log: the chat gets no answer. */
-export async function logSignTraffic(): Promise<void> {
-  DefaultLogger.info("[traffic] signs", await traffic.getSignData());
-}
-
-/** Only for the log: the chat gets no answer. */
 export async function logPeopleTraffic(): Promise<void> {
   DefaultLogger.info("[traffic] people", await traffic.getPeopleData());
 }

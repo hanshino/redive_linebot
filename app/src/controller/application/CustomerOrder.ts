@@ -4,7 +4,6 @@ import type { OrderReply, StoredOrder } from "../../service/CustomerOrderService
 import * as CustomerOrderTemplate from "../../templates/application/CustomerOrder/line";
 import { getLiffUri } from "../../templates/common";
 import { randomItem } from "../../util/random";
-import { recordSign } from "../../util/traffic";
 import * as umami from "../../util/umami";
 import { send, type ReplyContext } from "./orderReply";
 
@@ -124,7 +123,6 @@ export async function insertCustomerOrder(
   context: BotContext,
   { touchType }: { touchType: number }
 ): Promise<void> {
-  recordSign("insertCustomerOrder");
   const { text, mention } = context.event.message;
   const args: { _: readonly (string | number)[]; [option: string]: unknown } = minimist(
     text.split(/\s+/)
@@ -190,7 +188,6 @@ export async function CustomerOrderDetect(context: BotContext): Promise<boolean>
   const [first] = replies;
   if (!first) return false;
 
-  recordSign("CustomerOrderDetect");
   umami.track(
     "customer_order_hit",
     "/bot/application/customer_order",
@@ -208,7 +205,6 @@ export async function deleteCustomerOrder(
   context: BotContext,
   { match }: { match: { groups?: { order?: string; orderKey?: string } } }
 ): Promise<void> {
-  recordSign("deleteCustomerOrder");
   const { order, orderKey: keyPrefix } = match.groups ?? {};
   if (order === undefined) {
     await replyManual(
