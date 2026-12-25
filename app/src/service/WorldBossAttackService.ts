@@ -337,8 +337,8 @@ async function performAttack({
 
 /**
  * The single application seam for a player-initiated world boss attack (HTTP `/api`
- * only — see `app/src/controller/application/WorldBossController.js` and
- * `app/src/handler/WorldBoss/public.js`, both of which only ever call this function).
+ * only — see `app/src/controller/application/WorldBossController.ts` and
+ * `app/src/handler/WorldBoss/public.ts`, both of which only ever call this function).
  * Identity, damage, cost, exp, cooldown and the announcement decision live here so no
  * transport can drift from another.
  */
@@ -372,7 +372,7 @@ export async function attack(request: AttackRequest): Promise<AttackOutcome> {
 
 /**
  * The cron-only counterpart of `attack()`. Used exclusively by
- * `app/bin/AutoWorldBossAttack.js` (23:30 Asia/Taipei) to spend a subscriber's
+ * `WorldBossAutoAttackService` (the 23:30 Asia/Taipei cron) to spend a subscriber's
  * remaining daily quota without the player-facing 5 second Redis cooldown — a scripted
  * loop attacking many times per user in one run is the intended behaviour here, not a
  * client tapping too fast. No HTTP/postback input reaches this function: every caller

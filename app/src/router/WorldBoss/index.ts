@@ -1,10 +1,11 @@
-const createRouter = require("express").Router;
-const AdminRouter = createRouter();
-const PublicRouter = createRouter();
-const admin = require("../../handler/WorldBoss/admin");
-const publicHandler = require("../../handler/WorldBoss/public");
-const { toApiError } = require("../../handler/WorldBoss");
-const { translateErrors } = require("../apiError");
+import { Router } from "express";
+import * as admin from "../../handler/WorldBoss/admin";
+import { toApiError } from "../../handler/WorldBoss/index";
+import * as publicHandler from "../../handler/WorldBoss/public";
+import { translateErrors } from "../apiError";
+
+const AdminRouter = Router();
+const PublicRouter = Router();
 
 AdminRouter.get("/world-bosses", admin.listBosses);
 AdminRouter.post("/world-bosses", admin.createBoss);
@@ -24,5 +25,4 @@ PublicRouter.post("/attack", publicHandler.attack);
 AdminRouter.use(translateErrors(toApiError));
 PublicRouter.use(translateErrors(toApiError));
 
-exports.admin = AdminRouter;
-exports.public = PublicRouter;
+export { AdminRouter as admin, PublicRouter as public };

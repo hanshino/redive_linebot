@@ -1,4 +1,53 @@
-const { PALETTE, HERO_SURFACE } = require("../common/theme");
+import { HERO_SURFACE, PALETTE } from "../common/theme";
+
+/** A node of a LINE Flex message: its fields depend on `type`. */
+interface FlexNode {
+  type: string;
+  [field: string]: unknown;
+}
+
+/** The boss as the season snapshot holds it. */
+interface BossCard {
+  position: number;
+  name: string;
+  /** Whatever the snapshot stored: httpsImageUrl decides whether it can be shown. */
+  image?: unknown;
+  description: string | null;
+}
+
+interface RoundCard {
+  id: number | string;
+  cycle_no: number;
+  max_hp: number | string;
+  current_hp: number | string;
+  cleared_at: Date | null;
+  pending_effects?: PendingEffects;
+}
+
+interface PendingEffects {
+  banner: number;
+  seal: number;
+}
+
+interface Hp {
+  currentHp: bigint;
+  maxHp: bigint;
+}
+
+export interface BattleStatusCard {
+  /** Accepted, deliberately not rendered: see generateBattleStatusBubble. */
+  season?: unknown;
+  round: RoundCard;
+  boss: BossCard;
+  liffUri: string;
+  attackEnabled?: boolean;
+}
+
+export interface WorldBossReply {
+  status: { season?: object | null; ended: boolean; rounds?: (RoundCard & BossCard)[] } | null;
+  liffUri: string;
+  attackEnabled?: boolean;
+}
 
 const MAX_BOSS_DESCRIPTION_BYTES = 2048;
 const MAX_IMAGE_URL_LENGTH = 2000;
@@ -38,33 +87,26 @@ const C = {
 
 /**
  * HP tiers double as the card's status read: green is safe, amber is halfway, rose is
- * nearly down. Ordered high to low; the last entry catches 0% on a boss that is still
- * alive (a rounding artefact on a huge HP pool), which must not fall through.
+ * nearly down. The lowest tier also covers 0% on a boss that is still alive (a rounding
+ * artefact on a huge HP pool).
  */
-const HP_TIERS = [
-  { above: 60, text: PALETTE.green400, from: PALETTE.green700, to: PALETTE.green400 },
-  { above: 30, text: PALETTE.amber400, from: PALETTE.caramel600, to: PALETTE.amber400 },
-  { above: -Infinity, text: PALETTE.rose400, from: PALETTE.rose800, to: PALETTE.rose400 },
-];
+const HP_TIERS = {
+  high: { text: PALETTE.green400, from: PALETTE.green700, to: PALETTE.green400 },
+  middle: { text: PALETTE.amber400, from: PALETTE.caramel600, to: PALETTE.amber400 },
+  low: { text: PALETTE.rose400, from: PALETTE.rose800, to: PALETTE.rose400 },
+};
 
-function hpTier(percent) {
-  return HP_TIERS.find(tier => percent > tier.above);
+function hpTier(percent: number): { text: string; from: string; to: string } {
+  if (percent > 60) return HP_TIERS.high;
+  return percent > 30 ? HP_TIERS.middle : HP_TIERS.low;
 }
 
-function formatNumber(value) {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? new Intl.NumberFormat("en-US").format(value) : String(value);
-  }
-  if (typeof value === "bigint") return new Intl.NumberFormat("en-US").format(value);
-  if (typeof value !== "string" || !/^-?\d+$/.test(value)) return String(value);
-
-  const negative = value.startsWith("-");
-  const digits = value.slice(negative ? 1 : 0).replace(/^0+(?=\d)/, "");
-  return `${negative ? "-" : ""}${digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+function formatNumber(value: bigint): string {
+  return new Intl.NumberFormat("en-US").format(value);
 }
 
-function worldBossUri(liffUri) {
-  let uri;
+function worldBossUri(liffUri: string): string {
+  let uri: URL;
   try {
     uri = new URL(liffUri);
   } catch (error) {
@@ -80,11 +122,11 @@ function worldBossUri(liffUri) {
  * LINE rejects the whole message if an image url is malformed or non-HTTPS, so an
  * unusable snapshot url has to drop the component rather than fail the bubble.
  */
-function httpsImageUrl(value) {
+function httpsImageUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > MAX_IMAGE_URL_LENGTH) return null;
-  let url;
+  let url: URL;
   try {
     url = new URL(trimmed);
   } catch {
@@ -93,8 +135,8 @@ function httpsImageUrl(value) {
   return url.protocol === "https:" ? url.toString() : null;
 }
 
-function truncateUtf8(value, maxBytes) {
-  const text = String(value || "");
+function truncateUtf8(value: string | null, maxBytes: number): string {
+  const text = value ?? "";
   if (Buffer.byteLength(text, "utf8") <= maxBytes) return text;
 
   let bytes = 0;
@@ -108,20 +150,20 @@ function truncateUtf8(value, maxBytes) {
   return `${truncated}…`;
 }
 
-function decimalToBigInt(value) {
+function decimalToBigInt(value: unknown): bigint | null {
   if (typeof value === "bigint") return value;
   if (typeof value === "number" && Number.isSafeInteger(value)) return BigInt(value);
   if (typeof value === "string" && /^\d+$/.test(value)) return BigInt(value);
   return null;
 }
 
-function roundedPercent(numerator, denominator) {
+function roundedPercent(numerator: bigint, denominator: bigint): number {
   return Number((numerator * 100n + denominator / 2n) / denominator);
 }
 
-function validateRound(round) {
-  const maxHp = decimalToBigInt(round && round.max_hp);
-  const currentHp = decimalToBigInt(round && round.current_hp);
+function validateRound(round: RoundCard): Hp {
+  const maxHp = decimalToBigInt(round.max_hp);
+  const currentHp = decimalToBigInt(round.current_hp);
   if (maxHp === null || maxHp <= 0n) throw new Error("INVALID_MAX_HP");
   if (currentHp === null || currentHp < 0n || currentHp > maxHp) {
     throw new Error("INVALID_CURRENT_HP");
@@ -130,7 +172,7 @@ function validateRound(round) {
 }
 
 /** Bottom-up scrim so the boss name stays legible over any artwork. */
-function heroScrim() {
+function heroScrim(): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -150,7 +192,7 @@ function heroScrim() {
 }
 
 /** Cycle + slot badge, pinned top-left. `flex: 0` keeps the pill hugging its label. */
-function heroChip(label) {
+function heroChip(label: string): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -176,7 +218,7 @@ function heroChip(label) {
   };
 }
 
-function heroName(name) {
+function heroName(name: string): FlexNode {
   return {
     type: "text",
     text: name,
@@ -190,7 +232,7 @@ function heroName(name) {
   };
 }
 
-function clearedStamp() {
+function clearedStamp(): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -225,9 +267,14 @@ function clearedStamp() {
  * and boss name ride on top of the art; when the url is unusable the whole hero is
  * dropped and `bodyTitle` carries them instead.
  */
-function bossHero({ image, cleared, label, name }) {
+function bossHero({
+  image,
+  cleared,
+  label,
+  name,
+}: Pick<BossCard, "image" | "name"> & { cleared: boolean; label: string }): FlexNode | null {
   const url = httpsImageUrl(image);
-  if (!url) return null;
+  if (url === null) return null;
 
   return {
     type: "box",
@@ -258,7 +305,7 @@ function bossHero({ image, cleared, label, name }) {
 }
 
 /** Fallback header for bubbles that lost their hero to an unusable snapshot url. */
-function bodyTitle(label, name) {
+function bodyTitle(label: string, name: string): FlexNode[] {
   return [
     { type: "text", text: label, size: "xs", color: C.textMuted },
     {
@@ -273,7 +320,7 @@ function bodyTitle(label, name) {
   ];
 }
 
-function hpBlock({ currentHp, maxHp, percent }) {
+function hpBlock({ currentHp, maxHp, percent }: Hp & { percent: number }): FlexNode {
   const tier = hpTier(percent);
 
   return {
@@ -324,7 +371,7 @@ function hpBlock({ currentHp, maxHp, percent }) {
           {
             type: "box",
             layout: "vertical",
-            width: `${Math.max(percent, MIN_HP_BAR_PERCENT)}%`,
+            width: `${String(Math.max(percent, MIN_HP_BAR_PERCENT))}%`,
             height: "14px",
             cornerRadius: "7px",
             background: {
@@ -342,7 +389,7 @@ function hpBlock({ currentHp, maxHp, percent }) {
   };
 }
 
-function clearedPanel(maxHp) {
+function clearedPanel(maxHp: bigint): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -370,20 +417,20 @@ function clearedPanel(maxHp) {
   };
 }
 
-function pendingEffectsRow(pendingEffects) {
+function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode | null {
   const labels = [
-    ["banner", "鼓舞"],
-    ["seal", "魔力刻印"],
+    { label: "鼓舞", count: banner },
+    { label: "魔力刻印", count: seal },
   ]
-    .filter(([type]) => Number(pendingEffects?.[type]) > 0)
-    .map(([type, label]) => `${label} ×${Number(pendingEffects[type])}`);
-  return labels.length
+    .filter(({ count }) => count > 0)
+    .map(({ label, count }) => `${label} ×${String(count)}`);
+  return labels.length > 0
     ? { type: "text", text: `待接力：${labels.join("、")}`, size: "xs", color: C.textMuted }
     : null;
 }
 
 /** A `link` button has no border of its own, so an outline box supplies one. */
-function outlineButton(label, uri) {
+function outlineButton(label: string, uri: string): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -405,7 +452,7 @@ function outlineButton(label, uri) {
 // Only one attack action exists in the UI. The postback still sends attackType:
 // "skill" — the backend keeps accepting the retired "standard" value purely so old
 // Flex cards already sitting in LINE chat history don't silently stop responding.
-function attackRow(roundId) {
+function attackRow(roundId: RoundCard["id"]): FlexNode {
   return {
     type: "button",
     style: "primary",
@@ -428,15 +475,21 @@ function attackRow(roundId) {
  * carousel shows five cards of the same season, so repeating its name five times
  * spends the card's largest type on the least useful word.
  */
-function generateBattleStatusBubble({ round, boss, liffUri, attackEnabled = false }) {
+export function generateBattleStatusBubble({
+  round,
+  boss,
+  liffUri,
+  attackEnabled = false,
+}: BattleStatusCard): FlexNode {
   const { maxHp, currentHp } = validateRound(round);
   const hpPercent = roundedPercent(currentHp, maxHp);
   const description = truncateUtf8(boss.description, MAX_BOSS_DESCRIPTION_BYTES);
   const cleared = currentHp === 0n || Boolean(round.cleared_at);
-  const label = `第 ${round.cycle_no} 輪 · ${boss.position} 號`;
+  const label = `第 ${String(round.cycle_no)} 輪 · ${String(boss.position)} 號`;
   const hero = bossHero({ image: boss.image, cleared, label, name: boss.name });
   const boardUri = worldBossUri(liffUri);
-  const pendingEffects = !cleared ? pendingEffectsRow(round.pending_effects) : null;
+  const pendingEffects =
+    !cleared && round.pending_effects ? pendingEffectsRow(round.pending_effects) : null;
 
   return {
     type: "bubble",
@@ -457,7 +510,7 @@ function generateBattleStatusBubble({ round, boss, liffUri, attackEnabled = fals
         ...(hero
           ? []
           : [{ type: "box", layout: "vertical", contents: bodyTitle(label, boss.name) }]),
-        ...(description
+        ...(description !== ""
           ? [
               {
                 type: "text",
@@ -499,7 +552,13 @@ function generateBattleStatusBubble({ round, boss, liffUri, attackEnabled = fals
   };
 }
 
-function generateNoActiveSeasonBubble({ ended, liffUri }) {
+export function generateNoActiveSeasonBubble({
+  ended,
+  liffUri,
+}: {
+  ended: boolean;
+  liffUri: string;
+}): FlexNode {
   const headline = ended ? "世界王賽季已結束" : "目前沒有進行中的世界王賽季";
   const detail = ended ? "結算完成後可在戰況頁查看最新結果。" : "敬請期待下一次全服討伐。";
 
@@ -562,36 +621,20 @@ function generateNoActiveSeasonBubble({ ended, liffUri }) {
  * attack-result card were personal state and now live in LIFF, so this returns
  * either the five-boss board or the no-season notice and nothing else.
  */
-function generateWorldBossReply({ status, liffUri, attackEnabled = false }) {
-  const active = Boolean(
-    status &&
-    !status.ended &&
-    status.season &&
-    Array.isArray(status.rounds) &&
-    status.rounds.length === 5
-  );
-  if (!active) {
-    return generateNoActiveSeasonBubble({ ended: Boolean(status && status.ended), liffUri });
+export function generateWorldBossReply({
+  status,
+  liffUri,
+  attackEnabled = false,
+}: WorldBossReply): FlexNode {
+  const ended = status?.ended ?? false;
+  const rounds = status?.rounds ?? [];
+  if (!status?.season || ended || rounds.length !== 5) {
+    return generateNoActiveSeasonBubble({ ended, liffUri });
   }
   return {
     type: "carousel",
-    contents: status.rounds
-      .slice()
-      .sort((left, right) => Number(left.position) - Number(right.position))
-      .map(round =>
-        generateBattleStatusBubble({
-          season: status.season,
-          round,
-          boss: round,
-          liffUri,
-          attackEnabled,
-        })
-      ),
+    contents: rounds
+      .toSorted((left, right) => left.position - right.position)
+      .map(round => generateBattleStatusBubble({ round, boss: round, liffUri, attackEnabled })),
   };
 }
-
-module.exports = {
-  generateBattleStatusBubble,
-  generateWorldBossReply,
-  generateNoActiveSeasonBubble,
-};

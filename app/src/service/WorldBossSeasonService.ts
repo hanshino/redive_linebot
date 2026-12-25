@@ -18,6 +18,7 @@ import type { SeasonReward, SettledReward } from "../model/application/WorldBoss
 import { transaction, type Id, type Transaction } from "../model/queryBuilder";
 import { canonicalPositiveInteger, canonicalUnsignedInteger } from "../util/decimalInteger";
 import { errorInfo } from "../util/errorInfo";
+import { optionalText } from "../util/optionalText";
 import * as StoneLedger from "./StoneLedger";
 import { createBattleService, type Cycle } from "./WorldBossBattleService";
 import { SEASON_REWARDS } from "./worldBossConfig";
@@ -27,10 +28,10 @@ const ROSTER_SIZE = WorldBossSeasonBoss.ROSTER_SIZE;
 const SEASON_ACTIVE_UNIQUE = /uq_wbs_active_slot/;
 const SEASON_REWARD_UNIQUE = /uq_wbsr_season_user/;
 
-/** What an admin sends. `name`, `end_time` and `boss_ids` are validated here, not assumed. */
+/** What an admin sends. Every field is validated here, not assumed. */
 export interface SeasonInput {
   name?: unknown;
-  announcement?: string | null;
+  announcement?: unknown;
   end_time?: unknown;
   boss_ids?: unknown;
 }
@@ -162,7 +163,7 @@ function normalizeSeasonInput(
   return {
     payload: {
       name: normalizeName(input.name),
-      announcement: input.announcement ?? null,
+      announcement: optionalText(input.announcement),
       end_time: endTime,
     },
     bossIds: normalizeBossIds(input.boss_ids),
@@ -178,7 +179,9 @@ function normalizeSeasonPatch(
   const patch: SeasonPatch = {};
   let bossIds: string[] | null = null;
   if (Object.hasOwn(given, "name")) patch.name = normalizeName(given.name);
-  if (Object.hasOwn(given, "announcement")) patch.announcement = given.announcement ?? null;
+  if (Object.hasOwn(given, "announcement")) {
+    patch.announcement = optionalText(given.announcement);
+  }
   if (Object.hasOwn(given, "end_time")) {
     const endTime = dateValue(given.end_time);
     if (!endTime || endTime.getTime() <= now.getTime()) throw fail("INVALID_END_TIME");

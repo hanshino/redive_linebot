@@ -2,20 +2,25 @@ import * as WorldBoss from "../model/application/WorldBoss";
 import type { Boss, BossAttributes } from "../model/application/WorldBoss";
 import type { Executor, Id } from "../model/queryBuilder";
 import { errorInfo } from "../util/errorInfo";
+import { optionalText } from "../util/optionalText";
 
-export interface BossInput {
+/** What an admin sends. Every field is validated by normalizeBossInput, not assumed. */
+interface BossInput {
   name?: unknown;
   hp_weight?: unknown;
-  image?: string | null;
-  description?: string | null;
+  image?: unknown;
+  description?: unknown;
 }
 
 function fail(code: string): Error & { code: string } {
   return Object.assign(new Error(code), { code });
 }
 
-export function normalizeBossInput(input: BossInput | null = {}): BossAttributes {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw fail("INVALID_BOSS_NAME");
+export function normalizeBossInput(body: unknown): BossAttributes {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw fail("INVALID_BOSS_NAME");
+  }
+  const input: BossInput = body;
 
   const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 64) throw fail("INVALID_BOSS_NAME");
@@ -26,8 +31,8 @@ export function normalizeBossInput(input: BossInput | null = {}): BossAttributes
   return {
     name,
     hp_weight: hpWeight,
-    image: input.image ?? null,
-    description: input.description ?? null,
+    image: optionalText(input.image),
+    description: optionalText(input.description),
   };
 }
 
@@ -35,11 +40,11 @@ export async function listBosses(): Promise<Boss[]> {
   return await WorldBoss.list();
 }
 
-export async function createBoss(input: BossInput, trx?: Executor | null): Promise<number> {
+export async function createBoss(input: unknown, trx?: Executor | null): Promise<number> {
   return await WorldBoss.create(normalizeBossInput(input), trx);
 }
 
-export async function updateBoss(id: Id, input: BossInput, trx?: Executor | null): Promise<number> {
+export async function updateBoss(id: Id, input: unknown, trx?: Executor | null): Promise<number> {
   return await WorldBoss.update(id, normalizeBossInput(input), trx);
 }
 

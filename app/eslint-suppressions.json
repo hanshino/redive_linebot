@@ -577,14 +577,6 @@
       "count": 1
     }
   },
-  "bin/AutoWorldBossAttack.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "bin/BackfillUserAutoPreference.js": {
     "arch/no-javascript": {
       "count": 1
@@ -802,11 +794,6 @@
       "count": 2
     },
     "prefer-const": {
-      "count": 1
-    }
-  },
-  "bin/WorldBossSeasonSettle.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -1257,11 +1244,6 @@
       "count": 1
     }
   },
-  "src/controller/application/WorldBossController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/application/YearRecapController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1569,27 +1551,6 @@
   "src/handler/WorldBoss/__tests__/handlers.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/handler/WorldBoss/admin.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/handler/WorldBoss/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/handler/WorldBoss/public.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
     }
   },
   "src/index.js": {
@@ -2321,11 +2282,6 @@
     }
   },
   "src/router/Trade/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/router/WorldBoss/index.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -3213,11 +3169,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/templates/application/WorldBoss.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },

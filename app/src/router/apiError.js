@@ -1,5 +1,7 @@
 "use strict";
 
+const { ApiError } = require("../util/ApiError");
+
 /**
  * The one place an /api failure becomes an HTTP response.
  *
@@ -13,19 +15,6 @@ const INTERNAL_ERROR_BODY = Object.freeze({
   error: "internal_error",
   message: "系統忙碌中，請稍後再試",
 });
-
-/** A failure whose HTTP status and JSON body are already decided. */
-class ApiError extends Error {
-  /**
-   * @param {number} status
-   * @param {Object} body JSON body sent as is
-   */
-  constructor(status, body) {
-    super((body && (body.message || body.error || body.code)) || `HTTP ${status}`);
-    this.status = status;
-    this.body = body;
-  }
-}
 
 /**
  * Error middleware for one router: `translate(error, req)` returns the ApiError a domain error

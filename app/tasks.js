@@ -25,7 +25,9 @@ crontab.forEach(job => {
       // Omitted remains enabled for every legacy entry. New release-gated jobs stay inert until
       // their explicit flag is flipped; disabled ticks do not load the bin or write Task history.
       if (job.enabled === false) return;
-      await require(require_path)();
+      // A .ts bin exports its job as `main`; a .js bin is the job itself.
+      const bin = require(require_path);
+      await (typeof bin === "function" ? bin : bin.main)();
       await Task.write({ name, description }, moment().toDate());
     },
     start: true,
