@@ -10,10 +10,12 @@ import {
   MysqlAdapter,
   MysqlIntrospector,
   MysqlQueryCompiler,
+  sql,
   type CompiledQuery,
   type DatabaseConnection,
   type Driver,
   type QueryResult,
+  type RawBuilder,
 } from "kysely";
 import mysql from "../util/mysql";
 import type { DB } from "./schema.generated";
@@ -109,6 +111,15 @@ export async function transaction<T>(work: (trx: Transaction) => Promise<T>): Pr
  */
 export async function closePool(): Promise<void> {
   await mysql.destroy();
+}
+
+/**
+ * A calendar day for a DATE column, bound as its text. A Date would be sent with its time of day,
+ * in the connection's zone.
+ * @param date YYYY-MM-DD
+ */
+export function dateValue(date: string): RawBuilder<Date> {
+  return sql<Date>`${date}`;
 }
 
 const builders = new WeakMap<object, Kysely<DB>>();

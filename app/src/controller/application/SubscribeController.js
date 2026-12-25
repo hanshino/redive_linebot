@@ -4,11 +4,11 @@ const SubscribeCard = require("../../model/application/SubscribeCard");
 const SubscribeCardCoupon = require("../../model/application/SubscribeCardCoupon");
 const SubscribeUser = require("../../model/application/SubscribeUser");
 const mysql = require("../../util/mysql");
-const DailyRation = require("../../../bin/DailyRation");
 const mement = require("moment");
 const i18n = require("../../util/i18n");
 const GachaService = require("../../service/GachaService");
 const StoneLedger = require("../../service/StoneLedger");
+const DailyRationService = require("../../service/DailyRationService");
 const AchievementEngine = require("../../service/AchievementEngine");
 const { notifyUnlocks } = require("./unlockNotice");
 const SubscriptionService = require("../../service/SubscriptionService");
@@ -221,10 +221,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
           throw exchangeFail("SERIAL_USED");
         }
 
-        const card = await SubscribeCard.first(
-          { filter: { key: get(coupon, "subscribe_card_key") } },
-          trx
-        );
+        const card = await SubscribeCard.findByKey(get(coupon, "subscribe_card_key"), trx);
         if (!card) throw exchangeFail("CARD_NOT_FOUND");
         const cardKey = get(card, "key");
 
@@ -253,10 +250,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
 
         if (absorbedByRow) {
           // 完全不建立或延長 cardKey 自己的列；改把它的整段 duration 折算進吸收者。
-          const absorberCard = await SubscribeCard.first(
-            { filter: { key: absorbedByRow.subscribe_card_key } },
-            trx
-          );
+          const absorberCard = await SubscribeCard.findByKey(absorbedByRow.subscribe_card_key, trx);
           const durationMs = get(card, "duration") * DAY_MS;
           const convertedMs = absorberCard
             ? SubscriptionService.convertDurationByPrice(
@@ -266,7 +260,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
               )
             : 0;
           const newEndAt = new Date(new Date(absorbedByRow.end_at).getTime() + convertedMs);
-          await SubscribeUser.update(get(absorbedByRow, "id"), { end_at: newEndAt }, {}, trx);
+          await SubscribeUser.update(get(absorbedByRow, "id"), { end_at: newEndAt }, trx);
           userData = { ...absorbedByRow, end_at: newEndAt };
           // 對玩家而言這是「延期」而非「首次啟用」：吸收者本來就有效，只是到期日變晚。
           isContinue = true;
@@ -279,10 +273,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
           let bonusMs = 0;
 
           if (absorbedRow) {
-            const absorbedCard = await SubscribeCard.first(
-              { filter: { key: absorbedRow.subscribe_card_key } },
-              trx
-            );
+            const absorbedCard = await SubscribeCard.findByKey(absorbedRow.subscribe_card_key, trx);
             const remainingMs = new Date(absorbedRow.end_at).getTime() - now.valueOf();
             bonusMs = absorbedCard
               ? SubscriptionService.convertDurationByPrice(
@@ -295,12 +286,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
             // 折算金額只影響加到 Plus 的時間，被吸收卡種「結束」這件事本身不看金額。
             // 用 floorToSecond 而非 now.toDate()：避免 TIMESTAMP 欄位的秒級進位讓並發交易
             // 誤判這張卡仍有效而重複折算（見 floorToSecond 註解）。
-            await SubscribeUser.update(
-              get(absorbedRow, "id"),
-              { end_at: floorToSecond(now) },
-              {},
-              trx
-            );
+            await SubscribeUser.update(get(absorbedRow, "id"), { end_at: floorToSecond(now) }, trx);
             conversion = {
               mode: "absorbsOther",
               fromDays: formatDays(remainingMs),
@@ -327,7 +313,7 @@ async function exchangeCouponWithRetry(serialNumber, userId) {
           }
 
           if (existing) {
-            await SubscribeUser.update(get(existing, "id"), userData, {}, trx);
+            await SubscribeUser.update(get(existing, "id"), userData, trx);
           } else {
             await SubscribeUser.create(userData, trx);
           }
@@ -474,7 +460,7 @@ async function subscribeCouponExchange(context, props) {
   }
 
   await context.replyText(messages.join("\n"));
-  !isContinue && (await DailyRation());
+  !isContinue && (await DailyRationService.grantDailyRations());
 
   const { unlocked } = await AchievementEngine.evaluate(userId, "subscribe").catch(() => ({
     unlocked: [],

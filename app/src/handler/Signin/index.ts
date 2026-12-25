@@ -1,8 +1,11 @@
-const SigninService = require("../../service/SigninService");
+import type { Request, Response } from "express";
+import * as SigninService from "../../service/SigninService";
+import type { MakeupErrorCode } from "../../service/SigninService";
+import { callerOf } from "../../util/sessionProfile";
 
 // domain error code → HTTP status + 使用者訊息。
 // 這張表就是 API 契約本身，service 只回 code，不知道 HTTP。
-const ERRORS = {
+const ERRORS: Record<MakeupErrorCode, { status: number; message: string }> = {
   INVALID_DATE: { status: 400, message: "日期格式錯誤" },
   NOT_CURRENT_MONTH: { status: 400, message: "只能補簽當月的日期" },
   DATE_NOT_PAST: { status: 400, message: "只能補簽今天以前的日期" },
@@ -10,21 +13,25 @@ const ERRORS = {
   ALREADY_SIGNED: { status: 409, message: "這天已經簽到過了" },
 };
 
+function dateIn(body: unknown): unknown {
+  return typeof body === "object" && body !== null && "date" in body ? body.date : undefined;
+}
+
 // API: GET /api/me/signins
-exports.apiGetCalendar = async (req, res) => {
-  const { userId } = req.profile;
+export async function getCalendar(req: Request, res: Response): Promise<void> {
+  const { userId } = callerOf(req);
   res.json(await SigninService.getCalendar(userId));
-};
+}
 
 // API: POST /api/me/signins/makeup
-exports.apiMakeup = async (req, res) => {
-  const { userId } = req.profile;
-  const date = (req.body || {}).date;
+export async function makeup(req: Request, res: Response): Promise<void> {
+  const { userId } = callerOf(req);
 
-  const result = await SigninService.makeup(userId, date);
+  const result = await SigninService.makeup(userId, dateIn(req.body));
   if (!result.ok) {
-    const mapped = ERRORS[result.code] || { status: 400, message: "補簽失敗" };
-    return res.status(mapped.status).json({ code: result.code, message: mapped.message });
+    const { status, message } = ERRORS[result.code];
+    res.status(status).json({ code: result.code, message });
+    return;
   }
 
   // 成功回傳最新月曆，前端不必再打一次 GET。
@@ -34,6 +41,6 @@ exports.apiMakeup = async (req, res) => {
     ...payload,
     ok: true,
     created: { date: result.date, cost: result.cost },
-    unlocked: result.unlocked || [],
+    unlocked: result.unlocked ?? [],
   });
-};
+}

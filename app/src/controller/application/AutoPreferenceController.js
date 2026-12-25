@@ -63,7 +63,7 @@ async function loadEntitlements(userId) {
  * `=== 1` 當唯一的「開啟」條件 —— 兩者在語意上互為反相，此欄位的預設方向不同。
  */
 async function loadPreference(userId) {
-  const row = await UserAutoPreference.first({ filter: { user_id: userId } });
+  const row = await UserAutoPreference.findByUserId(userId);
   const mode =
     row && VALID_MODES.includes(row.auto_daily_gacha_mode) ? row.auto_daily_gacha_mode : "normal";
   const worldBossMode =
@@ -104,7 +104,7 @@ async function getMatchPreference(kind, req, res) {
   if (!userId) return res.status(401).json({ error: "unauthenticated" });
   const now = new Date();
   const [row, eligible] = await Promise.all([
-    UserAutoPreference.first({ filter: { user_id: userId } }),
+    UserAutoPreference.findByUserId(userId),
     activeMatchEligibility(userId, now),
   ]);
   return res.json(matchView(kind, row, eligible));
@@ -151,7 +151,7 @@ async function setMatchPreference(kind, req, res) {
     } else {
       await UserAutoPreference.create({ user_id: userId, ...update }, trx);
     }
-    const saved = await trx(UserAutoPreference.table).where({ user_id: userId }).first();
+    const saved = await UserAutoPreference.findByUserId(userId, trx);
     return matchView(kind, saved, eligible);
   });
   if (view.error) return res.status(view.status).json({ error: view.error });

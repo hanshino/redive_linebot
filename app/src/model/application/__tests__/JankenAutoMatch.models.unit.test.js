@@ -32,14 +32,23 @@ function fakeTrx() {
 
 afterEach(() => jest.clearAllMocks());
 
-test("subscription renewal locks all card rows in id order on the supplied transaction", () => {
-  const { sql, bindings } = SubscribeUser.lockAllByUser("U1", sqlOnly).toSQL().toNative();
-  expect(sql).toBe(
-    "select * from `subscribe_user` where `user_id` = ? order by `id` asc for update"
+/** A transaction for a Kysely model: its queries arrive as raw(sql, params). */
+function rawTrx() {
+  return { raw: jest.fn().mockResolvedValue([[]]) };
+}
+
+test("subscription renewal locks all card rows in id order on the supplied transaction", async () => {
+  const trx = rawTrx();
+  await SubscribeUser.lockAllByUser("U1", trx);
+  expect(trx.raw).toHaveBeenCalledWith(
+    "select * from `subscribe_user` where `user_id` = ? order by `id` asc for update",
+    ["U1"]
   );
-  expect(bindings).toEqual(["U1"]);
-  expect(SubscribeUser.findAllByUser("U1", sqlOnly).toSQL().sql).not.toContain("for update");
+  await SubscribeUser.findAllByUser("U1", trx);
+  expect(trx.raw).toHaveBeenCalledTimes(2);
+  expect(trx.raw.mock.calls[1][0]).not.toContain("for update");
   expect(mysql).not.toHaveBeenCalled();
+  expect(mysql.raw).not.toHaveBeenCalled();
 });
 
 describe("optional trx 傳遞", () => {
@@ -83,18 +92,21 @@ describe("optional trx 傳遞", () => {
     expect(mysql).toHaveBeenCalledWith("janken_result");
   });
 
-  test("base 系新 model：qb(trx) 綁對表名", () => {
+  test("新 model：綁對表名", async () => {
     const trx = fakeTrx();
     JankenAutoMatchRun.qb(trx);
     JankenAutoMatchParticipant.qb(trx);
     JankenAutoMatchOutbox.qb(trx);
-    UserAutoPreference.qb(trx);
     expect(trx.mock.calls.map(c => c[0])).toEqual([
       "janken_auto_match_run",
       "janken_auto_match_participant",
       "janken_auto_match_outbox",
-      "user_auto_preference",
     ]);
+
+    const raw = rawTrx();
+    await UserAutoPreference.findByUserId("U1", raw);
+    expect(raw.raw.mock.calls[0][0]).toContain("from `user_auto_preference`");
+    expect(mysql.raw).not.toHaveBeenCalled();
   });
 });
 
@@ -171,20 +183,27 @@ describe("JankenAutoMatchOutbox.insertEvents", () => {
 });
 
 describe("UserAutoPreference", () => {
-  test("fillable 含新增的五個欄位", () => {
-    expect(UserAutoPreference.fillable).toEqual(
-      expect.arrayContaining([
-        "auto_match_enabled",
-        "auto_match_generation",
-        "auto_match_bet_enabled",
-        "auto_match_bet_generation",
-        "auto_match_bet_cap",
-      ])
-    );
+  test("create 會寫入新增的五個欄位", async () => {
+    const trx = rawTrx();
+    const match = {
+      auto_match_enabled: 1,
+      auto_match_generation: 2,
+      auto_match_bet_enabled: 1,
+      auto_match_bet_generation: 3,
+      auto_match_bet_cap: 500,
+    };
+    await UserAutoPreference.create({ user_id: "U1", ...match }, trx);
+    const [sql, params] = trx.raw.mock.calls[0];
+    for (const column of Object.keys(match)) expect(sql).toContain(`\`${column}\``);
+    expect(params).toEqual(["U1", ...Object.values(match)]);
   });
 
-  test("lockByUserId 是 FOR UPDATE 的單列讀", () => {
-    const { sql } = UserAutoPreference.lockByUserId("U1", sqlOnly).toSQL().toNative();
-    expect(sql).toBe("select * from `user_auto_preference` where `user_id` = ? limit ? for update");
+  test("lockByUserId 是 FOR UPDATE 的單列讀", async () => {
+    const trx = rawTrx();
+    await UserAutoPreference.lockByUserId("U1", trx);
+    expect(trx.raw).toHaveBeenCalledWith(
+      "select * from `user_auto_preference` where `user_id` = ? limit ? for update",
+      ["U1", 1]
+    );
   });
 });

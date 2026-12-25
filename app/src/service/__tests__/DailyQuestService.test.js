@@ -48,7 +48,7 @@ const config = require("config");
 const AchievementEngine = require("../AchievementEngine");
 const DailyQuest = require("../../model/application/DailyQuest");
 const Service = require("../DailyQuestService");
-const DailyQuestProcess = require("../../../bin/DailyQuestProcess");
+const { main: DailyQuestProcess } = require("../../../bin/DailyQuestProcess");
 const redis = require("../../util/redis");
 const stones = require("../../__tests__/helpers/stones")(mysql);
 

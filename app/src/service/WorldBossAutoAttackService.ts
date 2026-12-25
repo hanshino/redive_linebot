@@ -1,7 +1,7 @@
 import config from "config";
 import moment from "moment";
 import * as AutoWorldBossJobLog from "../model/application/AutoWorldBossJobLog";
-import * as AutoWorldBossPreference from "../model/application/AutoWorldBossPreference";
+import * as UserAutoPreference from "../model/application/UserAutoPreference";
 import * as WorldBossRound from "../model/application/WorldBossRound";
 import type { RoundWithBoss } from "../model/application/WorldBossRound";
 import type { Id } from "../model/queryBuilder";
@@ -92,7 +92,7 @@ export async function runNightlyAttacks(): Promise<void> {
  */
 export async function loadTargets(): Promise<AutoAttackTarget[]> {
   const userIds = await SubscriptionService.listUserIdsWithEffect("auto_world_boss");
-  const preferences = await AutoWorldBossPreference.listByUsers(userIds);
+  const preferences = await UserAutoPreference.listWorldBossByUsers(userIds);
   const preferenceByUser = new Map(preferences.map(row => [row.user_id, row]));
 
   return userIds

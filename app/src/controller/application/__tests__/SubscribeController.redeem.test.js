@@ -61,7 +61,9 @@ Object.assign(mockBot, { router, route, text, line });
 jest.mock("../../../service/GachaService", () => ({
   clearDailyQuotaCache: jest.fn().mockResolvedValue(),
 }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
+jest.mock("../../../service/DailyRationService", () => ({
+  grantDailyRations: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
@@ -79,12 +81,12 @@ jest.mock("uuid-random", () => {
 const moment = require("moment");
 const uuid = require("uuid-random");
 const GachaService = require("../../../service/GachaService");
-const DailyRation = require("../../../../bin/DailyRation");
+const { grantDailyRations } = require("../../../service/DailyRationService");
 const StoneLedger = require("../../../service/StoneLedger");
 const SubscribeController = require("../SubscribeController");
 const SponsorshipService = require("../../../service/SponsorshipService");
-const IssueSubscribeCard = require("../../../../bin/IssueSubscribeCard");
-const CleanExpiredSubscriber = require("../../../../bin/CleanExpiredSubscriber");
+const { main: IssueSubscribeCard } = require("../../../../bin/IssueSubscribeCard");
+const { main: CleanExpiredSubscriber } = require("../../../../bin/CleanExpiredSubscriber");
 
 jest.setTimeout(60000);
 
@@ -306,7 +308,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const replies = repliesOf(c);
       expect(replies).toContain("message.subscribe.coupon_exchange_success");
       expect(replies).not.toContain("coupon_exchange_success_continue");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
       expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledWith(user);
     });
 
@@ -411,7 +413,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       for (const c of [c1, c2]) {
         expect(repliesOf(c)).toContain("message.subscribe.coupon_exchange_success_continue");
       }
-      expect(DailyRation).not.toHaveBeenCalled();
+      expect(grantDailyRations).not.toHaveBeenCalled();
     });
   });
 
@@ -461,7 +463,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
         expect(repliesOf(c)).toContain("message.subscribe.coupon_exchange_success");
         expect(repliesOf(c)).not.toContain("message.error_contact_admin");
       }
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
 
       // 只記錄、不斷言引擎走的是 deadlock 還是唯一鍵競態（依 isolation 而異）。
       const retried = lockQueryCount - lockQueriesBefore > 4;
@@ -500,7 +502,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(ms(rows[0].start_at)).toBeLessThanOrEqual(after + 1000);
       expectWithin(rows[0].end_at, ms(rows[0].start_at) + MONTH_DURATION_DAYS * DAY_MS, 1000);
       expect(repliesOf(c)).not.toContain("coupon_exchange_success_continue");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -561,7 +563,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
   // ---------------------------------------------------------------------------------------
   describe("⑦ CLI 發卡", () => {
     it("IssueSubscribeCard 產出的序號 sponsorship_id 為 NULL、issued_by=system，且不產生 sponsorship", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      const logSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
       const maxBefore = await mysql("subscribe_card_coupon")
         .max({ m: "id" })
         .first()

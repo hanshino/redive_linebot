@@ -21,7 +21,7 @@ function response(runDate, status, reason, match = null) {
 
 async function isCurrentlyParticipating(userId, now) {
   const [preference, subscriptions] = await Promise.all([
-    UserAutoPreference.first({ filter: { user_id: userId } }),
+    UserAutoPreference.findByUserId(userId),
     SubscribeUser.findAllByUser(userId),
   ]);
   return Boolean(

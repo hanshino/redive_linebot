@@ -33,7 +33,7 @@ const { showStatistics, showUserStatistics } = require("../controller/applicatio
 const ChatLevelController = require("../controller/application/ChatLevelController");
 const AnnounceController = require("../controller/application/AnnounceController");
 const WeatherController = require("../controller/application/WeatherController");
-const SigninController = require("../controller/application/SigninController");
+const SigninHandler = require("../handler/Signin");
 const YearRecapController = require("../controller/application/YearRecapController");
 const SupportRankingController = require("../controller/application/SupportRankingController");
 const { api: GodStoneShopApi } = require("../controller/princess/GodStoneShop");
@@ -132,8 +132,8 @@ router.get("/me/xp-daily", verifyToken, async (req, res) => {
 router.get("/me/chat-weather/today", verifyToken, WeatherController.apiGetToday);
 router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherController.apiPurchase);
 
-router.get("/me/signins", verifyToken, SigninController.apiGetCalendar);
-router.post("/me/signins/makeup", verifyToken, SigninController.apiMakeup);
+router.get("/me/signins", verifyToken, SigninHandler.getCalendar);
+router.post("/me/signins/makeup", verifyToken, SigninHandler.makeup);
 
 router.get("/me/today", verifyToken, async (req, res) => {
   res.json(await TodayService.build(req.profile.userId));

@@ -6,15 +6,15 @@ jest.mock("../../src/service/SubscribeCardCouponService", () => ({
 }));
 
 const SubscribeCardCouponService = require("../../src/service/SubscribeCardCouponService");
-const main = require("../IssueSubscribeCard");
+const { main } = require("../IssueSubscribeCard");
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.spyOn(console, "log").mockImplementation(() => {});
+  jest.spyOn(process.stdout, "write").mockImplementation(() => true);
 });
 
 afterEach(() => {
-  console.log.mockRestore();
+  process.stdout.write.mockRestore();
 });
 
 describe("IssueSubscribeCard CLI", () => {

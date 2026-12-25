@@ -34,7 +34,9 @@ const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
 jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn().mockResolvedValue() }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
+jest.mock("../../../service/DailyRationService", () => ({
+  grantDailyRations: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));

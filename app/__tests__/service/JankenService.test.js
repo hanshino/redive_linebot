@@ -40,7 +40,7 @@ jest.mock("../../src/model/application/JankenAutoFateLog", () => ({
   create: jest.fn().mockResolvedValue(1),
 }));
 jest.mock("../../src/model/application/UserAutoPreference", () => ({
-  first: jest.fn().mockResolvedValue(null),
+  findByUserId: jest.fn().mockResolvedValue(null),
 }));
 jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn().mockResolvedValue(false),

@@ -11,7 +11,10 @@
 const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
-jest.mock("../../../model/application/SubscribeCard", () => ({ first: jest.fn() }));
+jest.mock("../../../model/application/SubscribeCard", () => ({
+  findByKey: jest.fn(),
+  SUPERSEDED_BY: {},
+}));
 jest.mock("../../../model/application/SubscribeCardCoupon", () => ({
   status: { unused: 0, used: 1 },
   table: "subscribe_card_coupon",
@@ -32,7 +35,7 @@ jest.mock("../../../model/application/UserAutoPreference", () => ({
 }));
 jest.mock("../../../model/application/Inventory", () => ({}));
 jest.mock("../../../service/GachaService", () => ({ clearDailyQuotaCache: jest.fn() }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn());
+jest.mock("../../../service/DailyRationService", () => ({ grantDailyRations: jest.fn() }));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
@@ -75,7 +78,7 @@ beforeEach(() => {
   // `trx.update(...).table(...).where(...)` 這個寫法），這裡直接賦值補上。
   mysql.table = jest.fn().mockReturnValue(mysql);
   mysql.where.mockResolvedValue(1);
-  SubscribeCard.first.mockResolvedValue({
+  SubscribeCard.findByKey.mockResolvedValue({
     key: "month",
     name: "月卡",
     duration: 30,
@@ -107,7 +110,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   test.each(["month", "season"])(
     "%s renews existing row without INSERT or consent reset",
     async key => {
-      SubscribeCard.first.mockResolvedValue({ key, duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue({ key, duration: 30, effects: [] });
       SubscribeUser.lockAllByUser.mockResolvedValue([
         {
           id: 9,
@@ -123,7 +126,6 @@ describe("Plus eligibility does not change ordinary renewal", () => {
         expect.objectContaining({
           end_at: new Date(+now + 31 * day),
         }),
-        {},
         mysql
       );
       expect(Preference.updateByUserId).not.toHaveBeenCalled();
@@ -134,7 +136,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   test.each(["month", "season"])(
     "expired Plus requires reconsent despite active %s",
     async baseKey => {
-      SubscribeCard.first.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
       SubscribeUser.lockAllByUser.mockResolvedValue([
         {
           id: 8,
@@ -166,7 +168,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   );
 
   test("continuous Plus renewal preserves consent", async () => {
-    SubscribeCard.first.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+    SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
     SubscribeUser.lockAllByUser.mockResolvedValue([
       {
         id: 9,
@@ -213,7 +215,7 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
       status: 0,
       subscribe_card_key: "ghost",
     });
-    SubscribeCard.first.mockResolvedValue(null);
+    SubscribeCard.findByKey.mockResolvedValue(null);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));

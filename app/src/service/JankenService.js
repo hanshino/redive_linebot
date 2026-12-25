@@ -736,7 +736,7 @@ exports.autoFateIfEligible = async function (
   role,
   { p1UserId, p2UserId, betAmount = 0 } = {}
 ) {
-  const pref = await UserAutoPreference.first({ filter: { user_id: userId } });
+  const pref = await UserAutoPreference.findByUserId(userId);
   if (!pref || pref.auto_janken_fate !== 1) return { eligible: false, reason: "opt_out" };
 
   const entitled = await SubscriptionService.hasEffect(userId, "auto_janken_fate");

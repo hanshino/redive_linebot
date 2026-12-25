@@ -141,28 +141,24 @@ async function createDailyManifest({
   rng = Math.random,
   newMatchId = uuid,
 }) {
-  const { mysql, JankenAutoMatchRun, JankenAutoMatchParticipant, SubscribeUser, STATUS, ROLE } =
-    deps();
+  const {
+    mysql,
+    JankenAutoMatchRun,
+    JankenAutoMatchParticipant,
+    SubscribeUser,
+    UserAutoPreference,
+    STATUS,
+    ROLE,
+  } = deps();
   return mysql.transaction(async trx => {
     const claimed = await JankenAutoMatchRun.tryClaim(runDate, trx);
     if (!claimed) return { claimed: false, runDate, matches: [], byeUserIds: [] };
 
-    const rows = await SubscribeUser.whereActiveAt(
-      trx("user_auto_preference as p")
-        .join("subscribe_user as s", "s.user_id", "p.user_id")
-        .where("p.auto_match_enabled", 1)
-        .whereIn("s.subscribe_card_key", SubscribeUser.eligibleAutoMatchCardKeys),
+    const rows = await UserAutoPreference.listAutoMatchCandidates(
+      SubscribeUser.eligibleAutoMatchCardKeys,
       now,
-      "s"
-    )
-      .distinct(
-        "p.user_id",
-        "p.auto_match_generation",
-        "p.auto_match_bet_enabled",
-        "p.auto_match_bet_generation",
-        "p.auto_match_bet_cap"
-      )
-      .orderBy("p.user_id", "asc");
+      trx
+    );
 
     const yesterdayByes = new Set(
       await JankenAutoMatchParticipant.findByeUserIds(yesterdayOf(runDate), trx)

@@ -1,7 +1,7 @@
 // AutoPreferenceController — unit tests invoking handlers with fake req/res.
 
 jest.mock("../../src/model/application/UserAutoPreference", () => ({
-  first: jest.fn(),
+  findByUserId: jest.fn(),
   lockByUserId: jest.fn(),
   updateByUserId: jest.fn(),
   create: jest.fn(),
@@ -110,7 +110,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
     SubscribeUser.findAllByUser.mockResolvedValue([
       { subscribe_card_key: "month_plus", start_at: new Date(+now - 1), end_at: now },
     ]);
-    UserAutoPreference.first.mockResolvedValue({ auto_match_enabled: 1 });
+    UserAutoPreference.findByUserId.mockResolvedValue({ auto_match_enabled: 1 });
     const res = mockRes();
     await controller.api.getMatchPreference({ profile: { userId: "Uabc" } }, res);
     expect(res.json).toHaveBeenCalledWith(
@@ -144,7 +144,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("returns preference + entitlement flags + gacha_context", async () => {
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uabc",
         auto_daily_gacha: 1,
         auto_daily_gacha_mode: "ensure",
@@ -186,7 +186,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("returns zeros + mode='normal' + false entitlements when user has no preference row", async () => {
-      UserAutoPreference.first.mockResolvedValue(null);
+      UserAutoPreference.findByUserId.mockResolvedValue(null);
       SubscriptionService.hasEffect.mockResolvedValue(false);
 
       const res = mockRes();
@@ -211,7 +211,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("reports europe_banner_active=true and uses banner.cost when active europe banner has cost > 0", async () => {
-      UserAutoPreference.first.mockResolvedValue(null);
+      UserAutoPreference.findByUserId.mockResolvedValue(null);
       SubscriptionService.hasEffect.mockResolvedValue(false);
       GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([
         { id: 1, type: "europe", cost: 7777, characterIds: [] },
@@ -226,7 +226,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("falls back to config europe_cost when banner cost is 0/missing", async () => {
-      UserAutoPreference.first.mockResolvedValue(null);
+      UserAutoPreference.findByUserId.mockResolvedValue(null);
       SubscriptionService.hasEffect.mockResolvedValue(false);
       GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([
         { id: 1, type: "europe", cost: 0, characterIds: [] },
@@ -241,7 +241,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("coerces invalid stored mode value back to 'normal'", async () => {
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uabc",
         auto_daily_gacha: 1,
         auto_daily_gacha_mode: "garbage",
@@ -259,7 +259,7 @@ describe("AutoPreferenceController", () => {
 
   describe("PUT /api/auto-preference", () => {
     beforeEach(() => {
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uabc",
         auto_daily_gacha: 0,
         auto_daily_gacha_mode: "normal",
@@ -295,7 +295,7 @@ describe("AutoPreferenceController", () => {
 
     it("happy path: entitled + flag=1 → UPSERT with body args, token userId used", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uabc",
         auto_daily_gacha: 1,
         auto_daily_gacha_mode: "normal",
@@ -328,7 +328,7 @@ describe("AutoPreferenceController", () => {
 
     it("accepts valid auto_daily_gacha_mode and persists it via UPSERT", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uabc",
         auto_daily_gacha: 0,
         auto_daily_gacha_mode: "ensure",
@@ -403,7 +403,7 @@ describe("AutoPreferenceController", () => {
 
   describe("auto_world_boss（Plus 專屬，預設開啟）", () => {
     it("no preference row at all → auto_world_boss defaults to 1, mode defaults to standard", async () => {
-      UserAutoPreference.first.mockResolvedValue(null);
+      UserAutoPreference.findByUserId.mockResolvedValue(null);
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
       await controller.api.getPreference({ profile: { userId: "Ufresh" } }, res);
@@ -415,7 +415,7 @@ describe("AutoPreferenceController", () => {
     it("a pre-existing row from before this feature (auto_world_boss undefined) also defaults to 1", async () => {
       // Simulates a row inserted before the migration's DEFAULT took effect on this column
       // in application code — the row exists but the field is missing/undefined, not 0.
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uold",
         auto_daily_gacha: 0,
         auto_daily_gacha_mode: "normal",
@@ -430,7 +430,7 @@ describe("AutoPreferenceController", () => {
     });
 
     it("only an explicit auto_world_boss=0 row is reported as disabled", async () => {
-      UserAutoPreference.first.mockResolvedValue({
+      UserAutoPreference.findByUserId.mockResolvedValue({
         user_id: "Uoff",
         auto_world_boss: 0,
         auto_world_boss_mode: "skill",

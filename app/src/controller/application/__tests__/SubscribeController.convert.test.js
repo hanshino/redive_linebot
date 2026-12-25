@@ -49,7 +49,9 @@ const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
 
 jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn().mockResolvedValue() }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
+jest.mock("../../../service/DailyRationService", () => ({
+  grantDailyRations: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
@@ -59,7 +61,7 @@ jest.mock("../unlockNotice", () => ({
 
 const uuid = require("uuid-random");
 const SubscribeController = require("../SubscribeController");
-const DailyRation = require("../../../../bin/DailyRation");
+const { grantDailyRations } = require("../../../service/DailyRationService");
 
 jest.setTimeout(60000);
 
@@ -230,7 +232,7 @@ describe("SubscribeController redeem — 月卡 ⇄ Plus 折算（真實隔離 D
       expect(replies).toContain("message.subscribe.coupon_exchange_success_continue");
       // Plus 本身是首次建立（existing Plus row 不存在，isContinue=false），
       // 折算文案只是額外附加訊息，不影響「首次啟用」的既有副作用。
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
     });
 
     it("邊界：月卡已過期（end_at 早於 now）不折算，Plus 只拿卡片本身的 30 天", async () => {
@@ -275,7 +277,7 @@ describe("SubscribeController redeem — 月卡 ⇄ Plus 折算（真實隔離 D
       expect(rows).toHaveLength(1);
       expectWithin(rows[0].end_at, ms(rows[0].start_at) + 30 * DAY_MS, 2000);
       expect(repliesOf(c)).not.toContain("conversion_absorbs_other");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -309,7 +311,7 @@ describe("SubscribeController redeem — 月卡 ⇄ Plus 折算（真實隔離 D
       expect(replies).not.toContain("message.subscribe.effects_row_positive");
       // Plus 本來就有效（inactive→active 不成立），不是「首次啟用」，DailyRation 不該被觸發
       // 成「新建月卡」的立即補發語意。
-      expect(DailyRation).not.toHaveBeenCalled();
+      expect(grantDailyRations).not.toHaveBeenCalled();
     });
 
     it("邊界：Plus 已過期時兌換月卡，不折算，改走月卡自己的正常建立路徑", async () => {
@@ -331,7 +333,7 @@ describe("SubscribeController redeem — 月卡 ⇄ Plus 折算（真實隔離 D
       expect(month).toBeDefined();
       expectWithin(month.end_at, ms(month.start_at) + 30 * DAY_MS, 2000);
       expect(repliesOf(c)).not.toContain("conversion_absorbed_by_plus");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
     });
   });
 

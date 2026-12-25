@@ -312,12 +312,8 @@ describe("cron target lists", () => {
       created_at: new Date(),
     });
 
-    const month = await SubscribeUser.getDailyRation({ key: "month", now: moment() }).select(
-      "user_id"
-    );
-    const plus = await SubscribeUser.getDailyRation({ key: "month_plus", now: moment() }).select(
-      "user_id"
-    );
+    const month = await SubscribeUser.getDailyRation({ key: "month", now: moment() });
+    const plus = await SubscribeUser.getDailyRation({ key: "month_plus", now: moment() });
 
     expect(month.map(row => row.user_id)).toEqual([U("a")]);
     expect(plus.map(row => row.user_id)).toEqual([U("b")]);

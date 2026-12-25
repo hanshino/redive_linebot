@@ -113,9 +113,29 @@ function makeBuilder(table, staged) {
   return builder;
 }
 
+// SigninLedger 是 Kysely model，查詢以 raw(sql, params) 抵達：把它的兩種句型（insert、
+// 以 AND 串接的 select）翻成同一個假資料庫的呼叫，其他句型直接噴錯。
+async function runRaw(sql, params, staged) {
+  const insert = sql.match(/^insert into `signin_ledger` \(([^)]*)\) values \([?, ]*\)$/);
+  if (insert) {
+    const columns = insert[1].split(", ").map(name => name.replace(/`/g, ""));
+    const row = Object.fromEntries(columns.map((column, i) => [column, params[i]]));
+    const [insertId] = await makeBuilder("signin_ledger", staged).insert(row);
+    return [{ affectedRows: 1, insertId }];
+  }
+  const select = sql.match(/^select .* from `signin_ledger` where (.*?)( order by .*| limit \?)$/);
+  if (!select) throw new Error(`unexpected SQL: ${sql}`);
+  const builder = makeBuilder("signin_ledger", staged);
+  select[1].split(" and ").forEach((condition, i) => {
+    const [, column, op] = condition.match(/^`(\w+)` (=|>=|<=) \?$/);
+    builder.where(column, op, params[i]);
+  });
+  return [await builder];
+}
+
 jest.mock("../../src/util/mysql", () => {
   const knex = jest.fn(table => makeBuilder(table, knex._staged || db));
-  knex.raw = jest.fn(sql => sql);
+  knex.raw = jest.fn((sql, params) => runRaw(sql, params, db));
   knex.transaction = jest.fn(async cb => {
     // 交易 = 對快照操作，成功才 merge 回主資料；失敗整批丟棄。
     const staged = {
@@ -123,6 +143,7 @@ jest.mock("../../src/util/mysql", () => {
       inventory: db.inventory.map(r => ({ ...r })),
     };
     const trx = jest.fn(table => makeBuilder(table, staged));
+    trx.raw = jest.fn((sql, params) => runRaw(sql, params, staged));
     // 成功才 merge 回主資料；失敗時 staged 直接丟棄 = 回滾。
     const result = await cb(trx);
     db.signin_ledger = staged.signin_ledger;

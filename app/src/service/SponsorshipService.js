@@ -8,7 +8,7 @@ const SubscribeCardCouponService = require("./SubscribeCardCouponService");
 const mysql = require("../util/mysql");
 const { DefaultLogger } = require("../util/Logger");
 
-// 與 SubscribeCardCouponService 的既有 CLI 門檻對齊（見 app/bin/IssueSubscribeCard.js）。
+// 與 SubscribeCardCouponService 的既有 CLI 門檻對齊（見 app/bin/IssueSubscribeCard.ts）。
 // V1 規格 §2.1：card_count 上限需與此對齊，不另訂數字。
 const MAX_CARD_COUNT = SubscribeCardCouponService.MAX_ISSUE_COUNT;
 
