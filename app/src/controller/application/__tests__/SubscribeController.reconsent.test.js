@@ -47,7 +47,7 @@ jest.mock("../unlockNotice", () => ({
 // Runtime modules load only after the guard and isolated mysql mock.
 const uuid = require("uuid-random");
 const SubscribeController = require("../SubscribeController");
-const AutoPreferenceController = require("../AutoPreferenceController");
+const AutoPreferenceHandler = require("../../../handler/AutoPreference");
 const SubscribeUser = require("../../../model/application/SubscribeUser");
 
 jest.setTimeout(90000);
@@ -325,7 +325,7 @@ describe("SubscribeController re-consent (isolated DB)", () => {
       const res = apiRes();
       pending = Promise.all([
         callExchange(ctx(userId), serial),
-        AutoPreferenceController.api.setMatchPreference(
+        AutoPreferenceHandler.setMatchPreference(
           { profile: { userId }, body: { enabled: false } },
           res
         ),

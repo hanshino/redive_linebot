@@ -37,3 +37,31 @@ export async function upsert(run: AutoGachaRun, trx?: Executor | null): Promise<
     })
     .execute();
 }
+
+/** The player's latest nightly runs, newest first. */
+export async function listRecentByUser(
+  userId: string,
+  limit: number,
+  trx?: Executor | null
+): Promise<
+  Pick<
+    Selectable<AutoGachaJobLogTable>,
+    "run_date" | "status" | "pulls_made" | "reward_summary" | "error" | "duration_ms" | "created_at"
+  >[]
+> {
+  return await queryBuilder(trx)
+    .selectFrom("auto_gacha_job_log")
+    .select([
+      "run_date",
+      "status",
+      "pulls_made",
+      "reward_summary",
+      "error",
+      "duration_ms",
+      "created_at",
+    ])
+    .where("user_id", "=", userId)
+    .orderBy("created_at", "desc")
+    .limit(limit)
+    .execute();
+}

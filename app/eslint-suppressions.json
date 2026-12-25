@@ -833,17 +833,6 @@
       "count": 2
     }
   },
-  "src/controller/application/AutoPreferenceController.js": {
-    "arch/no-http-handler": {
-      "count": 7
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 4
-    }
-  },
   "src/controller/application/ChatLevelController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1062,20 +1051,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/controller/application/SubscribeController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 5
-    },
-    "no-console": {
-      "count": 2
-    },
-    "prefer-const": {
       "count": 1
     }
   },
@@ -1539,11 +1514,6 @@
       "count": 3
     }
   },
-  "src/model/application/JankenAutoFateLog.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/JankenAutoMatchOutbox.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1917,7 +1887,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 21
+      "count": 20
     },
     "no-console": {
       "count": 1

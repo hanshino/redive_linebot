@@ -30,6 +30,7 @@ const StoneLedger = require("../../../service/StoneLedger");
 const { lockBalance: realLockBalance } = jest.requireActual("../../../service/StoneLedger");
 const SubscribeCardCouponService = require("../../../service/SubscribeCardCouponService");
 const mysql = require("../../../util/mysql");
+const { DefaultLogger } = require("../../../util/Logger");
 const SubscribeController = require("../SubscribeController");
 
 function ctx(userId = "U" + "1".repeat(32)) {
@@ -63,10 +64,9 @@ beforeEach(() => {
   StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   SubscribeCardCouponService.issue.mockResolvedValue([{ serial_number: "s1" }]);
   mysql.transaction.mockImplementation(cb => cb(mysql));
-  // 全域 mock 的 chainMethods 清單沒有 forUpdate；user 列鎖是 trx("user").where().forUpdate().first("id")。
-  mysql.forUpdate = jest.fn().mockReturnValue(mysql);
-  userLock.mockResolvedValue({ id: 1 });
-  mysql.first.mockImplementation(userLock);
+  // 唯一直接打到 mysql mock 的查詢是 user 列鎖（UserModel.lockByPlatformId）。
+  userLock.mockResolvedValue([[{ id: 1 }]]);
+  mysql.raw.mockImplementation(userLock);
 });
 
 describe("SubscribeController.buyMonthCard", () => {
@@ -150,7 +150,7 @@ describe("SubscribeController.buyMonthCard", () => {
 
   it("餘額不是可解析整數：fail closed 拒絕，不放行", async () => {
     setBalance("not-a-number");
-    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
@@ -166,8 +166,8 @@ describe("SubscribeController.buyMonthCard", () => {
   });
 
   it("查無 user 列（鎖不到玩家）：fail closed，不讀餘額、不 issue、不扣款，回 error_contact_admin", async () => {
-    userLock.mockResolvedValue(undefined);
-    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+    userLock.mockResolvedValue([[]]);
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     const c = ctx();
 
     await callBuyMonthCard(c, "1");
@@ -186,8 +186,10 @@ describe("SubscribeController.buyMonthCard", () => {
   it("順序：交易內先 user 列 FOR UPDATE → 同交易讀餘額 → issue → debit；餘額讀取與 debit 都帶 trx", async () => {
     await callBuyMonthCard(ctx(), "1");
 
+    expect(userLock).toHaveBeenCalledTimes(1);
+    expect(userLock.mock.calls[0][0]).toMatch(/from `user`.*for update/i);
     const order = [
-      mysql.forUpdate.mock.invocationCallOrder[0],
+      userLock.mock.invocationCallOrder[0],
       StoneLedger.lockBalance.mock.invocationCallOrder[0],
       SubscribeCardCouponService.issue.mock.invocationCallOrder[0],
       StoneLedger.deduct.mock.invocationCallOrder[0],
@@ -223,8 +225,8 @@ describe("SubscribeController.buyMonthCard", () => {
     );
   });
 
-  it("sentinel：例外 message 帶假金額/序號時，console.error 絕不能印出該原始字串", async () => {
-    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+  it("sentinel：例外 message 帶假金額/序號時，log 絕不能印出該原始字串", async () => {
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     const SENTINEL_AMOUNT = "9999999.99";
     const SENTINEL_SERIAL = "11111111-2222-3333-4444-555555555555";
     const sqlLikeError = Object.assign(

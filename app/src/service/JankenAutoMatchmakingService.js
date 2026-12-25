@@ -106,7 +106,7 @@ function deps() {
   }
   return runtime;
 }
-/** 有界重試次數，比照 SubscribeController.EXCHANGE_MAX_ATTEMPTS 的風格。 */
+/** 有界重試次數，比照 SubscribeCardExchangeService.REDEEM_MAX_ATTEMPTS 的風格。 */
 const EXECUTE_MAX_ATTEMPTS = 3;
 const CHOICES = ["rock", "paper", "scissors"];
 

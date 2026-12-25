@@ -83,6 +83,7 @@ const uuid = require("uuid-random");
 const GachaService = require("../../../service/GachaService");
 const { grantDailyRations } = require("../../../service/DailyRationService");
 const StoneLedger = require("../../../service/StoneLedger");
+const { DefaultLogger } = require("../../../util/Logger");
 const SubscribeController = require("../SubscribeController");
 const SponsorshipService = require("../../../service/SponsorshipService");
 const { main: IssueSubscribeCard } = require("../../../../bin/IssueSubscribeCard");
@@ -644,7 +645,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const existing = await seedCoupon();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       // 強制 issue 產出的第一個序號撞既有序號 → 真 DB ER_DUP_ENTRY → 交易 rollback。
       uuid.forced.push(existing);
       const c = ctx(user);
@@ -668,7 +669,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const maxBefore = await maxCouponId();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       const original = StoneLedger.deduct;
       // 交易內觀察到的中間狀態（用同一個 trx 查，證明 issue 與真 debit 都已寫進交易再被回滾）。
       const insideTrx = { coupons: -1, debits: -1, sameTrx: false };
@@ -751,7 +752,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       // 只有女神石、沒有 user 列：FOR UPDATE 只會拿到 gap lock，不能當同玩家鎖 → 必須拒絕。
       await stones.seed(user, cost);
       const couponsBefore = await count("subscribe_card_coupon");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       const c = ctx(user);
 
       await callBuyMonthCard(c, "1");

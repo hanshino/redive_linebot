@@ -432,19 +432,11 @@ router.get("/achievements/stats", AchievementHandler.getStats);
 /**
  * 訂閱者自動行為偏好 / 歷史
  */
-const AutoPreferenceController = require("../controller/application/AutoPreferenceController");
-router.get("/auto-preference/match", verifyToken, AutoPreferenceController.api.getMatchPreference);
-router.put("/auto-preference/match", verifyToken, AutoPreferenceController.api.setMatchPreference);
-router.get(
-  "/auto-preference/match-bet",
-  verifyToken,
-  AutoPreferenceController.api.getMatchBetPreference
-);
-router.put(
-  "/auto-preference/match-bet",
-  verifyToken,
-  AutoPreferenceController.api.setMatchBetPreference
-);
+const AutoPreferenceHandler = require("../handler/AutoPreference");
+router.get("/auto-preference/match", verifyToken, AutoPreferenceHandler.getMatchPreference);
+router.put("/auto-preference/match", verifyToken, AutoPreferenceHandler.setMatchPreference);
+router.get("/auto-preference/match-bet", verifyToken, AutoPreferenceHandler.getMatchBetPreference);
+router.put("/auto-preference/match-bet", verifyToken, AutoPreferenceHandler.setMatchBetPreference);
 router.use(
   ["/auto-preference/match", "/auto-preference/match-bet"],
   quietErrors(
@@ -452,9 +444,9 @@ router.use(
       `auto-preference.${req.baseUrl.endsWith("match-bet") ? "match_bet" : "match"}.${req.method.toLowerCase()}`
   )
 );
-router.get("/auto-preference", verifyToken, AutoPreferenceController.api.getPreference);
-router.put("/auto-preference", verifyToken, AutoPreferenceController.api.setPreference);
-router.get("/auto-history", verifyToken, AutoPreferenceController.api.getHistory);
+router.get("/auto-preference", verifyToken, AutoPreferenceHandler.getPreference);
+router.put("/auto-preference", verifyToken, AutoPreferenceHandler.setPreference);
+router.get("/auto-history", verifyToken, AutoPreferenceHandler.getHistory);
 
 /**
  * 轉生系統

@@ -88,7 +88,7 @@ export async function runNightlyAttacks(): Promise<void> {
  * 找出今晚代打的目標使用者：當下有 auto_world_boss 權益（SubscriptionService）+
  * user_auto_preference.auto_world_boss 未被明確關閉。
  * 沒有 preference 列，或該列是本功能上線前建立、欄位為 NULL/未填，一律視為「預設開啟」；
- * 只有明確存了 0 才排除，對齊 AutoPreferenceController.loadPreference 的預設開啟語意。
+ * 只有明確存了 0 才排除，對齊 AutoPreferenceService.loadPreference 的預設開啟語意。
  */
 export async function loadTargets(): Promise<AutoAttackTarget[]> {
   const userIds = await SubscriptionService.listUserIdsWithEffect("auto_world_boss");

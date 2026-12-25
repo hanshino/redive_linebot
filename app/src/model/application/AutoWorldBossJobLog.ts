@@ -1,5 +1,6 @@
-import { sql } from "kysely";
+import { sql, type Selectable } from "kysely";
 import { queryBuilder, type Executor } from "../queryBuilder";
+import type { AutoWorldBossJobLog as AutoWorldBossJobLogTable } from "../schema.generated";
 
 export interface AutoAttackRun {
   userId: string;
@@ -30,5 +31,25 @@ export async function addRun(
       skill_hits: sql<number>`skill_hits + VALUES(skill_hits)`,
       cost_spent: sql<number>`cost_spent + VALUES(cost_spent)`,
     })
+    .execute();
+}
+
+/** The player's latest nightly runs, newest first. */
+export async function listRecentByUser(
+  userId: string,
+  limit: number,
+  trx?: Executor | null
+): Promise<
+  Pick<
+    Selectable<AutoWorldBossJobLogTable>,
+    "run_date" | "hits" | "skill_hits" | "cost_spent" | "created_at"
+  >[]
+> {
+  return await queryBuilder(trx)
+    .selectFrom("auto_world_boss_job_log")
+    .select(["run_date", "hits", "skill_hits", "cost_spent", "created_at"])
+    .where("user_id", "=", userId)
+    .orderBy("created_at", "desc")
+    .limit(limit)
     .execute();
 }

@@ -1,6 +1,9 @@
-// AutoPreferenceController — unit tests invoking handlers with fake req/res.
+// AutoPreference handlers and the LINE command — unit tests invoking handlers with fake req/res.
 
 jest.mock("../../src/model/application/UserAutoPreference", () => ({
+  // The settings UPSERT runs for real, so its SQL reaches the mysql mock.
+  upsertSettings: jest.requireActual("../../src/model/application/UserAutoPreference")
+    .upsertSettings,
   findByUserId: jest.fn(),
   lockByUserId: jest.fn(),
   updateByUserId: jest.fn(),
@@ -35,6 +38,7 @@ const StoneLedger = require("../../src/service/StoneLedger");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 const WorldBossAttackService = require("../../src/service/WorldBossAttackService");
 const mysql = require("../../src/util/mysql");
+const handlers = require("../../src/handler/AutoPreference");
 const controller = require("../../src/controller/application/AutoPreferenceController");
 const SubscribeUser = require("../../src/model/application/SubscribeUser");
 
@@ -50,7 +54,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers().setSystemTime(now);
-    mysql.first.mockResolvedValue({ id: 1 });
+    mysql.raw.mockResolvedValue([[{ id: 1 }]]); // the user row lock
     UserAutoPreference.lockByUserId.mockResolvedValue({
       auto_match_enabled: 1,
       auto_match_bet_enabled: 1,
@@ -76,7 +80,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
         ]);
         UserAutoPreference.updateByUserId.mockClear();
         const res = mockRes();
-        await controller.api[handler](
+        await handlers[handler](
           { profile: { userId: "Uabc" }, body: { enabled: true, acknowledged: true } },
           res
         );
@@ -100,7 +104,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
     "%s allows ineligible opt-out",
     async handler => {
       const res = mockRes();
-      await controller.api[handler]({ profile: { userId: "Uabc" }, body: { enabled: false } }, res);
+      await handlers[handler]({ profile: { userId: "Uabc" }, body: { enabled: false } }, res);
       expect(res.status).not.toHaveBeenCalled();
       expect(UserAutoPreference.updateByUserId).toHaveBeenCalledTimes(1);
     }
@@ -112,7 +116,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
     ]);
     UserAutoPreference.findByUserId.mockResolvedValue({ auto_match_enabled: 1 });
     const res = mockRes();
-    await controller.api.getMatchPreference({ profile: { userId: "Uabc" } }, res);
+    await handlers.getMatchPreference({ profile: { userId: "Uabc" } }, res);
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ enabled: true, eligible: false, effective: false })
     );
@@ -122,7 +126,7 @@ describe("Plus-only match preferences (mocked IO, real eligibility)", () => {
 describe("AutoPreferenceController", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mysql.first.mockResolvedValue(null);
+    mysql.raw.mockResolvedValue([]);
     // Defaults for the newly-added gacha_context lookup — each test may override.
     GachaService.getRemainingDailyQuota.mockResolvedValue({ total: 2, used: 0, remaining: 2 });
     StoneLedger.getBalance.mockResolvedValue(5000);
@@ -138,7 +142,7 @@ describe("AutoPreferenceController", () => {
   describe("GET /api/auto-preference", () => {
     it("returns 401 when profile is missing", async () => {
       const res = mockRes();
-      await controller.api.getPreference({}, res);
+      await handlers.getPreference({}, res);
       expect(res.status).toHaveBeenCalledWith(401);
       expect(res.json).toHaveBeenCalledWith({ error: "unauthenticated" });
     });
@@ -155,7 +159,7 @@ describe("AutoPreferenceController", () => {
       );
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
 
       expect(res.json).toHaveBeenCalledWith({
         auto_daily_gacha: 1,
@@ -190,7 +194,7 @@ describe("AutoPreferenceController", () => {
       SubscriptionService.hasEffect.mockResolvedValue(false);
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Unew" } }, res);
+      await handlers.getPreference({ profile: { userId: "Unew" } }, res);
 
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -218,7 +222,7 @@ describe("AutoPreferenceController", () => {
       ]);
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
 
       const payload = res.json.mock.calls[0][0];
       expect(payload.gacha_context.europe_banner_active).toBe(true);
@@ -233,7 +237,7 @@ describe("AutoPreferenceController", () => {
       ]);
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
 
       const payload = res.json.mock.calls[0][0];
       expect(payload.gacha_context.europe_banner_active).toBe(true);
@@ -250,7 +254,7 @@ describe("AutoPreferenceController", () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
 
       const payload = res.json.mock.calls[0][0];
       expect(payload.auto_daily_gacha_mode).toBe("normal");
@@ -270,7 +274,7 @@ describe("AutoPreferenceController", () => {
     it("rejects flipping a flag to 1 without entitlement (returns 403)", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha: 1 } },
         res
       );
@@ -285,7 +289,7 @@ describe("AutoPreferenceController", () => {
     it("flipping to 0 is always allowed (opt-out no entitlement required)", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha: 0 } },
         res
       );
@@ -302,7 +306,7 @@ describe("AutoPreferenceController", () => {
         auto_janken_fate: 0,
       });
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         {
           profile: { userId: "Uabc" },
           body: { auto_daily_gacha: 1, user_id: "Udifferent" }, // body user_id ignored
@@ -311,7 +315,7 @@ describe("AutoPreferenceController", () => {
       );
       expect(mysql.raw).toHaveBeenCalledTimes(1);
       const [sql, args] = mysql.raw.mock.calls[0];
-      expect(sql).toMatch(/INSERT INTO user_auto_preference/);
+      expect(sql).toMatch(/insert into `user_auto_preference`/);
       expect(args[0]).toBe("Uabc"); // NOT "Udifferent"
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ auto_daily_gacha: 1, auto_janken_fate: 0 })
@@ -321,7 +325,7 @@ describe("AutoPreferenceController", () => {
     it("empty body returns current preference without UPSERT", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference({ profile: { userId: "Uabc" }, body: {} }, res);
+      await handlers.setPreference({ profile: { userId: "Uabc" }, body: {} }, res);
       expect(mysql.raw).not.toHaveBeenCalled();
       expect(res.json).toHaveBeenCalled();
     });
@@ -335,7 +339,7 @@ describe("AutoPreferenceController", () => {
         auto_janken_fate: 0,
       });
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha_mode: "ensure" } },
         res
       );
@@ -354,7 +358,7 @@ describe("AutoPreferenceController", () => {
     it("rejects unknown mode with 400 invalid_mode", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha_mode: "legendary" } },
         res
       );
@@ -370,7 +374,7 @@ describe("AutoPreferenceController", () => {
       // User dropped their subscription but still sends a mode change while the toggle is 0.
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha_mode: "pickup" } },
         res
       );
@@ -381,7 +385,7 @@ describe("AutoPreferenceController", () => {
     it("sending only mode (no flags) still triggers UPSERT and keeps other flags via COALESCE null", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha_mode: "europe" } },
         res
       );
@@ -406,7 +410,7 @@ describe("AutoPreferenceController", () => {
       UserAutoPreference.findByUserId.mockResolvedValue(null);
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Ufresh" } }, res);
+      await handlers.getPreference({ profile: { userId: "Ufresh" } }, res);
       const payload = res.json.mock.calls[0][0];
       expect(payload.auto_world_boss).toBe(1);
       expect(payload.auto_world_boss_mode).toBe("standard");
@@ -424,7 +428,7 @@ describe("AutoPreferenceController", () => {
       });
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uold" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uold" } }, res);
       const payload = res.json.mock.calls[0][0];
       expect(payload.auto_world_boss).toBe(1);
     });
@@ -437,7 +441,7 @@ describe("AutoPreferenceController", () => {
       });
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uoff" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uoff" } }, res);
       const payload = res.json.mock.calls[0][0];
       expect(payload.auto_world_boss).toBe(0);
       expect(payload.auto_world_boss_mode).toBe("skill");
@@ -448,7 +452,7 @@ describe("AutoPreferenceController", () => {
         async (_userId, effect) => effect === "auto_world_boss"
       );
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
       const payload = res.json.mock.calls[0][0];
       expect(payload.entitlements.auto_world_boss).toBe(true);
       expect(payload.entitlements.auto_daily_gacha).toBe(false);
@@ -462,7 +466,7 @@ describe("AutoPreferenceController", () => {
       });
 
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
 
       expect(WorldBossAttackService.getLoadout).toHaveBeenCalledWith("Uabc");
       const payload = res.json.mock.calls[0][0];
@@ -477,7 +481,7 @@ describe("AutoPreferenceController", () => {
     it("world_boss_context degrades to null (not a thrown error) when the lookup fails", async () => {
       WorldBossAttackService.getLoadout.mockRejectedValue(new Error("db down"));
       const res = mockRes();
-      await controller.api.getPreference({ profile: { userId: "Uabc" } }, res);
+      await handlers.getPreference({ profile: { userId: "Uabc" } }, res);
       const payload = res.json.mock.calls[0][0];
       expect(payload.world_boss_context).toBeNull();
       expect(res.status).not.toHaveBeenCalledWith(500);
@@ -486,7 +490,7 @@ describe("AutoPreferenceController", () => {
     it("setPreference rejects auto_world_boss=1 without entitlement (403 entitlement_missing)", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_world_boss: 1 } },
         res
       );
@@ -501,7 +505,7 @@ describe("AutoPreferenceController", () => {
     it("setPreference allows turning auto_world_boss off without entitlement", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(false);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_world_boss: 0 } },
         res
       );
@@ -512,7 +516,7 @@ describe("AutoPreferenceController", () => {
     it("setPreference accepts auto_world_boss_mode='skill' and persists it", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_world_boss_mode: "skill" } },
         res
       );
@@ -525,7 +529,7 @@ describe("AutoPreferenceController", () => {
     it("setPreference rejects an unknown auto_world_boss_mode with 400 invalid_mode", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_world_boss_mode: "ultimate" } },
         res
       );
@@ -540,7 +544,7 @@ describe("AutoPreferenceController", () => {
     it("new row created via UPSERT defaults auto_world_boss=1 / mode='standard' when unspecified", async () => {
       SubscriptionService.hasEffect.mockResolvedValue(true);
       const res = mockRes();
-      await controller.api.setPreference(
+      await handlers.setPreference(
         { profile: { userId: "Uabc" }, body: { auto_daily_gacha: 1 } },
         res
       );
@@ -551,75 +555,67 @@ describe("AutoPreferenceController", () => {
   });
 
   describe("GET /api/auto-history", () => {
-    // The history queries end in select(); give them rows to iterate.
-    beforeEach(() => mysql.select.mockResolvedValue([]));
-    afterEach(() => mysql.select.mockReturnValue(mysql));
+    const historyQueries = () => mysql.raw.mock.calls.map(([sql]) => sql);
+    const readsFrom = table => expect.stringContaining(`from \`${table}\``);
+    const limitOf = ([sql, params]) => {
+      expect(sql).toMatch(/limit \?$/);
+      return params.at(-1);
+    };
 
     it("returns 401 when profile is missing", async () => {
       const res = mockRes();
-      await controller.api.getHistory({ query: {} }, res);
+      await handlers.getHistory({ query: {} }, res);
       expect(res.status).toHaveBeenCalledWith(401);
     });
 
     it("caps limit at 100 even when query.limit is 500", async () => {
       const res = mockRes();
-      await controller.api.getHistory(
+      await handlers.getHistory(
         { profile: { userId: "Uabc" }, query: { limit: "500", type: "gacha" } },
         res
       );
-      expect(mysql.limit).toHaveBeenCalledWith(100);
+      expect(mysql.raw.mock.calls.map(limitOf)).toEqual([100]);
     });
 
     it("defaults to limit=30 when query.limit is missing", async () => {
       const res = mockRes();
-      await controller.api.getHistory(
-        { profile: { userId: "Uabc" }, query: { type: "gacha" } },
-        res
-      );
-      expect(mysql.limit).toHaveBeenCalledWith(30);
+      await handlers.getHistory({ profile: { userId: "Uabc" }, query: { type: "gacha" } }, res);
+      expect(mysql.raw.mock.calls.map(limitOf)).toEqual([30]);
     });
 
     it("type=gacha queries only auto_gacha_job_log", async () => {
       const res = mockRes();
-      await controller.api.getHistory(
-        { profile: { userId: "Uabc" }, query: { type: "gacha" } },
-        res
-      );
-      // mysql() call argument should be the gacha table, not janken
-      const calls = mysql.mock.calls.map(c => c[0]);
-      expect(calls).toContain("auto_gacha_job_log");
-      expect(calls).not.toContain("janken_auto_fate_log");
+      await handlers.getHistory({ profile: { userId: "Uabc" }, query: { type: "gacha" } }, res);
+      const calls = historyQueries();
+      expect(calls).toContainEqual(readsFrom("auto_gacha_job_log"));
+      expect(calls).not.toContainEqual(readsFrom("janken_auto_fate_log"));
     });
 
     it("type=janken queries only janken_auto_fate_log", async () => {
       const res = mockRes();
-      await controller.api.getHistory(
-        { profile: { userId: "Uabc" }, query: { type: "janken" } },
-        res
-      );
-      const calls = mysql.mock.calls.map(c => c[0]);
-      expect(calls).toContain("janken_auto_fate_log");
-      expect(calls).not.toContain("auto_gacha_job_log");
+      await handlers.getHistory({ profile: { userId: "Uabc" }, query: { type: "janken" } }, res);
+      const calls = historyQueries();
+      expect(calls).toContainEqual(readsFrom("janken_auto_fate_log"));
+      expect(calls).not.toContainEqual(readsFrom("auto_gacha_job_log"));
     });
 
     it("type=worldboss reads auto_world_boss_job_log and maps each night", async () => {
-      mysql.select.mockResolvedValueOnce([
-        {
-          run_date: "2026-12-12",
-          hits: 5,
-          skill_hits: 2,
-          cost_spent: 96,
-          created_at: "2026-12-12T15:30:00Z",
-        },
+      mysql.raw.mockResolvedValueOnce([
+        [
+          {
+            run_date: "2026-12-12",
+            hits: 5,
+            skill_hits: 2,
+            cost_spent: 96,
+            created_at: "2026-12-12T15:30:00Z",
+          },
+        ],
       ]);
       const res = mockRes();
-      await controller.api.getHistory(
-        { profile: { userId: "Uabc" }, query: { type: "worldboss" } },
-        res
-      );
-      const calls = mysql.mock.calls.map(c => c[0]);
-      expect(calls).toContain("auto_world_boss_job_log");
-      expect(calls).not.toContain("auto_gacha_job_log");
+      await handlers.getHistory({ profile: { userId: "Uabc" }, query: { type: "worldboss" } }, res);
+      const calls = historyQueries();
+      expect(calls).toContainEqual(readsFrom("auto_world_boss_job_log"));
+      expect(calls).not.toContainEqual(readsFrom("auto_gacha_job_log"));
       expect(res.json.mock.calls[0][0].items).toEqual([
         {
           type: "worldboss",

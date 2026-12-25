@@ -5,8 +5,6 @@ import type { SubscribeCardCoupon as SubscribeCardCouponTable } from "../schema.
 export type SubscribeCardCouponRow = Selectable<SubscribeCardCouponTable>;
 export type NewSubscribeCardCoupon = Insertable<SubscribeCardCouponTable>;
 
-export const table = "subscribe_card_coupon";
-
 export const status = {
   unused: 0,
   used: 1,
@@ -35,4 +33,16 @@ export async function lockBySerialNumber(
     .limit(1)
     .forUpdate()
     .executeTakeFirst();
+}
+
+export async function markUsed(
+  id: number,
+  { usedAt, usedBy }: { usedAt: Date; usedBy: string },
+  trx: Executor
+): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("subscribe_card_coupon")
+    .set({ status: status.used, used_at: usedAt, used_by: usedBy })
+    .where("id", "=", id)
+    .execute();
 }

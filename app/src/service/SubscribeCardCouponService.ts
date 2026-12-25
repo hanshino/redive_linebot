@@ -35,7 +35,7 @@ function isIssueCount(value: unknown): value is number {
 
 /**
  * 批次產生訂閱序號，寫入 subscribe_card_coupon。CLI（app/bin/IssueSubscribeCard.ts）、購卡
- * （SubscribeController.buyMonthCard）與贊助後台共用
+ * （SubscribeCardExchangeService.buyMonthCards）與贊助後台共用
  * （見 docs/plans/2026-09-09-sponsorship-admin-v1-plan.md §6）。
  *
  * @returns 已寫入的序號列（含 serial_number）
