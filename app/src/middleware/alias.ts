@@ -1,5 +1,4 @@
-import config from "config";
-import { redis } from "../util/redis";
+import * as AliasService from "../service/AliasService";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {
@@ -16,20 +15,15 @@ interface BotContext {
 export async function alias(context: BotContext, { next }: { next?: unknown }): Promise<unknown> {
   if (!context.event.isText) return next;
 
-  const aliasPrefix = config.get<string>("redis.prefix.alias");
-  const keys = await redis.keys(`${aliasPrefix}:*`);
-  const aliases = await Promise.all(
-    keys.map(async key => ({
-      name: key.replace(`${aliasPrefix}:`, ""),
-      command: await redis.get(key),
-    }))
-  );
+  const aliases = await AliasService.currentAliases();
   const { text } = context.event.message;
 
-  const matched = aliases.find(({ name }) => text.startsWith(name));
-  // An alias can expire between the two reads.
-  if (!matched || matched.command === null) return next;
+  // The longest, so that 抽卡 is not taken for 抽 followed by 卡.
+  const [matched] = aliases
+    .filter(candidate => text.startsWith(candidate.alias))
+    .sort((a, b) => b.alias.length - a.alias.length);
+  if (!matched) return next;
 
-  context.event._rawEvent.message.text = text.replace(matched.name, matched.command);
+  context.event._rawEvent.message.text = text.replace(matched.alias, matched.command);
   return next;
 }
