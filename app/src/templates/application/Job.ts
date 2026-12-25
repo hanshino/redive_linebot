@@ -1,11 +1,11 @@
-const { SEMANTIC, TINT } = require("../common/theme");
-const { generateRuleBubble } = require("../common");
+import { generateRuleBubble, type FlexBubble, type FlexNode } from "../common";
+import { SEMANTIC, TINT } from "../common/theme";
 
-const swordmanSetsumei = ["劍士類的第一個轉職，是以近戰為主的職業。", "將學會 震地斬擊"];
-const mageSetsumei = ["法師類的第一個轉職，是以魔法攻擊為主的職業。", "將學會 元素之力"];
-const thiefSetsumei = ["盜賊類的第一個轉職，是以暗殺為主的職業。", "將學會 致命一擊"];
+const swordmanRules = ["劍士類的第一個轉職，是以近戰為主的職業。", "將學會 震地斬擊"];
+const mageRules = ["法師類的第一個轉職，是以魔法攻擊為主的職業。", "將學會 元素之力"];
+const thiefRules = ["盜賊類的第一個轉職，是以暗殺為主的職業。", "將學會 致命一擊"];
 
-exports.swordman = {
+export const swordman: FlexBubble = {
   type: "bubble",
   hero: {
     type: "image",
@@ -94,7 +94,7 @@ exports.swordman = {
   },
 };
 
-exports.mage = {
+export const mage: FlexBubble = {
   type: "bubble",
   hero: {
     type: "image",
@@ -183,7 +183,7 @@ exports.mage = {
   },
 };
 
-exports.thief = {
+export const thief: FlexBubble = {
   type: "bubble",
   hero: {
     type: "image",
@@ -268,23 +268,16 @@ exports.thief = {
   },
 };
 
-exports.swordmanSetsumei = generateRuleBubble(swordmanSetsumei, "劍士");
-exports.mageSetsumei = generateRuleBubble(mageSetsumei, "法師");
-exports.thiefSetsumei = generateRuleBubble(thiefSetsumei, "盜賊");
+export const swordmanSetsumei = generateRuleBubble(swordmanRules, "劍士");
+export const mageSetsumei = generateRuleBubble(mageRules, "法師");
+export const thiefSetsumei = generateRuleBubble(thiefRules, "盜賊");
 
-exports.changeJob = {
+export const changeJob: FlexNode = {
   type: "carousel",
-  contents: [
-    exports.swordman,
-    exports.swordmanSetsumei,
-    exports.mage,
-    exports.mageSetsumei,
-    exports.thief,
-    exports.thiefSetsumei,
-  ],
+  contents: [swordman, swordmanSetsumei, mage, mageSetsumei, thief, thiefSetsumei],
 };
 
-exports.swordmanMission = {
+export const swordmanMission: FlexBubble = {
   type: "bubble",
   hero: {
     type: "image",
@@ -341,7 +334,7 @@ exports.swordmanMission = {
   },
 };
 
-exports.mageMission = {
+export const mageMission: FlexBubble = {
   type: "bubble",
   body: {
     type: "box",
@@ -420,7 +413,7 @@ exports.mageMission = {
   },
 };
 
-exports.thiefMission = {
+export const thiefMission: FlexBubble = {
   type: "bubble",
   body: {
     type: "box",

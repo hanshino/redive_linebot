@@ -910,14 +910,6 @@
       "count": 1
     }
   },
-  "src/controller/application/JobController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "src/controller/application/ManualController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1333,11 +1325,6 @@
     },
     "prefer-const": {
       "count": 3
-    }
-  },
-  "src/model/application/RPGCharacter.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "src/model/application/Statistics.js": {
@@ -1890,11 +1877,6 @@
     },
     "prefer-const": {
       "count": 11
-    }
-  },
-  "src/templates/application/Job.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "src/templates/application/Me/Profile.js": {

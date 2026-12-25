@@ -1,6 +1,6 @@
 import * as UserModel from "../model/application/UserModel";
 import * as WorldBossRoundEffect from "../model/application/WorldBossRoundEffect";
-import type { EffectDto } from "../model/application/WorldBossRoundEffect";
+import type { EffectDto, EffectType } from "../model/application/WorldBossRoundEffect";
 import type { Id } from "../model/queryBuilder";
 import { canonicalPositiveInteger } from "../util/decimalInteger";
 
@@ -40,6 +40,14 @@ export interface EffectHistory {
 function playerOf(userId: string, nameByUserId: ReadonlyMap<unknown, unknown>): Player {
   const name = nameByUserId.get(userId);
   return { userId, displayName: typeof name === "string" ? name : null };
+}
+
+/**
+ * The kind of effect an attack of `rawDamage` by this job leaves for the next player, or null when
+ * it leaves none.
+ */
+export function effectTypeLeftBy(jobKey: string, rawDamage: number): EffectType | null {
+  return WorldBossRoundEffect.planFor(jobKey, String(rawDamage))?.effect_type ?? null;
 }
 
 /**

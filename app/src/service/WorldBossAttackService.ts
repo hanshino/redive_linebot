@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import * as RPGCharacter from "../model/application/RPGCharacter";
 import * as UserModel from "../model/application/UserModel";
 import type { SettledReward } from "../model/application/WorldBossSeasonReward";
 import * as broadcastQueue from "../util/broadcastQueue";
@@ -10,6 +9,7 @@ import redis from "../util/redis";
 import * as AchievementEngine from "./AchievementEngine";
 import * as EquipmentService from "./EquipmentService";
 import * as MinigameService from "./MinigameService";
+import * as RPGCharacterService from "./RPGCharacterService";
 import * as BattleService from "./WorldBossBattleService";
 import type { AttackResult } from "./WorldBossBattleService";
 import * as SeasonService from "./WorldBossSeasonService";
@@ -115,7 +115,7 @@ function attackInput({ progress, bonuses, attackType }: Fighter & { attackType: 
   cost: number;
   exp: number;
 } {
-  const character = RPGCharacter.make(progress.job_key, { level: progress.level });
+  const character = RPGCharacterService.make(progress.job_key, { level: progress.level });
   const isSkill = attackType === "skill";
   const baseDamage = isSkill ? character.getSkillOneDamage() : character.getStandardDamage();
   const baseCost = isSkill ? character.skillOne.cost : STANDARD_ATTACK_BASE_COST;
@@ -136,7 +136,7 @@ function attackInput({ progress, bonuses, attackType }: Fighter & { attackType: 
  * job's skill display name.
  */
 function resolveCosts(progress: Progress, bonuses: Fighter["bonuses"]): AttackCosts {
-  const character = RPGCharacter.make(progress.job_key, { level: progress.level });
+  const character = RPGCharacterService.make(progress.job_key, { level: progress.level });
   const costReduction = nonNegativeFinite(bonuses?.cost_reduction);
   return {
     standardCost: Math.max(1, STANDARD_ATTACK_BASE_COST - costReduction),
