@@ -53,6 +53,9 @@ function itemIdOf({ item_id: itemId }: Pick<MarketDetailRow, "item_id">): number
   return itemId;
 }
 
+/** The trade was sold or closed between the read and the write. */
+class TradeNoLongerOpenError extends Error {}
+
 function transactionError(name: string): Error {
   return new Error(i18n.__(`api.error.transaction.${name}`));
 }
@@ -138,6 +141,11 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
 
   try {
     await transaction(async trx => {
+      // Claim the trade first. The status read above is only a fast path: this update is what
+      // decides, and it holds the row, so a second buy or a cancel waits and then finds it sold.
+      const claimed = await MarketDetail.setSold(id, trx);
+      if (claimed === 0) throw new TradeNoLongerOpenError();
+
       // Lock both 餘額 in a fixed order first (the order StoneLedger.transfer uses), so two
       // players buying from each other at once queue up instead of deadlocking.
       if (price > 0) {
@@ -180,11 +188,7 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
         });
       }
 
-      // 5. 更新交易狀態
-      const updated = await MarketDetail.setSold(id, trx);
-      if (updated === 0) throw transactionError("updateMarketFailed");
-
-      // 6. 寫入交易歷史紀錄
+      // 5. 寫入交易歷史紀錄
       const historyId = await TradeHistory.create(
         { seller_id: sellerId, buyer_id: userId, item_id: itemId, price, quantity: 1 },
         trx
@@ -195,6 +199,7 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
     if (error instanceof StoneLedger.InsufficientStoneError) {
       return { ok: false, code: "notEnoughMoney" };
     }
+    if (error instanceof TradeNoLongerOpenError) return { ok: false, code: "notOpen" };
     throw error;
   }
 
@@ -220,7 +225,8 @@ export async function cancel(
   }
   if (trade.status !== MarketDetail.status.open) return { ok: false, code: "notOpen" };
 
-  const updated = await MarketDetail.setClosed(id);
-  if (updated === 0) throw new Error(`market order ${id} could not be closed`);
+  // The read above is a fast path; a buy that got there first leaves nothing open to close.
+  const closed = await MarketDetail.setClosed(id);
+  if (closed === 0) return { ok: false, code: "notOpen" };
   return { ok: true };
 }

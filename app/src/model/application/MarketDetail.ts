@@ -86,22 +86,31 @@ export async function create(row: NewMarketDetail, trx?: Executor | null): Promi
   return Number(result.insertId);
 }
 
-/** @returns how many rows were updated */
+/**
+ * Marks an open trade sold. The status is part of the condition, so of two requests for the same
+ * trade only one updates it; the other waits on the row, then matches nothing.
+ * @returns 1 when this call sold the trade, 0 when it was no longer open
+ */
 export async function setSold(id: Id, trx?: Executor | null): Promise<number> {
   const result = await queryBuilder(trx)
     .updateTable("market_detail")
     .set({ status: status.sold, sold_at: new Date() })
     .where("id", "=", bound<number>(id))
+    .where("status", "=", status.open)
     .executeTakeFirstOrThrow();
   return Number(result.numUpdatedRows);
 }
 
-/** @returns how many rows were updated */
+/**
+ * Closes an open trade, on the same condition as {@link setSold}.
+ * @returns 1 when this call closed the trade, 0 when it was no longer open
+ */
 export async function setClosed(id: Id, trx?: Executor | null): Promise<number> {
   const result = await queryBuilder(trx)
     .updateTable("market_detail")
     .set({ status: status.closed, closed_at: new Date() })
     .where("id", "=", bound<number>(id))
+    .where("status", "=", status.open)
     .executeTakeFirstOrThrow();
   return Number(result.numUpdatedRows);
 }
