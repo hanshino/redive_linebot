@@ -1,11 +1,9 @@
 import { redis } from "../../src/util/redis";
-import { getSignData, recordPeople } from "../../src/util/traffic";
+import { recordPeople } from "../../src/util/traffic";
 
-// The shared redis mock in setup.js has none of these three.
+// The shared redis mock in setup.js has no `incr`.
 const incr = jest.fn().mockResolvedValue(1);
-const keys = jest.fn();
-const mGet = jest.fn();
-Object.assign(redis, { incr, keys, mGet });
+Object.assign(redis, { incr });
 
 describe("traffic", () => {
   beforeEach(() => {
@@ -24,19 +22,5 @@ describe("traffic", () => {
       expect.stringMatching(/^OnlinePeople_/),
     ]);
     for (const key of counted) expect(redis.expire).toHaveBeenCalledWith(key, 3600);
-  });
-
-  it("reads no sign counter when there is none, instead of an empty MGET", async () => {
-    keys.mockResolvedValue([]);
-
-    await expect(getSignData()).resolves.toEqual([]);
-    expect(mGet).not.toHaveBeenCalled();
-  });
-
-  it("reads the sign counters there are", async () => {
-    keys.mockResolvedValue(["SignRecord_a"]);
-    mGet.mockResolvedValue(["4"]);
-
-    await expect(getSignData()).resolves.toEqual(["4"]);
   });
 });

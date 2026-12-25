@@ -25,18 +25,13 @@ export interface UserStatistics {
   GachaData: { Rank: number; CollectedCount: number };
 }
 
-/** Counts are cached per day of the month. */
-async function cachedCount(
-  name: string,
-  count: () => Promise<number>,
-  options?: typeof CACHE_AN_HOUR
-): Promise<number> {
-  const key = `${name}_${String(new Date().getDate())}`;
+/** A count, taken at most once an hour. */
+async function cachedCount(key: string, count: () => Promise<number>): Promise<number> {
   const cached = await redis.get(key);
   if (cached !== null) return Number(cached);
 
   const value = await count();
-  void redis.set(key, value, options);
+  void redis.set(key, value, CACHE_AN_HOUR);
   return value;
 }
 
@@ -50,11 +45,10 @@ async function countSpeakTimes(): Promise<number> {
 /** 布丁使用數據 */
 export async function getBotStatistics(): Promise<BotStatistics> {
   const [GuildCount, UserCount, CustomerOrderCount, TotalSpeakTimes, people] = await Promise.all([
-    cachedCount("GuildCount", Statistics.countGuilds, CACHE_AN_HOUR),
-    // Has never been given an expiry: a day's count stays until that day's key is deleted.
-    cachedCount("UserCount", Statistics.countUsers),
-    cachedCount("CustomerOrder", Statistics.countCustomerOrders, CACHE_AN_HOUR),
-    cachedCount("SpeakTimes", countSpeakTimes, CACHE_AN_HOUR),
+    cachedCount("stats:guild-count", Statistics.countGuilds),
+    cachedCount("stats:user-count", Statistics.countUsers),
+    cachedCount("stats:custom-command-count", Statistics.countCustomerOrders),
+    cachedCount("stats:speak-count", countSpeakTimes),
     getPeopleData(),
   ]);
   // The last full minute; the current one is still being counted.
