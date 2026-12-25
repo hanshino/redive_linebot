@@ -5,6 +5,11 @@ import type { SubscribeCardCoupon as SubscribeCardCouponTable } from "../schema.
 export type SubscribeCardCouponRow = Selectable<SubscribeCardCouponTable>;
 export type NewSubscribeCardCoupon = Insertable<SubscribeCardCouponTable>;
 
+export type SponsorshipCoupon = Pick<
+  SubscribeCardCouponRow,
+  "sponsorship_id" | "serial_number" | "status" | "used_at" | "used_by"
+>;
+
 export const status = {
   unused: 0,
   used: 1,
@@ -16,6 +21,19 @@ export async function insert(
 ): Promise<void> {
   if (coupons.length === 0) return;
   await queryBuilder(trx).insertInto("subscribe_card_coupon").values(coupons).execute();
+}
+
+/** 這些贊助發出的序號，供贊助後台列出。 */
+export async function listBySponsorships(
+  sponsorshipIds: readonly number[],
+  trx?: Executor | null
+): Promise<SponsorshipCoupon[]> {
+  if (sponsorshipIds.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("subscribe_card_coupon")
+    .select(["sponsorship_id", "serial_number", "status", "used_at", "used_by"])
+    .where("sponsorship_id", "in", sponsorshipIds)
+    .execute();
 }
 
 /**

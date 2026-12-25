@@ -970,17 +970,6 @@
       "count": 1
     }
   },
-  "src/controller/application/SupportRankingController.js": {
-    "arch/no-http-handler": {
-      "count": 3
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/controller/application/YearRecapController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1351,16 +1340,6 @@
       "count": 1
     }
   },
-  "src/model/application/Sponsorship.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/SponsorshipAudit.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/Statistics.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1509,17 +1488,6 @@
       "count": 1
     }
   },
-  "src/router/Sponsorship.js": {
-    "arch/no-http-handler": {
-      "count": 9
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "src/router/__tests__/PublicMarket.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1576,7 +1544,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 17
+      "count": 16
     },
     "no-console": {
       "count": 1
@@ -1616,22 +1584,6 @@
     }
   },
   "src/service/RankingService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/SponsorshipService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/SupportRankingService.js": {
     "arch/no-javascript": {
       "count": 1
     },

@@ -240,6 +240,45 @@ export async function search(
   }));
 }
 
+/** 支持榜用：這些玩家的顯示資訊與隱藏偏好，欄位原樣不整理。 */
+export async function listSupportRankingUsers(
+  ids: readonly number[],
+  trx?: Executor | null
+): Promise<Pick<UserRow, "id" | "display_name" | "picture_url" | "hide_support_ranking">[]> {
+  if (ids.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("user")
+    .select(["id", "display_name", "picture_url", "hide_support_ranking"])
+    .where("id", "in", ids)
+    .execute();
+}
+
+/** 玩家是否選擇不出現在支持榜；查無玩家視為沒有隱藏 */
+export async function isHiddenFromSupportRanking(
+  id: number,
+  trx?: Executor | null
+): Promise<boolean> {
+  const row = await queryBuilder(trx)
+    .selectFrom("user")
+    .select("hide_support_ranking")
+    .where("id", "=", id)
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined && row.hide_support_ranking !== 0;
+}
+
+export async function setHiddenFromSupportRanking(
+  id: number,
+  hidden: boolean,
+  trx?: Executor | null
+): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("user")
+    .set({ hide_support_ranking: hidden ? 1 : 0 })
+    .where("id", "=", id)
+    .execute();
+}
+
 /**
  * 確保用戶存在，不存在則自動建立
  * @returns 用戶資料庫編號

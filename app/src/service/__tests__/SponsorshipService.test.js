@@ -10,6 +10,7 @@ jest.mock("../../model/application/Sponsorship", () => ({
   search: jest.fn(),
   countSearch: jest.fn(),
   lockById: jest.fn(),
+  bindUser: jest.fn(),
   overview: jest.fn(),
 }));
 
@@ -510,7 +511,7 @@ describe("帳本總覽（overview）", () => {
 });
 
 describe("列表／詳情／玩家頁帶出玩家顯示資訊", () => {
-  const mockCoupons = rows => require("../../util/mysql").select.mockResolvedValueOnce(rows);
+  const mockCoupons = rows => require("../../util/mysql").raw.mockResolvedValueOnce([rows]);
   const row = (id, userId) => ({ ...VALID_NEW_INPUT, id, user_id: userId, amount: "100.00" });
   const ALICE = { id: 42, displayName: "Alice", pictureUrl: null };
 

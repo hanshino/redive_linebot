@@ -6,6 +6,12 @@ export interface ApiErrorBody {
   [field: string]: unknown;
 }
 
+/** What the client is told about a failure nobody expected. */
+export const INTERNAL_ERROR_BODY = Object.freeze({
+  error: "internal_error",
+  message: "系統忙碌中，請稍後再試",
+});
+
 function describe(body: ApiErrorBody): string | undefined {
   return [body.message, body.error, body.code]
     .filter(text => typeof text === "string")

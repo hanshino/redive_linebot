@@ -13,6 +13,24 @@ export function errorCodeText(error: unknown): string {
   return typeof code === "string" && code !== "" ? code : "UNKNOWN";
 }
 
+const DRIVER_ERROR_CODES: ReadonlySet<unknown> = new Set([
+  "ER_DUP_ENTRY",
+  "ER_LOCK_DEADLOCK",
+  "ER_LOCK_WAIT_TIMEOUT",
+  "ECONNRESET",
+  "PROTOCOL_CONNECTION_LOST",
+]);
+
+/**
+ * The code of something caught, only when it is a known database driver code. For errors around
+ * private data: nothing guarantees that `code` is a short string, and the message can carry the
+ * SQL with its bindings, so everything else is logged as `fallback`.
+ */
+export function driverErrorCode(error: unknown, fallback: string): string {
+  const { code } = errorInfo(error);
+  return typeof code === "string" && DRIVER_ERROR_CODES.has(code) ? code : fallback;
+}
+
 /** The fields callers look at on something caught. Anything can be thrown, so each is read safely. */
 export function errorInfo(error: unknown): ErrorInfo {
   const fields: Record<string, unknown> =

@@ -1,6 +1,6 @@
 "use strict";
 
-const { ApiError } = require("../util/ApiError");
+const { ApiError, INTERNAL_ERROR_BODY } = require("../util/ApiError");
 
 /**
  * The one place an /api failure becomes an HTTP response.
@@ -10,11 +10,6 @@ const { ApiError } = require("../util/ApiError");
  * is an unexpected failure and gets the same 500 body. Express 5 forwards a rejected async
  * handler here, so handlers need no wrapper and no try/catch of their own.
  */
-
-const INTERNAL_ERROR_BODY = Object.freeze({
-  error: "internal_error",
-  message: "系統忙碌中，請稍後再試",
-});
 
 /**
  * Error middleware for one router: `translate(error, req)` returns the ApiError a domain error

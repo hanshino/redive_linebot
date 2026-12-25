@@ -35,7 +35,7 @@ const AnnounceController = require("../controller/application/AnnounceController
 const SigninHandler = require("../handler/Signin");
 const WeatherHandler = require("../handler/Weather");
 const YearRecapController = require("../controller/application/YearRecapController");
-const SupportRankingController = require("../controller/application/SupportRankingController");
+const SupportRankingHandler = require("../handler/SupportRanking");
 const { shop: GodStoneShopRouter } = require("./GodStoneShop");
 const AdminModel = require("../model/application/Admin");
 const ImgurRouter = require("./Imgur");
@@ -376,9 +376,9 @@ router.get("/chat-levels/rankings", ChatLevelController.api.queryRank);
 /**
  * 支持榜（sponsorship 排行）
  */
-router.get("/support-rankings", SupportRankingController.getRankings);
-router.get("/support-rankings/me", verifyToken, SupportRankingController.getMe);
-router.put("/support-rankings/me", verifyToken, SupportRankingController.putMe);
+router.get("/support-rankings", SupportRankingHandler.getRankings);
+router.get("/support-rankings/me", verifyToken, SupportRankingHandler.getMe);
+router.put("/support-rankings/me", verifyToken, SupportRankingHandler.putMe);
 
 const RankingController = require("../controller/application/RankingController");
 router.get("/rankings/me", verifyToken, RankingController.getMe);

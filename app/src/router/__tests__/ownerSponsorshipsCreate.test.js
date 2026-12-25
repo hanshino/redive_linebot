@@ -20,6 +20,8 @@ jest.mock("../../model/application/Sponsorship", () => ({
   create: jest.fn(),
   find: jest.fn(),
   findByRequestId: jest.fn(),
+  lockById: jest.fn(),
+  bindUser: jest.fn(),
 }));
 jest.mock("../../model/application/SponsorshipAudit", () => ({ create: jest.fn() }));
 jest.mock("../../model/application/UserModel", () => ({
