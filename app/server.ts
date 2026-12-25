@@ -6,7 +6,6 @@ import * as bot from "./src/lib/bot";
 import { createWebhookHandler } from "./src/middleware/lineWebhook";
 import { router as apiRouter } from "./src/router/api";
 import { checkOriginConfig } from "./src/service/AuthSessionService";
-import { moveOldKeys } from "./src/service/RedisKeyMove";
 import { http, io, server } from "./src/util/connection";
 import "./src/router/socket";
 // After the routers: loading the app sets the default timeout of axios, which a client created
@@ -60,10 +59,8 @@ server.use((_req, res) => {
   res.sendStatus(404);
 });
 
-void moveOldKeys("bot").then(() => {
-  http.listen(port, () => {
-    console.log(`> Ready on http://localhost:${String(port)}`);
-  });
+http.listen(port, () => {
+  console.log(`> Ready on http://localhost:${String(port)}`);
 });
 
 process.once("SIGTERM", () => {

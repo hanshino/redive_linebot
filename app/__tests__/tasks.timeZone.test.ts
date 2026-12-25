@@ -15,9 +15,6 @@ jest.mock("../src/model/application/Task", () => ({
   init: jest.fn(),
   write: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("../src/service/RedisKeyMove", () => ({
-  moveOldKeys: jest.fn().mockResolvedValue(undefined),
-}));
 /** What tasks.ts hands to CronJob.from. */
 interface JobOptions {
   cronTime: string;
@@ -46,15 +43,13 @@ interface Registration {
   options: JobOptions;
 }
 
-async function loadScheduler(): Promise<Registration[]> {
+function loadScheduler(): Registration[] {
   fromMock.mockClear();
   let config: CronEntry[] = [];
   jest.isolateModules(() => {
     jest.requireActual<typeof Tasks>("../tasks");
     config = jest.requireActual<typeof CrontabConfig>("../config/crontab.config").crontab;
   });
-  // The jobs are registered once the old Redis keys have been moved.
-  await new Promise(setImmediate);
   return config.map((entry, index) => {
     const options = fromMock.mock.calls[index]?.[0];
     if (!options) throw new Error(`${entry.name} was never registered`);
@@ -71,8 +66,8 @@ function jobNamed(registrations: Registration[], name: string): Registration {
 describe("tasks.js timeZone + U9 wiring", () => {
   let registrations: Registration[];
 
-  beforeAll(async () => {
-    registrations = await loadScheduler();
+  beforeAll(() => {
+    registrations = loadScheduler();
   });
 
   beforeEach(() => {
