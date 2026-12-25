@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as SigninService from "../../service/SigninService";
 import type { MakeupErrorCode } from "../../service/SigninService";
+import { toUnlockNoticeList } from "../../service/achievementPublicView";
 import { callerOf } from "../../util/sessionProfile";
 
 // domain error code → HTTP status + 使用者訊息。
@@ -41,6 +42,7 @@ export async function makeup(req: Request, res: Response): Promise<void> {
     ...payload,
     ok: true,
     created: { date: result.date, cost: result.cost },
-    unlocked: result.unlocked ?? [],
+    // Projected again here: this is the way out to the client, whatever the service handed over.
+    unlocked: toUnlockNoticeList(result.unlocked),
   });
 }
