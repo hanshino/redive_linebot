@@ -9,6 +9,16 @@ export async function ensure(userId: string, trx?: Executor | null): Promise<voi
     .execute();
 }
 
+export async function exists(userId: string, trx?: Executor | null): Promise<boolean> {
+  const row = await queryBuilder(trx)
+    .selectFrom("achievement_user_lock")
+    .selectAll()
+    .where("user_id", "=", userId)
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /**
  * Locks the player's mutex row until the transaction ends.
  * @returns whether the row exists

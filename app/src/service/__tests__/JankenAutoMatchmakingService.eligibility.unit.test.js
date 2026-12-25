@@ -122,10 +122,10 @@ test("completed result remains readable without current eligibility", async () =
   const eligibility = jest
     .spyOn(SubscribeUser, "findAllByUser")
     .mockResolvedValue([row("month_plus", +now - 1, +now)]);
-  mysql.first
-    .mockResolvedValueOnce({ p1_choice: "rock", p2_choice: "scissors" })
-    .mockResolvedValueOnce({ result: 1 })
-    .mockResolvedValueOnce({ display_name: "opponent" });
+  mysql.raw
+    .mockResolvedValueOnce([[{ p1_choice: "rock", p2_choice: "scissors" }]])
+    .mockResolvedValueOnce([[{ result: 1 }]])
+    .mockResolvedValueOnce([[{ display_name: "opponent" }]]);
   const result = await ResultService.getTodayResult("u", now);
   expect(result.status).toBe("completed");
   expect(result.match.result).toBe("win");

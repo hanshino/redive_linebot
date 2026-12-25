@@ -559,11 +559,6 @@
       "count": 1
     }
   },
-  "bin/AutoJankenMatchmaking.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "bin/BroadcastQueueDrainer.js": {
     "arch/no-javascript": {
       "count": 1
@@ -612,26 +607,6 @@
     },
     "prefer-const": {
       "count": 25
-    }
-  },
-  "bin/JankenAutoMatchOutboxDrainer.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "bin/JankenDailyRewards.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "bin/JankenEscrowRefund.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "bin/JankenSeasonEnd.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "bin/MonthlyReset.js": {
@@ -943,17 +918,6 @@
       "count": 1
     },
     "no-console": {
-      "count": 1
-    }
-  },
-  "src/controller/application/JankenAutoMatchController.js": {
-    "arch/no-http-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -1667,7 +1631,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 19
+      "count": 18
     },
     "no-console": {
       "count": 1
@@ -1714,51 +1678,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/service/JankenAutoMatchOutboxService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/JankenAutoMatchResultService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/JankenAutoMatchmakingService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/JankenMatchService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/JankenRewardService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/JankenSeasonService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },

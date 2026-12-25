@@ -253,6 +253,21 @@ export async function getTopByElo(limit = 50, trx?: Executor | null): Promise<Ja
     .execute();
 }
 
+/** These players' ratings, best first. A player without one is left out. */
+export async function listByUsers(
+  userIds: readonly string[],
+  trx?: Executor | null
+): Promise<JankenRatingRow[]> {
+  if (userIds.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("janken_rating")
+    .selectAll()
+    .where("user_id", "in", userIds)
+    .orderBy("elo", "desc")
+    .orderBy("win_count", "desc")
+    .execute();
+}
+
 /**
  * Starts every player's season over, keeping its counts in the lifetime columns. MySQL assigns
  * left to right, so the lifetime columns must come before the counts they add are zeroed.

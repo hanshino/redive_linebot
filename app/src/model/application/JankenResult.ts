@@ -42,6 +42,22 @@ export async function insert(
     .execute();
 }
 
+/** The player's own result of one match, as a value of `resultMap`. */
+export async function findResult(
+  recordId: string,
+  userId: string,
+  trx?: Executor | null
+): Promise<number | undefined> {
+  const row = await queryBuilder(trx)
+    .selectFrom("janken_result")
+    .select("result")
+    .where("record_id", "=", recordId)
+    .where("user_id", "=", userId)
+    .limit(1)
+    .executeTakeFirst();
+  return row?.result;
+}
+
 /** How many times the player got each result. */
 export async function findUserGrade(
   userId: string

@@ -366,7 +366,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("bin 只匯出 cron main，require 時不直接 drain", () => {
     const drain = jest.spyOn(Service, "drain");
-    const main = require("../../../bin/JankenAutoMatchOutboxDrainer");
+    const { main } = require("../../../bin/JankenAutoMatchOutboxDrainer");
 
     expect(main).toEqual(expect.any(Function));
     expect(drain).not.toHaveBeenCalled();

@@ -389,7 +389,7 @@ const ManualController = require("../controller/application/ManualController");
 router.get("/manual", ManualController.api.show);
 
 const JankenController = require("../controller/application/JankenController");
-const JankenAutoMatchController = require("../controller/application/JankenAutoMatchController");
+const JankenAutoMatchHandler = require("../handler/JankenAutoMatch");
 
 router.get("/janken/rankings", JankenController.api.rankings);
 router.get("/janken/recent-matches", JankenController.api.recentMatches);
@@ -399,8 +399,8 @@ router.use("/janken/auto-match", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
-router.get("/janken/auto-match/today", verifyToken, JankenAutoMatchController.api.today);
-router.get("/janken/auto-match/history", verifyToken, JankenAutoMatchController.api.history);
+router.get("/janken/auto-match/today", verifyToken, JankenAutoMatchHandler.today);
+router.get("/janken/auto-match/history", verifyToken, JankenAutoMatchHandler.history);
 router.use(
   "/janken/auto-match",
   quietErrors(req => `janken.auto-match.${req.path.slice(1)}`)

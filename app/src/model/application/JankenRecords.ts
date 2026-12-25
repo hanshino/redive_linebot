@@ -37,6 +37,65 @@ export async function findByUserId(
     .executeTakeFirst();
 }
 
+export type AutoMatchRecord = Pick<
+  JankenRecordRow,
+  | "bet_amount"
+  | "bet_fee"
+  | "p1_choice"
+  | "p2_choice"
+  | "elo_change"
+  | "streak_broken"
+  | "bounty_won"
+  | "created_at"
+>;
+
+/** 一場自動配對的結算紀錄；手動對戰的 id 查不到。 */
+export async function findAutoMatch(
+  id: string,
+  trx?: Executor | null
+): Promise<AutoMatchRecord | undefined> {
+  return await queryBuilder(trx)
+    .selectFrom("janken_records")
+    .select([
+      "bet_amount",
+      "bet_fee",
+      "p1_choice",
+      "p2_choice",
+      "elo_change",
+      "streak_broken",
+      "bounty_won",
+      "created_at",
+    ])
+    .where("id", "=", id)
+    .where("source", "=", SOURCE.AUTO)
+    .limit(1)
+    .executeTakeFirst();
+}
+
+/** Everyone on either side of a bet match created between `start` and `end`, both included. */
+export async function listBettors(
+  { start, end }: { start: Date; end: Date },
+  trx?: Executor | null
+): Promise<string[]> {
+  const db = queryBuilder(trx);
+  const rows = await db
+    .selectFrom("janken_records")
+    .select("user_id as u")
+    .distinct()
+    .where("bet_amount", ">", 0)
+    .where(eb => eb.between("created_at", start, end))
+    .union(
+      db
+        .selectFrom("janken_records")
+        .select("target_user_id as u")
+        .distinct()
+        .where("bet_amount", ">", 0)
+        .where(eb => eb.between("created_at", start, end))
+    )
+    .execute();
+  return rows.map(row => row.u);
+}
+
 export async function create(record: NewJankenRecord, trx?: Executor | null): Promise<void> {
   await queryBuilder(trx).insertInto("janken_records").values(record).execute();
 }
