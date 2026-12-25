@@ -10,7 +10,7 @@ jest.mock("../../src/model/application/JankenSeason", () => ({ getActive: jest.f
 
 const JankenRating = require("../../src/model/application/JankenRating");
 const JankenSeason = require("../../src/model/application/JankenSeason");
-const { api } = require("../../src/controller/application/JankenController");
+const api = require("../../src/handler/Janken");
 
 const mockRes = () => {
   const res = {};

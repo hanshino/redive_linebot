@@ -388,13 +388,13 @@ router.get("/announcements/:page", AnnounceController.api.queryData);
 const ManualController = require("../controller/application/ManualController");
 router.get("/manual", ManualController.api.show);
 
-const JankenController = require("../controller/application/JankenController");
+const JankenHandler = require("../handler/Janken");
 const JankenAutoMatchHandler = require("../handler/JankenAutoMatch");
 
-router.get("/janken/rankings", JankenController.api.rankings);
-router.get("/janken/recent-matches", JankenController.api.recentMatches);
-router.get("/janken/me", verifyToken, JankenController.api.me);
-router.get("/janken/bounties", JankenController.api.bounties);
+router.get("/janken/rankings", JankenHandler.rankings);
+router.get("/janken/recent-matches", JankenHandler.recentMatches);
+router.get("/janken/me", verifyToken, JankenHandler.me);
+router.get("/janken/bounties", JankenHandler.bounties);
 router.use("/janken/auto-match", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
@@ -405,9 +405,9 @@ router.use(
   "/janken/auto-match",
   quietErrors(req => `janken.auto-match.${req.path.slice(1)}`)
 );
-router.get("/janken/seasons", JankenController.api.seasons);
-router.get("/janken/seasons/:id/top", JankenController.api.seasonTop);
-router.get("/janken/me/today-reward", JankenController.api.todayReward);
+router.get("/janken/seasons", JankenHandler.seasons);
+router.get("/janken/seasons/:id/top", JankenHandler.seasonTop);
+router.get("/janken/me/today-reward", JankenHandler.todayReward);
 
 const RaceRouter = require("./race");
 router.use("/race", RaceRouter);

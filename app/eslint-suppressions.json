@@ -921,17 +921,6 @@
       "count": 1
     }
   },
-  "src/controller/application/JankenController.js": {
-    "arch/no-http-handler": {
-      "count": 7
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 5
-    }
-  },
   "src/controller/application/JobController.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1631,7 +1620,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 18
+      "count": 17
     },
     "no-console": {
       "count": 1
@@ -2015,17 +2004,6 @@
     },
     "prefer-const": {
       "count": 11
-    }
-  },
-  "src/templates/application/Janken.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 3
     }
   },
   "src/templates/application/Job.js": {
