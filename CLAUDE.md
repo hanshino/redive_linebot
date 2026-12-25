@@ -54,22 +54,20 @@ Order matters — this is the actual chain:
 
 Command routing in `OrderBased` (`app/src/controller/application/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
 
-### TypeScript (migration in progress)
+### TypeScript
 
-The backend is being converted from CommonJS `.js` to TypeScript, one domain at a time; `.js` and `.ts` sit side by side until it is done.
+The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `seeds/`, `scripts/`, and the tool configs (`eslint.config.js`, `eslint/`, `jest.config.js`, `knexfile.js`).
 
-- Write new files in `.ts`, with `import` / named `export` (no default export). A `.js` file `require`s a `.ts` module the same way it requires any other.
+- Write new files in `.ts`, with `import` / named `export` (no default export).
 - Plain `node` cannot load the source tree any more. Locally, `yarn dev` / `yarn dev:worker` run through `tsx`, and a test that spawns `node` passes `--import tsx`. `yarn start` / `yarn worker` are for the image, where `yarn build` (`tsc -p tsconfig.build.json`) has compiled each `.ts` to a `.js` beside it; existing `.js` ships untouched.
-- Jest transforms only `.ts` (ts-jest, transpile only). In a `.js` test `jest.mock` is still not hoisted.
-- `migrations/` and `seeds/` stay `.js`.
+- Jest runs tests through ts-jest (transpile only; `yarn typecheck` checks the types). `jest.mock` is hoisted above the imports, so a module that must load after some setup is loaded with `jest.requireActual<typeof Mod>(path)` and `import type * as Mod`.
+- Tests: the global mocks are in `app/__tests__/setup.ts`. A mocked module is used through `jest.mocked(Module)`. A fixture carries its real type; `partial<T>()` and `stub()` from `app/__tests__/helpers/partial.ts` are for a double with only some fields, and for a shape that is wrong on purpose. The `no-unsafe-*` lint rules are off in test files; everything else applies.
 
 ### Architecture rules
 
 `app/eslint/architecture.js` is the definition of the target layering, enforced by `yarn lint`: which layer may import which, that only `src/model` opens the database, that Express `(req, res)` handlers live only in `src/handler`, that the bot `context` stops at `src/controller`, and that everything is TypeScript. Read it before adding a file.
 
-- Violations that predate the rules are counted per file in `app/eslint-suppressions.json`. A new violation fails lint; so does an entry that no longer has one, until `yarn lint:prune` shrinks the file.
-- Never add to `eslint-suppressions.json` to get a change through. A file converted to `.ts` gets a new path, so its old suppressions stop applying: fix its layer violations in the same change.
-- The descriptions below are how the code is laid out today, which the rules do not yet fully match; `yarn lint:debt` shows the gap.
+- `app/eslint-suppressions.json` is empty: every violation that predated the rules has been fixed. Never add to it to get a change through.
 
 ### Layers
 
@@ -110,8 +108,7 @@ make cf-go                                    # tunnel + sync URL into LINE webh
 cd app && yarn dev:worker                     # cron scheduler (tasks.ts + app/bin/*) — no HTTP server
 cd app && yarn db:types                       # regenerate src/model/schema.generated.ts after a migration
 cd app && yarn typecheck                      # tsc --noEmit; jest and the build do not type-check
-cd app && yarn lint:debt                      # architecture violations still suppressed, by rule and layer
-cd app && yarn test -- path/to/file.test.js   # single test file
+cd app && yarn test -- path/to/file.test.ts   # single test file
 cd app && yarn knex migrate:make <name>       # never hand-write a migration
 cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
 cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data (--remove to undo); local DB only
