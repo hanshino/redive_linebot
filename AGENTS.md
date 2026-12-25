@@ -18,12 +18,12 @@ Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527
 
 ## 後端
 
-- `app/` 使用 CommonJS。查看 `app/src/app.js` 的 `App` 了解 middleware 順序。保留群組設定、postback、限流、別名、指令路由與 Gemini fallback 的執行順序。
-- `app/server.js` 啟動 Express 與 Socket.IO。`POST /webhooks/line` 掛載於 `app/src/lib/bot/native/server.js`。`BOT_ENGINE` 可留空或設為 `native`。
+- `app/` 以 TypeScript 撰寫（編譯為 CommonJS），慣例與分層規則見 `CLAUDE.md` 與 `app/eslint/architecture.js`。查看 `app/src/app.ts` 的 `App` 了解 middleware 順序。保留群組設定、postback、限流、別名、指令路由與 Gemini fallback 的執行順序。
+- `app/server.ts` 啟動 Express 與 Socket.IO。`POST /webhooks/line` 掛載於 `app/src/lib/bot/native/server.ts`。`BOT_ENGINE` 可留空或設為 `native`。
 - 新指令通常在領域 controller 匯出 `.router` 陣列，再接到 `OrderBased`。注意 `GlobalOrderBase` 先執行，使用者自訂指令 `CustomerOrderBased` 後執行。
 - 沿用 `app/src/` 的 controller、service、model 與 templates 分工。controller、model、templates 下的 `princess/` 放遊戲功能，`application/` 放群組與系統功能。Flex 訊息由 templates 組裝。
 - 遊戲常數、外部連結與色彩定義在 `app/config/default.json`，以 `require("config").get(...)` 讀取。
-- 排程由 `app/tasks.js` 獨立執行。新增工作時在 `app/bin/` 放腳本，並於 `app/config/crontab.config.js` 登記。worker 不啟動 HTTP server。
+- 排程由 `app/tasks.ts` 獨立執行。新增工作時在 `app/bin/` 放腳本，並於 `app/config/crontab.config.ts` 登記。worker 不啟動 HTTP server。
 
 ## LINE 群組訊息
 
@@ -35,8 +35,8 @@ Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527
 
 - MySQL schema 以 `app/migrations/` 的 Knex migration 為準。使用 `cd app && yarn knex migrate:make <name>` 產生檔案，再編輯內容。不要手建 migration 檔或新增 Docker 初始化 SQL。
 - 確認連線指向全新本機資料庫後，執行 `cd app && yarn migrate && yarn knex seed:run`。建庫沿用 MySQL 8 預設 collation 或明確指定 `utf8mb4_0900_ai_ci`，避免後續 migration 發生 collation 衝突。
-- Redis 儲存快取與各訊息來源的狀態。狀態預設值見 `app/bot.config.js`，每次寫入重設 3600 秒 TTL，實作見 `app/src/lib/bot/native/state-store.js`。
-- SQLite 連線由 `app/src/util/sqlite.js` 建立。`app/assets/redive_tw.db` 是唯讀遊戲資料，`app/assets/task.db` 保存本機任務紀錄。
+- Redis 儲存快取與各訊息來源的狀態。狀態預設值見 `app/bot.config.ts`，每次寫入重設 3600 秒 TTL，實作見 `app/src/lib/bot/native/state-store.ts`。
+- SQLite 連線由 `app/src/util/sqlite.ts` 建立。`app/assets/redive_tw.db` 是唯讀遊戲資料，`app/assets/task.db` 保存本機任務紀錄。
 
 ## 前端
 
