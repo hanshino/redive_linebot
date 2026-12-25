@@ -1,10 +1,11 @@
-import { getClient, text } from "../../lib/bot";
+import { text } from "../../lib/bot";
 import * as JankenMatchService from "../../service/JankenMatchService";
 import type { SettledOutcome } from "../../service/JankenMatchService";
 import * as JankenStandingsService from "../../service/JankenStandingsService";
 import * as jankenTemplate from "../../templates/application/Janken";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
+import { memberProfile, memberProfileOrNull } from "./lineProfiles";
 import { notifyUnlocks } from "./unlockNotice";
 
 /** What these commands use of the bot context. */
@@ -58,17 +59,6 @@ interface ArenaPayload {
   type?: string;
 }
 
-interface ProfileClient {
-  getGroupMemberProfile: (groupId: unknown, userId: string) => Promise<unknown>;
-}
-
-interface MemberProfile {
-  displayName: string | undefined;
-  pictureUrl: string | undefined;
-}
-
-const lineClient: unknown = getClient("line");
-
 const baseUrl = `https://${String(process.env["APP_DOMAIN"])}`;
 const DEFAULT_ICON_URL = "https://i.imgur.com/469kcyB.png";
 const UNKNOWN_PLAYER = "未知玩家";
@@ -76,34 +66,6 @@ const bountySender: Sender = {
   name: "懸賞官",
   iconUrl: `${baseUrl}/bot-assets/janken/bounty.png?v=${String(Date.now())}`,
 };
-
-function canLookUpMembers(client: unknown): client is ProfileClient {
-  return (
-    typeof client === "object" &&
-    client !== null &&
-    "getGroupMemberProfile" in client &&
-    typeof client.getGroupMemberProfile === "function"
-  );
-}
-
-async function memberProfile(groupId: string | undefined, userId: string): Promise<MemberProfile> {
-  if (!canLookUpMembers(lineClient)) throw new TypeError("The LINE client has no member lookup");
-  const profile = await lineClient.getGroupMemberProfile(groupId, userId);
-  const { displayName, pictureUrl }: { displayName?: unknown; pictureUrl?: unknown } =
-    typeof profile === "object" && profile !== null ? profile : {};
-  return {
-    displayName: typeof displayName === "string" ? displayName : undefined,
-    pictureUrl: typeof pictureUrl === "string" ? pictureUrl : undefined,
-  };
-}
-
-/** The member's profile, or null when LINE cannot return it. */
-async function memberProfileOrNull(
-  groupId: string | undefined,
-  userId: string
-): Promise<MemberProfile | null> {
-  return await memberProfile(groupId, userId).catch(() => null);
-}
 
 /** `value`, or `fallback` when it is absent or empty. */
 function textOr(value: string | undefined, fallback: string): string {

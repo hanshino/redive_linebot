@@ -1,9 +1,10 @@
 // mysql + bot mocks live in __tests__/setup.js (global setupFile).
 const {
-  _internal: { buildPrestigeFlags, buildSubscriptionCards },
-} = require("../ChatLevelController");
+  buildPrestigeFlags,
+  buildSubscriptionCards,
+} = require("../../../service/PlayerStatusService");
 
-describe("ChatLevelController._internal.buildPrestigeFlags", () => {
+describe("PlayerStatusService.buildPrestigeFlags", () => {
   it("returns 蜜月 for fresh user (prestige_count=0, no trial)", () => {
     expect(
       buildPrestigeFlags({ prestigeCount: 0, awakened: false, activeTrialStar: null })
@@ -37,7 +38,7 @@ describe("ChatLevelController._internal.buildPrestigeFlags", () => {
   });
 });
 
-describe("ChatLevelController._internal.buildSubscriptionCards", () => {
+describe("PlayerStatusService.buildSubscriptionCards", () => {
   const now = new Date("2026-09-16T12:00:00Z");
   const day = 86400000;
   const sub = (key, effects, startOffset, endOffset) => ({

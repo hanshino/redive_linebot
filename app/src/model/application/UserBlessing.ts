@@ -32,6 +32,19 @@ export async function listBlessingIdsByUserId(
   return rows.map(row => row.blessing_id);
 }
 
+/** Which blessings these players own, in no particular order. */
+export async function listByUserIds(
+  userIds: readonly string[],
+  trx?: Executor | null
+): Promise<Pick<UserBlessingRow, "user_id" | "blessing_id">[]> {
+  if (userIds.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("user_blessings")
+    .select(["user_id", "blessing_id"])
+    .where("user_id", "in", userIds)
+    .execute();
+}
+
 export async function create(blessing: NewUserBlessing, trx?: Executor | null): Promise<void> {
   await queryBuilder(trx).insertInto("user_blessings").values(blessing).execute();
 }

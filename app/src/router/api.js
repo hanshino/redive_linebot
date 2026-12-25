@@ -29,7 +29,7 @@ const quietErrors = eventName =>
   });
 const GachaHandler = require("../handler/Gacha");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
-const ChatLevelController = require("../controller/application/ChatLevelController");
+const ChatLevelHandler = require("../handler/ChatLevel");
 const AnnounceController = require("../controller/application/AnnounceController");
 const SigninHandler = require("../handler/Signin");
 const WeatherHandler = require("../handler/Weather");
@@ -359,7 +359,7 @@ router.put(
 
 router.get("/characters/images", CharacterHandler.getCharacterImages);
 
-router.get("/chat-levels/rankings", ChatLevelController.api.queryRank);
+router.get("/chat-levels/rankings", ChatLevelHandler.queryRank);
 
 /**
  * 支持榜（sponsorship 排行）

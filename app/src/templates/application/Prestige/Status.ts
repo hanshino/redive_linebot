@@ -2,16 +2,64 @@
 // honeymoon (no prestige), in-trial, ready (passed trial waiting to consume),
 // awakened (5 prestiges complete). Visual language mirrors Me/Profile.
 
-const humanNumber = require("human-number");
-const { COLORS } = require("../Me/_shared");
-const { FALLBACK_AVATAR, SEMANTIC } = require("../../common/theme");
+import type { FlexBubble, FlexNode } from "../../../util/flexNode";
+import { humanNumber } from "../../../util/humanNumber";
+import { FALLBACK_AVATAR, SEMANTIC } from "../../common/theme";
+import { COLORS } from "../Me/_shared";
+
+interface ReadyTrial {
+  star: number;
+  display_name: string;
+}
+
+interface ActiveTrial extends ReadyTrial {
+  id: number;
+  required_exp: number;
+  /** The trial's restriction_meta JSON, parsed. */
+  restriction_meta: unknown;
+}
+
+interface Blessing {
+  slug: string;
+  display_name: string;
+}
+
+export interface PrestigeStatusCard {
+  displayName: string;
+  pictureUrl?: string | null | undefined;
+  /** 0–5 */
+  prestigeCount: number;
+  /** prestigeCount >= 5 */
+  awakened: boolean;
+  /** 0–100 */
+  level: number;
+  /** XP within the current level */
+  expCurrent: number;
+  /** XP needed for the next level; 0 at the level cap */
+  expNext: number;
+  /** 0–100 */
+  expRate: number;
+  activeTrial: ActiveTrial | null;
+  /** 0 to required_exp */
+  activeTrialProgress: number;
+  activeTrialRemainingDays: number | null;
+  /** e.g. "06/11" */
+  activeTrialDeadlineLabel: string | null;
+  /** Passed but not consumed yet. */
+  readyTrial: ReadyTrial | null;
+  ownedBlessings: readonly Blessing[];
+  /** LIFF base /prestige */
+  liffUri: string;
+  /** Overrides liffUri for the awakened CTA. */
+  liffUriSummary?: string;
+}
+
+type Scenario = "awakened" | "ready" | "active" | "honeymoon" | "between";
 
 const TOTAL_BLESSINGS = 7;
 const GREEN_ACCENT = SEMANTIC.success.main; // ✓ marks and honeymoon +20% emphasis
 
-const formatExp = n => humanNumber(n, v => Number.parseFloat(v).toFixed(1));
-
-const BLESSING_ICONS = {
+const BLESSING_ICONS: Readonly<Record<string, string>> = {
   language_gift: "🗣",
   swift_tongue: "⚡",
   ember_afterglow: "🔥",
@@ -21,7 +69,7 @@ const BLESSING_ICONS = {
   greenhouse: "🌿",
 };
 
-const BLESSING_SHORT_DESC = {
+const BLESSING_SHORT_DESC: Readonly<Record<string, string>> = {
   language_gift: "單句基礎 XP +8%",
   swift_tongue: "冷卻滿速 6s → 5s",
   ember_afterglow: "冷卻初段緩衝",
@@ -31,30 +79,30 @@ const BLESSING_SHORT_DESC = {
   greenhouse: "群組 <10 人 ×1.3",
 };
 
-function blessingIcon(slug) {
-  return BLESSING_ICONS[slug] || "·";
+function nameOf(displayName: string): string {
+  return displayName === "" ? "玩家" : displayName;
 }
 
-function blessingShort(slug, displayName) {
-  return BLESSING_SHORT_DESC[slug] || displayName || "";
+function blessingIcon(slug: string): string {
+  return BLESSING_ICONS[slug] ?? "·";
 }
 
-function formatTrialRestriction(restrictionMeta) {
-  if (!restrictionMeta || typeof restrictionMeta !== "object") return null;
-  switch (restrictionMeta.type) {
+function formatTrialRestriction(restrictionMeta: unknown): { label: string; value: string } | null {
+  if (typeof restrictionMeta !== "object" || restrictionMeta === null) return null;
+  const { type, value }: { type?: unknown; value?: unknown } = restrictionMeta;
+  switch (type) {
     case "xp_multiplier":
-      return { label: "XP", value: `×${restrictionMeta.value}` };
+      return { label: "XP", value: `×${String(value)}` };
     case "cooldown_shift_multiplier":
-      return { label: "冷卻", value: `×${restrictionMeta.value}` };
+      return { label: "冷卻", value: `×${String(value)}` };
     case "group_bonus_disabled":
       return { label: "群組", value: "加成失效" };
-    case "none":
     default:
       return null;
   }
 }
 
-function buildAvatar(pictureUrl, borderColor = COLORS.white) {
+function buildAvatar(pictureUrl: string | null | undefined, borderColor: string): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -67,7 +115,7 @@ function buildAvatar(pictureUrl, borderColor = COLORS.white) {
     contents: [
       {
         type: "image",
-        url: pictureUrl || FALLBACK_AVATAR,
+        url: pictureUrl === "" ? FALLBACK_AVATAR : (pictureUrl ?? FALLBACK_AVATAR),
         aspectMode: "cover",
         aspectRatio: "1:1",
         size: "full",
@@ -76,7 +124,7 @@ function buildAvatar(pictureUrl, borderColor = COLORS.white) {
   };
 }
 
-function buildLevelPill({ text, bg = COLORS.amber400, fg = COLORS.textDark }) {
+function buildLevelPill({ text, bg, fg }: { text: string; bg: string; fg: string }): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -91,7 +139,7 @@ function buildLevelPill({ text, bg = COLORS.amber400, fg = COLORS.textDark }) {
   };
 }
 
-function buildHoneymoonChip() {
+function buildHoneymoonChip(): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -141,7 +189,7 @@ function buildHoneymoonChip() {
   };
 }
 
-function buildAwakenedChip() {
+function buildAwakenedChip(): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -187,10 +235,15 @@ function buildAwakenedChip() {
 function buildTrialActiveCard({
   activeTrial,
   progress,
-  requiredExp,
   remainingDays,
   deadlineLabel,
-}) {
+}: {
+  activeTrial: ActiveTrial;
+  progress: number;
+  remainingDays: number;
+  deadlineLabel: string | null;
+}): FlexNode {
+  const requiredExp = activeTrial.required_exp;
   const restriction = formatTrialRestriction(activeTrial.restriction_meta);
   const progressPct =
     requiredExp > 0 ? Math.max(0, Math.min(100, Math.round((progress / requiredExp) * 100))) : 0;
@@ -246,7 +299,7 @@ function buildTrialActiveCard({
                 contents: [
                   {
                     type: "text",
-                    text: `⚔️ ★${activeTrial.star} ${activeTrial.display_name}`,
+                    text: `⚔️ ★${String(activeTrial.star)} ${activeTrial.display_name}`,
                     size: "sm",
                     weight: "bold",
                     color: COLORS.textDark,
@@ -266,14 +319,14 @@ function buildTrialActiveCard({
                     contents: [
                       {
                         type: "span",
-                        text: progress.toLocaleString(),
+                        text: progress.toLocaleString("en-US"),
                         weight: "bold",
                         color: COLORS.amber500,
                         size: "xs",
                       },
                       {
                         type: "span",
-                        text: ` / ${requiredExp.toLocaleString()}`,
+                        text: ` / ${requiredExp.toLocaleString("en-US")}`,
                         color: COLORS.textMuted,
                         size: "xs",
                       },
@@ -294,7 +347,7 @@ function buildTrialActiveCard({
                     type: "box",
                     layout: "vertical",
                     height: "5px",
-                    width: `${progressPct}%`,
+                    width: `${String(progressPct)}%`,
                     backgroundColor: COLORS.amber400,
                     cornerRadius: "md",
                     contents: [],
@@ -319,7 +372,7 @@ function buildTrialActiveCard({
                       },
                       {
                         type: "span",
-                        text: deadlineLabel ? ` 天 · 至 ${deadlineLabel}` : " 天",
+                        text: deadlineLabel === null ? " 天" : ` 天 · 至 ${deadlineLabel}`,
                         color: COLORS.textMuted,
                         size: "xs",
                       },
@@ -336,7 +389,13 @@ function buildTrialActiveCard({
   };
 }
 
-function buildTrialReadyCard({ readyTrial, atMaxLevel = true }) {
+function buildTrialReadyCard({
+  readyTrial,
+  atMaxLevel,
+}: {
+  readyTrial: ReadyTrial;
+  atMaxLevel: boolean;
+}): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -370,7 +429,7 @@ function buildTrialReadyCard({ readyTrial, atMaxLevel = true }) {
                 contents: [
                   {
                     type: "text",
-                    text: `🪄 ★${readyTrial.star} ${readyTrial.display_name} 已通過`,
+                    text: `🪄 ★${String(readyTrial.star)} ${readyTrial.display_name} 已通過`,
                     size: "sm",
                     weight: "bold",
                     color: COLORS.textDark,
@@ -404,88 +463,49 @@ function buildTrialReadyCard({ readyTrial, atMaxLevel = true }) {
   };
 }
 
-function buildBlessingGrid({ ownedSlugs, isReady }) {
-  const ownedSet = new Set(ownedSlugs);
-  const allSlugs = Object.keys(BLESSING_ICONS); // 7 slugs in fixed order
-  const cells = allSlugs.map(slug => {
-    if (ownedSet.has(slug)) {
-      return {
-        type: "box",
-        layout: "vertical",
-        height: "4px",
-        backgroundColor: COLORS.amber400,
-        cornerRadius: "md",
-        flex: 1,
-        contents: [],
-      };
-    }
-    if (isReady && ownedSet.size + 1 <= TOTAL_BLESSINGS) {
-      // mark the next slot when user can prestige (gain +1 next)
-      // simplest: bordered slot for the first un-owned cell
-      return null; // placeholder; we'll patch below
-    }
-    return {
-      type: "box",
-      layout: "vertical",
-      height: "4px",
-      backgroundColor: COLORS.track,
-      cornerRadius: "md",
-      flex: 1,
-      contents: [],
-    };
-  });
-
-  if (isReady) {
-    const firstUnowned = allSlugs.findIndex(s => !ownedSet.has(s));
-    if (firstUnowned !== -1) {
-      cells[firstUnowned] = {
-        type: "box",
-        layout: "vertical",
-        height: "4px",
-        backgroundColor: COLORS.track,
-        borderColor: COLORS.amber400,
-        borderWidth: "1px",
-        cornerRadius: "md",
-        flex: 1,
-        contents: [],
-      };
-    }
-  }
-
-  // Replace any leftover null with default empty cell
-  return cells.map(
-    cell =>
-      cell || {
-        type: "box",
-        layout: "vertical",
-        height: "4px",
-        backgroundColor: COLORS.track,
-        cornerRadius: "md",
-        flex: 1,
-        contents: [],
-      }
-  );
+/** One bar per blessing, in BLESSING_ICONS order; a ready player's next slot is outlined. */
+function buildBlessingGrid(ownedSlugs: readonly string[], isReady: boolean): FlexNode[] {
+  const slugs = Object.keys(BLESSING_ICONS);
+  const nextSlug = isReady ? slugs.find(slug => !ownedSlugs.includes(slug)) : undefined;
+  return slugs.map(slug => ({
+    type: "box",
+    layout: "vertical",
+    height: "4px",
+    backgroundColor: ownedSlugs.includes(slug) ? COLORS.amber400 : COLORS.track,
+    ...(slug === nextSlug ? { borderColor: COLORS.amber400, borderWidth: "1px" } : {}),
+    cornerRadius: "md",
+    flex: 1,
+    contents: [],
+  }));
 }
 
-function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
+function buildBlessingsSection({
+  ownedBlessings,
+  isReady,
+  isAwakened,
+}: {
+  ownedBlessings: readonly Blessing[];
+  isReady: boolean;
+  isAwakened: boolean;
+}): FlexNode {
   const ownedSlugs = ownedBlessings.map(b => b.slug);
   const ownedCount = ownedBlessings.length;
 
-  let counterText;
+  let counterText: FlexNode;
   if (isAwakened) {
     counterText = {
       type: "text",
       contents: [
         {
           type: "span",
-          text: `✓ ${ownedCount}`,
+          text: `✓ ${String(ownedCount)}`,
           weight: "bold",
           color: GREEN_ACCENT,
           size: "sm",
         },
         {
           type: "span",
-          text: ` / ${TOTAL_BLESSINGS}  ·  全收集`,
+          text: ` / ${String(TOTAL_BLESSINGS)}  ·  全收集`,
           color: COLORS.amber500,
           size: "xs",
           weight: "bold",
@@ -499,13 +519,18 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
       type: "text",
       contents: [
         { type: "span", text: "0", weight: "bold", color: COLORS.textMuted, size: "sm" },
-        { type: "span", text: ` / ${TOTAL_BLESSINGS}`, color: COLORS.textMuted, size: "xs" },
+        {
+          type: "span",
+          text: ` / ${String(TOTAL_BLESSINGS)}`,
+          color: COLORS.textMuted,
+          size: "xs",
+        },
       ],
       align: "end",
       flex: 0,
     };
   } else {
-    const tail = isReady ? `  ·  下一個 +1` : "";
+    const tail = isReady ? "  ·  下一個 +1" : "";
     counterText = {
       type: "text",
       contents: [
@@ -518,7 +543,7 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
         },
         {
           type: "span",
-          text: ` / ${TOTAL_BLESSINGS}${tail}`,
+          text: ` / ${String(TOTAL_BLESSINGS)}${tail}`,
           color: COLORS.textMuted,
           size: "xs",
         },
@@ -533,10 +558,10 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
     layout: "horizontal",
     spacing: "xs",
     margin: "sm",
-    contents: buildBlessingGrid({ ownedSlugs, isReady }),
+    contents: buildBlessingGrid(ownedSlugs, isReady),
   };
 
-  let listOrEmpty;
+  let listOrEmpty: FlexNode;
   if (ownedCount === 0) {
     listOrEmpty = {
       type: "text",
@@ -548,37 +573,32 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
     };
   } else if (isAwakened) {
     // grouped 3 + 3 + 1 layout
-    const rows = [];
+    const rows: FlexNode[] = [];
     for (let i = 0; i < ownedBlessings.length; i += 3) {
       const group = ownedBlessings.slice(i, i + 3);
       const isLastSingleRow = group.length === 1 && i === ownedBlessings.length - 1;
       const groupText = group.map(b => `${blessingIcon(b.slug)} ${b.display_name}`).join("  ");
-      const row = {
-        type: "box",
-        layout: "baseline",
-        spacing: "sm",
-        contents: [
-          {
-            type: "text",
-            text: "✓",
-            size: "xs",
-            color: GREEN_ACCENT,
-            weight: "bold",
-            flex: 0,
-          },
-          {
-            type: "text",
-            text: groupText,
-            size: "xs",
-            color: COLORS.textDark,
-            weight: "bold",
-            flex: isLastSingleRow ? 0 : 1,
-            ...(isLastSingleRow ? {} : { wrap: true }),
-          },
-        ],
-      };
+      const contents: FlexNode[] = [
+        {
+          type: "text",
+          text: "✓",
+          size: "xs",
+          color: GREEN_ACCENT,
+          weight: "bold",
+          flex: 0,
+        },
+        {
+          type: "text",
+          text: groupText,
+          size: "xs",
+          color: COLORS.textDark,
+          weight: "bold",
+          flex: isLastSingleRow ? 0 : 1,
+          ...(isLastSingleRow ? {} : { wrap: true }),
+        },
+      ];
       if (isLastSingleRow) {
-        row.contents.push({
+        contents.push({
           type: "text",
           text: "全部祝福已永久生效",
           size: "xs",
@@ -587,7 +607,7 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
           align: "end",
         });
       }
-      rows.push(row);
+      rows.push({ type: "box", layout: "baseline", spacing: "sm", contents });
     }
     listOrEmpty = {
       type: "box",
@@ -618,7 +638,7 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
           },
           {
             type: "text",
-            text: blessingShort(b.slug, b.display_name),
+            text: BLESSING_SHORT_DESC[b.slug] ?? b.display_name,
             size: "xs",
             color: COLORS.textMuted,
             flex: 1,
@@ -657,7 +677,17 @@ function buildBlessingsSection({ ownedBlessings, isReady, isAwakened }) {
   };
 }
 
-function buildFooter({ scenario, liffUri, liffUriSummary, atMaxLevel = true }) {
+function buildFooter({
+  scenario,
+  liffUri,
+  liffUriSummary = liffUri,
+  atMaxLevel,
+}: {
+  scenario: Scenario;
+  liffUri: string;
+  liffUriSummary: string | undefined;
+  atMaxLevel: boolean;
+}): FlexNode {
   if (scenario === "honeymoon" || scenario === "between") {
     return {
       type: "box",
@@ -761,7 +791,7 @@ function buildFooter({ scenario, liffUri, liffUriSummary, atMaxLevel = true }) {
           cornerRadius: "md",
           paddingTop: "md",
           paddingBottom: "md",
-          action: { type: "uri", label: "了解祝福組合", uri: liffUriSummary || liffUri },
+          action: { type: "uri", label: "了解祝福組合", uri: liffUriSummary },
           contents: [
             {
               type: "text",
@@ -807,62 +837,51 @@ function buildFooter({ scenario, liffUri, liffUriSummary, atMaxLevel = true }) {
   };
 }
 
-function resolveScenario({ awakened, readyTrial, activeTrial, prestigeCount }) {
+function resolveScenario({
+  awakened,
+  readyTrial,
+  activeTrial,
+  prestigeCount,
+}: Pick<
+  PrestigeStatusCard,
+  "awakened" | "readyTrial" | "activeTrial" | "prestigeCount"
+>): Scenario {
   if (awakened) return "awakened";
   if (readyTrial) return "ready";
   if (activeTrial) return "active";
-  if ((prestigeCount || 0) === 0) return "honeymoon";
+  if (prestigeCount === 0) return "honeymoon";
   return "between"; // prestige 1+ but no active trial yet
 }
 
-function buildFlag({ scenario, prestigeCount, activeTrial, readyTrial, atMaxLevel = true }) {
-  if (scenario === "awakened") {
-    return "★★★★★ 轉生 5 次 · 試煉旅程已完成";
+function buildFlag({
+  scenario,
+  prestigeCount,
+  activeTrial,
+  atMaxLevel,
+}: Pick<PrestigeStatusCard, "prestigeCount" | "activeTrial"> & {
+  scenario: Scenario;
+  atMaxLevel: boolean;
+}): string | null {
+  const count =
+    prestigeCount > 0 ? `${"★".repeat(prestigeCount)} 轉生 ${String(prestigeCount)} 次` : null;
+  const countSuffix = count === null ? "" : `  ·  ${count}`;
+  switch (scenario) {
+    case "awakened":
+      return "★★★★★ 轉生 5 次 · 試煉旅程已完成";
+    case "ready":
+      return `🪄 試煉通過 · ${atMaxLevel ? "可立即轉生" : "達 Lv.100 後可轉生"}${countSuffix}`;
+    case "active":
+      return `⚔️ ★${String(activeTrial?.star)} 試煉中${countSuffix}`;
+    case "honeymoon":
+      return "🌱 蜜月期";
+    case "between":
+      return count;
   }
-  if (scenario === "ready" && readyTrial) {
-    const stars = "★".repeat(Math.max(0, prestigeCount || 0));
-    const lead = atMaxLevel ? "🪄 試煉通過 · 可立即轉生" : "🪄 試煉通過 · 達 Lv.100 後可轉生";
-    return `${lead}${stars ? `  ·  ${stars} 轉生 ${prestigeCount} 次` : ""}`;
-  }
-  if (scenario === "active" && activeTrial) {
-    const stars = "★".repeat(Math.max(0, prestigeCount || 0));
-    return `⚔️ ★${activeTrial.star} 試煉中${stars ? `  ·  ${stars} 轉生 ${prestigeCount} 次` : ""}`;
-  }
-  if (scenario === "honeymoon") {
-    return "🌱 蜜月期";
-  }
-  // between
-  const stars = "★".repeat(Math.max(0, prestigeCount || 0));
-  return stars ? `${stars} 轉生 ${prestigeCount} 次` : null;
 }
 
-/**
- * @param {Object} input
- * @param {String} input.displayName
- * @param {String} input.pictureUrl
- * @param {Number} input.prestigeCount        0..5
- * @param {Boolean} input.awakened            prestigeCount >= 5
- * @param {Number} input.level                current_level 0..100
- * @param {Number} input.expCurrent           XP within current level
- * @param {Number} input.expNext              XP needed for next level (0 at MAX)
- * @param {Number} input.expRate              0..100
- * @param {Object|null} input.activeTrial     { id, star, display_name, required_exp, restriction_meta }
- * @param {Number} input.activeTrialProgress  effective progress 0..required_exp
- * @param {Number|null} input.activeTrialRemainingDays
- * @param {String|null} input.activeTrialDeadlineLabel  e.g. "06/11"
- * @param {Object|null} input.readyTrial      { star, display_name } - passed but not consumed
- * @param {Array} input.ownedBlessings        [{slug, display_name}]
- * @param {String} input.liffUri              LIFF base /prestige
- * @param {String} [input.liffUriSummary]     optional override for the awakened CTA (defaults to liffUri)
- * @returns {{altText: String, contents: Object}}
- */
-function build(input) {
-  const scenario = resolveScenario({
-    awakened: input.awakened,
-    readyTrial: input.readyTrial,
-    activeTrial: input.activeTrial,
-    prestigeCount: input.prestigeCount,
-  });
+export function build(input: PrestigeStatusCard): { altText: string; contents: FlexBubble } {
+  const { activeTrial, readyTrial } = input;
+  const scenario = resolveScenario(input);
 
   const isReady = scenario === "ready";
   const isAwakened = scenario === "awakened";
@@ -871,21 +890,20 @@ function build(input) {
   // because completion is gated on trial XP (required_exp ~10k), not on level.
   // So the "ready" scenario does NOT imply the player is maxed — gate every
   // MAX/100 readout on the real level instead of on the scenario.
-  const atMaxLevel = (input.level || 0) >= 100;
+  const atMaxLevel = input.level >= 100;
   const readyAtMax = isReady && atMaxLevel;
 
   const flagText = buildFlag({
     scenario,
     prestigeCount: input.prestigeCount,
-    activeTrial: input.activeTrial,
-    readyTrial: input.readyTrial,
+    activeTrial,
     atMaxLevel,
   });
 
   const heroLevelDisplay = (() => {
     if (isAwakened) return "✨ 覺醒者";
     if (readyAtMax) return "Lv.100 MAX";
-    return `Lv.${input.level || 0}`;
+    return `Lv.${String(input.level)}`;
   })();
 
   const hero = buildHeroExplicit({
@@ -901,29 +919,28 @@ function build(input) {
     readyAtMax,
   });
 
-  const sections = [hero];
+  const sections: FlexNode[] = [hero];
 
   if (scenario === "honeymoon") {
     sections.push(buildHoneymoonChip());
-  } else if (scenario === "active") {
+  } else if (scenario === "active" && activeTrial) {
     sections.push(
       buildTrialActiveCard({
-        activeTrial: input.activeTrial,
-        progress: input.activeTrialProgress || 0,
-        requiredExp: input.activeTrial.required_exp || 0,
+        activeTrial,
+        progress: input.activeTrialProgress,
         remainingDays: input.activeTrialRemainingDays ?? 0,
         deadlineLabel: input.activeTrialDeadlineLabel,
       })
     );
-  } else if (scenario === "ready") {
-    sections.push(buildTrialReadyCard({ readyTrial: input.readyTrial, atMaxLevel }));
+  } else if (scenario === "ready" && readyTrial) {
+    sections.push(buildTrialReadyCard({ readyTrial, atMaxLevel }));
   } else if (scenario === "awakened") {
     sections.push(buildAwakenedChip());
   }
 
   sections.push(
     buildBlessingsSection({
-      ownedBlessings: input.ownedBlessings || [],
+      ownedBlessings: input.ownedBlessings,
       isReady,
       isAwakened,
     })
@@ -939,7 +956,7 @@ function build(input) {
   );
 
   return {
-    altText: `${input.displayName || "玩家"} 的轉生狀態`,
+    altText: `${nameOf(input.displayName)} 的轉生狀態`,
     contents: {
       type: "bubble",
       size: "mega",
@@ -966,7 +983,13 @@ function buildHeroExplicit({
   isReady,
   isAwakened,
   readyAtMax,
-}) {
+}: Pick<PrestigeStatusCard, "displayName" | "pictureUrl" | "expCurrent" | "expNext" | "expRate"> & {
+  flagText: string | null;
+  levelText: string;
+  isReady: boolean;
+  isAwakened: boolean;
+  readyAtMax: boolean;
+}): FlexNode {
   const avatarBorder = isReady || isAwakened ? COLORS.amber400 : COLORS.white;
 
   let levelPillBg = COLORS.amber400;
@@ -976,13 +999,13 @@ function buildHeroExplicit({
     levelPillFg = COLORS.amber400;
   }
 
-  const isMax = !expNext && expCurrent > 0;
+  const isMax = expNext === 0 && expCurrent > 0;
   const expText = readyAtMax
-    ? `MAX · ${formatExp(expCurrent)} / ${formatExp(expCurrent || expNext || 0)}`
+    ? `MAX · ${humanNumber(expCurrent)} / ${humanNumber(expCurrent === 0 ? expNext : expCurrent)}`
     : isMax
       ? "MAX"
-      : `${formatExp(expCurrent)} / ${formatExp(expNext)}`;
-  const clampedRate = readyAtMax ? 100 : Math.max(0, Math.min(100, expRate || 0));
+      : `${humanNumber(expCurrent)} / ${humanNumber(expNext)}`;
+  const clampedRate = readyAtMax ? 100 : Math.max(0, Math.min(100, expRate));
 
   const heroBg = isAwakened
     ? {
@@ -1000,17 +1023,18 @@ function buildHeroExplicit({
         endColor: COLORS.cyan600,
       };
 
-  const flagRow = flagText
-    ? {
-        type: "text",
-        text: flagText,
-        size: "xs",
-        color: COLORS.amber300,
-        weight: "bold",
-        margin: "xs",
-        wrap: true,
-      }
-    : null;
+  const flagRow =
+    flagText !== null
+      ? {
+          type: "text",
+          text: flagText,
+          size: "xs",
+          color: COLORS.amber300,
+          weight: "bold",
+          margin: "xs",
+          wrap: true,
+        }
+      : null;
 
   return {
     type: "box",
@@ -1039,7 +1063,7 @@ function buildHeroExplicit({
                 contents: [
                   {
                     type: "text",
-                    text: displayName || "玩家",
+                    text: nameOf(displayName),
                     weight: "bold",
                     size: "md",
                     color: COLORS.white,
@@ -1082,7 +1106,7 @@ function buildHeroExplicit({
             type: "box",
             layout: "vertical",
             height: "7px",
-            width: `${clampedRate}%`,
+            width: `${String(clampedRate)}%`,
             backgroundColor: COLORS.amber400,
             cornerRadius: "md",
             contents: [],
@@ -1093,5 +1117,5 @@ function buildHeroExplicit({
   };
 }
 
-exports.build = build;
-exports._internal = { resolveScenario, buildFlag, formatTrialRestriction };
+// Exposed for unit tests.
+export const _internal = { resolveScenario, buildFlag, formatTrialRestriction };

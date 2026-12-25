@@ -767,23 +767,6 @@
       "count": 2
     }
   },
-  "src/controller/application/ChatLevelController.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 9
-    },
-    "no-console": {
-      "count": 3
-    },
-    "prefer-const": {
-      "count": 6
-    }
-  },
   "src/controller/application/ImageController.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1298,7 +1281,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 11
+      "count": 10
     }
   },
   "src/router/apiError.js": {
@@ -1578,11 +1561,6 @@
     }
   },
   "src/templates/application/Me/__tests__/subscription.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Prestige/Status.js": {
     "arch/no-javascript": {
       "count": 1
     }

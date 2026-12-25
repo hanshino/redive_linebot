@@ -1,4 +1,4 @@
-import type { Selectable, Updateable } from "kysely";
+import { sql, type Selectable, type Updateable } from "kysely";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { ChatUserData as ChatUserDataTable } from "../schema.generated";
 
@@ -34,5 +34,36 @@ export async function upsert(
   await queryBuilder(trx)
     .insertInto(TABLE)
     .values({ user_id: userId, ...changes })
+    .execute();
+}
+
+/**
+ * The players furthest in the chat level game, across all groups.
+ *
+ * Ties on prestige_count and current_exp go to whoever reached the final level first:
+ * final_max_level_reached_at ASC puts the legacy (NULL) cohort ahead of every timestamped finisher
+ * (MySQL sorts NULL first). The two CASE clauses only order that cohort: an explicit
+ * final_max_level_legacy_order (1 = earliest, adopted from historical evidence, never inferred)
+ * goes ahead of legacy rows without one. user_id is the final stable fallback.
+ */
+export async function listTopRanked(
+  limit: number,
+  trx?: Executor | null
+): Promise<
+  Pick<ChatUserDataRow, "user_id" | "current_level" | "current_exp" | "prestige_count">[]
+> {
+  const reachedAt = sql.ref("final_max_level_reached_at");
+  const legacyOrder = sql.ref("final_max_level_legacy_order");
+  return await queryBuilder(trx)
+    .selectFrom(TABLE)
+    .select(["user_id", "current_level", "current_exp", "prestige_count"])
+    .where("current_exp", ">", 0)
+    .orderBy("prestige_count", "desc")
+    .orderBy("current_exp", "desc")
+    .orderBy("final_max_level_reached_at", "asc")
+    .orderBy(sql`case when ${reachedAt} is null then (${legacyOrder} is null) end`, "asc")
+    .orderBy(sql`case when ${reachedAt} is null then ${legacyOrder} end`, "asc")
+    .orderBy("user_id", "asc")
+    .limit(limit)
     .execute();
 }

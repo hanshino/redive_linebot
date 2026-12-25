@@ -4,11 +4,9 @@ jest.mock("../../../model/application/Sponsorship", () => ({ sumAmountByUser: je
 
 const UserModel = require("../../../model/application/UserModel");
 const Sponsorship = require("../../../model/application/Sponsorship");
-const {
-  _internal: { getSponsorAmount },
-} = require("../ChatLevelController");
+const { getSponsorAmount } = require("../../../service/PlayerStatusService");
 
-describe("ChatLevelController._internal.getSponsorAmount", () => {
+describe("PlayerStatusService.getSponsorAmount", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("sums sponsorship by user.id and converts decimal string to number", async () => {

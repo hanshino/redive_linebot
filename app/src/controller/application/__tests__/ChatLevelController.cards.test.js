@@ -14,6 +14,7 @@ const DailyQuestModel = require("../../../model/application/DailyQuest");
 const UserModel = require("../../../model/application/UserModel");
 const InventoryModel = require("../../../model/application/Inventory");
 const SubscriptionService = require("../../../service/SubscriptionService");
+const { DefaultLogger } = require("../../../util/Logger");
 const ChatLevelController = require("../ChatLevelController");
 
 const USER = "U" + "1".repeat(32);
@@ -50,7 +51,7 @@ let errorSpy;
 beforeEach(() => {
   jest.clearAllMocks();
   // Both handlers swallow errors; a logged one means the card was not sent.
-  errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+  errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
 });
 afterEach(() => {
   expect(errorSpy).not.toHaveBeenCalled();
