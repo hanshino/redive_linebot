@@ -1,15 +1,17 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as AnnouncementHandlerModule from "../../src/handler/Announcement";
 
 jest.mock("../../src/handler/Announcement", () => ({
-  queryData: jest.fn((req, res) => {
-    res.json({ data: [], page: parseInt(req.params.page) });
+  queryData: jest.fn((req: Request, res: Response) => {
+    res.json({ data: [], page: parseInt(String(req.params["page"])) });
   }),
 }));
 
-const AnnouncementHandler = require("../../src/handler/Announcement");
+const AnnouncementHandler = jest.mocked(AnnouncementHandlerModule);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

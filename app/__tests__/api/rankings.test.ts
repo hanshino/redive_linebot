@@ -1,13 +1,15 @@
-const request = require("supertest");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as RankingServiceModule from "../../src/service/RankingService";
 
 jest.mock("../../src/service/RankingService", () => ({
   getMyRanks: jest.fn(),
 }));
 
-const { createApp } = require("../helpers/createApp");
-const RankingService = require("../../src/service/RankingService");
+const RankingService = jest.mocked(RankingServiceModule);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -27,7 +29,7 @@ describe("GET /api/rankings/me", () => {
 
   it("returns 500 when a board query fails", async () => {
     RankingService.getMyRanks.mockRejectedValue(new Error("db down"));
-    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
 
     const res = await request(app).get("/api/rankings/me");
 

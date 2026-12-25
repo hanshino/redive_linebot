@@ -1,14 +1,15 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
 jest.mock("../../src/handler/Statistics", () => ({
-  showStatistics: jest.fn((req, res) => res.json({ totalUsers: 100 })),
-  showUserStatistics: jest.fn((req, res) =>
-    res.json({ userId: req.profile.userId, gachaCount: 50 })
+  showStatistics: jest.fn((_req: Request, res: Response) => res.json({ totalUsers: 100 })),
+  showUserStatistics: jest.fn((req: Request, res: Response) =>
+    res.json({ userId: req.profile?.userId, gachaCount: 50 })
   ),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

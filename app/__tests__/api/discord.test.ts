@@ -1,11 +1,11 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
-
-const { webhook } = require("../../src/util/discord");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import { webhook } from "../../src/util/discord";
 
 const VALID = "https://discord.com/api/webhooks/123/abc-DEF_9";
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -16,7 +16,7 @@ describe("POST /api/discord/webhook-test", () => {
   });
 
   it("returns 200 when webhook test succeeds", async () => {
-    webhook.test.mockResolvedValue(true);
+    jest.mocked(webhook.test).mockResolvedValue(true);
 
     const res = await request(app).post("/api/discord/webhook-test").send({ webhook: VALID });
 
@@ -25,7 +25,7 @@ describe("POST /api/discord/webhook-test", () => {
   });
 
   it("returns 403 when webhook test fails", async () => {
-    webhook.test.mockResolvedValue(false);
+    jest.mocked(webhook.test).mockResolvedValue(false);
 
     const res = await request(app).post("/api/discord/webhook-test").send({ webhook: VALID });
 
@@ -33,7 +33,7 @@ describe("POST /api/discord/webhook-test", () => {
   });
 
   it("returns 403 when webhook test throws", async () => {
-    webhook.test.mockRejectedValue(new Error("Network error"));
+    jest.mocked(webhook.test).mockRejectedValue(new Error("Network error"));
 
     const res = await request(app).post("/api/discord/webhook-test").send({ webhook: VALID });
 

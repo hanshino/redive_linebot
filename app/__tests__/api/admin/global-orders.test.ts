@@ -1,14 +1,17 @@
-const request = require("supertest");
-const { createApp } = require("../../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../../helpers/createApp";
 
 jest.mock("../../../src/handler/GlobalOrders", () => ({
-  showGlobalOrders: jest.fn((req, res) => res.json([])),
-  insertGlobalOrders: jest.fn((req, res) => res.status(201).json({ success: true })),
-  updateGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
-  deleteGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
+  showGlobalOrders: jest.fn((_req: Request, res: Response) => res.json([])),
+  insertGlobalOrders: jest.fn((_req: Request, res: Response) =>
+    res.status(201).json({ success: true })
+  ),
+  updateGlobalOrders: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  deleteGlobalOrders: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

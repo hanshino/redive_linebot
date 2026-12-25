@@ -1,35 +1,40 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as GroupRecordHandlerModule from "../../src/handler/GroupRecord";
+import * as GroupConfigHandlerModule from "../../src/handler/GroupConfig";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
 jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
 jest.mock("../../src/handler/GroupRecord", () => ({
-  getRankDatas: jest.fn((req, res) => res.json({ groupId: req.params.groupId, ranks: [] })),
+  getRankDatas: jest.fn((req: Request, res: Response) =>
+    res.json({ groupId: req.params["groupId"], ranks: [] })
+  ),
 }));
 
 jest.mock("../../src/handler/GroupConfig", () => ({
-  setSender: jest.fn((req, res) => res.json({ success: true })),
-  switchConfig: jest.fn((req, res) =>
-    res.json({ name: req.params.name, status: req.params.status })
+  setSender: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  switchConfig: jest.fn((req: Request, res: Response) =>
+    res.json({ name: req.params["name"], status: req.params["status"] })
   ),
-  setDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
-  setWelcomeMessage: jest.fn((req, res) => res.json({ success: true })),
-  removeDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
-  listConfigs: jest.fn((req, res) => res.json([])),
-  fetchConfig: jest.fn((req, res) => res.json({ config: {} })),
-  testDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
+  setDiscordWebhook: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  setWelcomeMessage: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  removeDiscordWebhook: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  listConfigs: jest.fn((_req: Request, res: Response) => res.json([])),
+  fetchConfig: jest.fn((_req: Request, res: Response) => res.json({ config: {} })),
+  testDiscordWebhook: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
-const GroupRecordHandler = require("../../src/handler/GroupRecord");
-const GroupConfigHandler = require("../../src/handler/GroupConfig");
+const GroupRecordHandler = jest.mocked(GroupRecordHandlerModule);
+const GroupConfigHandler = jest.mocked(GroupConfigHandlerModule);
 
 const groupId = "C" + "a".repeat(32);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

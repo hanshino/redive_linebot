@@ -1,29 +1,36 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as GuildHandlerModule from "../../src/handler/Guild";
+import * as GuildBattleHandlerModule from "../../src/handler/GuildBattle";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
 jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
 jest.mock("../../src/handler/Guild", () => ({
-  getGuildSummarys: jest.fn((req, res) => res.json({ guilds: [] })),
-  getGuildSummary: jest.fn((req, res) => res.json({ guildId: req.params.guildId })),
+  getGuildSummarys: jest.fn((_req: Request, res: Response) => res.json({ guilds: [] })),
+  getGuildSummary: jest.fn((req: Request, res: Response) =>
+    res.json({ guildId: req.params["guildId"] })
+  ),
 }));
 
 jest.mock("../../src/handler/GuildBattle", () => ({
-  showSigninList: jest.fn((req, res) => res.json({ month: req.params.month, list: [] })),
-  getGuildBattleConfig: jest.fn((req, res) => res.json({ config: {} })),
-  updateGuildBattleConfig: jest.fn((req, res) => res.json({ success: true })),
+  showSigninList: jest.fn((req: Request, res: Response) =>
+    res.json({ month: req.params["month"], list: [] })
+  ),
+  getGuildBattleConfig: jest.fn((_req: Request, res: Response) => res.json({ config: {} })),
+  updateGuildBattleConfig: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
-const GuildHandler = require("../../src/handler/Guild");
-const GuildBattleHandler = require("../../src/handler/GuildBattle");
+const GuildHandler = jest.mocked(GuildHandlerModule);
+const GuildBattleHandler = jest.mocked(GuildBattleHandlerModule);
 
 const guildId = "C" + "a".repeat(32);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

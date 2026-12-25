@@ -1,20 +1,23 @@
-const request = require("supertest");
-const { createApp } = require("../../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import type * as GodStoneShopHandler from "../../../src/handler/GodStoneShop";
+import { createApp } from "../../helpers/createApp";
 
 jest.mock("../../../src/handler/GodStoneShop", () => ({
-  listItems: jest.requireActual("../../../src/handler/GodStoneShop").listItems,
-  exchangeItem: jest.fn((req, res) => res.json({ success: true })),
-  history: jest.fn((req, res) => res.json([])),
-  addGodStoneShopItem: jest.fn((req, res) => res.status(201).json({ id: 1 })),
-  destroyGodStoneShopItem: jest.fn((req, res) => res.json({ success: true })),
-  updateGodStoneShopItem: jest.fn((req, res) => res.json({ success: true })),
+  listItems: jest.requireActual<typeof GodStoneShopHandler>("../../../src/handler/GodStoneShop")
+    .listItems,
+  exchangeItem: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  history: jest.fn((_req: Request, res: Response) => res.json([])),
+  addGodStoneShopItem: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
+  destroyGodStoneShopItem: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  updateGodStoneShopItem: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
 jest.mock("../../../src/model/princess/GodStoneShop", () => ({
   all: jest.fn().mockResolvedValue([]),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

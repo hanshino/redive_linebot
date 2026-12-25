@@ -1,8 +1,10 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as CharacterHandlerModule from "../../src/handler/Character";
 
 jest.mock("../../src/handler/Character", () => ({
-  getCharacterImages: jest.fn((req, res) => {
+  getCharacterImages: jest.fn((_req: Request, res: Response) => {
     res.json([
       { unitId: 100101, unitName: "Pecorine", fullImage: "full.png", headImage: "head.png" },
       { unitId: 100201, unitName: "Kokkoro", fullImage: "full.png", headImage: "head.png" },
@@ -10,9 +12,9 @@ jest.mock("../../src/handler/Character", () => ({
   }),
 }));
 
-const CharacterHandler = require("../../src/handler/Character");
+const CharacterHandler = jest.mocked(CharacterHandlerModule);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -33,7 +35,7 @@ describe("GET /api/characters/images", () => {
   it("returns character objects with expected fields", async () => {
     const res = await request(app).get("/api/characters/images");
 
-    res.body.forEach(character => {
+    res.body.forEach((character: unknown) => {
       expect(character).toHaveProperty("unitId");
       expect(character).toHaveProperty("unitName");
       expect(character).toHaveProperty("fullImage");

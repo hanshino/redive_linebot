@@ -1,7 +1,8 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -14,7 +15,7 @@ describe("GET /api/group-config", () => {
     expect(Array.isArray(res.body)).toBe(true);
     expect(res.body.length).toBeGreaterThan(0);
 
-    res.body.forEach(item => {
+    res.body.forEach((item: unknown) => {
       expect(item).toHaveProperty("title");
       expect(item).toHaveProperty("description");
       expect(item).toHaveProperty("name");
@@ -24,7 +25,7 @@ describe("GET /api/group-config", () => {
   it("contains expected config entries", async () => {
     const res = await request(app).get("/api/group-config");
 
-    const names = res.body.map(item => item.name);
+    const names = res.body.map((item: { name: string }) => item.name);
     expect(names).toContain("PrincessCharacter");
     expect(names).toContain("CustomerOrder");
     expect(names).toContain("Gacha");

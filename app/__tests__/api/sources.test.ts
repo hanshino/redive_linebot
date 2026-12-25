@@ -1,24 +1,26 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as CustomerOrderHandlerModule from "../../src/handler/CustomerOrder";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
 jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
 jest.mock("../../src/handler/CustomerOrder", () => ({
-  fetchCustomerOrders: jest.fn((req, res) => res.json({ orders: [] })),
-  insertOrder: jest.fn((req, res) => res.status(201).json({ success: true })),
-  updateOrder: jest.fn((req, res) => res.json({ success: true })),
-  setCustomerOrderStatus: jest.fn((req, res) => res.json({ success: true })),
+  fetchCustomerOrders: jest.fn((_req: Request, res: Response) => res.json({ orders: [] })),
+  insertOrder: jest.fn((_req: Request, res: Response) => res.status(201).json({ success: true })),
+  updateOrder: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  setCustomerOrderStatus: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
-const CustomerOrderHandler = require("../../src/handler/CustomerOrder");
+const CustomerOrderHandler = jest.mocked(CustomerOrderHandlerModule);
 
 const sourceId = "C" + "a".repeat(32);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

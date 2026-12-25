@@ -1,23 +1,24 @@
-const request = require("supertest");
-const { createApp } = require("../../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../../helpers/createApp";
 
 jest.mock("../../../src/handler/Equipment", () => ({
   admin: {
-    getAllEquipment: jest.fn((req, res) => res.json([])),
-    getEquipmentById: jest.fn((req, res) => res.json({ id: req.params.id })),
-    storeEquipment: jest.fn((req, res) => res.status(201).json({ id: 1 })),
-    updateEquipment: jest.fn((req, res) => res.json({ success: true })),
-    deleteEquipment: jest.fn((req, res) => res.json({ success: true })),
+    getAllEquipment: jest.fn((_req: Request, res: Response) => res.json([])),
+    getEquipmentById: jest.fn((req: Request, res: Response) => res.json({ id: req.params["id"] })),
+    storeEquipment: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
+    updateEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+    deleteEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
   },
   player: {
-    getMyEquipment: jest.fn((req, res) => res.json([])),
-    getAvailableEquipment: jest.fn((req, res) => res.json([])),
-    equip: jest.fn((req, res) => res.json({ success: true })),
-    unequip: jest.fn((req, res) => res.json({ success: true })),
+    getMyEquipment: jest.fn((_req: Request, res: Response) => res.json([])),
+    getAvailableEquipment: jest.fn((_req: Request, res: Response) => res.json([])),
+    equip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+    unequip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
   },
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

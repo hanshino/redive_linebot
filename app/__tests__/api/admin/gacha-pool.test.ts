@@ -1,16 +1,17 @@
-const request = require("supertest");
-const { createApp } = require("../../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../../helpers/createApp";
 
 jest.mock("../../../src/handler/Gacha", () => ({
-  showGachaPool: jest.fn((req, res) => res.json([])),
-  updateCharacter: jest.fn((req, res) => res.json({ success: true })),
-  insertCharacter: jest.fn((req, res) => res.status(201).json({ id: 1 })),
-  deleteCharacter: jest.fn((req, res) => res.json({ success: true })),
-  showGachaRank: jest.fn((req, res) => res.json([])),
-  showGodStoneRank: jest.fn((req, res) => res.json([])),
+  showGachaPool: jest.fn((_req: Request, res: Response) => res.json([])),
+  updateCharacter: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  insertCharacter: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
+  deleteCharacter: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  showGachaRank: jest.fn((_req: Request, res: Response) => res.json([])),
+  showGodStoneRank: jest.fn((_req: Request, res: Response) => res.json([])),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

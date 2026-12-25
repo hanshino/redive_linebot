@@ -1,7 +1,9 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import * as TopicQueryModule from "../../src/service/topic/query";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.js; these
+// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
 jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
@@ -14,13 +16,13 @@ jest.mock("../../src/service/topic/query", () => ({
   topGroupKeywords: jest.fn(),
 }));
 
-const TopicQuery = require("../../src/service/topic/query");
+const TopicQuery = jest.mocked(TopicQueryModule);
 
-// __tests__/setup.js mocks verifyToken to inject this userId into req.profile.
+// __tests__/setup.ts mocks verifyToken to inject this userId into req.profile.
 const TOKEN_USER_ID = "U" + "a".repeat(32);
 const GROUP_ID = "C" + "b".repeat(32);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

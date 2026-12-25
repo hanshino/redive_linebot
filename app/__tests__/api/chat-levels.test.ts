@@ -1,11 +1,12 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
 jest.mock("../../src/handler/ChatLevel", () => ({
-  queryRank: jest.fn((req, res) => res.json({ rankings: [] })),
+  queryRank: jest.fn((_req: Request, res: Response) => res.json({ rankings: [] })),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

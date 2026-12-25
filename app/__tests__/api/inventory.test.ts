@@ -1,13 +1,14 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
 jest.mock("../../src/handler/Inventory", () => ({
-  all: jest.fn((req, res) => res.json({ items: [] })),
-  getPool: jest.fn((req, res) => res.json({ pool: [] })),
-  totalGodStone: jest.fn((req, res) => res.json({ total: 0 })),
+  all: jest.fn((_req: Request, res: Response) => res.json({ items: [] })),
+  getPool: jest.fn((_req: Request, res: Response) => res.json({ pool: [] })),
+  totalGodStone: jest.fn((_req: Request, res: Response) => res.json({ total: 0 })),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

@@ -1,7 +1,8 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

@@ -1,12 +1,13 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express, Request, Response } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
 jest.mock("../../src/handler/Trade", () => ({
-  create: jest.fn((req, res) => res.status(201).json({ success: true })),
-  all: jest.fn((req, res) => res.json({ trades: [] })),
+  create: jest.fn((_req: Request, res: Response) => res.status(201).json({ success: true })),
+  all: jest.fn((_req: Request, res: Response) => res.json({ trades: [] })),
 }));
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });

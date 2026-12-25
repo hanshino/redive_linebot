@@ -1,7 +1,13 @@
 // Achievement API 洩漏防線：condition / notify_* 是機密（玩家會挖 API 與 codebase），
 // 只要從 HTTP 出去的 payload 帶到就算破功。
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import type { UserSummary } from "../../src/service/AchievementEngine";
+import type { AchievementWithCategory } from "../../src/model/application/Achievement";
+import { createApp } from "../helpers/createApp";
+import { partial } from "../helpers/partial";
+import * as AchievementModelModule from "../../src/model/application/Achievement";
+import * as AchievementEngineModule from "../../src/service/AchievementEngine";
 
 jest.mock("../../src/model/application/Achievement", () => ({
   allWithCategories: jest.fn(),
@@ -11,10 +17,10 @@ jest.mock("../../src/service/AchievementEngine", () => ({
   getStats: jest.fn(),
 }));
 
-const AchievementModel = require("../../src/model/application/Achievement");
-const AchievementEngine = require("../../src/service/AchievementEngine");
+const AchievementModel = jest.mocked(AchievementModelModule);
+const AchievementEngine = jest.mocked(AchievementEngineModule);
 
-const SECRET_ROW = {
+const SECRET_ROW: AchievementWithCategory = {
   id: 1,
   key: "secret_key",
   name: "秘密成就",
@@ -30,10 +36,10 @@ const SECRET_ROW = {
   category_icon: "🗓",
   category_id: 9,
   condition: { event: "signin", metric: "streak", month: "2026-08", minValue: 30 },
-  notify_on_unlock: true,
+  notify_on_unlock: 1,
   notify_message: "解鎖秘密成就 {name}",
-  created_at: "2026-01-01",
-  updated_at: "2026-01-02",
+  created_at: new Date("2026-01-01"),
+  updated_at: new Date("2026-01-02"),
 };
 
 const PRIVATE_KEYS = [
@@ -45,7 +51,7 @@ const PRIVATE_KEYS = [
   "updated_at",
 ];
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -59,7 +65,9 @@ describe("GET /api/achievements", () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
-    PRIVATE_KEYS.forEach(k => expect(res.body[0]).not.toHaveProperty(k));
+    PRIVATE_KEYS.forEach(k => {
+      expect(res.body[0]).not.toHaveProperty(k);
+    });
     expect(res.body[0]).toMatchObject({
       id: 1,
       key: "secret_key",
@@ -92,20 +100,22 @@ describe("GET /api/achievements/user/:userId", () => {
   it("passes through the already-projected summary without private fields", async () => {
     // getUserSummary 自己就會投影（見 AchievementEngine 測試），
     // 這裡確認 controller 沒有在外面又把原始 row 塞回去。
-    AchievementEngine.getUserSummary.mockResolvedValue({
-      total: 1,
-      unlocked: 0,
-      percentage: 0,
-      categories: [
-        {
-          key: "signin",
-          achievements: [{ id: 1, key: "secret_key", name: "秘密成就", isUnlocked: false }],
-        },
-      ],
-      recentUnlocks: [],
-      nearCompletion: [],
-      profile: null,
-    });
+    AchievementEngine.getUserSummary.mockResolvedValue(
+      partial<UserSummary>({
+        total: 1,
+        unlocked: 0,
+        percentage: 0,
+        categories: [
+          {
+            key: "signin",
+            achievements: [{ id: 1, key: "secret_key", name: "秘密成就", isUnlocked: false }],
+          },
+        ],
+        recentUnlocks: [],
+        nearCompletion: [],
+        profile: null,
+      })
+    );
 
     const res = await request(app).get("/api/achievements/user/Uabc");
 

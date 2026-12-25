@@ -1,13 +1,22 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import type * as Validation from "../../src/middleware/validation";
+import { createApp } from "../helpers/createApp";
+import type * as CreateApp from "../helpers/createApp";
+import * as pictshareModule from "../../src/util/pictshare";
 
 jest.mock("../../src/util/pictshare", () => ({
   uploadBase64: jest.fn().mockResolvedValue({ url: "https://img.hanshino.dev/test.png" }),
 }));
 
-const pictshare = require("../../src/util/pictshare");
+const pictshare = jest.mocked(pictshareModule);
 
-let app;
+interface AuthedRequest {
+  profile?: { userId?: string; privilege?: number };
+}
+type Next = () => void;
+
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -34,20 +43,20 @@ describe("POST /api/images", () => {
     // not just presence of the middleware chain.
     jest.resetModules();
     jest.doMock("../../src/middleware/validation", () => {
-      const actual = jest.requireActual("../../src/middleware/validation");
+      const actual = jest.requireActual<typeof Validation>("../../src/middleware/validation");
       return {
         ...actual,
-        verifyToken: (req, _res, next) => {
+        verifyToken: (req: AuthedRequest, _res: unknown, next: Next) => {
           req.profile = { userId: "U" + "a".repeat(32) };
           next();
         },
-        verifyAdmin: (req, _res, next) => {
+        verifyAdmin: (req: AuthedRequest, _res: unknown, next: Next) => {
           req.profile = { ...req.profile, privilege: 1 };
           next();
         },
         // Same order as the real guard, with the real privilege check.
-        requireAdmin: level => [
-          (req, _res, next) => {
+        requireAdmin: (level?: number) => [
+          (req: AuthedRequest, _res: unknown, next: Next) => {
             req.profile = { userId: "U" + "a".repeat(32), privilege: 1 };
             next();
           },
@@ -59,7 +68,8 @@ describe("POST /api/images", () => {
       uploadBase64: jest.fn().mockResolvedValue({ url: "https://img.hanshino.dev/test.png" }),
     }));
 
-    const { createApp: isolatedCreateApp } = require("../helpers/createApp");
+    const { createApp: isolatedCreateApp } =
+      jest.requireActual<typeof CreateApp>("../helpers/createApp");
     const isolatedApp = isolatedCreateApp();
 
     const res = await request(isolatedApp)

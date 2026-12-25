@@ -1,5 +1,8 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import { stub } from "../helpers/partial";
+import * as AdminModelModule from "../../src/model/application/Admin";
 
 jest.mock("../../src/model/application/Admin", () => ({
   find: jest.fn(),
@@ -8,9 +11,9 @@ jest.mock("../../src/model/application/Admin", () => ({
   isAdminFromCache: jest.fn().mockResolvedValue(false),
 }));
 
-const AdminModel = require("../../src/model/application/Admin");
+const AdminModel = jest.mocked(AdminModelModule);
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -21,7 +24,7 @@ describe("GET /api/me", () => {
   });
 
   it("returns merged profile and admin data when admin is found", async () => {
-    AdminModel.find.mockResolvedValue({ admin: true, privilege: 5, name: "TestAdmin" });
+    AdminModel.find.mockResolvedValue(stub({ admin: true, privilege: 5, name: "TestAdmin" }));
 
     const res = await request(app).get("/api/me").set("Authorization", "Bearer test-token");
 
@@ -36,7 +39,7 @@ describe("GET /api/me", () => {
   });
 
   it("returns profile with empty object when admin is not found", async () => {
-    AdminModel.find.mockResolvedValue(null);
+    AdminModel.find.mockResolvedValue(stub(null));
 
     const res = await request(app).get("/api/me").set("Authorization", "Bearer test-token");
 

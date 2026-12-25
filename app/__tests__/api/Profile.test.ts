@@ -1,13 +1,17 @@
+import type { Request, Response } from "express";
+import { getProfile } from "../../src/handler/Profile";
+import { redis } from "../../src/util/redis";
+import * as UserModelModule from "../../src/model/application/UserModel";
+import { getClient } from "../../src/lib/bot";
+import { partial, stub } from "../helpers/partial";
+
 jest.mock("../../src/model/application/UserModel", () => ({
   getProfile: jest.fn(),
   updateProfile: jest.fn(),
 }));
 jest.mock("../../src/lib/bot", () => ({ getClient: jest.fn() }));
 
-const { getProfile } = require("../../src/handler/Profile");
-const { redis } = require("../../src/util/redis");
-const UserModel = require("../../src/model/application/UserModel");
-const { getClient } = require("../../src/lib/bot");
+const UserModel = jest.mocked(UserModelModule);
 
 function makeRes() {
   return {
@@ -17,20 +21,22 @@ function makeRes() {
 }
 
 describe("Profile handler GET /:userId", () => {
-  let lineClient;
+  let lineClient: { getUserProfile: jest.Mock };
 
   beforeEach(() => {
     jest.clearAllMocks();
     lineClient = { getUserProfile: jest.fn() };
-    getClient.mockReturnValue(lineClient);
+    jest.mocked(getClient).mockReturnValue(stub(lineClient));
   });
 
   it("serves from redis cache when available", async () => {
-    redis.get.mockResolvedValue(JSON.stringify({ displayName: "Alice", pictureUrl: "x" }));
-    const req = { params: { userId: "Ualice" } };
+    jest
+      .mocked(redis.get)
+      .mockResolvedValue(JSON.stringify({ displayName: "Alice", pictureUrl: "x" }));
+    const req = partial<Request>({ params: { userId: "Ualice" } });
     const res = makeRes();
 
-    await getProfile(req, res);
+    await getProfile(req, partial<Response>(res));
 
     expect(redis.get).toHaveBeenCalledWith("profile:Ualice");
     expect(res.json).toHaveBeenCalledWith({
@@ -43,12 +49,12 @@ describe("Profile handler GET /:userId", () => {
   });
 
   it("falls through to UserModel when redis misses", async () => {
-    redis.get.mockResolvedValue(null);
+    jest.mocked(redis.get).mockResolvedValue(null);
     UserModel.getProfile.mockResolvedValue({ displayName: "Bob", pictureUrl: "y" });
-    const req = { params: { userId: "Ubob" } };
+    const req = partial<Request>({ params: { userId: "Ubob" } });
     const res = makeRes();
 
-    await getProfile(req, res);
+    await getProfile(req, partial<Response>(res));
 
     expect(UserModel.getProfile).toHaveBeenCalledWith("Ubob");
     expect(redis.set).toHaveBeenCalledWith(
@@ -64,16 +70,16 @@ describe("Profile handler GET /:userId", () => {
   });
 
   it("falls through to LINE API when both caches miss", async () => {
-    redis.get.mockResolvedValue(null);
+    jest.mocked(redis.get).mockResolvedValue(null);
     UserModel.getProfile.mockResolvedValue(null);
     lineClient.getUserProfile.mockResolvedValue({
       displayName: "Carol",
       pictureUrl: "z",
     });
-    const req = { params: { userId: "Ucarol" } };
+    const req = partial<Request>({ params: { userId: "Ucarol" } });
     const res = makeRes();
 
-    await getProfile(req, res);
+    await getProfile(req, partial<Response>(res));
 
     expect(lineClient.getUserProfile).toHaveBeenCalledWith("Ucarol");
     expect(redis.set).toHaveBeenCalled();
@@ -85,13 +91,13 @@ describe("Profile handler GET /:userId", () => {
   });
 
   it("returns fallback when LINE API also fails", async () => {
-    redis.get.mockResolvedValue(null);
+    jest.mocked(redis.get).mockResolvedValue(null);
     UserModel.getProfile.mockResolvedValue(null);
     lineClient.getUserProfile.mockRejectedValue(new Error("LINE 404"));
-    const req = { params: { userId: "Uxxxxabcd" } };
+    const req = partial<Request>({ params: { userId: "Uxxxxabcd" } });
     const res = makeRes();
 
-    await getProfile(req, res);
+    await getProfile(req, partial<Response>(res));
 
     expect(res.json).toHaveBeenCalledWith({
       userId: "Uxxxxabcd",

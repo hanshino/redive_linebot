@@ -1,13 +1,18 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
+import { partial } from "../helpers/partial";
+import * as RaceModule from "../../src/model/application/Race";
+import type { RaceRow } from "../../src/model/application/Race";
+import type { RaceDetails } from "../../src/service/RaceService";
+import * as RaceServiceModule from "../../src/service/RaceService";
 
-const mockRace = {
+jest.mock("../../src/model/application/Race", () => ({
   getActive: jest.fn(),
   find: jest.fn(),
   getRecentFinished: jest.fn(),
   getLastFinished: jest.fn(),
-};
-jest.mock("../../src/model/application/Race", () => mockRace);
+}));
 jest.mock("../../src/model/application/RaceBet", () => ({}));
 jest.mock("../../src/service/RaceService", () => ({
   getRaceDetails: jest.fn(),
@@ -15,9 +20,10 @@ jest.mock("../../src/service/RaceService", () => ({
   placeBet: jest.fn(),
 }));
 
-const RaceService = require("../../src/service/RaceService");
+const mockRace = jest.mocked(RaceModule);
+const RaceService = jest.mocked(RaceServiceModule);
 
-const details = { runners: [{ id: 11, lane: 1 }], events: [], odds: [] };
+const details = partial<RaceDetails>({ runners: [{ id: 11, lane: 1 }], events: [], odds: [] });
 const settled = {
   settlement: {
     totalPool: 1000,
@@ -29,7 +35,7 @@ const settled = {
   betStats: { totalBets: 4, totalBettors: 3, winnerBets: 1 },
 };
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -41,7 +47,7 @@ beforeEach(() => {
 
 describe("GET /api/race/current", () => {
   it("returns the active race with bet rules and no settlement while betting", async () => {
-    const active = { id: 7, status: "betting" };
+    const active = partial<RaceRow>({ id: 7, status: "betting" });
     mockRace.getActive.mockResolvedValue(active);
     RaceService.getSettlement.mockResolvedValue({});
 
@@ -59,7 +65,7 @@ describe("GET /api/race/current", () => {
   });
 
   it("falls back to the last finished race and includes its settlement", async () => {
-    const finished = { id: 6, status: "finished", winner_runner_id: 11 };
+    const finished = partial<RaceRow>({ id: 6, status: "finished", winner_runner_id: 11 });
     mockRace.getActive.mockResolvedValue(undefined);
     mockRace.getLastFinished.mockResolvedValue(finished);
     RaceService.getSettlement.mockResolvedValue(settled);
@@ -81,7 +87,7 @@ describe("GET /api/race/:raceId", () => {
   });
 
   it("returns details plus settlement", async () => {
-    const finished = { id: 6, status: "finished", winner_runner_id: 11 };
+    const finished = partial<RaceRow>({ id: 6, status: "finished", winner_runner_id: 11 });
     mockRace.find.mockResolvedValue(finished);
     RaceService.getSettlement.mockResolvedValue(settled);
 

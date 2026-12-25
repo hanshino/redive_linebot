@@ -1,30 +1,31 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import { createApp } from "../helpers/createApp";
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
 
 describe("GET /api/liff-ids", () => {
-  const savedEnv = {};
+  const savedEnv: Record<string, string | undefined> = {};
 
   beforeEach(() => {
-    savedEnv.LINE_LIFF_COMPACT_ID = process.env.LINE_LIFF_COMPACT_ID;
-    savedEnv.LINE_LIFF_TALL_ID = process.env.LINE_LIFF_TALL_ID;
-    savedEnv.LINE_LIFF_FULL_ID = process.env.LINE_LIFF_FULL_ID;
-    savedEnv.LINE_LIFF_ID = process.env.LINE_LIFF_ID;
+    savedEnv["LINE_LIFF_COMPACT_ID"] = process.env["LINE_LIFF_COMPACT_ID"];
+    savedEnv["LINE_LIFF_TALL_ID"] = process.env["LINE_LIFF_TALL_ID"];
+    savedEnv["LINE_LIFF_FULL_ID"] = process.env["LINE_LIFF_FULL_ID"];
+    savedEnv["LINE_LIFF_ID"] = process.env["LINE_LIFF_ID"];
   });
 
   afterEach(() => {
-    process.env.LINE_LIFF_COMPACT_ID = savedEnv.LINE_LIFF_COMPACT_ID;
-    process.env.LINE_LIFF_TALL_ID = savedEnv.LINE_LIFF_TALL_ID;
-    process.env.LINE_LIFF_FULL_ID = savedEnv.LINE_LIFF_FULL_ID;
-    process.env.LINE_LIFF_ID = savedEnv.LINE_LIFF_ID;
+    process.env["LINE_LIFF_COMPACT_ID"] = savedEnv["LINE_LIFF_COMPACT_ID"];
+    process.env["LINE_LIFF_TALL_ID"] = savedEnv["LINE_LIFF_TALL_ID"];
+    process.env["LINE_LIFF_FULL_ID"] = savedEnv["LINE_LIFF_FULL_ID"];
+    process.env["LINE_LIFF_ID"] = savedEnv["LINE_LIFF_ID"];
   });
 
   it("returns full LIFF ID when size=full", async () => {
-    process.env.LINE_LIFF_FULL_ID = "full-123";
+    process.env["LINE_LIFF_FULL_ID"] = "full-123";
 
     const res = await request(app).get("/api/liff-ids").query({ size: "full" });
 
@@ -33,7 +34,7 @@ describe("GET /api/liff-ids", () => {
   });
 
   it("returns compact LIFF ID when size=compact", async () => {
-    process.env.LINE_LIFF_COMPACT_ID = "compact-123";
+    process.env["LINE_LIFF_COMPACT_ID"] = "compact-123";
 
     const res = await request(app).get("/api/liff-ids").query({ size: "compact" });
 
@@ -42,7 +43,7 @@ describe("GET /api/liff-ids", () => {
   });
 
   it("returns tall LIFF ID when size=tall", async () => {
-    process.env.LINE_LIFF_TALL_ID = "tall-123";
+    process.env["LINE_LIFF_TALL_ID"] = "tall-123";
 
     const res = await request(app).get("/api/liff-ids").query({ size: "tall" });
 
@@ -51,8 +52,8 @@ describe("GET /api/liff-ids", () => {
   });
 
   it("falls back to LINE_LIFF_ID when specific size env is not set", async () => {
-    delete process.env.LINE_LIFF_FULL_ID;
-    process.env.LINE_LIFF_ID = "fallback-123";
+    delete process.env["LINE_LIFF_FULL_ID"];
+    process.env["LINE_LIFF_ID"] = "fallback-123";
 
     const res = await request(app).get("/api/liff-ids").query({ size: "full" });
 
