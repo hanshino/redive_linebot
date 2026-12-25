@@ -279,13 +279,13 @@ describe("showPrestigeStatus on the real status", () => {
   });
 
   it("reads blessing ids in the order they were acquired", async () => {
-    const all = jest
-      .spyOn(UserBlessing.model, "all")
-      .mockResolvedValue([{ blessing_id: 4 }, { blessing_id: 1 }]);
+    const mysql = require("../../../util/mysql");
+    mysql.raw.mockResolvedValueOnce([[{ blessing_id: 4 }, { blessing_id: 1 }]]);
 
     expect(await UserBlessing.listBlessingIdsByUserId(USER)).toEqual([4, 1]);
-    expect(all).toHaveBeenCalledWith(
-      expect.objectContaining({ order: [{ column: "acquired_at_prestige", direction: "asc" }] })
+    expect(mysql.raw).toHaveBeenLastCalledWith(
+      "select `blessing_id` from `user_blessings` where `user_id` = ? order by `acquired_at_prestige` asc",
+      [USER]
     );
   });
 });

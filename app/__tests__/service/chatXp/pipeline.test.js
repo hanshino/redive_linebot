@@ -1,5 +1,5 @@
 const pipeline = require("../../../src/service/chatXp/pipeline");
-const chatUserState = require("../../../src/util/chatUserState");
+const chatUserState = require("../../../src/service/chatUserState");
 const ChatUserData = require("../../../src/model/application/ChatUserData");
 const ChatExpDaily = require("../../../src/model/application/ChatExpDaily");
 const ChatExpEvent = require("../../../src/model/application/ChatExpEvent");

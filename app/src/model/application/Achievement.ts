@@ -39,6 +39,18 @@ export async function findByKey(key: string): Promise<AchievementRow | undefined
     .executeTakeFirst();
 }
 
+/** The achievements that exist among `keys`. */
+export async function listIdsByKeys(
+  keys: readonly string[]
+): Promise<Pick<AchievementRow, "id" | "key">[]> {
+  if (keys.length === 0) return [];
+  return await queryBuilder()
+    .selectFrom("achievements")
+    .select(["id", "key"])
+    .where("key", "in", keys)
+    .execute();
+}
+
 export async function allWithCategories(): Promise<AchievementWithCategory[]> {
   return await queryBuilder()
     .selectFrom("achievements")

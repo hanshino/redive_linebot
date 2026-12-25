@@ -172,3 +172,12 @@ export async function deleteUserItem(
     .executeTakeFirstOrThrow();
   return Number(result.numDeletedRows);
 }
+
+/** Deletes every row a batch job wrote under `note`. @returns how many rows were deleted */
+export async function deleteByNote(note: string, trx?: Executor | null): Promise<number> {
+  const result = await queryBuilder(trx)
+    .deleteFrom("inventory")
+    .where("note", "=", note)
+    .executeTakeFirstOrThrow();
+  return Number(result.numDeletedRows);
+}

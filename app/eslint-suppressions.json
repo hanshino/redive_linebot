@@ -711,17 +711,6 @@
       "count": 1
     }
   },
-  "bin/TrialExpiryCheck.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
   "bin/WeeklyMemberAudit.js": {
     "arch/no-javascript": {
       "count": 1
@@ -791,17 +780,6 @@
   },
   "bin/__tests__/WorldBossSeasonSettle.test.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "bin/rollback-prestige-system.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    },
-    "no-console": {
       "count": 1
     }
   },
@@ -1065,17 +1043,6 @@
   },
   "src/controller/application/OpenaiController.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/controller/application/PrestigeController.js": {
-    "arch/no-http-handler": {
-      "count": 4
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -1640,16 +1607,6 @@
       "count": 1
     }
   },
-  "src/model/application/ChatExpUnit.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/ChatUserData.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/CouponCode.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1767,16 +1724,6 @@
       "count": 1
     }
   },
-  "src/model/application/PrestigeBlessing.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/PrestigeTrial.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/PublicMarket.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1842,21 +1789,6 @@
     }
   },
   "src/model/application/TradeHistory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserBlessing.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserPrestigeHistory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserPrestigeTrial.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2143,7 +2075,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 25
+      "count": 24
     },
     "no-console": {
       "count": 1
@@ -2286,11 +2218,6 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/PrestigeService.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },
@@ -2887,14 +2814,6 @@
     },
     "prefer-const": {
       "count": 3
-    }
-  },
-  "src/util/chatUserState.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
     }
   },
   "src/util/mysql.js": {

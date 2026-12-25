@@ -5,7 +5,7 @@ const PrestigeBlessing = require("../../src/model/application/PrestigeBlessing")
 const UserPrestigeTrial = require("../../src/model/application/UserPrestigeTrial");
 const UserBlessing = require("../../src/model/application/UserBlessing");
 const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHistory");
-const chatUserState = require("../../src/util/chatUserState");
+const chatUserState = require("../../src/service/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const redis = require("../../src/util/redis");
 const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
@@ -117,7 +117,7 @@ describe("PrestigeService — full lifecycle integration", () => {
     ChatUserData.findByUserId.mockResolvedValueOnce({ ...freshUser, current_level: 50 });
     jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(TRIAL_DEPARTURE);
     UserPrestigeTrial.listPassedByUserId.mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeTrial.model, "create").mockResolvedValueOnce(101);
+    jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValue(1);
     redis.get.mockResolvedValueOnce("Gintegration");
 
@@ -142,7 +142,7 @@ describe("PrestigeService — full lifecycle integration", () => {
       trial_id: 1,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
 
     const compRes = await PrestigeService.checkTrialCompletion("Uint", "Gmsgctx");
     expect(compRes).toEqual({ completed: true, trialId: 1, trialStar: 1 });
@@ -163,8 +163,8 @@ describe("PrestigeService — full lifecycle integration", () => {
       { id: 101, trial_id: 1, ended_at: new Date("2026-04-15T00:00:00Z") },
     ]);
     UserPrestigeHistory.listByUserId.mockResolvedValueOnce([]);
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(201);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(301);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Gintegration");
 
     const prestRes = await PrestigeService.prestige("Uint", 1);
@@ -174,7 +174,7 @@ describe("PrestigeService — full lifecycle integration", () => {
     expect(prestRes.blessingId).toBe(1);
     expect(prestRes.awakened).toBe(false);
 
-    expect(UserPrestigeHistory.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
         prestige_count_after: 1,
         trial_id: 1,

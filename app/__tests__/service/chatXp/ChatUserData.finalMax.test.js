@@ -4,44 +4,61 @@ const migration = require("../../../migrations/20260925172233_add_final_max_leve
 
 afterEach(() => jest.clearAllMocks());
 
+const SELECT = "select * from `chat_user_data` where `user_id` = ? limit ?";
+
+/** A transaction whose SELECT finds `row`. Queries arrive as raw(sql, params). */
+function trxFinding(row) {
+  return {
+    raw: jest.fn(async sql =>
+      sql.startsWith("select ") ? [row ? [row] : []] : [{ affectedRows: 1 }]
+    ),
+  };
+}
+
 test("reads all user fields and locks only when a transaction is supplied", async () => {
   const row = {
     prestige_count: 5,
     final_max_level_reached_at: null,
     final_max_level_legacy_order: 1,
   };
-  mysql.first.mockResolvedValue(row);
+  mysql.raw.mockResolvedValueOnce([[row]]);
   expect(await ChatUserData.findByUserId("Ua")).toBe(row);
-  expect(mysql.forUpdate).not.toHaveBeenCalled();
-  expect(mysql.first).toHaveBeenCalledWith(); // no projection dropping the new field
-  expect(await ChatUserData.findByUserId("Ua", mysql)).toBe(row);
-  expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
-  expect(ChatUserData.model.fillable).toContain("final_max_level_reached_at");
-  expect(ChatUserData.model.fillable).toContain("final_max_level_legacy_order");
+  expect(mysql.raw).toHaveBeenCalledWith(SELECT, ["Ua", 1]); // no projection dropping the new field
+  const trx = trxFinding(row);
+  expect(await ChatUserData.findByUserId("Ua", trx)).toBe(row);
+  expect(trx.raw).toHaveBeenCalledTimes(1);
+  expect(trx.raw).toHaveBeenCalledWith(`${SELECT} for update`, ["Ua", 1]);
 });
 
-test("model create retains an explicit legacy order without inventing a timestamp", async () => {
-  await ChatUserData.model.create({ user_id: "Ua", final_max_level_legacy_order: 1 });
-  expect(mysql.insert).toHaveBeenCalledWith({ user_id: "Ua", final_max_level_legacy_order: 1 });
+test("a new row retains an explicit legacy order without inventing a timestamp", async () => {
+  const trx = trxFinding(null);
+  await ChatUserData.upsert("Ua", { final_max_level_legacy_order: 1 }, trx);
+  expect(trx.raw).toHaveBeenLastCalledWith(
+    "insert into `chat_user_data` (`user_id`, `final_max_level_legacy_order`) values (?, ?)",
+    ["Ua", 1]
+  );
 });
 
 test("upsert reads and writes through the supplied transaction, not the global connection", async () => {
-  const qb = {
-    where: jest.fn().mockReturnThis(),
-    forUpdate: jest.fn().mockReturnThis(),
-    first: jest.fn().mockResolvedValue({ user_id: "Ua" }),
-    update: jest.fn().mockResolvedValue(1),
-    insert: jest.fn().mockResolvedValue([1]),
-  };
-  const trx = jest.fn(() => qb);
   const updates = { current_exp: 130000, final_max_level_reached_at: new Date(1700000000123) };
-  await ChatUserData.upsert("Ua", updates, trx);
-  expect(qb.forUpdate).toHaveBeenCalledTimes(1);
-  expect(qb.update).toHaveBeenCalledWith(updates);
+  const existing = trxFinding({ user_id: "Ua" });
+  await ChatUserData.upsert("Ua", updates, existing);
+  expect(existing.raw.mock.calls).toEqual([
+    [`${SELECT} for update`, ["Ua", 1]],
+    [
+      "update `chat_user_data` set `current_exp` = ?, `final_max_level_reached_at` = ? where `user_id` = ?",
+      [130000, updates.final_max_level_reached_at, "Ua"],
+    ],
+  ]);
+
+  const missing = trxFinding(null);
+  await ChatUserData.upsert("Ub", { current_exp: 90 }, missing);
+  expect(missing.raw.mock.calls).toEqual([
+    [`${SELECT} for update`, ["Ub", 1]],
+    ["insert into `chat_user_data` (`user_id`, `current_exp`) values (?, ?)", ["Ub", 90]],
+  ]);
   expect(mysql).not.toHaveBeenCalled();
-  qb.first.mockResolvedValue(null);
-  await ChatUserData.upsert("Ub", { current_exp: 90 }, trx);
-  expect(qb.insert).toHaveBeenCalledWith({ user_id: "Ub", current_exp: 90 });
+  expect(mysql.raw).not.toHaveBeenCalled();
 });
 
 test("migration adds nullable timestamp and unsigned legacy order without backfill, and drops both", async () => {

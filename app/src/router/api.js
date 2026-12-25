@@ -459,12 +459,12 @@ router.get("/auto-history", verifyToken, AutoPreferenceController.api.getHistory
 /**
  * 轉生系統
  */
-const PrestigeController = require("../controller/application/PrestigeController");
-router.get("/prestige/status", verifyToken, PrestigeController.api.status);
-router.post("/prestige/trial/start", verifyToken, PrestigeController.api.startTrial);
-router.post("/prestige/trial/forfeit", verifyToken, PrestigeController.api.forfeitTrial);
-router.post("/prestige/prestige", verifyToken, PrestigeController.api.prestige);
-router.use("/prestige", translateErrors(PrestigeController.toApiError));
+const PrestigeHandler = require("../handler/Prestige");
+router.get("/prestige/status", verifyToken, PrestigeHandler.status);
+router.post("/prestige/trial/start", verifyToken, PrestigeHandler.startTrial);
+router.post("/prestige/trial/forfeit", verifyToken, PrestigeHandler.forfeitTrial);
+router.post("/prestige/prestige", verifyToken, PrestigeHandler.prestige);
+router.use("/prestige", translateErrors(PrestigeHandler.toApiError));
 
 /**
  * 文字雲（topic word-cloud）LIFF 資料來源。
