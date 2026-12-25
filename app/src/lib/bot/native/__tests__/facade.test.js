@@ -70,15 +70,18 @@ test("native selects once and does not load the removed engine, server, or Redis
   const output = execFileSync(
     process.execPath,
     [
+      "--import",
+      "tsx",
       "-e",
       `
     const assert = require('node:assert/strict');
     const bot = require('./src/lib/bot');
     assert.equal(bot.engine, 'native');
     assert.equal(bot.getClient('line'), bot.getClient('line'));
-    const loaded = Object.keys(require.cache);
+    const loaded = Object.keys(require.cache).map(p => p.split('?')[0]);
+    assert(loaded.some(p => /\\/native\\/client\\.[jt]s$/.test(p)));
     assert(!loaded.some(p => p.includes('/node_modules/bottender/')));
-    assert(!loaded.some(p => p.endsWith('/native/server.js') || p.endsWith('/native/state-store.js') || p.endsWith('/util/redis.js')));
+    assert(!loaded.some(p => /\\/(native\\/(server|state-store)|util\\/redis)\\.[jt]s$/.test(p)));
     console.log('isolated native ok');
   `,
     ],
@@ -110,7 +113,9 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
     });
     const server = express();
     const channelSecret = "test-only-secret";
+    const { createWebhookHandler } = require("../../../../middleware/lineWebhook");
     const handler = facade.mountWebhook(server, {
+      http: createWebhookHandler,
       app: async ctx => {
         started();
         await barrier;

@@ -7,7 +7,7 @@ export interface MemberProfile {
 
 const lineClient: unknown = getClient("line");
 
-/** Calls a lookup of the LINE client, which is still JavaScript. */
+/** Calls a lookup of the LINE client. */
 async function lookUp(method: string, ...ids: (string | undefined)[]): Promise<object> {
   const lookup: unknown =
     typeof lineClient === "object" && lineClient !== null

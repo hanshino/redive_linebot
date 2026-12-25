@@ -1,4 +1,4 @@
-// State TTL is 3600 seconds, configured in src/lib/bot/native/state-store.js.
+// State TTL is 3600 seconds, configured in src/lib/bot/native/state-store.ts.
 module.exports = {
   initialState: {
     userDatas: {},

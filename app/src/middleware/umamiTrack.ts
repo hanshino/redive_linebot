@@ -1,4 +1,16 @@
-const umami = require("../util/umami");
+import { fieldsOf } from "../util/requestBody";
+import * as umami from "../util/umami";
+
+/** What this middleware uses of the bot context. */
+interface BotContext {
+  event: {
+    isText: boolean;
+    isPayload: boolean;
+    payload: string | null;
+    source: { type: string; groupId?: string };
+    message: { text: string };
+  };
+}
 
 /**
  * 指令 mapping 表
@@ -83,38 +95,36 @@ const commandMap = [
   { pattern: /^(\/link|#實用連結|#連結)$/, name: "link", category: "general" },
 ];
 
-function trackPostback(context) {
+function trackPostback(context: BotContext): void {
   if (!context.event.isPayload) return;
 
-  try {
-    const payload = JSON.parse(context.event.payload);
-    const { action } = payload;
-    if (!action) return;
+  const action = postbackAction(context.event.payload);
+  if (action === null) return;
+  umami.track(action, `/bot/postback/${action}`, umami.getSourceData(context));
+}
 
-    umami.track(action, `/bot/postback/${action}`, umami.getSourceData(context));
-    // eslint-disable-next-line no-unused-vars
-  } catch (e) {
-    // payload 不是 JSON，跳過
+/** The action of a postback; null when its payload is not JSON or names none. */
+function postbackAction(payload: string | null): string | null {
+  try {
+    const { action } = fieldsOf(JSON.parse(String(payload)));
+    return typeof action === "string" && action !== "" ? action : null;
+  } catch {
+    return null;
   }
 }
 
-function trackTextCommand(context) {
+function trackTextCommand(context: BotContext): void {
   if (!context.event.isText) return;
 
-  const text = context.event.message.text;
-
-  for (const cmd of commandMap) {
-    if (cmd.pattern.test(text)) {
-      umami.track(cmd.name, `/bot/${cmd.category}/${cmd.name}`, umami.getSourceData(context));
-      return;
-    }
-  }
+  const { text } = context.event.message;
+  const command = commandMap.find(({ pattern }) => pattern.test(text));
+  if (!command) return;
+  const { name, category } = command;
+  umami.track(name, `/bot/${category}/${name}`, umami.getSourceData(context));
 }
 
-const umamiTrack = async (context, props) => {
+export function umamiTrack(context: BotContext, props: { next?: unknown }): unknown {
   trackPostback(context);
   trackTextCommand(context);
   return props.next;
-};
-
-module.exports = umamiTrack;
+}

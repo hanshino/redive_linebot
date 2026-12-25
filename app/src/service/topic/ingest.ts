@@ -6,7 +6,7 @@ import { hasId, type BotEvent } from "../botEvents/event";
 
 const QUEUE_KEY = "TOPIC_ANALYSIS_RECORD";
 
-// Mirrors src/middleware/statistics.js — leading /, # or . followed by a
+// Mirrors src/middleware/statistics.ts — leading /, # or . followed by a
 // letter marks a command; those messages never feed the word cloud.
 const COMMAND_PREFIX_RE = /^[/#.]\p{L}/u;
 

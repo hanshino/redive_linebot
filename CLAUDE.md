@@ -84,7 +84,7 @@ The backend is being converted from CommonJS `.js` to TypeScript, one domain at 
 ### Data layer
 
 - **MySQL** via Knex (`app/knexfile.js`) — database is hardcoded `Princess`. Host-run migrations read the root `.env` (`DB_HOST=mysql` maps to the docker-exposed port 3306 on localhost).
-- **Redis** — per-source bot state + general cache (`app/src/util/redis.js`). State TTL is 3600 seconds, refreshed on write (`app/src/lib/bot/native/state-store.js`); defaults live in `app/bot.config.js`. There is no separate 15-minute state TTL.
+- **Redis** — per-source bot state + general cache (`app/src/util/redis.js`). State TTL is 3600 seconds, refreshed on write (`app/src/lib/bot/native/state-store.ts`); defaults live in `app/bot.config.js`. There is no separate 15-minute state TTL.
 - **SQLite** — read-only game data (`app/assets/redive_tw.db`) and a local task log (`app/assets/task.db`); accessed via `better-sqlite3`: the game data through `app/src/model/princess/character/UnitProfile.ts`, with `app/src/util/sqlite.ts` as the connection factory, and the task log through `app/src/model/application/Task.js`.
 - **Migrations** — `app/migrations/`. Create new ones with `cd app && yarn knex migrate:make <name>` — never hand-write. knex is the single schema source (the old docker `Princess.sql` init was folded into the `20210101000000_baseline_initial_schema` migration). **Fresh DB bootstrap**: `cd app && yarn migrate && yarn knex seed:run` (migrate builds all tables, seeders fill `chat_exp_unit` / `GachaPool` / etc.) — there is no more SQL injected at container first-boot. **Do not specify a collation when creating the database** (or specify `utf8mb4_0900_ai_ci` explicitly) — MySQL 8's default must match what `20260327_unify_all_collation_to_0900.js` assumes, or later migrations fail with `Illegal mix of collations`; see the comment in `20210101000000_baseline_initial_schema.js` for the full story.
 
@@ -119,7 +119,7 @@ cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data
 
 ## LINE Webhook Flow
 
-`POST /webhooks/line` is mounted by `app/src/lib/bot/native/server.js`; `app/bot.config.js` contains only initial state. `BOT_ENGINE` accepts unset or `native`; rollback requires a git revert. To rotate the public URL during development, run `make cf-go` (or just `make cf-tunnel` if cloudflared is already up) and restart the bot.
+`POST /webhooks/line` is mounted by `app/src/lib/bot/native/server.ts`, with its Express side in `app/src/middleware/lineWebhook.ts`; `app/bot.config.js` contains only initial state. `BOT_ENGINE` accepts unset or `native`; rollback requires a git revert. To rotate the public URL during development, run `make cf-go` (or just `make cf-tunnel` if cloudflared is already up) and restart the bot.
 
 ### Group message design
 

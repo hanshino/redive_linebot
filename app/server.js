@@ -8,6 +8,7 @@ if (process.env.NODE_ENV !== "production") {
 const express = require("express");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const bot = require("./src/lib/bot");
+const { createWebhookHandler } = require("./src/middleware/lineWebhook");
 const apiRouter = require("./src/router/api");
 const { checkOriginConfig } = require("./src/service/AuthSessionService");
 const { server, http, io } = require("./src/util/connection");
@@ -34,6 +35,7 @@ const port = Number(process.env.PORT) || 9527;
 
 console.log(`> Bot engine: ${bot.engine}`);
 const webhook = bot.mountWebhook(server, {
+  http: createWebhookHandler,
   app: require("./index"),
   errorHandler: require("./_error"),
   initialState: require("./bot.config").initialState,

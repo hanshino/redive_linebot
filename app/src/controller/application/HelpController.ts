@@ -3,7 +3,7 @@ import { getLiffUri } from "../../templates/common";
 import { generateWelcomeBubble } from "../../templates/common/welcome";
 
 interface BotContext {
-  replyFlex: (altText: string, contents: object) => Promise<unknown>;
+  replyFlex: (altText: string, contents: object) => unknown;
 }
 
 function configNumber(key: string): number {

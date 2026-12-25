@@ -127,13 +127,27 @@ async function readProfileFromDb(userId: string): Promise<UserModel.UserProfile 
   }
 }
 
-/** The user table is only a cache of the LINE profile here, so a failed write is ignored. */
-async function rememberProfile(userId: string, profile: LineProfileFields): Promise<void> {
+/**
+ * Writes the text fields of a LINE profile, cached or fresh, to the user table. The table is only
+ * a cache of the profile here, so a failed write is ignored.
+ */
+export async function rememberProfile(userId: string, profile: object): Promise<void> {
   try {
-    await UserModel.updateProfile(userId, profile);
+    await UserModel.updateProfile(userId, toLineProfile(profile));
   } catch {
     // The next lookup writes it again.
   }
+}
+
+/** The id of the player's user row, which is created for a new player. Redis answers it as text. */
+export async function resolveUserRowId(platformId: string): Promise<number | string> {
+  const key = `user:${platformId}`;
+  const cached = await redis.get(key);
+  if (cached !== null && cached !== "") return cached;
+
+  const id = await UserModel.ensureUser(platformId);
+  await redis.set(key, id);
+  return id;
 }
 
 function lineUserClient(): UserProfileClient {

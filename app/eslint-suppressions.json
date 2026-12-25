@@ -756,11 +756,6 @@
       "count": 1
     }
   },
-  "src/controller/lineEvent.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/princess/GodStoneShop/__tests__/api.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -787,11 +782,6 @@
     }
   },
   "src/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/index.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -831,39 +821,6 @@
       "count": 1
     }
   },
-  "src/lib/bot/native/client.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/native/context.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/native/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/native/router.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/native/server.js": {
-    "arch/no-http-handler": {
-      "count": 3
-    },
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/lib/bot/native/state-store.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/middleware/__tests__/profile.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -885,53 +842,6 @@
     }
   },
   "src/middleware/__tests__/verifySponsorshipOwner.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/middleware/alias.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/middleware/config.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/middleware/dcWebhook.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 2
-    }
-  },
-  "src/middleware/profile.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/middleware/rateLimit.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/middleware/statistics.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/middleware/umamiTrack.js": {
     "arch/no-javascript": {
       "count": 1
     }
