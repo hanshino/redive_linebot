@@ -5,6 +5,7 @@ import { transaction } from "../model/queryBuilder";
 import { DefaultLogger } from "../util/Logger";
 import { optionalText, requiredText } from "../util/optionalText";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { fieldsOf } from "../util/requestBody";
 
 const CACHE_SECONDS = 60 * 60;
@@ -33,13 +34,10 @@ export interface NewOrder {
   userId: string;
 }
 
-const cacheKey = (sourceId: string, status: number | "" = ""): string =>
-  `CustomerOrder_${sourceId}_${String(status)}`;
-
 function resetCache(sourceId: string): void {
-  void redis.del(cacheKey(sourceId));
-  void redis.del(cacheKey(sourceId, 1));
-  void redis.del(cacheKey(sourceId, 0));
+  void redis.del(redisKeys.customCommands(sourceId));
+  void redis.del(redisKeys.customCommands(sourceId, 1));
+  void redis.del(redisKeys.customCommands(sourceId, 0));
 }
 
 const TEXT_FIELDS = [
@@ -104,7 +102,7 @@ export async function queryOrderBySourceId(
   sourceId: string,
   status?: number
 ): Promise<StoredOrder[]> {
-  const key = cacheKey(sourceId, status);
+  const key = redisKeys.customCommands(sourceId, status);
   const cached = await redis.get(key);
   if (cached !== null) {
     const orders: unknown = JSON.parse(cached);

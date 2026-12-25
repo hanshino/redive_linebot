@@ -4,6 +4,7 @@ import { unlockTexts, type UnlockedAchievement } from "../service/achievementNot
 import { io } from "../util/connection";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 
 interface EventSource {
   type: string;
@@ -49,7 +50,7 @@ export function statistics(context: BotContext, props: { next?: unknown }): unkn
 }
 
 async function runBackground(context: BotContext): Promise<void> {
-  await redis.lPush("ChatBotEvent", JSON.stringify(context.event.rawEvent));
+  await redis.lPush(redisKeys.eventQueue, JSON.stringify(context.event.rawEvent));
   if (!context.event.isText) return;
 
   const { userId, groupId } = context.event.source;

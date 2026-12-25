@@ -4,13 +4,12 @@ import * as broadcastQueue from "../util/broadcastQueue";
 import type { BroadcastMessage, DrainResult } from "../util/broadcastQueue";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import * as replyTokenQueue from "../util/replyTokenQueue";
 
 interface ReplyClient {
   reply: (token: string, messages: BroadcastMessage[]) => Promise<unknown>;
 }
-
-const KEY_PREFIX = "BROADCAST_QUEUE_";
 
 // Resolve the shared LINE client once, outside the hot per-event path.
 const client: unknown = getClient("line");
@@ -43,9 +42,12 @@ export async function drainSource(sourceId: string | undefined): Promise<DrainRe
 /** The same for every group and room with something queued. */
 export async function drainAll(): Promise<void> {
   // The client yields the keys of one SCAN page at a time.
-  for await (const page of redis.scanIterator({ MATCH: `${KEY_PREFIX}*`, COUNT: 100 })) {
+  for await (const page of redis.scanIterator({
+    MATCH: `${redisKeys.broadcastQueuePrefix}*`,
+    COUNT: 100,
+  })) {
     for (const key of [page].flat()) {
-      const sourceId = key.slice(KEY_PREFIX.length);
+      const sourceId = key.slice(redisKeys.broadcastQueuePrefix.length);
       try {
         await drainSource(sourceId);
       } catch (err) {

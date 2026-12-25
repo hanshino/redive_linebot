@@ -6,6 +6,7 @@ import { canonicalPositiveInteger } from "../util/decimalInteger";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import * as AchievementEngine from "./AchievementEngine";
 import * as EquipmentService from "./EquipmentService";
 import * as MinigameService from "./MinigameService";
@@ -192,7 +193,7 @@ async function resolveDisplayName(userId: string, profileDisplayName: unknown): 
  */
 async function verifiedGroupId(userId: string, groupId: unknown): Promise<string | null> {
   if (typeof groupId !== "string" || !GROUP_ID.test(groupId)) return null;
-  const lastGroupId = await redis.get(`CHAT_USER_LAST_GROUP_${userId}`);
+  const lastGroupId = await redis.get(redisKeys.chatLastGroup(userId));
   return lastGroupId === groupId ? groupId : null;
 }
 
@@ -354,7 +355,7 @@ export async function attack(request: AttackRequest): Promise<AttackOutcome> {
   // tapping a stale card (plus the quota rejection) give it back with an ownership-token
   // compare-and-delete. ROUND_NOT_FOUND / SEASON_ENDED / NO_ACTIVE_SEASON keep the
   // cooldown on purpose: those come from a client sending ids it was never shown.
-  const cooldownKey = `worldboss-v2:${target.userId}`;
+  const cooldownKey = redisKeys.worldBossCooldown(target.userId);
   const cooldownToken = crypto.randomUUID();
   const cooldownReserved = await redis.set(cooldownKey, cooldownToken, {
     expiration: { type: "EX", value: ATTACK_COOLDOWN_SECONDS },

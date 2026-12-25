@@ -68,9 +68,3 @@ describe("broadcastQueue.pushEvent", () => {
     expect(redis.lPush).not.toHaveBeenCalled();
   });
 });
-
-describe("broadcastQueue.BROADCAST_QUEUE_KEY", () => {
-  it("formats the key", () => {
-    expect(broadcastQueue.BROADCAST_QUEUE_KEY("Gxyz")).toBe("BROADCAST_QUEUE_Gxyz");
-  });
-});

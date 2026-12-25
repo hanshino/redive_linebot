@@ -3,9 +3,9 @@ import * as GlobalOrders from "../model/application/GlobalOrders";
 import type { GlobalReplyRow } from "../model/application/GlobalOrders";
 import { transaction } from "../model/queryBuilder";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { fieldsOf } from "../util/requestBody";
 
-const CACHE_KEY = "GlobalOrders";
 const CACHE_SECONDS = 60 * 60;
 
 export interface GlobalReply {
@@ -51,14 +51,14 @@ function isGlobalOrder(value: unknown): value is GlobalOrder {
 
 /** Every global command. */
 export async function fetchAllData(): Promise<GlobalOrder[]> {
-  const cached = await redis.get(CACHE_KEY);
+  const cached = await redis.get(redisKeys.globalCommands);
   if (cached !== null) {
     const orders: unknown = JSON.parse(cached);
     if (Array.isArray(orders) && orders.every(isGlobalOrder)) return orders;
   }
 
   const orders = groupByKey(await GlobalOrders.listReplies());
-  void redis.set(CACHE_KEY, JSON.stringify(orders), {
+  void redis.set(redisKeys.globalCommands, JSON.stringify(orders), {
     expiration: { type: "EX", value: CACHE_SECONDS },
   });
   return orders;
@@ -120,5 +120,5 @@ export async function deleteData(orderKey: string): Promise<void> {
 }
 
 function resetCache(): void {
-  void redis.del(CACHE_KEY);
+  void redis.del(redisKeys.globalCommands);
 }

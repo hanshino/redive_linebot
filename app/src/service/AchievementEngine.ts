@@ -16,6 +16,7 @@ import { transaction, type Transaction } from "../model/queryBuilder";
 import { todayUtc8 } from "../util/date";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { toPublic, toPublicList, type PublicView } from "./achievementPublicView";
 import * as StoneLedger from "./StoneLedger";
 
@@ -447,9 +448,9 @@ async function handleTrackedSetInTransaction(
   }
 
   if (!migration) {
-    const redisKey = `achievement:tracked:${userId}:${String(achievement.id)}`;
+    const key = redisKeys.achievementTracked(userId, achievement.id);
     // Deliberately read-only. This branch is permanent for users who have not yet entered the new core.
-    const observed = parseTrackedItems(await redis.get(redisKey));
+    const observed = parseTrackedItems(await redis.get(key));
     await AchievementTracking.insertItems(
       userId,
       achievement.id,

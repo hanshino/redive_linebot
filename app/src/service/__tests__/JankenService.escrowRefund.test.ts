@@ -9,8 +9,6 @@ import * as StoneLedgerModule from "../StoneLedger";
 
 jest.mock("config", () => {
   const store: Record<string, unknown> = {
-    "redis.keys.jankenDecide": "jankenDecide",
-    "redis.keys.jankenChallenge": "jankenChallenge",
     "minigame.janken.bet.feeRate": 0.1,
     "minigame.janken.bet.minAmount": 10,
     "minigame.janken.streak.bountyMinBet": 1000,

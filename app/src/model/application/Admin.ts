@@ -1,6 +1,6 @@
-import config from "config";
 import type { Selectable } from "kysely";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { Admin } from "../schema.generated";
 
@@ -30,7 +30,7 @@ export async function isAdmin(userId: string, trx?: Executor | null): Promise<bo
 }
 
 export async function isAdminFromCache(userId: string): Promise<boolean> {
-  const key = config.get<string>("redis.keys.adminList");
+  const key = redisKeys.adminList;
   const cached = await redis.get(key);
   if (cached !== null && cached !== "") {
     const adminList: unknown = JSON.parse(cached);

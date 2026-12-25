@@ -11,6 +11,7 @@ import { transaction } from "../model/queryBuilder";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import * as JankenSettlementService from "./JankenSettlementService";
 import type { Choice, MatchInput, SettledMatch } from "./JankenSettlementService";
 import * as StoneLedger from "./StoneLedger";
@@ -31,8 +32,6 @@ export {
 // A property of its own rather than a re-export: JankenAutoMatchmakingService's tests replace it.
 export const settleMatchInTransaction = JankenSettlementService.settleMatchInTransaction;
 
-const REDIS_PREFIX = config.get<string>("redis.keys.jankenDecide");
-const CHALLENGE_PREFIX = config.get<string>("redis.keys.jankenChallenge");
 const MIN_BET = config.get<number>("minigame.janken.bet.minAmount");
 // How long a duel stays playable: the per-player choice keys and the escrow NX locks both
 // expire after this. Once it lapses the match can never be resolved, so any escrow still
@@ -47,22 +46,12 @@ const REFUND_THRESHOLD_MS = 2 * 60 * 60 * 1000;
 const RESOLVE_LOCK_SECONDS = 60;
 const CHALLENGE_TTL_SECONDS = 10 * 60;
 
-// Sorted set of outstanding escrows, scored by the epoch-ms the stones were taken.
-const PENDING_ESCROW_KEY = `${REDIS_PREFIX}:escrow:pending`;
 // matchId is a uuid (hex + "-") and userId is "U" + 32 hex, so neither can ever contain
 // "|" — it is a safe, collision-free separator for the packed member.
 const ESCROW_MEMBER_SEP = "|";
 
 function packEscrowMember(matchId: string, userId: string, amount: number): string {
   return [matchId, userId, amount].join(ESCROW_MEMBER_SEP);
-}
-
-function escrowLockKey(matchId: string, userId: string): string {
-  return `${REDIS_PREFIX}:escrow:${matchId}:${userId}`;
-}
-
-function choiceKey(matchId: string, userId: string): string {
-  return `${REDIS_PREFIX}:${matchId}:${userId}`;
 }
 
 /** What went wrong, for the end of a log line. */
@@ -113,7 +102,7 @@ export async function escrowBet(
   // let the cron refund an escrow that was never actually taken (minting stones).
   // 已知 deferred gap（計畫 KTD3）：debit 已 commit → zAdd 之前 crash，該筆 escrow 不會被 cron 退。
   try {
-    await redis.zAdd(PENDING_ESCROW_KEY, {
+    await redis.zAdd(redisKeys.jankenEscrowPending, {
       score: Date.now(),
       value: packEscrowMember(matchId, userId, amount),
     });
@@ -140,7 +129,7 @@ export async function tryEscrowOnce(
   userId: string,
   amount: number
 ): Promise<EscrowResult | { alreadyEscrowed: true }> {
-  const escrowKey = escrowLockKey(matchId, userId);
+  const escrowKey = redisKeys.jankenEscrowLock(matchId, userId);
   const locked = await redis.set(escrowKey, "1", {
     expiration: { type: "EX", value: MATCH_WINDOW_SECONDS },
     condition: "NX",
@@ -179,7 +168,7 @@ export async function tryEscrowOnce(
  * @param p1UserId the duel initiator (payload.userId)
  */
 export async function isMatchAlive(matchId: string, p1UserId: string): Promise<boolean> {
-  const exists = await redis.exists(escrowLockKey(matchId, p1UserId));
+  const exists = await redis.exists(redisKeys.jankenEscrowLock(matchId, p1UserId));
   return exists === 1;
 }
 
@@ -197,7 +186,7 @@ export async function refundStaleEscrows(): Promise<{
   failed: number;
 }> {
   const cutoff = Date.now() - REFUND_THRESHOLD_MS;
-  const members = await redis.zRangeByScore(PENDING_ESCROW_KEY, 0, cutoff);
+  const members = await redis.zRangeByScore(redisKeys.jankenEscrowPending, 0, cutoff);
   let refunded = 0;
   let failed = 0;
 
@@ -206,7 +195,7 @@ export async function refundStaleEscrows(): Promise<{
       const [matchId = "", userId = "", rawAmount = ""] = member.split(ESCROW_MEMBER_SEP);
       const amount = parseInt(rawAmount, 10);
       if (matchId === "" || userId === "" || !Number.isFinite(amount) || amount <= 0) {
-        await redis.zRem(PENDING_ESCROW_KEY, member);
+        await redis.zRem(redisKeys.jankenEscrowPending, member);
         DefaultLogger.error(`[JankenEscrowRefund] dropped malformed member=${member}`);
         failed += 1;
         continue;
@@ -215,12 +204,12 @@ export async function refundStaleEscrows(): Promise<{
       // Durable settled check（KTD3）：resolveMatch 已 commit 但在 zRem 之前 crash 的場次，
       // janken_records 已有該 matchId —— 賭金已結算，只清 member、不退款。
       if (await JankenRecords.find(matchId)) {
-        await redis.zRem(PENDING_ESCROW_KEY, member);
+        await redis.zRem(redisKeys.jankenEscrowPending, member);
         DefaultLogger.info(`[JankenEscrowRefund] skipped settled match_id=${matchId}`);
         continue;
       }
 
-      const claimed = await redis.zRem(PENDING_ESCROW_KEY, member);
+      const claimed = await redis.zRem(redisKeys.jankenEscrowPending, member);
       if (claimed !== 1) {
         // Settled or claimed elsewhere — never pay out on an unclaimed member.
         continue;
@@ -310,7 +299,7 @@ export async function submitChoice(
 ): Promise<SubmitResult> {
   const choice = requested === "random" ? randomChoice() : requested;
 
-  await redis.set(choiceKey(matchId, userId), choice, {
+  await redis.set(redisKeys.jankenChoice(matchId, userId), choice, {
     expiration: { type: "EX", value: MATCH_WINDOW_SECONDS },
   });
 
@@ -321,8 +310,8 @@ export async function submitChoice(
   }
 
   const [p1Choice, p2Choice] = await Promise.all([
-    redis.get(choiceKey(matchId, p1UserId)),
-    redis.get(choiceKey(matchId, p2UserId)),
+    redis.get(redisKeys.jankenChoice(matchId, p1UserId)),
+    redis.get(redisKeys.jankenChoice(matchId, p2UserId)),
   ]);
 
   if (p1Choice === null || p1Choice === "" || p2Choice === null || p2Choice === "") {
@@ -343,7 +332,7 @@ export async function resolveMatch({
   betAmount = 0,
   source = "manual",
 }: MatchInput & { betAmount?: number }): Promise<SettledMatch | null> {
-  const resolveKey = `${REDIS_PREFIX}:resolve:${matchId}`;
+  const resolveKey = redisKeys.jankenResolveLock(matchId);
   const locked = await redis.set(resolveKey, "1", {
     expiration: { type: "EX", value: RESOLVE_LOCK_SECONDS },
     condition: "NX",
@@ -384,8 +373,8 @@ export async function resolveMatch({
     // match that is still resolvable can never be inside the cron's scan window.
     postCommitEffects.push(
       Promise.all([
-        redis.zRem(PENDING_ESCROW_KEY, packEscrowMember(matchId, p1UserId, betAmount)),
-        redis.zRem(PENDING_ESCROW_KEY, packEscrowMember(matchId, p2UserId, betAmount)),
+        redis.zRem(redisKeys.jankenEscrowPending, packEscrowMember(matchId, p1UserId, betAmount)),
+        redis.zRem(redisKeys.jankenEscrowPending, packEscrowMember(matchId, p2UserId, betAmount)),
       ]).catch((error: unknown) => {
         DefaultLogger.error(
           `[Janken] post-commit escrow zRem failed match_id=${matchId}: ${reasonOf(error)}`,
@@ -397,8 +386,8 @@ export async function resolveMatch({
 
   postCommitEffects.push(
     Promise.all([
-      redis.del(choiceKey(matchId, p1UserId)),
-      redis.del(choiceKey(matchId, p2UserId)),
+      redis.del(redisKeys.jankenChoice(matchId, p1UserId)),
+      redis.del(redisKeys.jankenChoice(matchId, p2UserId)),
     ]).catch((error: unknown) => {
       DefaultLogger.error(
         `[Janken] post-commit choice key del failed match_id=${matchId}: ${reasonOf(error)}`,
@@ -441,19 +430,19 @@ export async function submitArenaChallenge(
   requested: string
 ): Promise<{ accepted: false } | { accepted: true; updated: boolean }> {
   const choice = requested === "random" ? randomChoice() : requested;
-  const redisKey = `${CHALLENGE_PREFIX}:${groupId}:${holderUserId}`;
+  const key = redisKeys.jankenChallenge(groupId, holderUserId);
   const challenge = JSON.stringify({ challengerUserId, choice });
 
-  const queued = await redis.set(redisKey, challenge, {
+  const queued = await redis.set(key, challenge, {
     expiration: { type: "EX", value: CHALLENGE_TTL_SECONDS },
     condition: "NX",
   });
 
   if (queued === null) {
-    const existing = await redis.get(redisKey);
+    const existing = await redis.get(key);
     if (existing !== null && parseChallenge(existing)?.challengerUserId === challengerUserId) {
       // A plain SET drops the expiry, and the challenge would then hold the arena forever.
-      await redis.set(redisKey, challenge, {
+      await redis.set(key, challenge, {
         expiration: { type: "EX", value: CHALLENGE_TTL_SECONDS },
       });
       return { accepted: true, updated: true };
@@ -476,15 +465,15 @@ export async function resolveArena(
 ): Promise<{ challengerUserId: string; challengerChoice: string; holderChoice: string } | null> {
   const holderChoice = requested === "random" ? randomChoice() : requested;
 
-  const redisKey = `${CHALLENGE_PREFIX}:${groupId}:${holderUserId}`;
-  const content = await redis.get(redisKey);
+  const key = redisKeys.jankenChallenge(groupId, holderUserId);
+  const content = await redis.get(key);
 
   if (content === null) {
     return null;
   }
 
   const challenge = parseChallenge(content);
-  await redis.del(redisKey);
+  await redis.del(key);
   if (!challenge) return null;
 
   return {

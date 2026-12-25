@@ -1,5 +1,6 @@
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {
@@ -15,7 +16,7 @@ export async function rateLimit(
 ): Promise<unknown> {
   if (!context.event.isText) return next;
   const userId = String(context.event.source.userId);
-  const isSet = await redis.set(`rate-limit:${userId}`, 1, {
+  const isSet = await redis.set(redisKeys.rateLimit(userId), 1, {
     expiration: { type: "PX", value: 500 },
     condition: "NX",
   });

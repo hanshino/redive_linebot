@@ -2,6 +2,7 @@ import * as Inventory from "../model/application/Inventory";
 import type { Amount } from "../model/application/StoneLedger";
 import * as UserModel from "../model/application/UserModel";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { fetchLineDisplayName } from "./ProfileService";
 import * as StoneLedger from "./StoneLedger";
 
@@ -49,7 +50,7 @@ export async function getCollectedRank({
   showName = true,
   cache = true,
 }: CollectedRankOptions = {}): Promise<CollectedRankRow[]> {
-  const key = `GachaRank_${String(type)}_${String(limit)}_${showName ? "named" : "ids"}`;
+  const key = redisKeys.gachaRank(type, limit, showName ? "named" : "ids");
   const cached = cache ? await redis.get(key) : null;
   if (cached !== null) {
     const rank: unknown = JSON.parse(cached);

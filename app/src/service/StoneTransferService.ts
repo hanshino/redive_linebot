@@ -3,6 +3,7 @@ import config from "config";
 import uuid from "uuid-random";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import * as AchievementEngine from "./AchievementEngine";
 import type { EvaluationResult } from "./AchievementEngine";
 import * as StoneLedger from "./StoneLedger";
@@ -27,10 +28,6 @@ export function countdownSeconds(): number {
   return seconds;
 }
 
-function redisKey(transferId: string): string {
-  return `${config.get<string>("redis.prefix.atm")}:${transferId}`;
-}
-
 function isTransferRequest(value: unknown): value is TransferRequest {
   return (
     typeof value === "object" &&
@@ -47,7 +44,7 @@ function isTransferRequest(value: unknown): value is TransferRequest {
 }
 
 async function findRequest(transferId: string): Promise<TransferRequest | null> {
-  const stored = await redis.get(redisKey(transferId));
+  const stored = await redis.get(redisKeys.stoneTransfer(transferId));
   if (stored === null) return null;
   const request: unknown = JSON.parse(stored);
   return isTransferRequest(request) ? request : null;
@@ -58,7 +55,7 @@ export async function requestTransfer(request: TransferRequest): Promise<string>
   const { sourceId, targetId, amount, targetName } = request;
   const transferId = uuid();
   await redis.set(
-    redisKey(transferId),
+    redisKeys.stoneTransfer(transferId),
     JSON.stringify({ sourceId, targetId, amount, targetName }),
     { expiration: { type: "EX", value: countdownSeconds() } }
   );
@@ -79,7 +76,7 @@ export async function confirmTransfer(transferId: string, userId: string): Promi
 
   // 刪除申請即為「領取」：DEL 是原子的，同一筆申請被重複確認時只有一個會拿到 1，
   // 其餘的在這裡結束，不會重複轉帳。
-  const claimed = await redis.del(redisKey(transferId));
+  const claimed = await redis.del(redisKeys.stoneTransfer(transferId));
   if (claimed === 0) {
     DefaultLogger.warn(`Transfer ${transferId} already confirmed`);
     return { status: "ignored" };

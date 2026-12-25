@@ -1,10 +1,10 @@
 // The Redis list between the bot, which records every group message (ingest.ts), and the
 // XP pipeline, which settles them in batches.
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import * as pipeline from "./pipeline";
 import type { ChatEvent } from "./pipeline";
 
-const QUEUE_KEY = "CHAT_EXP_RECORD";
 const MAX_BATCH = 1000;
 
 /** The queued event, or null when the payload cannot be one. */
@@ -33,7 +33,7 @@ function parseEvent(raw: string): ChatEvent | null {
 async function popEvents(max: number): Promise<ChatEvent[]> {
   const events: ChatEvent[] = [];
   for (let i = 0; i < max; i++) {
-    const raw = await redis.rPop(QUEUE_KEY);
+    const raw = await redis.rPop(redisKeys.chatExpQueue);
     if (raw === null) break;
     // Malformed payloads are skipped: they never re-enter the queue.
     const event = parseEvent(raw);

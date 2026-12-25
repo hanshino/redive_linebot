@@ -2,9 +2,8 @@
 // aggregation.ts takes the payloads off the queue.
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import { hasId, type BotEvent } from "../botEvents/event";
-
-const QUEUE_KEY = "TOPIC_ANALYSIS_RECORD";
 
 // Mirrors src/middleware/statistics.ts — leading /, # or . followed by a
 // letter marks a command; those messages never feed the word cloud.
@@ -36,10 +35,13 @@ export async function handleTopicAnalysis(event: BotEvent): Promise<void> {
 
     // TOPIC_ANALYSIS_PAUSED kill-switch — mirrors CHAT_XP_PAUSED. Set during a
     // maintenance window to freeze ingest while the cron drains the backlog.
-    const paused = await redis.get("TOPIC_ANALYSIS_PAUSED");
+    const paused = await redis.get(redisKeys.topicPaused);
     if (paused === "1") return;
 
-    await redis.lPush(QUEUE_KEY, JSON.stringify({ userId, groupId, text, ts: event.timestamp }));
+    await redis.lPush(
+      redisKeys.topicQueue,
+      JSON.stringify({ userId, groupId, text, ts: event.timestamp })
+    );
   } catch (err) {
     DefaultLogger.error("[EventDequeue.handleTopicAnalysis]", err);
   }
