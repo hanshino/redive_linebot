@@ -1572,37 +1572,12 @@
       "count": 1
     }
   },
-  "src/templates/application/Me/Profile.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Me/Progress.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Me/Subscription.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/templates/application/Me/__tests__/Profile.test.js": {
     "arch/no-javascript": {
       "count": 1
     }
   },
   "src/templates/application/Me/__tests__/subscription.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Me/_shared.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Me/index.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -1615,14 +1590,6 @@
   "src/templates/application/Prestige/__tests__/Status.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/templates/application/XpHistory/Bubble.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 2
     }
   },
   "src/templates/application/__tests__/Janken.rankCard.test.js": {

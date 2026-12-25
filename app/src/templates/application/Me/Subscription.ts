@@ -1,14 +1,15 @@
-const i18n = require("../../../util/i18n");
-const { COLORS, buildAccentBar, buildSubPanel } = require("./_shared");
+import type { FlexBubble, FlexNode } from "../../../util/flexNode";
+import * as i18n from "../../../util/i18n";
+import { buildAccentBar, buildSubPanel, COLORS, type SubscriptionPanel } from "./_shared";
 
-function countText(panels) {
-  const paused = panels.filter(p => p.paused).length;
-  return paused
+function countText(panels: readonly SubscriptionPanel[]): string {
+  const paused = panels.filter(p => (p.paused ?? null) !== null).length;
+  return paused > 0
     ? i18n.__("message.subscribe.card_count_with_paused", { total: panels.length, paused })
-    : `${panels.length} 張啟用中`;
+    : `${String(panels.length)} 張啟用中`;
 }
 
-function header(panels) {
+function header(panels: readonly SubscriptionPanel[]): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -39,12 +40,12 @@ function header(panels) {
   };
 }
 
-exports.build = ({ panels }) => {
+export function build({ panels }: { panels: readonly SubscriptionPanel[] }): FlexBubble {
   const contents = [
     buildAccentBar({ startColor: COLORS.amber500, endColor: COLORS.amber300 }),
     header(panels),
+    ...panels.map(buildSubPanel),
   ];
-  panels.forEach(p => contents.push(buildSubPanel(p)));
 
   return {
     type: "bubble",
@@ -57,4 +58,4 @@ exports.build = ({ panels }) => {
       paddingAll: "none",
     },
   };
-};
+}

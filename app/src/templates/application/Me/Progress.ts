@@ -1,6 +1,41 @@
-const { COLORS, buildAccentBar } = require("./_shared");
+import type { FlexBubble, FlexNode } from "../../../util/flexNode";
+import { buildAccentBar, COLORS } from "./_shared";
 
-function header() {
+interface Wallet {
+  godStone: number | string;
+  paidStone: number | string;
+}
+
+interface JankenRecord {
+  win: number | string;
+  lose: number | string;
+  draw: number | string;
+  /** 勝率 %; null before the first decisive match. */
+  rate: number | null;
+}
+
+export interface ProgressCard extends Wallet {
+  characterCurrent: number;
+  /** A string when it comes from the Redis cache. */
+  characterTotal: number | string;
+  /** 0–100 */
+  starProgress: number;
+  /** Days since the last one; null when there is none. */
+  lastRainbowDays?: number | string | null;
+  lastHasNewDays?: number | string | null;
+  janken: JankenRecord;
+}
+
+interface ProgressBlock {
+  label: string;
+  valueText: string;
+  percent: number;
+  fillColorStart: string;
+  fillColorEnd: string;
+  metaText: string;
+}
+
+function header(): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -31,8 +66,15 @@ function header() {
   };
 }
 
-function progressBlock({ label, valueText, percent, fillColorStart, fillColorEnd, metaText }) {
-  const clamped = Math.max(0, Math.min(100, percent || 0));
+function progressBlock({
+  label,
+  valueText,
+  percent,
+  fillColorStart,
+  fillColorEnd,
+  metaText,
+}: ProgressBlock): FlexNode {
+  const clamped = Math.max(0, Math.min(100, percent));
 
   const head = {
     type: "box",
@@ -60,7 +102,7 @@ function progressBlock({ label, valueText, percent, fillColorStart, fillColorEnd
         layout: "vertical",
         contents: [],
         height: "6px",
-        width: `${clamped}%`,
+        width: `${String(clamped)}%`,
         cornerRadius: "md",
         background: {
           type: "linearGradient",
@@ -77,22 +119,19 @@ function progressBlock({ label, valueText, percent, fillColorStart, fillColorEnd
     margin: "sm",
   };
 
-  const contents = [head, bar];
-  if (metaText) {
-    contents.push({
-      type: "text",
-      text: metaText,
-      size: "xs",
-      color: COLORS.textMuted,
-      align: "end",
-      margin: "xs",
-    });
-  }
+  const meta = {
+    type: "text",
+    text: metaText,
+    size: "xs",
+    color: COLORS.textMuted,
+    align: "end",
+    margin: "xs",
+  };
 
   return {
     type: "box",
     layout: "vertical",
-    contents,
+    contents: [head, bar, meta],
     paddingStart: "lg",
     paddingEnd: "lg",
     paddingTop: "md",
@@ -103,23 +142,22 @@ function progressBlock({ label, valueText, percent, fillColorStart, fillColorEnd
   };
 }
 
-function divider() {
+function divider(): FlexNode {
   return {
     type: "separator",
     color: COLORS.divider,
   };
 }
 
-function walletRow({ godStone, paidStone }) {
-  const format = n => Number(n || 0).toLocaleString("en-US");
-  const coin = ({ label, value }) => ({
+function walletRow({ godStone, paidStone }: Wallet): FlexNode {
+  const coin = ({ label, value }: { label: string; value: number | string }): FlexNode => ({
     type: "box",
     layout: "vertical",
     contents: [
       { type: "text", text: label, size: "xs", color: COLORS.textMuted },
       {
         type: "text",
-        text: format(value),
+        text: Number(value).toLocaleString("en-US"),
         size: "md",
         color: COLORS.amber500,
         weight: "bold",
@@ -147,8 +185,18 @@ function walletRow({ godStone, paidStone }) {
   };
 }
 
-function jankenBlock({ win, lose, draw, rate }) {
-  const cell = ({ value, label, fg, bg }) => ({
+function jankenBlock({ win, lose, draw, rate }: JankenRecord): FlexNode {
+  const cell = ({
+    value,
+    label,
+    fg,
+    bg,
+  }: {
+    value: number | string;
+    label: string;
+    fg: string;
+    bg: string;
+  }): FlexNode => ({
     type: "box",
     layout: "vertical",
     contents: [
@@ -162,7 +210,7 @@ function jankenBlock({ win, lose, draw, rate }) {
     flex: 1,
   });
 
-  const rateDisplay = typeof rate === "number" && Number.isFinite(rate) ? `${rate}%` : "-";
+  const rateDisplay = rate === null ? "-" : `${String(rate)}%`;
 
   return {
     type: "box",
@@ -201,9 +249,9 @@ function jankenBlock({ win, lose, draw, rate }) {
         type: "box",
         layout: "horizontal",
         contents: [
-          cell({ value: win || 0, label: "勝", fg: COLORS.green500, bg: COLORS.greenBg }),
-          cell({ value: lose || 0, label: "敗", fg: COLORS.red500, bg: COLORS.redBg }),
-          cell({ value: draw || 0, label: "平", fg: COLORS.cyan700, bg: COLORS.cyanBg }),
+          cell({ value: win, label: "勝", fg: COLORS.green500, bg: COLORS.greenBg }),
+          cell({ value: lose, label: "敗", fg: COLORS.red500, bg: COLORS.redBg }),
+          cell({ value: draw, label: "平", fg: COLORS.cyan700, bg: COLORS.cyanBg }),
         ],
         spacing: "sm",
         margin: "sm",
@@ -216,12 +264,12 @@ function jankenBlock({ win, lose, draw, rate }) {
   };
 }
 
-function formatLastDay(days) {
+function formatLastDay(days: number | string | null | undefined): string {
   if (days === null || days === undefined) return "-";
-  return `${days} 天前`;
+  return `${String(days)} 天前`;
 }
 
-exports.build = ({
+export function build({
   characterCurrent,
   characterTotal,
   starProgress,
@@ -230,9 +278,9 @@ exports.build = ({
   lastRainbowDays,
   lastHasNewDays,
   janken,
-}) => {
-  const characterPercent =
-    characterTotal > 0 ? Math.round(((characterCurrent || 0) / characterTotal) * 100) : 0;
+}: ProgressCard): FlexBubble {
+  const total = Number(characterTotal);
+  const characterPercent = total > 0 ? Math.round((characterCurrent / total) * 100) : 0;
 
   const contents = [
     buildAccentBar({ startColor: COLORS.cyan700, endColor: COLORS.cyan400 }),
@@ -240,7 +288,7 @@ exports.build = ({
     divider(),
     progressBlock({
       label: "蒐集角色",
-      valueText: `${characterCurrent || 0} / ${characterTotal || 0}`,
+      valueText: `${String(characterCurrent)} / ${String(characterTotal)}`,
       percent: characterPercent,
       fillColorStart: COLORS.cyan600,
       fillColorEnd: COLORS.cyan400,
@@ -249,8 +297,8 @@ exports.build = ({
     divider(),
     progressBlock({
       label: "累積星數",
-      valueText: `${starProgress || 0}%`,
-      percent: starProgress || 0,
+      valueText: `${String(starProgress)}%`,
+      percent: starProgress,
       fillColorStart: COLORS.amber500,
       fillColorEnd: COLORS.amber400,
       metaText: `✨ ${formatLastDay(lastHasNewDays)}上次出新`,
@@ -272,4 +320,4 @@ exports.build = ({
       paddingAll: "none",
     },
   };
-};
+}

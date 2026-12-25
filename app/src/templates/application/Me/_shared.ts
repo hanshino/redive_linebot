@@ -1,8 +1,51 @@
-const { PALETTE, RARITY, SURFACE, HERO_SURFACE, TINT, OVERLAY } = require("../../common/theme");
-const i18n = require("../../../util/i18n");
+import type { FlexNode } from "../../../util/flexNode";
+import * as i18n from "../../../util/i18n";
+import { HERO_SURFACE, OVERLAY, PALETTE, RARITY, SURFACE, TINT } from "../../common/theme";
+
+interface AccentBar {
+  startColor: string;
+  endColor: string;
+  height?: string;
+}
+
+/** Why a subscription card gives nothing now: what happens to it once Plus ends. */
+export type PausedReason = "resume" | "expire";
+
+export interface EffectLine {
+  text: string;
+  /** Only Plus grants it. */
+  exclusive: boolean;
+}
+
+/** One subscription card of the user. */
+export interface SubscriptionPanel {
+  /** The subscribe_card key: month, month_plus, season. */
+  key: string;
+  titleText: string;
+  /** YYYY-MM-DD */
+  expireText: string;
+  effects?: readonly EffectLine[];
+  paused?: PausedReason | null;
+}
+
+interface LinkPill {
+  label: string;
+  action?: { type: "uri"; label: string; uri: string };
+  size?: string;
+  cornerRadius?: string;
+  alignItems?: string;
+  margin?: string;
+}
+
+interface PanelStyle {
+  hairline: { startColor: string; endColor: string };
+  bodyBg: string;
+  tagBg: string;
+  tagFg: string;
+}
 
 // Me 卡片為深色舞台底，鮮亮色一律取 PALETTE（SEMANTIC.main 為淺底文字用的深色版）
-const COLORS = {
+export const COLORS = {
   cyan700: PALETTE.cyan700,
   cyan600: PALETTE.cyan600,
   cyan500: PALETTE.cyan500,
@@ -38,24 +81,26 @@ const COLORS = {
   tagAmberText: TINT.amber.deep,
 };
 
-const buildAccentBar = ({ startColor, endColor, height = "4px" }) => ({
-  type: "box",
-  layout: "vertical",
-  contents: [],
-  height,
-  background: {
-    type: "linearGradient",
-    angle: "90deg",
-    startColor,
-    endColor,
-  },
-  backgroundColor: startColor,
-});
+export function buildAccentBar({ startColor, endColor, height = "4px" }: AccentBar): FlexNode {
+  return {
+    type: "box",
+    layout: "vertical",
+    contents: [],
+    height,
+    background: {
+      type: "linearGradient",
+      angle: "90deg",
+      startColor,
+      endColor,
+    },
+    backgroundColor: startColor,
+  };
+}
 
 // Three looks: normal (month/season), Plus (upper tier), paused (overridden by Plus).
 // Flex has no opacity, so "paused" is expressed purely through muted colors.
-function panelStyle(key, paused) {
-  if (paused) {
+function panelStyle(key: string, paused: PausedReason | null): PanelStyle {
+  if (paused !== null) {
     return {
       hairline: { startColor: COLORS.heroButton, endColor: COLORS.heroButton },
       bodyBg: COLORS.heroBgAlt,
@@ -80,13 +125,13 @@ function panelStyle(key, paused) {
   };
 }
 
-const PAUSED_TEXT_KEY = {
+const PAUSED_TEXT_KEY: Readonly<Record<PausedReason, string>> = {
   resume: "message.subscribe.paused_by_plus_resume",
   expire: "message.subscribe.paused_by_plus_expire",
 };
 
-const buildEffectLine = ({ text, exclusive }) => {
-  const spans = [
+function buildEffectLine({ text, exclusive }: EffectLine): FlexNode {
+  const spans: FlexNode[] = [
     { type: "span", text: "◆ ", color: COLORS.amber400, weight: "bold" },
     { type: "span", text, color: COLORS.heroText },
   ];
@@ -99,9 +144,15 @@ const buildEffectLine = ({ text, exclusive }) => {
     });
   }
   return { type: "text", contents: spans, size: "xs" };
-};
+}
 
-const buildSubPanel = ({ key, titleText, expireText, effects = [], paused = null }) => {
+export function buildSubPanel({
+  key,
+  titleText,
+  expireText,
+  effects = [],
+  paused = null,
+}: SubscriptionPanel): FlexNode {
   const { hairline, bodyBg, tagBg, tagFg } = panelStyle(key, paused);
 
   const goldHairline = buildAccentBar({ ...hairline, height: "3px" });
@@ -147,17 +198,18 @@ const buildSubPanel = ({ key, titleText, expireText, effects = [], paused = null
     alignItems: "center",
   };
 
-  const lines = PAUSED_TEXT_KEY[paused]
-    ? [
-        {
-          type: "text",
-          text: i18n.__(PAUSED_TEXT_KEY[paused]),
-          size: "xs",
-          color: COLORS.heroTextMuted,
-          wrap: true,
-        },
-      ]
-    : effects.map(buildEffectLine);
+  const lines: FlexNode[] =
+    paused === null
+      ? effects.map(buildEffectLine)
+      : [
+          {
+            type: "text",
+            text: i18n.__(PAUSED_TEXT_KEY[paused]),
+            size: "xs",
+            color: COLORS.heroTextMuted,
+            wrap: true,
+          },
+        ];
 
   const body = {
     type: "box",
@@ -177,10 +229,17 @@ const buildSubPanel = ({ key, titleText, expireText, effects = [], paused = null
     contents: [goldHairline, body],
     spacing: "none",
   };
-};
+}
 
-const buildLinkPill = ({ label, action, size = "xs", cornerRadius, alignItems, margin }) => {
-  const pill = {
+export function buildLinkPill({
+  label,
+  action,
+  size = "xs",
+  cornerRadius,
+  alignItems,
+  margin,
+}: LinkPill): FlexNode {
+  const pill: FlexNode = {
     type: "box",
     layout: "horizontal",
     contents: [
@@ -209,11 +268,9 @@ const buildLinkPill = ({ label, action, size = "xs", cornerRadius, alignItems, m
     paddingTop: "sm",
     paddingBottom: "sm",
   };
-  if (cornerRadius) pill.cornerRadius = cornerRadius;
-  if (alignItems) pill.alignItems = alignItems;
-  if (margin) pill.margin = margin;
-  if (action) pill.action = action;
+  if (cornerRadius !== undefined) pill["cornerRadius"] = cornerRadius;
+  if (alignItems !== undefined) pill["alignItems"] = alignItems;
+  if (margin !== undefined) pill["margin"] = margin;
+  if (action !== undefined) pill["action"] = action;
   return pill;
-};
-
-module.exports = { COLORS, buildAccentBar, buildSubPanel, buildLinkPill };
+}
