@@ -1,22 +1,19 @@
-const { redis } = require("../../src/util/redis");
-const { mysql } = require("../../src/util/mysql");
-const TopicAnalysisUpdate = require("../../bin/TopicAnalysisUpdate");
-const { toUtc8Date } = require("../../src/util/date");
-const {
-  aggregate,
-  buildRows,
-  popQueue,
-  upsertRows,
-} = require("../../src/service/topic/aggregation");
+import { redis } from "../../src/util/redis";
+import { mysql } from "../../src/util/mysql";
+import * as TopicAnalysisUpdate from "../../bin/TopicAnalysisUpdate";
+import { toUtc8Date } from "../../src/util/date";
+import { aggregate, buildRows, popQueue, upsertRows } from "../../src/service/topic/aggregation";
 
 const COLUMNS = ["group_id", "user_id", "stat_date", "keyword", "message_count"];
 
 // The topic_daily upserts that reached the database, each with its rows read back from the bindings.
 function upserts() {
-  return mysql.raw.mock.calls
-    .filter(([sql]) => sql.startsWith("insert into `topic_daily`"))
-    .map(([sql, params]) => {
-      const rows = [];
+  return jest
+    .mocked(mysql.raw)
+    .mock.calls.filter(([sql]) => sql.startsWith("insert into `topic_daily`"))
+    .map(([sql, bindings]) => {
+      const params: readonly unknown[] = Array.isArray(bindings) ? bindings : [];
+      const rows: Record<string, unknown>[] = [];
       for (let i = 0; i < params.length; i += COLUMNS.length) {
         rows.push(Object.fromEntries(COLUMNS.map((column, j) => [column, params[i + j]])));
       }
@@ -42,7 +39,7 @@ describe("toUtc8Date (per-event day bucketing)", () => {
 describe("TopicAnalysisUpdate.aggregate", () => {
   // Inject a fake analyzer so the test is independent of jieba's dictionary.
   const fakeAnalyzer = {
-    extract: text => (text ? text.split(/\s+/).filter(Boolean) : []),
+    extract: (text: string) => (text ? text.split(/\s+/).filter(Boolean) : []),
   };
 
   function ev({
@@ -176,7 +173,8 @@ describe("TopicAnalysisUpdate.popQueue", () => {
   it("pops up to max and stops on null", async () => {
     const e0 = { userId: "U1", groupId: "G1", text: "凱留", ts: 1 };
     const e1 = { userId: "U2", groupId: "G1", text: "課金", ts: 2 };
-    redis.rPop
+    jest
+      .mocked(redis.rPop)
       .mockResolvedValueOnce(JSON.stringify(e0))
       .mockResolvedValueOnce(JSON.stringify(e1))
       .mockResolvedValueOnce(null);
@@ -188,7 +186,8 @@ describe("TopicAnalysisUpdate.popQueue", () => {
 
   it("skips malformed JSON without requeueing", async () => {
     const good = { userId: "U1", groupId: "G1", text: "凱留", ts: 1 };
-    redis.rPop
+    jest
+      .mocked(redis.rPop)
       .mockResolvedValueOnce("{{ bad")
       .mockResolvedValueOnce(JSON.stringify(good))
       .mockResolvedValueOnce(null);
@@ -214,7 +213,7 @@ describe("TopicAnalysisUpdate.upsertRows", () => {
     await upsertRows(rows);
 
     expect(upserts()).toHaveLength(1);
-    const [{ sql, rows: inserted }] = upserts();
+    const { sql, rows: inserted } = upserts()[0] ?? {};
     expect(sql).toContain(`(${COLUMNS.map(column => `\`${column}\``).join(", ")})`);
     expect(inserted).toEqual(rows);
     // increment-on-conflict: message_count = message_count + VALUES(message_count)
@@ -228,7 +227,7 @@ describe("TopicAnalysisUpdate.upsertRows", () => {
       group_id: "G1",
       user_id: "U1",
       stat_date: "2026-06-22",
-      keyword: `k${i}`,
+      keyword: `k${String(i)}`,
       message_count: 1,
     }));
 
@@ -244,7 +243,7 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("no-ops when the queue is empty", async () => {
-    redis.rPop.mockResolvedValue(null);
+    jest.mocked(redis.rPop).mockResolvedValue(null);
     await TopicAnalysisUpdate.main();
     expect(mysql.raw).not.toHaveBeenCalled();
   });
@@ -254,7 +253,8 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
       { userId: "U1", groupId: "G1", text: "今天黑貓又爆死了", ts: Date.UTC(2026, 5, 22, 1) },
       { userId: "U1", groupId: "G1", text: "世王好可愛", ts: Date.UTC(2026, 5, 22, 1) },
     ];
-    redis.rPop
+    jest
+      .mocked(redis.rPop)
       .mockResolvedValueOnce(JSON.stringify(events[0]))
       .mockResolvedValueOnce(JSON.stringify(events[1]))
       .mockResolvedValueOnce(null);
@@ -262,23 +262,28 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
     await TopicAnalysisUpdate.main();
 
     expect(upserts()).toHaveLength(1);
-    const [{ rows }] = upserts();
-    const byKeyword = Object.fromEntries(rows.map(r => [r.keyword, r.message_count]));
+    const rows = upserts()[0]?.rows ?? [];
+    const byKeyword = Object.fromEntries(rows.map(r => [r["keyword"], r["message_count"]]));
     // alias normalization: 黑貓 → 凱留 ; slang kept whole: 爆死, 好可愛 ;
     // alias normalization: 世王 → 世界王
     expect(byKeyword).toMatchObject({ 凱留: 1, 爆死: 1, 世界王: 1, 好可愛: 1 });
     rows.forEach(r => {
-      expect(r.group_id).toBe("G1");
-      expect(r.user_id).toBe("U1");
-      expect(r.stat_date).toBe("2026-06-22");
+      expect(r["group_id"]).toBe("G1");
+      expect(r["user_id"]).toBe("U1");
+      expect(r["stat_date"]).toBe("2026-06-22");
     });
   });
 
   it("re-entry is guarded by running flag", async () => {
-    redis.rPop.mockImplementation(
-      () => new Promise(resolve => setTimeout(() => resolve(null), 20))
+    jest.mocked(redis.rPop).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          setTimeout(() => {
+            resolve(null);
+          }, 20);
+        })
     );
     await Promise.all([TopicAnalysisUpdate.main(), TopicAnalysisUpdate.main()]);
-    expect(redis.rPop.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(jest.mocked(redis.rPop).mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 });

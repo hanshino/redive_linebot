@@ -1,5 +1,10 @@
-// jest.config disables babel transform — jest.mock must precede requires.
-// See feedback_jest_mock_hoisting.md
+import { Readable } from "node:stream";
+import { redis } from "../../src/util/redis";
+import * as broadcastQueueModule from "../../src/util/broadcastQueue";
+import { DefaultLogger } from "../../src/util/Logger";
+import { main } from "../../bin/BroadcastQueueDrainer";
+import { stub } from "../helpers/partial";
+
 jest.mock("../../src/util/broadcastQueue", () => ({
   drain: jest.fn().mockResolvedValue({ drained: 0 }),
 }));
@@ -8,15 +13,12 @@ jest.mock("../../src/util/replyTokenQueue", () => ({
   pullFreshToken: jest.fn(),
 }));
 
-const { redis } = require("../../src/util/redis");
-const broadcastQueue = require("../../src/util/broadcastQueue");
-const { DefaultLogger } = require("../../src/util/Logger");
-const { main } = require("../../bin/BroadcastQueueDrainer");
+const broadcastQueue = jest.mocked(broadcastQueueModule);
 
-function makeAsyncIterator(values) {
-  return (async function* () {
-    for (const v of values) yield v;
-  })();
+function makeAsyncIterator(
+  values: readonly (string | string[])[]
+): ReturnType<typeof redis.scanIterator> {
+  return stub(Readable.from(values));
 }
 
 describe("BroadcastQueueDrainer", () => {
@@ -25,9 +27,9 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("drains every matching BROADCAST_QUEUE_* key", async () => {
-    redis.scanIterator.mockReturnValueOnce(
-      makeAsyncIterator(["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Rrm1"])
-    );
+    jest
+      .mocked(redis.scanIterator)
+      .mockReturnValueOnce(makeAsyncIterator(["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Rrm1"]));
 
     await main();
 
@@ -37,12 +39,14 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("drains every key of a page, which is what the redis client yields", async () => {
-    redis.scanIterator.mockReturnValueOnce(
-      makeAsyncIterator([
-        ["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"],
-        ["BROADCAST_QUEUE_Rrm1"],
-      ])
-    );
+    jest
+      .mocked(redis.scanIterator)
+      .mockReturnValueOnce(
+        makeAsyncIterator([
+          ["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"],
+          ["BROADCAST_QUEUE_Rrm1"],
+        ])
+      );
 
     await main();
 
@@ -54,9 +58,9 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("continues iteration when a single drain rejects", async () => {
-    redis.scanIterator.mockReturnValueOnce(
-      makeAsyncIterator(["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"])
-    );
+    jest
+      .mocked(redis.scanIterator)
+      .mockReturnValueOnce(makeAsyncIterator(["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"]));
     broadcastQueue.drain
       .mockRejectedValueOnce(new Error("db blip"))
       .mockResolvedValueOnce({ drained: 1 });
@@ -66,7 +70,7 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("passes MATCH/COUNT to scanIterator", async () => {
-    redis.scanIterator.mockReturnValueOnce(makeAsyncIterator([]));
+    jest.mocked(redis.scanIterator).mockReturnValueOnce(makeAsyncIterator([]));
     await main();
     expect(redis.scanIterator).toHaveBeenCalledWith(
       expect.objectContaining({ MATCH: "BROADCAST_QUEUE_*" })
@@ -74,8 +78,8 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("swallows scanIterator failure so cron doesn't crash", async () => {
-    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
-    redis.scanIterator.mockImplementationOnce(() => {
+    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
+    jest.mocked(redis.scanIterator).mockImplementationOnce(() => {
       throw new Error("redis down");
     });
     await expect(main()).resolves.toBeUndefined();
@@ -84,7 +88,7 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("no-ops cleanly when no keys match", async () => {
-    redis.scanIterator.mockReturnValueOnce(makeAsyncIterator([]));
+    jest.mocked(redis.scanIterator).mockReturnValueOnce(makeAsyncIterator([]));
     await expect(main()).resolves.toBeUndefined();
     expect(broadcastQueue.drain).not.toHaveBeenCalled();
   });

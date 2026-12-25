@@ -1,14 +1,16 @@
-// jest.config disables babel transform, so jest.mock is NOT hoisted — must be
-// declared before any require of the mocked module path.
+import * as replyTokenQueueModule from "../../src/util/replyTokenQueue";
+import type { BotEvent } from "../../src/service/botEvents/event";
+import { __testing } from "../../bin/EventDequeue";
+
 jest.mock("../../src/util/replyTokenQueue", () => ({
   saveToken: jest.fn().mockResolvedValue(undefined),
   pullFreshToken: jest.fn(),
 }));
 
-const replyTokenQueue = require("../../src/util/replyTokenQueue");
-const { saveReplyToken } = require("../../bin/EventDequeue").__testing;
+const replyTokenQueue = jest.mocked(replyTokenQueueModule);
+const { saveReplyToken } = __testing;
 
-function makeEvent(type, id, token = "reply-tok-123") {
+function makeEvent(type: string, id: string, token: string | null = "reply-tok-123"): BotEvent {
   return {
     replyToken: token,
     timestamp: 1700000000000,

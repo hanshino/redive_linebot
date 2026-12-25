@@ -3,11 +3,25 @@
 // skill→standard fallback, ROUND_CLEARED re-pick, DAILY_LIMIT_EXCEEDED per-user stop,
 // NO_ACTIVE_SEASON batch abort, and ineligible-user skip.
 
+import { partial } from "../../__tests__/helpers/partial";
+import * as AutoWorldBossAttack from "../../bin/AutoWorldBossAttack";
+import * as WorldBossRoundModule from "../../src/model/application/WorldBossRound";
+import type { RoundWithBoss } from "../../src/model/application/WorldBossRound";
+import * as SubscriptionServiceModule from "../../src/service/SubscriptionService";
+import * as AttackServiceModule from "../../src/service/WorldBossAttackService";
+import type { AttackOutcome, Loadout } from "../../src/service/WorldBossAttackService";
+import type { BatchCounters } from "../../src/service/WorldBossAutoAttackService";
+import * as BattleServiceModule from "../../src/service/WorldBossBattleService";
+import type { DailyCost } from "../../src/service/WorldBossBattleService";
+import * as SeasonServiceModule from "../../src/service/WorldBossSeasonService";
+import type { BattleStatus } from "../../src/service/WorldBossSeasonService";
+import { mysql } from "../../src/util/mysql";
+
 jest.mock("config", () => {
-  const store = {
+  const store: Record<string, unknown> = {
     "worldboss.daily_cost_limit": 100,
   };
-  return { get: jest.fn(key => store[key]) };
+  return { get: jest.fn((key: string) => store[key]) };
 });
 
 jest.mock("../../src/service/SubscriptionService", () => ({
@@ -28,25 +42,35 @@ jest.mock("../../src/model/application/WorldBossRound", () => ({
   listCurrentCycle: jest.fn(),
 }));
 
-const { mysql } = require("../../src/util/mysql");
-const SubscriptionService = require("../../src/service/SubscriptionService");
-const SeasonService = require("../../src/service/WorldBossSeasonService");
-const BattleService = require("../../src/service/WorldBossBattleService");
-const AttackService = require("../../src/service/WorldBossAttackService");
-const WorldBossRound = require("../../src/model/application/WorldBossRound");
-const AutoWorldBossAttack = require("../../bin/AutoWorldBossAttack");
+const SubscriptionService = jest.mocked(SubscriptionServiceModule);
+const SeasonService = jest.mocked(SeasonServiceModule);
+const BattleService = jest.mocked(BattleServiceModule);
+const AttackService = jest.mocked(AttackServiceModule);
+const WorldBossRound = jest.mocked(WorldBossRoundModule);
+
+type CurrentCycle = Awaited<ReturnType<typeof WorldBossRound.listCurrentCycle>>;
+
+/** The first query sent to the database. */
+function firstQuery(): [sql: string, params: readonly unknown[]] {
+  const [sql, params]: unknown[] = jest.mocked(mysql.raw).mock.calls[0] ?? [];
+  return [String(sql), Array.isArray(params) ? params : []];
+}
 
 /** Tonight's targets: who is entitled, and the preference rows that exist for them. */
-function primeTargets(userIds, preferences = []) {
+function primeTargets(userIds: string[], preferences: object[] = []): void {
   SubscriptionService.listUserIdsWithEffect.mockResolvedValue(userIds);
-  mysql.raw.mockResolvedValueOnce([preferences]);
+  jest.mocked(mysql.raw).mockResolvedValueOnce([preferences]);
 }
 
-function round(id, currentHp, { clearedAt = null } = {}) {
-  return { id, current_hp: String(currentHp), cleared_at: clearedAt };
+function round(
+  id: number,
+  currentHp: number,
+  { clearedAt = null }: { clearedAt?: Date | null } = {}
+): RoundWithBoss {
+  return partial<RoundWithBoss>({ id, current_hp: String(currentHp), cleared_at: clearedAt });
 }
 
-function err(code) {
+function err(code: string): Error {
   return Object.assign(new Error(code), { code });
 }
 
@@ -54,10 +78,10 @@ function err(code) {
 // implementations — a test that queues 3 "once" values but only consumes 2 leaks the
 // 3rd into the next test. Every mock that any test drives with "Once" chains must be
 // fully .mockReset() between tests, not just .mockClear()'d.
-function resetDomainMocks() {
+function resetDomainMocks(): void {
   SubscriptionService.hasEffect.mockReset();
   SubscriptionService.listUserIdsWithEffect.mockReset().mockResolvedValue([]);
-  mysql.raw.mockReset().mockResolvedValue([]);
+  jest.mocked(mysql.raw).mockReset().mockResolvedValue([]);
   AttackService.getLoadout.mockReset();
   AttackService.autoAttack.mockReset();
   BattleService.getRemainingDailyCost.mockReset();
@@ -95,29 +119,38 @@ describe("AutoWorldBossAttack.pickLowestHpRound", () => {
 describe("AutoWorldBossAttack.attackForUser", () => {
   const SEASON_ID = 7;
   const target = { user_id: "Uworld", auto_world_boss_mode: "standard" };
-  const counters = () => ({ hits: 0, usersAttacked: 0, usersSkipped: 0, usersFailed: 0 });
+  const counters = (): BatchCounters => ({
+    hits: 0,
+    usersAttacked: 0,
+    usersSkipped: 0,
+    usersFailed: 0,
+  });
 
   beforeEach(() => {
     resetDomainMocks();
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    AttackService.getLoadout.mockResolvedValue({
-      jobKey: "adventurer",
-      level: 5,
-      costs: { standardCost: 10, skillCost: 8, skillName: "奮力揮擊" },
-    });
-    WorldBossRound.listCurrentCycle.mockResolvedValue({
-      rounds: [round(1, 500), round(2, 100)],
-    });
-    AttackService.autoAttack.mockResolvedValue({ result: {} });
+    AttackService.getLoadout.mockResolvedValue(
+      partial<Loadout>({
+        jobKey: "adventurer",
+        level: 5,
+        costs: { standardCost: 10, skillCost: 8, skillName: "奮力揮擊" },
+      })
+    );
+    WorldBossRound.listCurrentCycle.mockResolvedValue(
+      partial<CurrentCycle>({ rounds: [round(1, 500), round(2, 100)] })
+    );
+    AttackService.autoAttack.mockResolvedValue(partial<AttackOutcome>({ result: {} }));
   });
 
   it("logs tonight's hits, skill hits and spent quota once the user is done", async () => {
-    mysql.raw.mockClear();
-    AttackService.getLoadout.mockResolvedValue({ costs: { standardCost: 10, skillCost: 8 } });
+    jest.mocked(mysql.raw).mockClear();
+    AttackService.getLoadout.mockResolvedValue(
+      partial<Loadout>({ costs: { standardCost: 10, skillCost: 8 } })
+    );
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 25 })
-      .mockResolvedValueOnce({ remaining: 17 })
-      .mockResolvedValueOnce({ remaining: 7 });
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 25 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 17 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 7 }));
 
     await AutoWorldBossAttack.attackForUser(
       { user_id: "Uworld", auto_world_boss_mode: "skill" },
@@ -126,15 +159,15 @@ describe("AutoWorldBossAttack.attackForUser", () => {
     );
 
     expect(mysql.raw).toHaveBeenCalledTimes(1);
-    const [sql, params] = mysql.raw.mock.calls[0];
+    const [sql, params] = firstQuery();
     expect(sql).toContain("auto_world_boss_job_log");
     expect(params[0]).toBe("Uworld");
     expect(params.slice(2)).toEqual([2, 2, 16]);
   });
 
   it("writes no log row when nothing was attacked", async () => {
-    mysql.raw.mockClear();
-    BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 3 });
+    jest.mocked(mysql.raw).mockClear();
+    BattleService.getRemainingDailyCost.mockResolvedValue(partial<DailyCost>({ remaining: 3 }));
     await AutoWorldBossAttack.attackForUser(target, SEASON_ID, counters());
     expect(mysql.raw).not.toHaveBeenCalled();
   });
@@ -151,12 +184,12 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   it("re-picks the lowest-hp uncleared round on every hit, spending the remaining daily quota only", async () => {
     // Remaining decreases as we go: 25 -> 15 -> 5 (below standardCost=10, stops).
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 25 })
-      .mockResolvedValueOnce({ remaining: 15 })
-      .mockResolvedValueOnce({ remaining: 5 });
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 25 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 15 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 5 }));
     WorldBossRound.listCurrentCycle
-      .mockResolvedValueOnce({ rounds: [round(1, 500), round(2, 100)] })
-      .mockResolvedValueOnce({ rounds: [round(1, 500), round(2, 80)] });
+      .mockResolvedValueOnce(partial<CurrentCycle>({ rounds: [round(1, 500), round(2, 100)] }))
+      .mockResolvedValueOnce(partial<CurrentCycle>({ rounds: [round(1, 500), round(2, 80)] }));
 
     const c = counters();
     await AutoWorldBossAttack.attackForUser(target, SEASON_ID, c);
@@ -181,7 +214,7 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   it("stops entirely once remaining quota drops below the standard cost — ignores prior manual usage, only cares about what's left", async () => {
     // Whatever was used manually is already baked into "remaining" by BattleService —
     // this cron never reads "used", only "remaining".
-    BattleService.getRemainingDailyCost.mockResolvedValueOnce({ remaining: 9 }); // < standardCost(10)
+    BattleService.getRemainingDailyCost.mockResolvedValueOnce(partial<DailyCost>({ remaining: 9 })); // < standardCost(10)
     const c = counters();
     await AutoWorldBossAttack.attackForUser(target, SEASON_ID, c);
     expect(AttackService.autoAttack).not.toHaveBeenCalled();
@@ -190,12 +223,12 @@ describe("AutoWorldBossAttack.attackForUser", () => {
 
   it("mode=skill uses skill attacks while quota covers the skill cost", async () => {
     const skillTarget = { user_id: "Uskill", auto_world_boss_mode: "skill" };
-    AttackService.getLoadout.mockResolvedValue({
-      costs: { standardCost: 10, skillCost: 15, skillName: "x" },
-    });
+    AttackService.getLoadout.mockResolvedValue(
+      partial<Loadout>({ costs: { standardCost: 10, skillCost: 15, skillName: "x" } })
+    );
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 20 })
-      .mockResolvedValueOnce({ remaining: 5 }); // < standardCost(10) too -> stop
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 20 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 5 })); // < standardCost(10) too -> stop
     const c = counters();
     await AutoWorldBossAttack.attackForUser(skillTarget, SEASON_ID, c);
 
@@ -209,13 +242,13 @@ describe("AutoWorldBossAttack.attackForUser", () => {
     const skillTarget = { user_id: "Uskill", auto_world_boss_mode: "skill" };
     // skillCost=15, standardCost=10. remaining=20 covers skill; remaining=12 doesn't cover
     // skill but does cover standard; remaining=5 doesn't cover even standard -> stop.
-    AttackService.getLoadout.mockResolvedValue({
-      costs: { standardCost: 10, skillCost: 15, skillName: "x" },
-    });
+    AttackService.getLoadout.mockResolvedValue(
+      partial<Loadout>({ costs: { standardCost: 10, skillCost: 15, skillName: "x" } })
+    );
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 20 })
-      .mockResolvedValueOnce({ remaining: 12 })
-      .mockResolvedValueOnce({ remaining: 5 });
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 20 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 12 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 5 }));
 
     const c = counters();
     await AutoWorldBossAttack.attackForUser(skillTarget, SEASON_ID, c);
@@ -233,12 +266,12 @@ describe("AutoWorldBossAttack.attackForUser", () => {
 
   it("re-picks and retries (bounded) on ROUND_STALE / ROUND_CLEARED, then succeeds", async () => {
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 30 })
-      .mockResolvedValueOnce({ remaining: 5 }); // stop after the one successful hit
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 30 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 5 })); // stop after the one successful hit
     AttackService.autoAttack
       .mockRejectedValueOnce(err("ROUND_STALE"))
       .mockRejectedValueOnce(err("ROUND_CLEARED"))
-      .mockResolvedValueOnce({ result: {} });
+      .mockResolvedValueOnce(partial<AttackOutcome>({ result: {} }));
 
     const c = counters();
     const outcome = await AutoWorldBossAttack.attackForUser(target, SEASON_ID, c);
@@ -251,7 +284,7 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   });
 
   it("gives up on this user (not the whole batch) once the retry bound is exhausted", async () => {
-    BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 30 });
+    BattleService.getRemainingDailyCost.mockResolvedValue(partial<DailyCost>({ remaining: 30 }));
     AttackService.autoAttack.mockRejectedValue(err("ROUND_STALE"));
 
     const c = counters();
@@ -266,10 +299,10 @@ describe("AutoWorldBossAttack.attackForUser", () => {
 
   it("DAILY_LIMIT_EXCEEDED stops this user only, batch continues (abortBatch: false)", async () => {
     BattleService.getRemainingDailyCost
-      .mockResolvedValueOnce({ remaining: 30 })
-      .mockResolvedValueOnce({ remaining: 20 });
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 30 }))
+      .mockResolvedValueOnce(partial<DailyCost>({ remaining: 20 }));
     AttackService.autoAttack
-      .mockResolvedValueOnce({ result: {} })
+      .mockResolvedValueOnce(partial<AttackOutcome>({ result: {} }))
       .mockRejectedValueOnce(err("DAILY_LIMIT_EXCEEDED"));
 
     const c = counters();
@@ -284,7 +317,7 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   it.each(["NO_ACTIVE_SEASON", "SEASON_ENDED", "NO_ACTIVE_ROUND"])(
     "%s aborts the whole batch (abortBatch: true) instead of just skipping this user",
     async code => {
-      BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 30 });
+      BattleService.getRemainingDailyCost.mockResolvedValue(partial<DailyCost>({ remaining: 30 }));
       AttackService.autoAttack.mockRejectedValue(err(code));
 
       const c = counters();
@@ -295,10 +328,12 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   );
 
   it("no uncleared round left at all (all cleared) also aborts the batch with NO_ACTIVE_ROUND", async () => {
-    BattleService.getRemainingDailyCost.mockResolvedValueOnce({ remaining: 30 });
-    WorldBossRound.listCurrentCycle.mockResolvedValueOnce({
-      rounds: [round(1, 0), round(2, 0, { clearedAt: new Date() })],
-    });
+    BattleService.getRemainingDailyCost.mockResolvedValueOnce(
+      partial<DailyCost>({ remaining: 30 })
+    );
+    WorldBossRound.listCurrentCycle.mockResolvedValueOnce(
+      partial<CurrentCycle>({ rounds: [round(1, 0), round(2, 0, { clearedAt: new Date() })] })
+    );
 
     const c = counters();
     const outcome = await AutoWorldBossAttack.attackForUser(target, SEASON_ID, c);
@@ -307,7 +342,9 @@ describe("AutoWorldBossAttack.attackForUser", () => {
   });
 
   it("other/unclassified errors log and move on to the next user without aborting the batch", async () => {
-    BattleService.getRemainingDailyCost.mockResolvedValueOnce({ remaining: 30 });
+    BattleService.getRemainingDailyCost.mockResolvedValueOnce(
+      partial<DailyCost>({ remaining: 30 })
+    );
     AttackService.autoAttack.mockRejectedValueOnce(new Error("mysterious failure"));
 
     const c = counters();
@@ -360,7 +397,7 @@ describe("AutoWorldBossAttack.loadTargets", () => {
       { user_id: "Uskill", auto_world_boss_mode: "skill" },
     ]);
     expect(mysql.raw).toHaveBeenCalledTimes(1);
-    const [sql, params] = mysql.raw.mock.calls[0];
+    const [sql, params] = firstQuery();
     expect(sql).toMatch(/from `user_auto_preference` where `user_id` in/);
     expect(params).toEqual(["Unone", "Unull", "Uoff", "Uskill"]);
   });
@@ -369,16 +406,15 @@ describe("AutoWorldBossAttack.loadTargets", () => {
 describe("AutoWorldBossAttack.main — batch orchestration", () => {
   beforeEach(() => {
     resetDomainMocks();
-    SeasonService.getBattleStatus.mockResolvedValue({
-      ended: false,
-      season: { id: 1 },
-    });
+    SeasonService.getBattleStatus.mockResolvedValue(
+      partial<BattleStatus>({ ended: false, season: { id: 1 } })
+    );
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    AttackService.getLoadout.mockResolvedValue({
-      costs: { standardCost: 10, skillCost: 8, skillName: "x" },
-    });
-    BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 5 }); // no hits, fast path
-    WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [] });
+    AttackService.getLoadout.mockResolvedValue(
+      partial<Loadout>({ costs: { standardCost: 10, skillCost: 8, skillName: "x" } })
+    );
+    BattleService.getRemainingDailyCost.mockResolvedValue(partial<DailyCost>({ remaining: 5 })); // no hits, fast path
+    WorldBossRound.listCurrentCycle.mockResolvedValue(partial<CurrentCycle>({ rounds: [] }));
   });
 
   it("aborts the batch immediately (no target processing) when there is no active season", async () => {
@@ -391,7 +427,9 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
   });
 
   it("aborts the batch immediately when the active season has already ended", async () => {
-    SeasonService.getBattleStatus.mockResolvedValueOnce({ ended: true, season: { id: 1 } });
+    SeasonService.getBattleStatus.mockResolvedValueOnce(
+      partial<BattleStatus>({ ended: true, season: { id: 1 } })
+    );
     primeTargets(["Ua"]);
 
     await AutoWorldBossAttack.main();
@@ -407,8 +445,10 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
         { user_id: "Usecond", auto_world_boss: 1, auto_world_boss_mode: "standard" },
       ]
     );
-    BattleService.getRemainingDailyCost.mockResolvedValue({ remaining: 30 });
-    WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [round(1, 100)] });
+    BattleService.getRemainingDailyCost.mockResolvedValue(partial<DailyCost>({ remaining: 30 }));
+    WorldBossRound.listCurrentCycle.mockResolvedValue(
+      partial<CurrentCycle>({ rounds: [round(1, 100)] })
+    );
     AttackService.autoAttack.mockRejectedValue(err("NO_ACTIVE_SEASON"));
 
     await AutoWorldBossAttack.main();
@@ -418,15 +458,13 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
   });
 
   it("a second concurrent invocation while one run is in-flight is a no-op (running guard)", async () => {
-    let resolveGate;
-    SeasonService.getBattleStatus.mockImplementationOnce(
-      () => new Promise(resolve => (resolveGate = resolve))
-    );
+    const gate = Promise.withResolvers<BattleStatus | null>();
+    SeasonService.getBattleStatus.mockImplementationOnce(() => gate.promise);
     primeTargets([]);
 
     const first = AutoWorldBossAttack.main();
     const second = AutoWorldBossAttack.main(); // should return immediately, no-op
-    resolveGate({ ended: false, season: { id: 1 } });
+    gate.resolve(partial<BattleStatus>({ ended: false, season: { id: 1 } }));
     await Promise.all([first, second]);
 
     expect(SeasonService.getBattleStatus).toHaveBeenCalledTimes(1);

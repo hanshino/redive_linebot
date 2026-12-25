@@ -1,14 +1,16 @@
-// jest.config disables babel transform — jest.mock must precede requires.
-// See feedback_jest_mock_hoisting.md
+import * as broadcastQueueModule from "../../src/util/broadcastQueue";
+import { DefaultLogger } from "../../src/util/Logger";
+import type { BotEvent } from "../../src/service/botEvents/event";
+import { __testing } from "../../bin/EventDequeue";
+
 jest.mock("../../src/util/broadcastQueue", () => ({
   drain: jest.fn().mockResolvedValue({ drained: 0 }),
 }));
 
-const broadcastQueue = require("../../src/util/broadcastQueue");
-const { DefaultLogger } = require("../../src/util/Logger");
-const { tryDrainBroadcast } = require("../../bin/EventDequeue").__testing;
+const broadcastQueue = jest.mocked(broadcastQueueModule);
+const { tryDrainBroadcast } = __testing;
 
-function makeEvent(type, id) {
+function makeEvent(type: string, id: string): BotEvent {
   return { source: { type, [`${type}Id`]: id } };
 }
 
@@ -57,9 +59,11 @@ describe("EventDequeue.tryDrainBroadcast", () => {
   });
 
   it("swallows drain errors without throwing", async () => {
-    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     broadcastQueue.drain.mockRejectedValueOnce(new Error("boom"));
-    expect(() => tryDrainBroadcast(makeEvent("group", "Ggrp1"))).not.toThrow();
+    expect(() => {
+      tryDrainBroadcast(makeEvent("group", "Ggrp1"));
+    }).not.toThrow();
     await flush();
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();

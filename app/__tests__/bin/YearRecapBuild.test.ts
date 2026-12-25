@@ -1,7 +1,8 @@
-const { assemble, summarizeChat, maxWinStreak, percentiles } = require("../../bin/YearRecapBuild");
+import type { RecapSource } from "../../src/model/application/YearRecapSource";
+import { assemble, summarizeChat, maxWinStreak, percentiles } from "../../bin/YearRecapBuild";
 
-const day = (d, msg_count, user_id = "A") => ({ user_id, d, msg_count });
-const emptyRaw = () => ({
+const day = (d: string, msg_count: number, user_id = "A") => ({ user_id, d, msg_count });
+const emptyRaw = (): RecapSource => ({
   chatDays: [],
   lateNights: [],
   keywords: [],
@@ -57,8 +58,8 @@ describe("YearRecapBuild", () => {
   test("assemble builds sections, ranks them, and picks the strongest as the highlight", () => {
     const raw = emptyRaw();
     // A: light chatter, heavy and lucky gacha player. B: heavy chatter only.
-    for (let i = 1; i <= 7; i++) raw.chatDays.push(day(`2026-06-0${i}`, 1, "A"));
-    for (let i = 1; i <= 8; i++) raw.chatDays.push(day(`2026-06-0${i}`, 50, "B"));
+    for (let i = 1; i <= 7; i++) raw.chatDays.push(day(`2026-06-0${String(i)}`, 1, "A"));
+    for (let i = 1; i <= 8; i++) raw.chatDays.push(day(`2026-06-0${String(i)}`, 50, "B"));
     raw.lateNights = [
       { user_id: "A", c: "3" },
       { user_id: "nobody", c: "9" },
@@ -100,7 +101,7 @@ describe("YearRecapBuild", () => {
     const recaps = assemble(raw);
     const a = recaps.get("A");
 
-    expect(a.chat).toMatchObject({
+    expect(a?.chat).toMatchObject({
       messages: 7,
       activeDays: 7,
       longestStreak: 7,
@@ -108,15 +109,15 @@ describe("YearRecapBuild", () => {
       lateNights: 3,
     });
     expect(recaps.has("nobody")).toBe(false);
-    expect(a.keywords).toEqual([{ keyword: "布丁", count: 12 }]);
-    expect(a.gacha).toMatchObject({
+    expect(a?.keywords).toEqual([{ keyword: "布丁", count: 12 }]);
+    expect(a?.gacha).toMatchObject({
       pulls: 200,
       rainbow: 10,
       percentile: 66,
       luckPercentile: 50,
       favorite: { name: "可可蘿", image: "img", count: 3 },
     });
-    expect(a.janken).toEqual({
+    expect(a?.janken).toEqual({
       matches: 3,
       wins: 2,
       loses: 1,
@@ -126,15 +127,17 @@ describe("YearRecapBuild", () => {
       nemesis: { name: "宿敵", matches: 2 },
       percentile: 0,
     });
-    expect(a.achievements).toEqual({
+    expect(a?.achievements).toEqual({
       unlocked: 2,
       rarest: { name: "稀有", icon: "b", owners: 3 },
       percentile: 0,
     });
-    expect(a.highlight).toEqual({ key: "gacha", percentile: 66 });
-    expect(recaps.get("B").highlight).toEqual({ key: "chat", percentile: 50 });
+    expect(a?.highlight).toEqual({ key: "gacha", percentile: 66 });
+    expect(recaps.get("B")?.highlight).toEqual({ key: "chat", percentile: 50 });
     // D pulled too few times for luck to mean anything.
-    expect(recaps.get("D").gacha.luckPercentile).toBeUndefined();
+    const lucky = recaps.get("D")?.gacha;
+    if (!lucky) throw new Error("D has no gacha section");
+    expect(lucky.luckPercentile).toBeUndefined();
   });
 
   test("assemble drops users with under a week of chat and no game activity", () => {
@@ -150,7 +153,7 @@ describe("YearRecapBuild", () => {
       { user_id: "G1", pulls: 10, rainbow: 1 },
       { user_id: "G2", pulls: 20, rainbow: 1 },
     ];
-    const unlock = (user_id, n) =>
+    const unlock = (user_id: string, n: number) =>
       Array.from({ length: n }, (_, i) => ({ user_id, achievement_id: i + 1 }));
     raw.achievementUnlocks = [
       ...unlock("G1", 2),
@@ -160,7 +163,7 @@ describe("YearRecapBuild", () => {
     ];
     const recaps = assemble(raw);
     expect(recaps.size).toBe(2);
-    expect(recaps.get("G1").achievements.percentile).toBe(0);
-    expect(recaps.get("G2").achievements.percentile).toBe(50);
+    expect(recaps.get("G1")?.achievements?.percentile).toBe(0);
+    expect(recaps.get("G2")?.achievements?.percentile).toBe(50);
   });
 });

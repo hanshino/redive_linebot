@@ -1,16 +1,15 @@
-const { mysql } = require("../../src/util/mysql");
-const { DefaultLogger } = require("../../src/util/Logger");
-
-const { main } = require("../../bin/ChatExpEventsPrune");
+import { mysql } from "../../src/util/mysql";
+import { DefaultLogger } from "../../src/util/Logger";
+import { main } from "../../bin/ChatExpEventsPrune";
 
 describe("ChatExpEventsPrune", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mysql.raw.mockReset();
+    jest.mocked(mysql.raw).mockReset();
   });
 
   it("issues a single 30-day retention DELETE on chat_exp_events", async () => {
-    mysql.raw.mockResolvedValue([{ affectedRows: 42 }]);
+    jest.mocked(mysql.raw).mockResolvedValue([{ affectedRows: 42 }]);
 
     await main();
 
@@ -25,14 +24,14 @@ describe("ChatExpEventsPrune", () => {
   });
 
   it("returns cleanly when there's nothing to prune", async () => {
-    mysql.raw.mockResolvedValue([{ affectedRows: 0 }]);
+    jest.mocked(mysql.raw).mockResolvedValue([{ affectedRows: 0 }]);
     await expect(main()).resolves.toBeUndefined();
     expect(mysql.raw).toHaveBeenCalledTimes(1);
     expect(DefaultLogger.error).not.toHaveBeenCalled();
   });
 
   it("swallows errors so cron doesn't crash the worker", async () => {
-    mysql.raw.mockImplementation(() => {
+    jest.mocked(mysql.raw).mockImplementation(() => {
       throw new Error("db connection lost");
     });
 
@@ -41,7 +40,7 @@ describe("ChatExpEventsPrune", () => {
   });
 
   it("swallows errors the DELETE rejects with", async () => {
-    mysql.raw.mockRejectedValue(new Error("lock wait timeout"));
+    jest.mocked(mysql.raw).mockRejectedValue(new Error("lock wait timeout"));
 
     await expect(main()).resolves.toBeUndefined();
     expect(DefaultLogger.error).toHaveBeenCalled();

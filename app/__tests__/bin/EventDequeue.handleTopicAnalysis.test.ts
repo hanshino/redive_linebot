@@ -1,5 +1,7 @@
-const { redis } = require("../../src/util/redis");
-const { handleTopicAnalysis } = require("../../bin/EventDequeue").__testing;
+import { redis } from "../../src/util/redis";
+import { __testing } from "../../bin/EventDequeue";
+
+const { handleTopicAnalysis } = __testing;
 
 function groupTextEvent({
   userId = "Uaaa",
@@ -18,8 +20,8 @@ function groupTextEvent({
 describe("EventDequeue.handleTopicAnalysis", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    redis.get.mockResolvedValue(null);
-    redis.lPush.mockResolvedValue(0);
+    jest.mocked(redis.get).mockResolvedValue(null);
+    jest.mocked(redis.lPush).mockResolvedValue(0);
   });
 
   it("enqueues the minimal payload for a group text event", async () => {
@@ -33,9 +35,9 @@ describe("EventDequeue.handleTopicAnalysis", () => {
     );
 
     expect(redis.lPush).toHaveBeenCalledTimes(1);
-    const [key, raw] = redis.lPush.mock.calls[0];
+    const [key, raw] = jest.mocked(redis.lPush).mock.calls[0] ?? [];
     expect(key).toBe("TOPIC_ANALYSIS_RECORD");
-    expect(JSON.parse(raw)).toEqual({
+    expect(JSON.parse(String(raw))).toEqual({
       userId: "Uaaa",
       groupId: "Gbbb",
       text: "今天凱留又爆死了",
@@ -105,30 +107,30 @@ describe("EventDequeue.handleTopicAnalysis", () => {
   it("enqueues single-char messages (lone 「哦」 is a countable utterance)", async () => {
     await handleTopicAnalysis(groupTextEvent({ text: "哦" }));
     expect(redis.lPush).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(redis.lPush.mock.calls[0][1]).text).toBe("哦");
+    expect(JSON.parse(String(jest.mocked(redis.lPush).mock.calls[0]?.[1])).text).toBe("哦");
   });
 
   it("enqueues when trimmed length is exactly 2", async () => {
     await handleTopicAnalysis(groupTextEvent({ text: " 笑死 " }));
     expect(redis.lPush).toHaveBeenCalledTimes(1);
-    const payload = JSON.parse(redis.lPush.mock.calls[0][1]);
+    const payload = JSON.parse(String(jest.mocked(redis.lPush).mock.calls[0]?.[1]));
     // text is enqueued raw (untrimmed) — the analyzer cron owns normalization.
     expect(payload.text).toBe(" 笑死 ");
   });
 
   describe("TOPIC_ANALYSIS_PAUSED kill-switch", () => {
     it("short-circuits when flag is '1'", async () => {
-      redis.get.mockImplementation(key =>
-        Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "1" : null)
-      );
+      jest
+        .mocked(redis.get)
+        .mockImplementation(key => Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "1" : null));
       await handleTopicAnalysis(groupTextEvent());
       expect(redis.lPush).not.toHaveBeenCalled();
     });
 
     it("still records when flag is '0'", async () => {
-      redis.get.mockImplementation(key =>
-        Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "0" : null)
-      );
+      jest
+        .mocked(redis.get)
+        .mockImplementation(key => Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "0" : null));
       await handleTopicAnalysis(groupTextEvent());
       expect(redis.lPush).toHaveBeenCalledTimes(1);
     });
@@ -136,12 +138,12 @@ describe("EventDequeue.handleTopicAnalysis", () => {
 
   describe("isolation — must never throw", () => {
     it("swallows redis.lPush rejection", async () => {
-      redis.lPush.mockRejectedValue(new Error("redis down"));
+      jest.mocked(redis.lPush).mockRejectedValue(new Error("redis down"));
       await expect(handleTopicAnalysis(groupTextEvent())).resolves.toBeUndefined();
     });
 
     it("swallows redis.get rejection", async () => {
-      redis.get.mockRejectedValue(new Error("redis down"));
+      jest.mocked(redis.get).mockRejectedValue(new Error("redis down"));
       await expect(handleTopicAnalysis(groupTextEvent())).resolves.toBeUndefined();
       expect(redis.lPush).not.toHaveBeenCalled();
     });

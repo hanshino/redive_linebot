@@ -1,52 +1,60 @@
 // U9(a)：bin → U3 service 的隔離 MySQL 證據。只使用 Princess_wbtest_auto_janken_bin_*。
 // Redis 是 Jest 全域 mock；不啟動真 scheduler/worker/server，不 monkeypatch mysql.transaction。
-const { execFileSync } = require("child_process");
+import { execFileSync } from "node:child_process";
+import type * as WorldBossFixture from "../../src/__tests__/helpers/worldBossFixture";
+import { getClient } from "../../src/lib/bot";
+import type * as JankenAutoMatchmakingService from "../../src/service/JankenAutoMatchmakingService";
+import { redis } from "../../src/util/redis";
+import type * as AutoJankenMatchmakingBin from "../AutoJankenMatchmaking";
 
-process.env.DOTENV_CONFIG_QUIET = "true";
-process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-const {
-  SETUP_TIMEOUT_MS,
-  createWorldBossTestDatabase,
-} = require("../../src/__tests__/helpers/worldBossFixture");
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../src/__tests__/helpers/worldBossFixture");
 
-function assertIsolatedLocalMysql() {
-  if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-    throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
+function assertIsolatedLocalMysql(): void {
+  const host = process.env["DB_HOST"] ?? "";
+  if (!["localhost", "127.0.0.1"].includes(host)) {
+    throw new Error(`refuse: DB_HOST is not local (${host})`);
   }
-  const port = process.env.DB_PORT || "3306";
+  const configuredPort = process.env["DB_PORT"] ?? "";
+  const port = configuredPort === "" ? "3306" : configuredPort;
   const names = execFileSync(
     "docker",
     ["ps", "--filter", `publish=${port}`, "--format", "{{.Names}}"],
     { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }
   ).trim();
-  if (!names) throw new Error(`refuse: no local Docker MySQL publishes port ${port}`);
+  if (names === "") throw new Error(`refuse: no local Docker MySQL publishes port ${port}`);
 }
 assertIsolatedLocalMysql();
 
 const testDatabase = createWorldBossTestDatabase("auto_janken_bin");
-if (!/^Princess_wbtest_auto_janken_bin_/.test(testDatabase.databaseName)) {
+if (!testDatabase.databaseName.startsWith("Princess_wbtest_auto_janken_bin_")) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../src/util/mysql", () => ({ mysql }));
+jest.doMock("../../src/util/mysql", () => ({ mysql }));
 
 // Runtime service/bin load only after guard + isolated mysql mock.
-const { getClient } = require("../../src/lib/bot");
-const { redis } = require("../../src/util/redis");
-const Service = require("../../src/service/JankenAutoMatchmakingService");
+const Service = jest.requireActual<typeof JankenAutoMatchmakingService>(
+  "../../src/service/JankenAutoMatchmakingService"
+);
 const runSpy = jest.spyOn(Service, "runDailyAutoMatch");
-const AutoJankenMatchmaking = require("../AutoJankenMatchmaking");
+const AutoJankenMatchmaking = jest.requireActual<typeof AutoJankenMatchmakingBin>(
+  "../AutoJankenMatchmaking"
+);
 
 jest.setTimeout(90000);
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string): string => "U" + ch.repeat(32);
 const USERS = [U("a"), U("b"), U("c"), U("d")];
 const ACTIVE_START = new Date("2029-01-01T00:00:00.000Z");
 const ACTIVE_END = new Date("2031-01-01T00:00:00.000Z");
-const atTaipei = (date, time) => new Date(`${date}T${time}+08:00`);
+const atTaipei = (date: string, time: string): Date => new Date(`${date}T${time}+08:00`);
 
-async function seedUser(userId) {
+async function seedUser(userId: string): Promise<void> {
   await mysql("user").insert({ platform: "line", platform_id: userId });
   await mysql("subscribe_user").insert({
     user_id: userId,
@@ -94,7 +102,7 @@ describe("AutoJankenMatchmaking bin (isolated DB)", () => {
     for (const [date, time] of [
       ["2030-01-01", "20:59:59"],
       ["2030-01-05", "21:01:00"],
-    ]) {
+    ] as const) {
       const result = await AutoJankenMatchmaking.main({ now: atTaipei(date, time) });
       expect(result).toMatchObject({
         claimed: false,
@@ -111,7 +119,7 @@ describe("AutoJankenMatchmaking bin (isolated DB)", () => {
   test("兩個 bin worker 同日同時啟動：只有一個 claim，結算只一次；restart 不二扣/不重打", async () => {
     const now = atTaipei("2030-01-02", "21:00:00");
     const clock = jest.fn(() => now);
-    const lineCallsBefore = getClient.mock.calls.length;
+    const lineCallsBefore = jest.mocked(getClient).mock.calls.length;
 
     const results = await Promise.all([
       AutoJankenMatchmaking.main({ now, clock, rng: () => 0 }),
@@ -133,7 +141,7 @@ describe("AutoJankenMatchmaking bin (isolated DB)", () => {
     expect(await mysql("janken_records").where({ source: "auto" })).toHaveLength(2);
     expect(await mysql("janken_result")).toHaveLength(4);
     expect(clock).toHaveBeenCalledTimes(2);
-    expect(getClient.mock.calls.length).toBe(lineCallsBefore);
+    expect(jest.mocked(getClient).mock.calls.length).toBe(lineCallsBefore);
     expect(redis.set).not.toHaveBeenCalled();
     expect(redis.del).not.toHaveBeenCalled();
     expect(redis.zAdd).not.toHaveBeenCalled();

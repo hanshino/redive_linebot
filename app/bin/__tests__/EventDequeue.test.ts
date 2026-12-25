@@ -1,16 +1,18 @@
 // Keep client resolution outside the per-message drain path.
+import type * as Bot from "../../src/lib/bot";
+import type * as EventDequeue from "../EventDequeue";
 
 describe("bin/EventDequeue ioredis leak guard", () => {
-  let mockBot;
-  let bin;
+  let mockBot: typeof Bot;
+  let bin: typeof EventDequeue;
 
   beforeAll(() => {
     jest.resetModules();
     // Grab the fresh mock factory instance AFTER resetModules — the bin
     // script will receive the same instance because both requires happen
     // post-reset.
-    mockBot = require("../../src/lib/bot");
-    bin = require("../EventDequeue");
+    mockBot = jest.requireMock<typeof Bot>("../../src/lib/bot");
+    bin = jest.requireActual<typeof EventDequeue>("../EventDequeue");
   });
 
   it("requires getClient exactly once at module load", () => {

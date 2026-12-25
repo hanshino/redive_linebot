@@ -1,12 +1,11 @@
-const { mysql } = require("../../src/util/mysql");
-const { DefaultLogger } = require("../../src/util/Logger");
+import { mysql } from "../../src/util/mysql";
+import { DefaultLogger } from "../../src/util/Logger";
+import { main } from "../../bin/TopicDailyPrune";
 
-const { main } = require("../../bin/TopicDailyPrune");
-
-// mysql and Logger are already mocked globally in __tests__/setup.js.
+// mysql and Logger are already mocked globally in __tests__/setup.ts.
 
 function deletes() {
-  return mysql.raw.mock.calls.filter(([sql]) => sql.startsWith("delete"));
+  return jest.mocked(mysql.raw).mock.calls.filter(([sql]) => sql.startsWith("delete"));
 }
 
 describe("TopicDailyPrune", () => {
@@ -15,18 +14,19 @@ describe("TopicDailyPrune", () => {
   });
 
   it("issues a DELETE on topic_daily with stat_date < 90-day UTC+8 cutoff", async () => {
-    mysql.raw.mockResolvedValueOnce([{ affectedRows: 77 }]);
+    jest.mocked(mysql.raw).mockResolvedValueOnce([{ affectedRows: 77 }]);
 
     await main();
 
     expect(deletes()).toHaveLength(1);
-    const [[sql, params]] = deletes();
+    const [sql, bindings] = deletes()[0] ?? [];
+    const params: readonly unknown[] = Array.isArray(bindings) ? bindings : [];
     // Correct table, column and operator; the cutoff date is the only binding
     expect(sql).toBe("delete from `topic_daily` where `stat_date` < ?");
     expect(params).toEqual([expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]);
 
     // Cutoff is exactly 90 days before today (UTC+8)
-    const cutoffArg = params[0];
+    const cutoffArg = String(params[0]);
     const cutoffDate = new Date(cutoffArg + "T00:00:00+08:00");
     const expectedCutoff = new Date();
     expectedCutoff.setUTCHours(expectedCutoff.getUTCHours() + 8); // shift to UTC+8
@@ -39,14 +39,14 @@ describe("TopicDailyPrune", () => {
   });
 
   it("returns cleanly when there is nothing to prune", async () => {
-    mysql.raw.mockResolvedValueOnce([{ affectedRows: 0 }]);
+    jest.mocked(mysql.raw).mockResolvedValueOnce([{ affectedRows: 0 }]);
     await expect(main()).resolves.toBeUndefined();
     expect(deletes()).toHaveLength(1);
     expect(DefaultLogger.error).not.toHaveBeenCalled();
   });
 
   it("swallows errors so the cron worker does not crash", async () => {
-    mysql.raw.mockImplementationOnce(() => {
+    jest.mocked(mysql.raw).mockImplementationOnce(() => {
       throw new Error("db connection lost");
     });
 
@@ -55,7 +55,7 @@ describe("TopicDailyPrune", () => {
   });
 
   it("swallows errors raised by the DELETE itself", async () => {
-    mysql.raw.mockRejectedValueOnce(new Error("lock wait timeout"));
+    jest.mocked(mysql.raw).mockRejectedValueOnce(new Error("lock wait timeout"));
 
     await expect(main()).resolves.toBeUndefined();
     expect(DefaultLogger.error).toHaveBeenCalled();

@@ -1,9 +1,17 @@
 // AutoGacha cron — unit tests covering concurrency cap, per-user success /
 // already_pulled / failed / expired paths, and per-mode draw selection with
 // best-effort stone fallback.
+import { mysql } from "../../src/util/mysql";
+import type { PoolCharacter } from "../../src/model/princess/gacha/index";
+import * as GachaServiceModule from "../../src/service/GachaService";
+import * as SubscriptionServiceModule from "../../src/service/SubscriptionService";
+import * as StoneLedgerModule from "../../src/service/StoneLedger";
+import * as GachaBannerModule from "../../src/model/princess/GachaBanner";
+import * as AutoGacha from "../../bin/AutoGacha";
+import { partial } from "../helpers/partial";
 
 jest.mock("config", () => {
-  const store = {
+  const store: Record<string, unknown> = {
     "autoGacha.concurrency": 2,
     "autoGacha.schedule": ["0", "50", "23", "*", "*", "*"],
     "gacha.pick_up_cost": 1500,
@@ -11,9 +19,9 @@ jest.mock("config", () => {
     "gacha.europe_cost": 10000,
   };
   return {
-    get: jest.fn(key => store[key]),
-    has: jest.fn(key => key in store),
-    __setForTest: (k, v) => {
+    get: jest.fn((key: string) => store[key]),
+    has: jest.fn((key: string) => key in store),
+    __setForTest: (k: string, v: unknown) => {
       store[k] = v;
     },
     __reset: () => {
@@ -26,12 +34,20 @@ jest.mock("../../src/service/GachaService", () => ({
   DailyQuotaExhaustedError: class DailyQuotaExhaustedError extends Error {},
   runDailyDraw: jest.fn(),
   getRemainingDailyQuota: jest.fn(),
-  resolveCost: jest.fn((pickup, ensure, europe, banner) => {
-    if (pickup) return { amount: 1500, note: "" };
-    if (ensure) return { amount: 3000, note: "" };
-    if (europe) return { amount: banner && banner.cost > 0 ? banner.cost : 10000, note: "" };
-    return { amount: 0, note: "" };
-  }),
+  resolveCost: jest.fn(
+    (
+      pickup: boolean,
+      ensure: boolean,
+      europe: boolean,
+      banner?: { cost: number | null } | null
+    ) => {
+      const bannerCost = banner?.cost ?? 0;
+      if (pickup) return { amount: 1500, note: "" };
+      if (ensure) return { amount: 3000, note: "" };
+      if (europe) return { amount: bannerCost > 0 ? bannerCost : 10000, note: "" };
+      return { amount: 0, note: "" };
+    }
+  ),
 }));
 jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn(),
@@ -43,13 +59,19 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
   getActiveBannersWithCharacters: jest.fn(),
 }));
 
-const config = require("config");
-const { mysql } = require("../../src/util/mysql");
-const GachaService = require("../../src/service/GachaService");
-const SubscriptionService = require("../../src/service/SubscriptionService");
-const StoneLedger = require("../../src/service/StoneLedger");
-const GachaBanner = require("../../src/model/princess/GachaBanner");
-const AutoGacha = require("../../bin/AutoGacha");
+const config = jest.requireMock<{ __reset: () => void }>("config");
+const GachaService = jest.mocked(GachaServiceModule);
+const SubscriptionService = jest.mocked(SubscriptionServiceModule);
+const StoneLedger = jest.mocked(StoneLedgerModule);
+const GachaBanner = jest.mocked(GachaBannerModule);
+
+const EUROPE_BANNER = { id: 1, type: "europe", cost: 5000 };
+
+/** The auto_gacha_job_log upsert: its SQL and its bindings. */
+function loggedRun(): { sql: string | undefined; args: readonly unknown[] } {
+  const [sql, bindings] = jest.mocked(mysql.raw).mock.calls[0] ?? [];
+  return { sql, args: Array.isArray(bindings) ? bindings : [] };
+}
 
 function makeResult(overrides = {}) {
   return {
@@ -69,7 +91,7 @@ describe("AutoGacha cron", () => {
     jest.clearAllMocks();
     config.__reset();
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    mysql.first.mockResolvedValue(null);
+    jest.mocked(mysql.first).mockResolvedValue(null);
     GachaService.getRemainingDailyQuota.mockResolvedValue({ total: 1, used: 0, remaining: 1 });
     GachaService.runDailyDraw.mockResolvedValue(makeResult());
     GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([]);
@@ -88,7 +110,7 @@ describe("AutoGacha cron", () => {
       await new Promise(r => setTimeout(r, 5));
       inFlight--;
     });
-    const items = Array.from({ length: 10 }, (_, i) => ({ user_id: `U${i}` }));
+    const items = Array.from({ length: 10 }, (_, i) => ({ user_id: `U${String(i)}` }));
     await AutoGacha.runBatched(items, 3, worker);
     expect(worker).toHaveBeenCalledTimes(10);
     expect(maxInFlight).toBeLessThanOrEqual(3);
@@ -99,7 +121,7 @@ describe("AutoGacha cron", () => {
     await AutoGacha.drawForUser({ user_id: "Usucc" }, "2026-04-18", counters);
     expect(counters.success).toBe(1);
     expect(mysql.raw).toHaveBeenCalledTimes(1);
-    const [sql, args] = mysql.raw.mock.calls[0];
+    const { sql, args } = loggedRun();
     expect(sql).toMatch(/insert into `auto_gacha_job_log`/);
     expect(sql).toMatch(/on duplicate key update/);
     expect(args[0]).toBe("Usucc");
@@ -107,7 +129,7 @@ describe("AutoGacha cron", () => {
     expect(args[2]).toBe("success");
     expect(args[3]).toBe(10);
     expect(typeof args[6]).toBe("string");
-    const summary = JSON.parse(args[6]);
+    const summary = JSON.parse(String(args[6]));
     expect(summary.rareCount).toEqual({ 1: 10 });
     expect(summary.repeatReward).toBe(10);
     expect(summary.rounds).toBe(1);
@@ -119,10 +141,10 @@ describe("AutoGacha cron", () => {
     await AutoGacha.drawForUser({ user_id: "Umonth" }, "2026-04-18", counters);
     expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(2);
     expect(counters.success).toBe(1);
-    const args = mysql.raw.mock.calls[0][1];
+    const { args } = loggedRun();
     expect(args[2]).toBe("success");
     expect(args[3]).toBe(20);
-    const summary = JSON.parse(args[6]);
+    const summary = JSON.parse(String(args[6]));
     expect(summary.rareCount).toEqual({ 1: 20 });
     expect(summary.repeatReward).toBe(20);
     expect(summary.rounds).toBe(2);
@@ -135,7 +157,7 @@ describe("AutoGacha cron", () => {
     await AutoGacha.drawForUser({ user_id: "Upulled" }, "2026-04-18", counters);
     expect(counters.skipped).toBe(1);
     expect(GachaService.runDailyDraw).not.toHaveBeenCalled();
-    const args = mysql.raw.mock.calls[0][1];
+    const { args } = loggedRun();
     expect(args[2]).toBe("skipped");
     expect(args[4]).toBe("already_pulled");
   });
@@ -146,7 +168,7 @@ describe("AutoGacha cron", () => {
     await AutoGacha.drawForUser({ user_id: "Uexp" }, "2026-04-18", counters);
     expect(counters.skipped).toBe(1);
     expect(GachaService.runDailyDraw).not.toHaveBeenCalled();
-    const args = mysql.raw.mock.calls[0][1];
+    const { args } = loggedRun();
     expect(args[2]).toBe("skipped");
     expect(args[4]).toBe("subscription_expired_between_load_and_draw");
   });
@@ -157,16 +179,16 @@ describe("AutoGacha cron", () => {
     const counters = { success: 0, failed: 0, skipped: 0 };
     await AutoGacha.drawForUser({ user_id: "Ufail" }, "2026-04-18", counters);
     expect(counters.failed).toBe(1);
-    const args = mysql.raw.mock.calls[0][1];
+    const { args } = loggedRun();
     expect(args[2]).toBe("failed");
-    expect(args[4].length).toBe(255);
+    expect(String(args[4]).length).toBe(255);
     expect(args[4]).toBe("x".repeat(255));
   });
 
   it("summarizeRewards normalizes a single GachaService result into a reward summary shape", () => {
     const out = AutoGacha.summarizeRewards({
       rareCount: { 1: 7, 2: 2, 3: 1 },
-      newCharacters: [{ id: 1 }, { id: 2 }],
+      newCharacters: [partial<PoolCharacter>({ id: 1 }), partial<PoolCharacter>({ id: 2 })],
       godStoneCost: 1500,
       repeatReward: 50,
     });
@@ -189,7 +211,7 @@ describe("AutoGacha cron", () => {
       );
       expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(1);
       expect(GachaService.runDailyDraw).toHaveBeenCalledWith("Unorm", {});
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_requested).toBe("normal");
       expect(summary.mode_breakdown).toEqual({ normal: 1, pickup: 0, ensure: 0, europe: 0 });
       expect(summary.fallback_reason).toBeNull();
@@ -210,7 +232,7 @@ describe("AutoGacha cron", () => {
       expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(2);
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(1, "Uens", { ensure: true });
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Uens", { ensure: true });
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_requested).toBe("ensure");
       expect(summary.mode_breakdown).toEqual({ normal: 0, pickup: 0, ensure: 2, europe: 0 });
       expect(summary.fallback_reason).toBeNull();
@@ -225,7 +247,9 @@ describe("AutoGacha cron", () => {
       // Round 1 pays for ensure. Round 2 is refused by the draw action, then redone for free.
       GachaService.runDailyDraw
         .mockResolvedValueOnce(makeResult())
-        .mockRejectedValueOnce(new StoneLedger.InsufficientStoneError())
+        .mockRejectedValueOnce(
+          new StoneLedger.InsufficientStoneError({ userId: "Umix", balance: 0, amount: 3000 })
+        )
         .mockResolvedValueOnce(makeResult());
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
@@ -237,7 +261,7 @@ describe("AutoGacha cron", () => {
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(1, "Umix", { ensure: true });
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Umix", { ensure: true });
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(3, "Umix", {});
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_breakdown).toEqual({ normal: 1, pickup: 0, ensure: 1, europe: 0 });
       expect(summary.fallback_reason).toBe("insufficient_stone");
     });
@@ -258,7 +282,7 @@ describe("AutoGacha cron", () => {
       expect(GachaService.runDailyDraw).toHaveBeenCalledTimes(2);
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(1, "Ueuro", {});
       expect(GachaService.runDailyDraw).toHaveBeenNthCalledWith(2, "Ueuro", {});
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_requested).toBe("europe");
       expect(summary.mode_breakdown).toEqual({ normal: 2, pickup: 0, ensure: 0, europe: 0 });
       expect(summary.fallback_reason).toBe("europe_unavailable");
@@ -275,10 +299,10 @@ describe("AutoGacha cron", () => {
         { user_id: "Ubanner", auto_daily_gacha_mode: "europe" },
         "2026-04-18",
         counters,
-        { activeEuropeBanner: { id: 1, type: "europe", cost: 5000 } }
+        { activeEuropeBanner: EUROPE_BANNER }
       );
       expect(GachaService.runDailyDraw).toHaveBeenCalledWith("Ubanner", { europe: true });
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_breakdown.europe).toBe(1);
       expect(summary.fallback_reason).toBeNull();
     });
@@ -289,16 +313,18 @@ describe("AutoGacha cron", () => {
         used: 0,
         remaining: 1,
       });
-      GachaService.runDailyDraw.mockRejectedValueOnce(new StoneLedger.InsufficientStoneError());
+      GachaService.runDailyDraw.mockRejectedValueOnce(
+        new StoneLedger.InsufficientStoneError({ userId: "Upoor", balance: 0, amount: 5000 })
+      );
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Upoor", auto_daily_gacha_mode: "europe" },
         "2026-04-18",
         counters,
-        { activeEuropeBanner: { id: 1, type: "europe", cost: 5000 } }
+        { activeEuropeBanner: EUROPE_BANNER }
       );
       expect(GachaService.runDailyDraw).toHaveBeenCalledWith("Upoor", {});
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_requested).toBe("europe");
       expect(summary.mode_breakdown.europe).toBe(0);
       expect(summary.mode_breakdown.normal).toBe(1);
@@ -313,7 +339,7 @@ describe("AutoGacha cron", () => {
       });
       GachaService.runDailyDraw
         .mockResolvedValueOnce(makeResult())
-        .mockRejectedValueOnce(new GachaService.DailyQuotaExhaustedError());
+        .mockRejectedValueOnce(new GachaService.DailyQuotaExhaustedError("Urace"));
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Urace", auto_daily_gacha_mode: "normal" },
@@ -321,13 +347,15 @@ describe("AutoGacha cron", () => {
         counters
       );
       expect(counters).toEqual({ success: 1, failed: 0, skipped: 0 });
-      const args = mysql.raw.mock.calls[0][1];
+      const { args } = loggedRun();
       expect(args[2]).toBe("success");
       expect(args[3]).toBe(10);
     });
 
     it("logs already_pulled when the quota was gone before the first round", async () => {
-      GachaService.runDailyDraw.mockRejectedValueOnce(new GachaService.DailyQuotaExhaustedError());
+      GachaService.runDailyDraw.mockRejectedValueOnce(
+        new GachaService.DailyQuotaExhaustedError("Ulate")
+      );
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(
         { user_id: "Ulate", auto_daily_gacha_mode: "normal" },
@@ -335,7 +363,7 @@ describe("AutoGacha cron", () => {
         counters
       );
       expect(counters).toEqual({ success: 0, failed: 0, skipped: 1 });
-      const args = mysql.raw.mock.calls[0][1];
+      const { args } = loggedRun();
       expect(args[2]).toBe("skipped");
       expect(args[4]).toBe("already_pulled");
     });
@@ -348,7 +376,7 @@ describe("AutoGacha cron", () => {
         counters
       );
       expect(GachaService.runDailyDraw).toHaveBeenCalledWith("Ugarbage", {});
-      const summary = JSON.parse(mysql.raw.mock.calls[0][1][6]);
+      const summary = JSON.parse(String(loggedRun().args[6]));
       expect(summary.mode_requested).toBe("normal");
     });
 

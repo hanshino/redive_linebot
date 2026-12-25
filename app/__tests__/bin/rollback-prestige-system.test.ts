@@ -1,7 +1,17 @@
+import * as fs from "fs";
+import { mysql } from "../../src/util/mysql";
+import { redis } from "../../src/util/redis";
+import { main } from "../../bin/rollback-prestige-system";
+import {
+  LEGACY_TIERS,
+  SENTINEL_NOTE,
+} from "../../migrations/20260501150000_grant_legacy_tier_achievements";
+import { stub } from "../helpers/partial";
+
 jest.mock("fs", () => {
   // Partial mock — preserve real fs for unrelated callers (knex bootstrap
   // touches fs before this test runs, full replacement breaks loading).
-  const actual = jest.requireActual("fs");
+  const actual = jest.requireActual<typeof fs>("fs");
   return {
     ...actual,
     mkdirSync: jest.fn(),
@@ -9,24 +19,23 @@ jest.mock("fs", () => {
   };
 });
 
-const fs = require("fs");
-const { mysql } = require("../../src/util/mysql");
-const { redis } = require("../../src/util/redis");
-const { main } = require("../../bin/rollback-prestige-system");
-const {
-  LEGACY_TIERS,
-  SENTINEL_NOTE,
-} = require("../../migrations/20260501150000_grant_legacy_tier_achievements");
-
 const DROP_NEW = "drop table `chat_user_data`";
 const RENAME_LEGACY = "rename table `chat_user_data_legacy_snapshot` to `chat_user_data`";
 
 /** Answers the rollback's queries; `statements` collects the ones that change something. */
-function primeDatabase({ hasLegacy = true, hasNew = true, tiers = LEGACY_TIERS } = {}) {
-  const statements = [];
-  const present = { chat_user_data_legacy_snapshot: hasLegacy, chat_user_data: hasNew };
-  mysql.raw.mockImplementation(async (sql, params) => {
-    if (sql.includes("information_schema.tables")) return [present[params[0]] ? [{}] : []];
+function primeDatabase({
+  hasLegacy = true,
+  hasNew = true,
+  tiers = LEGACY_TIERS,
+}: { hasLegacy?: boolean; hasNew?: boolean; tiers?: readonly { key: string }[] } = {}) {
+  const statements: [string, readonly unknown[]][] = [];
+  const present: Record<string, boolean> = {
+    chat_user_data_legacy_snapshot: hasLegacy,
+    chat_user_data: hasNew,
+  };
+  const answer = (sql: string, params: readonly unknown[]): unknown[] => {
+    if (sql.includes("information_schema.tables"))
+      return [present[String(params[0])] === true ? [{}] : []];
     if (sql.startsWith("select `id`, `key` from `achievements`")) {
       return [tiers.map((t, i) => ({ id: i + 1, key: t.key }))];
     }
@@ -35,33 +44,40 @@ function primeDatabase({ hasLegacy = true, hasNew = true, tiers = LEGACY_TIERS }
     if (sql.startsWith("delete from `user_achievements`")) return [{ affectedRows: 2572 }];
     if (sql.startsWith("delete from `inventory`")) return [{ affectedRows: 2571 }];
     throw new Error(`unexpected ${sql}`);
-  });
+  };
+  jest
+    .mocked(mysql.raw)
+    .mockImplementation(
+      stub((sql: string, params: readonly unknown[]) =>
+        Promise.resolve().then(() => answer(sql, params))
+      )
+    );
   return statements;
 }
 
 describe("rollback-prestige-system", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    redis.get.mockReset();
-    mysql.raw.mockReset();
+    jest.mocked(redis.get).mockReset();
+    jest.mocked(mysql.raw).mockReset();
     primeDatabase();
   });
 
   describe("pause guard", () => {
     it("aborts when CHAT_XP_PAUSED is unset", async () => {
-      redis.get.mockResolvedValueOnce(null);
+      jest.mocked(redis.get).mockResolvedValueOnce(null);
       await expect(main()).rejects.toThrow(/CHAT_XP_PAUSED is not set/);
     });
 
     it("aborts when CHAT_XP_PAUSED is '0'", async () => {
-      redis.get.mockResolvedValueOnce("0");
+      jest.mocked(redis.get).mockResolvedValueOnce("0");
       await expect(main()).rejects.toThrow(/CHAT_XP_PAUSED is not set/);
     });
   });
 
   describe("schema guard", () => {
     beforeEach(() => {
-      redis.get.mockResolvedValue("1");
+      jest.mocked(redis.get).mockResolvedValue("1");
     });
 
     it("aborts when legacy snapshot was already dropped (T+72h passed)", async () => {
@@ -79,7 +95,7 @@ describe("rollback-prestige-system", () => {
 
   describe("happy path", () => {
     beforeEach(() => {
-      redis.get.mockResolvedValue("1");
+      jest.mocked(redis.get).mockResolvedValue("1");
     });
 
     it("drops the new table, renames legacy back, and revokes 3-tier unlocks + sentinel inventory", async () => {

@@ -1,4 +1,4 @@
-const DailyRewards = require("../JankenDailyRewards");
+import * as DailyRewards from "../JankenDailyRewards";
 
 describe("JankenDailyRewards CLI", () => {
   test("computeRewardDate returns yesterday in YYYY-MM-DD (Asia/Taipei)", () => {

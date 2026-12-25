@@ -1,5 +1,10 @@
-const path = require("path");
-const { spawnSync } = require("child_process");
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import path from "node:path";
+import { crontab } from "../../config/crontab.config";
+import * as serviceModule from "../../src/service/WorldBossSeasonService";
+import type { SettlementResult } from "../../src/service/WorldBossSeasonService";
+import { DefaultLogger } from "../../src/util/Logger";
+import * as cron from "../WorldBossSeasonSettle";
 
 jest.mock("../../src/service/WorldBossSeasonService", () => ({
   settleExpiredSeasons: jest.fn(),
@@ -11,15 +16,12 @@ jest.mock("../../src/util/Logger", () => ({
   },
 }));
 
-const service = require("../../src/service/WorldBossSeasonService");
-const { DefaultLogger } = require("../../src/util/Logger");
-const cron = require("../WorldBossSeasonSettle");
-const { crontab } = require("../../config/crontab.config");
+const service = jest.mocked(serviceModule);
 const appRoot = path.resolve(__dirname, "../..");
 
 // The child is a plain node process, outside jest's transform: tsx lets it load the .ts files
 // the source tree now contains, the way `yarn dev` does.
-function runCli(script) {
+function runCli(script: string): SpawnSyncReturns<string> {
   return spawnSync(process.execPath, ["--import", "tsx", "-e", script], {
     cwd: appRoot,
     encoding: "utf8",
@@ -32,7 +34,9 @@ describe("WorldBossSeasonSettle CLI", () => {
   });
 
   test("settles expired seasons once, returns the result, and logs a nonempty settlement", async () => {
-    const results = [{ seasonId: 12, settled: true }];
+    const results: SettlementResult[] = [
+      { seasonId: "12", contributors: 3, rewarded: 2, zeroTier: 1 },
+    ];
     service.settleExpiredSeasons.mockResolvedValue(results);
 
     await expect(cron.main()).resolves.toBe(results);
@@ -97,7 +101,7 @@ describe("WorldBossSeasonSettle CLI", () => {
     `);
 
     expect(result.status).toBe(0);
-    const output = result.stdout.trim().split("\n").at(-1);
+    const output = result.stdout.trim().split("\n").at(-1) ?? "";
     expect(JSON.parse(output)).toEqual({ userLoaded: true, passwordLoaded: true });
   });
 

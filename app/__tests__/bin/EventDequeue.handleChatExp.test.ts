@@ -1,5 +1,7 @@
-const { redis } = require("../../src/util/redis");
-const { handleChatExp } = require("../../bin/EventDequeue").__testing;
+import { redis } from "../../src/util/redis";
+import { __testing } from "../../bin/EventDequeue";
+
+const { handleChatExp } = __testing;
 
 function groupTextEvent({
   userId = "Uaaa",
@@ -18,9 +20,9 @@ function groupTextEvent({
 describe("EventDequeue.handleChatExp", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    redis.get.mockResolvedValue(null);
-    redis.set.mockResolvedValue();
-    redis.lPush.mockResolvedValue();
+    jest.mocked(redis.get).mockResolvedValue(null);
+    jest.mocked(redis.set).mockResolvedValue(null);
+    jest.mocked(redis.lPush).mockResolvedValue(0);
   });
 
   it("ignores non-group events", async () => {
@@ -53,13 +55,13 @@ describe("EventDequeue.handleChatExp", () => {
   });
 
   it("pushes new-shape payload with null timeSinceLastMsg on first message", async () => {
-    redis.get.mockResolvedValue(null);
+    jest.mocked(redis.get).mockResolvedValue(null);
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", groupId: "Gbbb", ts: 1700000000000 }));
 
-    const pushCall = redis.lPush.mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
+    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
     expect(pushCall).toBeDefined();
-    const payload = JSON.parse(pushCall[1]);
+    const payload = JSON.parse(String(pushCall?.[1]));
     expect(payload).toEqual(
       expect.objectContaining({
         userId: "Uaaa",
@@ -72,22 +74,22 @@ describe("EventDequeue.handleChatExp", () => {
   });
 
   it("computes timeSinceLastMsg from previous touch TS", async () => {
-    redis.get.mockImplementation(key => {
+    jest.mocked(redis.get).mockImplementation(key => {
       if (key === "CHAT_TOUCH_TIMESTAMP_Uaaa") return Promise.resolve("1699999997000");
       return Promise.resolve(null);
     });
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-    const pushCall = redis.lPush.mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
-    const payload = JSON.parse(pushCall[1]);
+    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
+    const payload = JSON.parse(String(pushCall?.[1]));
     expect(payload.timeSinceLastMsg).toBe(3000);
   });
 
   // 48h: must exceed silence_burst's largest threshold (24h) so a long silence
   // stays distinguishable from an expired marker — see handleChatExp.
   it("sets CHAT_TOUCH_TIMESTAMP_{userId} with 48h TTL", async () => {
-    redis.get.mockResolvedValue(null);
+    jest.mocked(redis.get).mockResolvedValue(null);
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
@@ -97,7 +99,7 @@ describe("EventDequeue.handleChatExp", () => {
   });
 
   it("always updates touch TS even when timeSinceLastMsg < 1s", async () => {
-    redis.get.mockImplementation(key => {
+    jest.mocked(redis.get).mockImplementation(key => {
       if (key === "CHAT_TOUCH_TIMESTAMP_Uaaa") return Promise.resolve("1699999999500");
       return Promise.resolve(null);
     });
@@ -111,7 +113,9 @@ describe("EventDequeue.handleChatExp", () => {
 
   describe("CHAT_XP_PAUSED kill-switch", () => {
     it("short-circuits when flag is '1' — no touch TS, no XP push", async () => {
-      redis.get.mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "1" : null));
+      jest
+        .mocked(redis.get)
+        .mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "1" : null));
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
@@ -120,7 +124,7 @@ describe("EventDequeue.handleChatExp", () => {
     });
 
     it("still records when flag is missing", async () => {
-      redis.get.mockResolvedValue(null);
+      jest.mocked(redis.get).mockResolvedValue(null);
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
@@ -128,7 +132,9 @@ describe("EventDequeue.handleChatExp", () => {
     });
 
     it("still records when flag is '0'", async () => {
-      redis.get.mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "0" : null));
+      jest
+        .mocked(redis.get)
+        .mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "0" : null));
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 

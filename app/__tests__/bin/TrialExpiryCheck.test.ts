@@ -1,16 +1,27 @@
-const { mysql } = require("../../src/util/mysql");
-const ChatUserData = require("../../src/model/application/ChatUserData");
-const chatUserState = require("../../src/service/chatUserState");
-
-const { DefaultLogger } = require("../../src/util/Logger");
-
-const { main } = require("../../bin/TrialExpiryCheck");
+import type {
+  OverdueCurrentTrial,
+  OverdueTrial,
+} from "../../src/model/application/UserPrestigeTrial";
+import { mysql } from "../../src/util/mysql";
+import * as ChatUserData from "../../src/model/application/ChatUserData";
+import * as chatUserState from "../../src/service/chatUserState";
+import { DefaultLogger } from "../../src/util/Logger";
+import { main } from "../../bin/TrialExpiryCheck";
+import { stub } from "../helpers/partial";
 
 /** Answers the matched SELECT (a join), the orphans SELECT and the per-row UPDATE. */
-function answerQueries({ matched, orphans, updateMock }) {
-  return async (sql, params) => {
+function answerQueries({
+  matched,
+  orphans,
+  updateMock,
+}: {
+  matched: readonly OverdueCurrentTrial[];
+  orphans: readonly OverdueTrial[];
+  updateMock: jest.Mock;
+}) {
+  const answer = (sql: string, params: readonly unknown[]): unknown[] => {
     if (sql.startsWith("update `user_prestige_trials` set ")) {
-      const columns = [...sql.split(" where ")[0].matchAll(/`(\w+)` = \?/g)].map(m => m[1]);
+      const columns = [...(sql.split(" where ")[0] ?? "").matchAll(/`(\w+)` = \?/g)].map(m => m[1]);
       updateMock(
         params.at(-1),
         Object.fromEntries(columns.map((column, index) => [column, params[index]]))
@@ -21,6 +32,8 @@ function answerQueries({ matched, orphans, updateMock }) {
     expect(params).toEqual(["active", 60]);
     return [sql.includes(" join ") ? matched : orphans];
   };
+  return (sql: string, params: readonly unknown[]) =>
+    Promise.resolve().then(() => answer(sql, params));
 }
 
 describe("TrialExpiryCheck", () => {
@@ -36,7 +49,9 @@ describe("TrialExpiryCheck", () => {
       { id: 11, user_id: "Uold2", progress: 1500 },
     ];
     const updateMock = jest.fn();
-    mysql.raw.mockImplementation(answerQueries({ matched: matchedRows, orphans: [], updateMock }));
+    jest
+      .mocked(mysql.raw)
+      .mockImplementation(stub(answerQueries({ matched: matchedRows, orphans: [], updateMock })));
 
     await main();
 
@@ -66,7 +81,9 @@ describe("TrialExpiryCheck", () => {
   it("expires orphan rows without touching chat_user_data", async () => {
     const orphanRows = [{ id: 99, user_id: "Uorphan" }];
     const updateMock = jest.fn();
-    mysql.raw.mockImplementation(answerQueries({ matched: [], orphans: orphanRows, updateMock }));
+    jest
+      .mocked(mysql.raw)
+      .mockImplementation(stub(answerQueries({ matched: [], orphans: orphanRows, updateMock })));
 
     await main();
 
@@ -81,7 +98,9 @@ describe("TrialExpiryCheck", () => {
 
   it("returns cleanly when there's nothing to expire", async () => {
     const updateMock = jest.fn();
-    mysql.raw.mockImplementation(answerQueries({ matched: [], orphans: [], updateMock }));
+    jest
+      .mocked(mysql.raw)
+      .mockImplementation(stub(answerQueries({ matched: [], orphans: [], updateMock })));
 
     await expect(main()).resolves.toBeUndefined();
     expect(updateMock).not.toHaveBeenCalled();
@@ -91,7 +110,7 @@ describe("TrialExpiryCheck", () => {
 
   it("swallows errors so cron doesn't crash", async () => {
     const failure = new Error("db connection lost");
-    mysql.raw.mockRejectedValue(failure);
+    jest.mocked(mysql.raw).mockRejectedValue(failure);
 
     await expect(main()).resolves.toBeUndefined();
     expect(DefaultLogger.error).toHaveBeenCalledWith(expect.any(String), failure);

@@ -1,6 +1,6 @@
-const { redis } = require("../../src/util/redis");
-const pipeline = require("../../src/service/chatXp/pipeline");
-const { main: ChatExpUpdate } = require("../../bin/ChatExpUpdate");
+import { redis } from "../../src/util/redis";
+import * as pipeline from "../../src/service/chatXp/pipeline";
+import { main as ChatExpUpdate } from "../../bin/ChatExpUpdate";
 
 describe("ChatExpUpdate", () => {
   beforeEach(() => {
@@ -9,20 +9,21 @@ describe("ChatExpUpdate", () => {
   });
 
   it("no-ops when queue is empty", async () => {
-    redis.rPop.mockResolvedValue(null);
+    jest.mocked(redis.rPop).mockResolvedValue(null);
     await ChatExpUpdate();
     expect(pipeline.processBatch).not.toHaveBeenCalled();
   });
 
   it("pops up to 1000 events and hands them to pipeline.processBatch", async () => {
     const events = Array.from({ length: 3 }, (_, i) => ({
-      userId: `U${i}`,
+      userId: `U${String(i)}`,
       groupId: "G",
       ts: 1700000000000 + i,
       timeSinceLastMsg: null,
       groupCount: 3,
     }));
-    redis.rPop
+    jest
+      .mocked(redis.rPop)
       .mockResolvedValueOnce(JSON.stringify(events[0]))
       .mockResolvedValueOnce(JSON.stringify(events[1]))
       .mockResolvedValueOnce(JSON.stringify(events[2]))
@@ -42,7 +43,8 @@ describe("ChatExpUpdate", () => {
       timeSinceLastMsg: null,
       groupCount: 3,
     };
-    redis.rPop
+    jest
+      .mocked(redis.rPop)
       .mockResolvedValueOnce("{{ bad json")
       .mockResolvedValueOnce(JSON.stringify(good))
       .mockResolvedValueOnce(null);
@@ -53,12 +55,17 @@ describe("ChatExpUpdate", () => {
   });
 
   it("re-enters are guarded (running=true short-circuits)", async () => {
-    redis.rPop.mockImplementation(
-      () => new Promise(resolve => setTimeout(() => resolve(null), 20))
+    jest.mocked(redis.rPop).mockImplementation(
+      () =>
+        new Promise(resolve => {
+          setTimeout(() => {
+            resolve(null);
+          }, 20);
+        })
     );
     const p1 = ChatExpUpdate();
     const p2 = ChatExpUpdate();
     await Promise.all([p1, p2]);
-    expect(redis.rPop.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(jest.mocked(redis.rPop).mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 });

@@ -1,4 +1,4 @@
-const SeasonEnd = require("../JankenSeasonEnd");
+import * as SeasonEnd from "../JankenSeasonEnd";
 
 describe("JankenSeasonEnd CLI", () => {
   test("parseArgv parses --note and --enable-rewards", () => {
