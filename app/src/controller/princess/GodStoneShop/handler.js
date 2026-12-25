@@ -1,7 +1,6 @@
 const InventoryModel = require("../../../model/application/Inventory");
 const GodStoneShopModel = require("../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../model/princess/gacha");
-const gacha = GachaModel.model;
 const mysql = require("../../../util/mysql");
 const StoneLedger = require("../../../service/StoneLedger");
 const i18n = require("../../../util/i18n");
@@ -103,7 +102,7 @@ exports.exchangeItem = async function (req, res) {
     });
   }
 
-  const character = await gacha.find(itemId);
+  const character = await GachaModel.find(itemId);
   if (!character) {
     return res.status(400).json({
       error: i18n.__("api.error.gacha.shop.itemNotFound"),

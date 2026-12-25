@@ -264,21 +264,8 @@ async function getGachaCollectProgress(userId) {
 
 async function getGachaHistory(userId) {
   const [lastRainbowRecord, lastHasNewRecord] = await Promise.all([
-    time("me.gachaHist.rainbow", () =>
-      GachaRecord.first({
-        filter: {
-          user_id: userId,
-          rainbow: { operator: ">", value: 0 },
-        },
-        order: [{ column: "created_at", direction: "desc" }],
-      })
-    ),
-    time("me.gachaHist.new", () =>
-      GachaRecord.first({
-        filter: { user_id: userId, has_new: 1 },
-        order: [{ column: "created_at", direction: "desc" }],
-      })
-    ),
+    time("me.gachaHist.rainbow", () => GachaRecord.findLatestRainbow(userId)),
+    time("me.gachaHist.new", () => GachaRecord.findLatestWithNew(userId)),
   ]);
 
   const now = moment();
@@ -305,12 +292,6 @@ async function getQuestInfo(userId) {
     },
   };
 
-  let signinOptions = {
-    filter: {
-      user_id: userId,
-    },
-  };
-
   let weeklyQuestOptions = {
     filter: {
       questDate: {
@@ -320,16 +301,14 @@ async function getQuestInfo(userId) {
     },
   };
 
-  let [gachaRecord, jankenResult, weekQuestRecord] = await Promise.all([
-    time("me.quest.gacha", () =>
-      GachaRecord.first(signinOptions).andWhereBetween("created_at", [start, end])
-    ),
+  let [gachaCount, jankenResult, weekQuestRecord] = await Promise.all([
+    time("me.quest.gacha", () => GachaRecord.countBetween(userId, { start, end })),
     time("me.quest.janken", () => JankenResult.all(jankenOptions)),
     time("me.quest.weekly", () => DailyQuestModel.all(userId, weeklyQuestOptions)),
   ]);
 
   return {
-    gacha: !!gachaRecord,
+    gacha: gachaCount > 0,
     janken: jankenResult.length > 0,
     weeklyCompletedCount: weekQuestRecord.length,
   };

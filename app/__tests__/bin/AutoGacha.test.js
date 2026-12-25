@@ -100,8 +100,8 @@ describe("AutoGacha cron", () => {
     expect(counters.success).toBe(1);
     expect(mysql.raw).toHaveBeenCalledTimes(1);
     const [sql, args] = mysql.raw.mock.calls[0];
-    expect(sql).toMatch(/INSERT INTO auto_gacha_job_log/);
-    expect(sql).toMatch(/ON DUPLICATE KEY UPDATE/);
+    expect(sql).toMatch(/insert into `auto_gacha_job_log`/);
+    expect(sql).toMatch(/on duplicate key update/);
     expect(args[0]).toBe("Usucc");
     expect(args[1]).toBe("2026-04-18");
     expect(args[2]).toBe("success");

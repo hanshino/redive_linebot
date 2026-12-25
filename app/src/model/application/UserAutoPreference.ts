@@ -96,6 +96,29 @@ export async function listWorldBossByUsers(
     .execute();
 }
 
+/** Of these users, those with the nightly gacha on who have not drawn between `start` and `end`. */
+export async function listAutoGachaTargets(
+  userIds: readonly string[],
+  { start, end }: { start: Date; end: Date },
+  trx?: Executor | null
+): Promise<Pick<UserAutoPreferenceRow, "user_id" | "auto_daily_gacha_mode">[]> {
+  if (userIds.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("user_auto_preference as uap")
+    .leftJoin("gacha_record as gr", join =>
+      join
+        .onRef("gr.user_id", "=", "uap.user_id")
+        .on("gr.created_at", ">=", start)
+        .on("gr.created_at", "<=", end)
+    )
+    .select(["uap.user_id", "uap.auto_daily_gacha_mode"])
+    .distinct()
+    .where("uap.user_id", "in", userIds)
+    .where("uap.auto_daily_gacha", "=", 1)
+    .where("gr.id", "is", null)
+    .execute();
+}
+
 /** 已開啟自動配對、且 `now` 當下持有任一張 `cardKeys` 的玩家，依 user_id ASC、不重複。 */
 export async function listAutoMatchCandidates(
   cardKeys: readonly string[],

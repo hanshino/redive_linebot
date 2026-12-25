@@ -23,7 +23,7 @@ jest.mock("../../../../model/princess/GodStoneShop", () => ({
 }));
 
 jest.mock("../../../../model/princess/gacha", () => ({
-  model: { find: jest.fn() },
+  find: jest.fn(),
 }));
 
 jest.mock("../../../../service/AchievementEngine", () => ({
@@ -94,7 +94,7 @@ beforeEach(() => {
   StoneLedger.lockBalance.mockResolvedValue(0);
   StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   GodStoneShopModel.findByItemId.mockResolvedValue({ itemId: 101, price: 3000 });
-  GachaModel.model.find.mockResolvedValue({ ID: 101, Name: "佩可莉ーヌ", Star: 3 });
+  GachaModel.find.mockResolvedValue({ ID: 101, Name: "佩可莉ーヌ", Star: 3 });
   AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
 });
 
@@ -237,7 +237,7 @@ describe("商品資料防呆", () => {
   });
 
   it("gacha_pool 查無角色時拒絕（否則 attributes 會寫入 undefined 星數）", async () => {
-    GachaModel.model.find.mockResolvedValue(null);
+    GachaModel.find.mockResolvedValue(null);
     stubTrxReads({ balance: 999999 });
     const res = createRes();
 

@@ -92,6 +92,36 @@ export async function topCollectors(
     .execute();
 }
 
+/**
+ * How many items each player has, 女神石 aside.
+ * @param options.direction "desc" for the biggest collections first
+ * @param options.limit 0 for every player
+ */
+export async function countItemsByUser(
+  { direction, limit }: { direction: "asc" | "desc"; limit: number },
+  trx?: Executor | null
+): Promise<{ userId: string; cnt: number }[]> {
+  const query = queryBuilder(trx)
+    .selectFrom("inventory")
+    .select(eb => ["userId", eb.fn.count<number>("itemId").as("cnt")])
+    .where("itemId", "!=", STONE_ITEM_ID)
+    .groupBy("userId")
+    .orderBy("cnt", direction);
+  return await (limit === 0 ? query : query.limit(limit)).execute();
+}
+
+/** The ids of the player's items, 女神石 aside, in id order. */
+export async function listItemIds(userId: string, trx?: Executor | null): Promise<number[]> {
+  const rows = await queryBuilder(trx)
+    .selectFrom("inventory")
+    .select("itemId")
+    .where("userId", "=", userId)
+    .where("itemId", "!=", STONE_ITEM_ID)
+    .orderBy("itemId", "asc")
+    .execute();
+  return rows.map(row => row.itemId);
+}
+
 /** Locks the player's rows of one item and returns the attributes of the first. */
 export async function findAttributesForUpdate(
   userId: string,
@@ -157,6 +187,15 @@ export async function create(row: NewInventoryRow, trx?: Executor | null): Promi
     .values(row)
     .executeTakeFirstOrThrow();
   return Number(result.insertId);
+}
+
+/** Writes the rows in one statement. */
+export async function createMany(
+  rows: readonly NewInventoryRow[],
+  trx?: Executor | null
+): Promise<void> {
+  if (rows.length === 0) return;
+  await queryBuilder(trx).insertInto("inventory").values(rows).execute();
 }
 
 /** @returns how many rows were deleted; 0 means the player did not have the item */

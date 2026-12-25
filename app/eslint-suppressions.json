@@ -559,14 +559,6 @@
       "count": 1
     }
   },
-  "bin/AutoGacha.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    }
-  },
   "bin/AutoJankenMatchmaking.js": {
     "arch/no-javascript": {
       "count": 1
@@ -866,7 +858,7 @@
       "count": 3
     },
     "prefer-const": {
-      "count": 7
+      "count": 6
     }
   },
   "src/controller/application/CouponController.js": {
@@ -1053,7 +1045,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     },
     "no-console": {
       "count": 1
@@ -1834,21 +1826,6 @@
       "count": 1
     }
   },
-  "src/model/princess/GachaBanner.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/princess/GachaRecord.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/princess/GachaRecordDetail.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/princess/GodStoneShop.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1857,20 +1834,6 @@
   "src/model/princess/character/index.js": {
     "arch/no-javascript": {
       "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
-  "src/model/princess/gacha/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 8
     },
     "prefer-const": {
       "count": 1
@@ -2096,17 +2059,6 @@
   },
   "src/service/EquipmentService.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/GachaService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
       "count": 1
     }
   },
@@ -2447,14 +2399,6 @@
   "src/service/chatXp/__tests__/weatherEffects.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/service/gachaDrawUtil.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 2
     }
   },
   "src/service/topic/__tests__/analyzer.test.js": {

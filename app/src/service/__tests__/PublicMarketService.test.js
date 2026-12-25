@@ -38,7 +38,7 @@ jest.mock("../StoneLedger", () => ({
 }));
 
 jest.mock("../../model/princess/gacha", () => ({
-  model: { find: jest.fn() },
+  find: jest.fn(),
 }));
 
 jest.mock("../ProfileService", () => ({
@@ -52,7 +52,7 @@ jest.mock("../AchievementEngine", () => ({
 const Service = require("../PublicMarketService");
 const PublicMarketModel = require("../../model/application/PublicMarket");
 const InventoryModel = require("../../model/application/Inventory");
-const { model: GachaPoolModel } = require("../../model/princess/gacha");
+const GachaPoolModel = require("../../model/princess/gacha");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");
 

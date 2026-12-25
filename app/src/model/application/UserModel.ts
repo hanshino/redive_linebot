@@ -1,5 +1,5 @@
 import { sql, type Selectable, type Updateable } from "kysely";
-import { queryBuilder, type Executor } from "../queryBuilder";
+import { queryBuilder, type Executor, type Transaction } from "../queryBuilder";
 import type { User } from "../schema.generated";
 
 export type UserRow = Selectable<User>;
@@ -45,6 +45,18 @@ export async function getId(platformId: string, trx?: Executor | null): Promise<
     .where("platform_id", "=", platformId)
     .executeTakeFirst();
   return row?.id ?? null;
+}
+
+/** Locks the player's `user` row until the transaction ends. @returns false when there is no row */
+export async function lockByPlatformId(platformId: string, trx: Transaction): Promise<boolean> {
+  const row = await queryBuilder(trx)
+    .selectFrom("user")
+    .select("id")
+    .where("platform_id", "=", platformId)
+    .limit(1)
+    .forUpdate()
+    .executeTakeFirst();
+  return row !== undefined;
 }
 
 /** 更新用戶 LINE profile 資訊 */

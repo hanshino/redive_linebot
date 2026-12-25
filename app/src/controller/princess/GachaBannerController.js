@@ -1,4 +1,5 @@
 const GachaBanner = require("../../model/princess/GachaBanner");
+const GachaBannerService = require("../../service/GachaBannerService");
 
 /**
  * 取得所有 banner 列表（含 characterIds，後台列表直接顯示主打角色）
@@ -33,7 +34,7 @@ async function createBanner(req, res) {
   const id = await GachaBanner.create(bannerData);
 
   if (bannerData.type === "rate_up" && characterIds.length > 0) {
-    await GachaBanner.setBannerCharacters(id, characterIds);
+    await GachaBannerService.setBannerCharacters(id, characterIds);
   }
 
   res.json({ id });
@@ -52,7 +53,7 @@ async function updateBanner(req, res) {
   await GachaBanner.update(parseInt(id), bannerData);
 
   if (characterIds !== undefined) {
-    await GachaBanner.setBannerCharacters(parseInt(id), characterIds);
+    await GachaBannerService.setBannerCharacters(parseInt(id), characterIds);
   }
 
   res.json({ success: true });

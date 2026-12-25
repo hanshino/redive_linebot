@@ -1,6 +1,6 @@
 const MarketDetailModel = require("../../model/application/MarketDetail");
 const TradeHistoryModel = require("../../model/application/TradeHistory");
-const { model: GachaPoolModel } = require("../../model/princess/gacha");
+const GachaPoolModel = require("../../model/princess/gacha");
 const { get } = require("lodash");
 const i18n = require("../../util/i18n");
 const InventoryModel = require("../../model/application/Inventory");

@@ -302,9 +302,9 @@ describe("showStatus", () => {
     jest.spyOn(JankenResult, "all").mockResolvedValue([]);
     jest.spyOn(SigninService, "getSummary").mockResolvedValue({ streak: 2 });
     jest.spyOn(DailyQuestModel, "all").mockResolvedValue([]);
-    jest
-      .spyOn(GachaRecord, "first")
-      .mockReturnValue(Object.assign(Promise.resolve(null), { andWhereBetween: async () => null }));
+    jest.spyOn(GachaRecord, "findLatestRainbow").mockResolvedValue(undefined);
+    jest.spyOn(GachaRecord, "findLatestWithNew").mockResolvedValue(undefined);
+    jest.spyOn(GachaRecord, "countBetween").mockResolvedValue(0);
     jest.spyOn(UserModel, "getId").mockResolvedValue(null);
     jest.spyOn(InventoryModel, "getAllUserOwnCharacters").mockResolvedValue([]);
     jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);

@@ -136,10 +136,24 @@ async function rememberProfile(userId: string, profile: LineProfileFields): Prom
   }
 }
 
-async function fetchLineProfile(userId: string): Promise<LineProfileFields> {
+function lineUserClient(): UserProfileClient {
   const client: unknown = getClient("line");
   if (!canLookUpUsers(client)) throw new TypeError("The LINE client has no user lookup");
-  return toLineProfile(await withTimeout(client.getUserProfile(userId), LINE_PROFILE_TIMEOUT_MS));
+  return client;
+}
+
+async function fetchLineProfile(userId: string): Promise<LineProfileFields> {
+  const lookup = lineUserClient().getUserProfile(userId);
+  return toLineProfile(await withTimeout(lookup, LINE_PROFILE_TIMEOUT_MS));
+}
+
+/** The name LINE has for the user right now, however long LINE takes; null when it gives none. */
+export async function fetchLineDisplayName(userId: string): Promise<string | null> {
+  try {
+    return toLineProfile(await lineUserClient().getUserProfile(userId)).displayName ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function canLookUpUsers(client: unknown): client is UserProfileClient {

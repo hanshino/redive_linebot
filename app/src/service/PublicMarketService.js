@@ -1,6 +1,6 @@
 const PublicMarketModel = require("../model/application/PublicMarket");
 const InventoryModel = require("../model/application/Inventory");
-const { model: GachaPoolModel } = require("../model/princess/gacha");
+const GachaPoolModel = require("../model/princess/gacha");
 const { resolveDisplayName } = require("./ProfileService");
 const AchievementEngine = require("./AchievementEngine");
 const mysql = require("../util/mysql");

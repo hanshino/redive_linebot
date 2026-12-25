@@ -10,6 +10,7 @@ const i18n = require("../../util/i18n");
 const commonTemplate = require("../../templates/common");
 const { notifyUnlocks } = require("../application/unlockNotice");
 const GachaService = require("../../service/GachaService");
+const GachaRankService = require("../../service/GachaRankService");
 const StoneLedger = require("../../service/StoneLedger");
 const { play, filterPool, summarizePool, fmtRate } = require("../../service/gachaDrawUtil");
 const { time } = require("../../util/timing");
@@ -339,7 +340,7 @@ async function deleteCharacter(req, res) {
 async function showGachaRank(req, res) {
   try {
     let { type } = req.params;
-    let rankDatas = await GachaModel.getCollectedRank({ type: parseInt(type) });
+    let rankDatas = await GachaRankService.getCollectedRank({ type: parseInt(type) });
     // 名字沿用 model 的快取；頭像從 user 表補（一次查詢）
     const profiles = await UserModel.getProfiles(rankDatas.map(data => data.userId));
 

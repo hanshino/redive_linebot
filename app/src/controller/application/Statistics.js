@@ -1,6 +1,6 @@
 const Model = require("../../model/application/Statistics");
 const traffic = require("../../util/traffic");
-const GachaModel = require("../../model/princess/gacha");
+const GachaRankService = require("../../service/GachaRankService");
 
 function StatException(message, code) {
   this.message = message;
@@ -47,7 +47,7 @@ exports.showUserStatistics = async (req, res) => {
 };
 
 function getUserRank(userId) {
-  return GachaModel.getCollectedRank({
+  return GachaRankService.getCollectedRank({
     type: 0,
     limit: 0,
     showName: false,
