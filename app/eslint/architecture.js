@@ -15,9 +15,8 @@
 //   middleware  bot-chain and Express middleware
 //   lib, util   no knowledge of any layer above
 //
-// Violations that already existed are recorded in eslint-suppressions.json, so `yarn lint` is green
-// and only new violations fail. `yarn lint:debt` prints what is left; `yarn lint:prune` drops the
-// entries a change has paid off. Never add to that file to get a change through.
+// eslint-suppressions.json held the violations that predated these rules; it is empty now. Never
+// add to it to get a change through.
 
 const boundaries = require("eslint-plugin-boundaries");
 const arch = require("./arch-plugin");
