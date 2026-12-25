@@ -1214,17 +1214,6 @@
       "count": 2
     }
   },
-  "src/controller/princess/GachaBannerController.js": {
-    "arch/no-http-handler": {
-      "count": 5
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "src/controller/princess/GodStoneShop/__tests__/api.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1232,41 +1221,6 @@
   },
   "src/controller/princess/GodStoneShop/__tests__/handler.test.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/controller/princess/GodStoneShop/api.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
-    }
-  },
-  "src/controller/princess/GodStoneShop/handler.js": {
-    "arch/no-http-handler": {
-      "count": 5
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 4
-    }
-  },
-  "src/controller/princess/GodStoneShop/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/controller/princess/GodStoneShop/router.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -1312,26 +1266,6 @@
     },
     "prefer-const": {
       "count": 6
-    }
-  },
-  "src/controller/princess/gacha.js": {
-    "arch/no-http-handler": {
-      "count": 6
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 4
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 10
     }
   },
   "src/handler/Coupon/admin.js": {
@@ -1826,11 +1760,6 @@
       "count": 1
     }
   },
-  "src/model/princess/GodStoneShop.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/princess/character/index.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1977,7 +1906,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 4
+      "count": 1
     }
   },
   "src/router/api.js": {
@@ -1988,7 +1917,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 23
+      "count": 21
     },
     "no-console": {
       "count": 1
@@ -2591,29 +2520,6 @@
   "src/templates/princess/Character.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/templates/princess/GodStoneShop.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/princess/gacha/console.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/princess/gacha/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/princess/gacha/line.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 6
     }
   },
   "src/templates/princess/guild/battle.js": {

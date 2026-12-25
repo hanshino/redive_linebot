@@ -1,6 +1,9 @@
 import * as Inventory from "../model/application/Inventory";
+import type { Amount } from "../model/application/StoneLedger";
+import * as UserModel from "../model/application/UserModel";
 import redis from "../util/redis";
 import { fetchLineDisplayName } from "./ProfileService";
+import * as StoneLedger from "./StoneLedger";
 
 export interface CollectedRankRow {
   userId: string;
@@ -72,4 +75,39 @@ export async function getCollectedRank({
     });
   }
   return rank;
+}
+
+/** The collection ranking without anyone's LINE id. */
+export async function getPublicCollectedRank(
+  type: number
+): Promise<{ displayName: string | undefined; cnt: number; pictureUrl: string | null }[]> {
+  const rank = await getCollectedRank({ type });
+  // 名字沿用排行的快取；頭像從 user 表補（一次查詢）
+  const profiles = await UserModel.getProfiles(rank.map(row => row.userId));
+  return rank.map(row => ({
+    displayName: row.displayName,
+    cnt: row.cnt,
+    pictureUrl: profiles.get(row.userId)?.pictureUrl ?? null,
+  }));
+}
+
+const STONE_RANK_SIZE = 10;
+
+/** The richest players without anyone's LINE id. */
+export async function getPublicStoneRank(): Promise<
+  { amount: Amount; displayName: string; pictureUrl: string | null }[]
+> {
+  const rank = await StoneLedger.topBalances({ limit: STONE_RANK_SIZE });
+  // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
+  // one LINE profile fetch per ranked user.
+  const profiles = await UserModel.getProfiles(rank.map(row => row.userId));
+  return rank.map(({ userId, amount }, index) => {
+    const profile = profiles.get(userId);
+    const name = profile?.displayName ?? "";
+    return {
+      amount,
+      displayName: name === "" ? `未知${String(index + 1)}` : name,
+      pictureUrl: profile?.pictureUrl ?? null,
+    };
+  });
 }

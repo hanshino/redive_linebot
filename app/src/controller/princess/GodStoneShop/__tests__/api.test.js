@@ -1,4 +1,4 @@
-// api.js 的接線測試：async handler 的 rejection 必須交給 Express，
+// router/GodStoneShop 的接線測試：async handler 的 rejection 必須交給 Express，
 // 不能變成 unhandled rejection（請求永遠掛著，且 Node 預設會讓 bot 行程結束）。
 
 jest.mock("../../../../model/princess/GodStoneShop", () => ({
@@ -9,7 +9,8 @@ jest.mock("../../../../model/princess/GodStoneShop", () => ({
   delete: jest.fn(),
 }));
 
-jest.mock("../handler", () => ({
+jest.mock("../../../../handler/GodStoneShop", () => ({
+  listItems: jest.requireActual("../../../../handler/GodStoneShop").listItems,
   exchangeItem: jest.fn(),
   history: jest.fn(),
   addGodStoneShopItem: jest.fn(),
@@ -19,10 +20,10 @@ jest.mock("../handler", () => ({
 
 const request = require("supertest");
 const express = require("express");
-const { shop, admin } = require("../api");
+const { shop, admin } = require("../../../../router/GodStoneShop");
 const { apiErrorHandler } = require("../../../../router/apiError");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
-const handler = require("../handler");
+const handler = require("../../../../handler/GodStoneShop");
 
 function createApp() {
   const app = express();

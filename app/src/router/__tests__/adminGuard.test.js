@@ -15,7 +15,7 @@ const adminRouter = require("../admin");
 const { admin: equipmentRouter } = require("../Equipment");
 const { admin: couponRouter } = require("../Coupon");
 const { admin: worldBossRouter } = require("../WorldBoss");
-const { api: godStoneShopApi } = require("../../controller/princess/GodStoneShop");
+const { admin: godStoneShopRouter } = require("../GodStoneShop");
 const { apiErrorHandler } = require("../apiError");
 
 const USER = "U" + "a".repeat(32);
@@ -37,7 +37,7 @@ const routes = [
   ...routesOf(equipmentRouter),
   ...routesOf(couponRouter),
   ...routesOf(worldBossRouter),
-  ...routesOf(godStoneShopApi.admin, "/god-stone-shop"),
+  ...routesOf(godStoneShopRouter, "/god-stone-shop"),
 ];
 
 function createApp() {

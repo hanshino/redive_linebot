@@ -122,6 +122,13 @@ export function dateValue(date: string): RawBuilder<Date> {
   return sql<Date>`${date}`;
 }
 
+/**
+ * A value an admin request carried, bound as it came: MySQL decides whether the column takes it.
+ */
+export function bound<T>(value: unknown): RawBuilder<T> {
+  return sql<T>`${value}`;
+}
+
 const builders = new WeakMap<object, Kysely<DB>>();
 
 /**

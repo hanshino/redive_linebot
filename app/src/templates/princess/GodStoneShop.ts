@@ -1,6 +1,16 @@
-const { PALETTE, SURFACE, FEATURE } = require("../common/theme");
-const common = require("../common");
-const defaultHero = {
+import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
+import { FEATURE, PALETTE, SURFACE } from "../common/theme";
+
+/** What the card of one item shows. */
+export interface ShopItemCard {
+  itemId: number;
+  image: string | null;
+  name: string;
+  price: number;
+  star: string;
+}
+
+const defaultHero: FlexNode = {
   type: "box",
   layout: "vertical",
   contents: [
@@ -17,16 +27,17 @@ const defaultHero = {
   height: "194px",
 };
 
-exports.genShopItem = function ({ itemId, image, name, price, star }) {
-  const hero = image
-    ? {
-        type: "image",
-        url: image,
-        size: "full",
-        aspectRatio: "20:13",
-        aspectMode: "cover",
-      }
-    : defaultHero;
+export function genShopItem({ itemId, image, name, price, star }: ShopItemCard): FlexBubble {
+  const hero: FlexNode =
+    image === null || image === ""
+      ? defaultHero
+      : {
+          type: "image",
+          url: image,
+          size: "full",
+          aspectRatio: "20:13",
+          aspectMode: "cover",
+        };
 
   return {
     type: "bubble",
@@ -49,10 +60,10 @@ exports.genShopItem = function ({ itemId, image, name, price, star }) {
             {
               type: "box",
               layout: "baseline",
-              contents: Array.from({ length: 5 }, (v, i) => ({
+              contents: Array.from({ length: 5 }, (_, i) => ({
                 type: "icon",
                 url:
-                  star > i
+                  Number(star) > i
                     ? "https://scdn.line-apps.com/n/channel_devcenter/img/fx/review_gold_star_28.png"
                     : "https://scdn.line-apps.com/n/channel_devcenter/img/fx/review_gray_star_28.png",
               })),
@@ -94,7 +105,7 @@ exports.genShopItem = function ({ itemId, image, name, price, star }) {
                     },
                     {
                       type: "span",
-                      text: `${price}`,
+                      text: String(price),
                     },
                   ],
                 },
@@ -124,11 +135,11 @@ exports.genShopItem = function ({ itemId, image, name, price, star }) {
           ],
           action: {
             type: "uri",
-            uri: `${common.getLiffUri("full")}/bag?exchangeId=${itemId}`,
+            uri: `${getLiffUri("full")}/bag?exchangeId=${String(itemId)}`,
           },
           paddingTop: "lg",
         },
       ],
     },
   };
-};
+}

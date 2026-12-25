@@ -27,7 +27,7 @@ const quietErrors = eventName =>
     DefaultLogger.error(`${eventName(req)} failed`);
     return new ApiError(500, INTERNAL_ERROR_BODY);
   });
-const gacha = require("../controller/princess/gacha");
+const GachaHandler = require("../handler/Gacha");
 const { webhook } = require("../util/discord");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
 const ChatLevelController = require("../controller/application/ChatLevelController");
@@ -36,7 +36,7 @@ const SigninHandler = require("../handler/Signin");
 const WeatherHandler = require("../handler/Weather");
 const YearRecapController = require("../controller/application/YearRecapController");
 const SupportRankingController = require("../controller/application/SupportRankingController");
-const { api: GodStoneShopApi } = require("../controller/princess/GodStoneShop");
+const { shop: GodStoneShopRouter } = require("./GodStoneShop");
 const AdminModel = require("../model/application/Admin");
 const ImgurRouter = require("./Imgur");
 const { player: PlayerEquipmentRouter } = require("./Equipment");
@@ -65,7 +65,7 @@ router.use(ImgurRouter);
 router.use("/world-boss", verifyToken, PublicWorldBossRouter);
 router.use("/admin", AdminRouter);
 
-router.use("/god-stone-shop", GodStoneShopApi.shop);
+router.use("/god-stone-shop", GodStoneShopRouter);
 router.use("/game", verifyToken, PlayerEquipmentRouter);
 
 router.get("/me", verifyToken, async (req, res) => {
@@ -306,12 +306,12 @@ router.get("/group-config", (req, res) => res.json(GroupConfig));
 /**
  * 取得轉蛋排行
  */
-router.get("/gacha/rankings/:type", gacha.api.showGachaRank);
+router.get("/gacha/rankings/:type", GachaHandler.showGachaRank);
 
 /**
  * 取得女神石排行榜
  */
-router.get("/god-stone/rankings", gacha.api.showGodStoneRank);
+router.get("/god-stone/rankings", GachaHandler.showGodStoneRank);
 
 /**
  * 取得布丁使用數據

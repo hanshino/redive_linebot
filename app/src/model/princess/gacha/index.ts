@@ -1,7 +1,7 @@
 // `gacha_pool`: every character that can be drawn.
 import { sql, type RawBuilder, type Selectable } from "kysely";
 import redis from "../../../util/redis";
-import { queryBuilder, type Executor, type Id } from "../../queryBuilder";
+import { bound, queryBuilder, type Executor, type Id } from "../../queryBuilder";
 import type { GachaPool } from "../../schema.generated";
 
 export type GachaPoolRow = Selectable<GachaPool>;
@@ -36,8 +36,6 @@ export type CharacterFields = Readonly<Record<string, unknown>>;
 
 const PRINCESS_COUNT_KEY = "PrincessCharacterCount";
 const PRINCESS_COUNT_TTL_SEC = 60;
-
-const bound = <T>(value: unknown): RawBuilder<T> => sql<T>`${value}`;
 
 export async function find(id: Id, trx?: Executor | null): Promise<GachaPoolRow | undefined> {
   return await queryBuilder(trx)

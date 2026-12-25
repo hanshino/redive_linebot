@@ -138,6 +138,26 @@ export async function findAttributesForUpdate(
     .executeTakeFirst();
 }
 
+/**
+ * Locks the player's rows of one item and returns how many of it they hold. Reads the latest
+ * committed rows, so of two transactions the later one waits here and sees what the first wrote.
+ */
+export async function sumAmountForUpdate(
+  userId: string,
+  itemId: number,
+  trx: Executor
+): Promise<number | string> {
+  const row = await queryBuilder(trx)
+    .selectFrom("inventory")
+    .select(eb => eb.fn.sum<number | string | null>("itemAmount").as("amount"))
+    .where("userId", "=", userId)
+    .where(eb => eb("itemId", "=", itemId))
+    .limit(1)
+    .forUpdate()
+    .executeTakeFirst();
+  return row?.amount ?? 0;
+}
+
 /** @returns how many rows were updated */
 export async function editAttributesByItemId(
   userId: string,

@@ -1,6 +1,5 @@
-import type { Insertable, Selectable } from "kysely";
-import { pick } from "lodash";
-import { queryBuilder, type Executor, type Transaction } from "../queryBuilder";
+import { sql, type RawBuilder, type Selectable } from "kysely";
+import { bound, queryBuilder, type Executor, type Transaction } from "../queryBuilder";
 import type { GachaBanner as GachaBannerTable } from "../schema.generated";
 
 export type GachaBannerRow = Selectable<GachaBannerTable>;
@@ -8,7 +7,19 @@ export type GachaBannerType = GachaBannerRow["type"];
 export type GachaBannerWithCharacters = GachaBannerRow & { characterIds: number[] };
 
 const WRITABLE = ["name", "type", "rate_boost", "cost", "start_at", "end_at", "is_active"] as const;
-export type NewGachaBanner = Pick<Insertable<GachaBannerTable>, (typeof WRITABLE)[number]>;
+type WritableColumn = (typeof WRITABLE)[number];
+
+/** What the admin API sends for a banner. The values are bound as they came. */
+export type GachaBannerFields = Readonly<Partial<Record<WritableColumn, unknown>>>;
+
+/** The columns `fields` names; what it leaves out stays out. */
+function toColumns(fields: GachaBannerFields): Partial<Record<WritableColumn, RawBuilder<never>>> {
+  const columns: Partial<Record<WritableColumn, RawBuilder<never>>> = {};
+  for (const column of WRITABLE) {
+    if (fields[column] !== undefined) columns[column] = bound(fields[column]);
+  }
+  return columns;
+}
 
 export interface GachaBannerListOptions {
   order?: readonly { column: keyof GachaBannerRow; direction?: "asc" | "desc" }[];
@@ -89,11 +100,22 @@ export async function findWithCharacters(
   return { ...banner, characterIds: rows.map(row => row.character_id) };
 }
 
-/** @returns the new banner's id */
-export async function create(banner: NewGachaBanner, trx?: Executor | null): Promise<number> {
+/**
+ * A column left out takes its default; MySQL refuses the row when it has none.
+ * @returns the new banner's id
+ */
+export async function create(banner: GachaBannerFields, trx?: Executor | null): Promise<number> {
+  const columns = toColumns(banner);
+  const noValue = sql<never>`default`;
   const result = await queryBuilder(trx)
     .insertInto("gacha_banner")
-    .values(pick(banner, WRITABLE))
+    .values({
+      ...columns,
+      name: columns.name ?? noValue,
+      type: columns.type ?? noValue,
+      start_at: columns.start_at ?? noValue,
+      end_at: columns.end_at ?? noValue,
+    })
     .executeTakeFirstOrThrow();
   return Number(result.insertId);
 }
@@ -101,12 +123,12 @@ export async function create(banner: NewGachaBanner, trx?: Executor | null): Pro
 /** @returns how many rows were updated */
 export async function update(
   id: number,
-  changes: Partial<NewGachaBanner>,
+  changes: GachaBannerFields,
   trx?: Executor | null
 ): Promise<number> {
   const result = await queryBuilder(trx)
     .updateTable("gacha_banner")
-    .set(pick(changes, WRITABLE))
+    .set(toColumns(changes))
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   return Number(result.numUpdatedRows);

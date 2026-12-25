@@ -12,7 +12,7 @@ jest.mock("../../../model/application/UserModel", () => ({
 
 const StoneLedger = require("../../../service/StoneLedger");
 const UserModel = require("../../../model/application/UserModel");
-const gacha = require("../gacha");
+const gacha = require("../../../handler/Gacha");
 
 function createRes() {
   return {
@@ -33,7 +33,7 @@ const A = "U" + "a".repeat(32);
 const B = "U" + "b".repeat(32);
 const C = "U" + "c".repeat(32);
 
-describe("gacha.api.showGodStoneRank", () => {
+describe("gacha.showGodStoneRank", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -52,7 +52,7 @@ describe("gacha.api.showGodStoneRank", () => {
 
     const req = {};
     const res = createRes();
-    await gacha.api.showGodStoneRank(req, res);
+    await gacha.showGodStoneRank(req, res);
 
     expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
     expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
@@ -70,7 +70,7 @@ describe("gacha.api.showGodStoneRank", () => {
     );
 
     const res = createRes();
-    await gacha.api.showGodStoneRank({}, res);
+    await gacha.showGodStoneRank({}, res);
 
     expect(res.body[0].pictureUrl).toBe("https://profile.line-scdn.net/a");
   });
@@ -87,7 +87,7 @@ describe("gacha.api.showGodStoneRank", () => {
 
     const req = {};
     const res = createRes();
-    await gacha.api.showGodStoneRank(req, res);
+    await gacha.showGodStoneRank(req, res);
 
     expect(res.body).toEqual([
       { amount: 300, displayName: "Alice", pictureUrl: null },
@@ -100,7 +100,7 @@ describe("gacha.api.showGodStoneRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map([[A, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
-    await gacha.api.showGodStoneRank({}, res);
+    await gacha.showGodStoneRank({}, res);
 
     expect(res.body).toEqual([{ amount: 300, displayName: "未知1", pictureUrl: null }]);
   });
@@ -110,7 +110,7 @@ describe("gacha.api.showGodStoneRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map());
 
     const res = createRes();
-    await expect(gacha.api.showGodStoneRank({}, res)).resolves.toBeUndefined();
+    await expect(gacha.showGodStoneRank({}, res)).resolves.toBeUndefined();
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual([{ amount: 300, displayName: "未知1", pictureUrl: null }]);
   });
@@ -119,7 +119,7 @@ describe("gacha.api.showGodStoneRank", () => {
     StoneLedger.topBalances.mockRejectedValue(new Error("db down"));
 
     const res = createRes();
-    await gacha.api.showGodStoneRank({}, res);
+    await gacha.showGodStoneRank({}, res);
 
     expect(UserModel.getProfiles).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(400);
@@ -132,9 +132,9 @@ describe("gacha.api.showGodStoneRank", () => {
       new Map([[A, { displayName: "Alice", pictureUrl: null }]])
     );
 
-    await gacha.api.showGodStoneRank({}, createRes());
+    await gacha.showGodStoneRank({}, createRes());
 
-    // gacha.js does not require the bot getClient at module scope
+    // The handler does not require the bot getClient at module scope
     // (removed alongside the per-row profile lookup); getClient must never
     // fire as a side effect of ranking requests.
     expect(bot.getClient).not.toHaveBeenCalled();

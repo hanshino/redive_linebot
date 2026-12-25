@@ -91,6 +91,22 @@ function setting(name: string): number {
   return value;
 }
 
+/**
+ * Starts the cooldown between two draws: per player and group in a group, per player elsewhere.
+ * @returns false while the previous one still runs
+ */
+export async function startCooldown(userId: string, groupId?: string): Promise<boolean> {
+  const [key, seconds] =
+    groupId === undefined
+      ? [`GachaCoolDown_${userId}`, setting("user_cooldown")]
+      : [`GachaCoolDown_${userId}_${groupId}`, setting("group_cooldown")];
+  const started = await redis.set(key, 1, {
+    expiration: { type: "EX", value: seconds },
+    condition: "NX",
+  });
+  return started !== null;
+}
+
 // Negative cache only: "this player has used today's quota". The gacha_record count read under
 // the player lock inside the draw transaction is the authority; losing this key costs a query.
 const quotaCacheKey = (userId: string, now: Moment = moment()): string =>
@@ -302,6 +318,40 @@ function logDrawResult(
       `silver=${count("1")} gold=${count("2")} rainbow=${count("3")} ` +
       `bannerHits=${String(bannerHits)}`
   );
+}
+
+/** 模擬轉蛋：只抽不入帳，活動 banner 的機率加成也不套用。 */
+export function simulateDraw(
+  pool: readonly PoolCharacter[],
+  {
+    userId,
+    tag,
+    rateUpBanners,
+  }: {
+    userId: string;
+    tag: string | undefined;
+    rateUpBanners: readonly GachaBannerWithCharacters[];
+  }
+): { rewards: PoolCharacter[]; rareCount: RareCount } {
+  const rewards = shuffle(play(pool, DRAW_TIMES));
+  const rareCount: RareCount = countBy(rewards, "star");
+  if (process.env["GACHA_DEBUG_LOG"] === "1") {
+    const summary = summarizePool(pool);
+    const bannerIdSet = new Set(rateUpBanners.flatMap(b => b.characterIds));
+    const bannerHits = rewards.filter(r => bannerIdSet.has(r.id)).length;
+    const expectedRainbowPer10 =
+      summary.total > 0 ? fmtRate((summary.byStar[3] / summary.total) * DRAW_TIMES) : 0;
+    const count = (star: string): string => String(rareCount[star] ?? 0);
+    DefaultLogger.info(
+      `[gacha-normal] user=${userId} tag=${tag === undefined || tag === "" ? "default" : tag} ` +
+        `banners=${String(rateUpBanners.length)} bannerCharacters=${String(bannerIdSet.size)} ` +
+        `note=banner-rate-up-not-applied ` +
+        `pool=${describePool(summary)} ` +
+        `silver=${count("1")} gold=${count("2")} rainbow=${count("3")} ` +
+        `bannerHits=${String(bannerHits)} expectedRainbowPer10=${String(expectedRainbowPer10)}`
+    );
+  }
+  return { rewards, rareCount };
 }
 
 interface RecordedDraw {

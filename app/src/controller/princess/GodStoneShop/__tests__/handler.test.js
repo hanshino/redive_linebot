@@ -5,6 +5,9 @@
 //   3. 「已持有」的權威檢查必須在交易內用 locking read 做，交易外那次只是 fast-path。
 
 jest.mock("../../../../model/application/Inventory", () => ({
+  // The locking read runs for real, so its SQL reaches the mysql mock.
+  sumAmountForUpdate: jest.requireActual("../../../../model/application/Inventory")
+    .sumAmountForUpdate,
   fetchUserOwnItems: jest.fn(),
   create: jest.fn(),
 }));
@@ -30,7 +33,7 @@ jest.mock("../../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
-const handler = require("../handler");
+const handler = require("../../../../handler/GodStoneShop");
 const InventoryModel = require("../../../../model/application/Inventory");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../../model/princess/gacha");
@@ -55,27 +58,28 @@ function createRes() {
   };
 }
 
+/** 交易內的持有檢查（locking read） */
+const OWNED_SQL =
+  "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ? for update";
+const ownedReads = () => mysql.raw.mock.calls.filter(([sql]) => sql === OWNED_SQL);
+
 /**
  * 交易內有兩次 locking read，順序固定：先 999（餘額，走帳本 lockBalance）再 itemId（持有）。
  * 兩邊寫進同一個 order 陣列，讓測試能斷言鎖序。
  */
 function stubTrxReads({ balance = 0, owns = false } = {}) {
   const order = [];
-  let lastWhere = {};
-
-  mysql.where.mockImplementation(cond => {
-    if (cond && typeof cond === "object") lastWhere = cond;
-    return mysql;
-  });
 
   StoneLedger.lockBalance.mockImplementation(async () => {
     order.push(999);
     return balance;
   });
 
-  mysql.first.mockImplementation(async () => {
-    order.push(lastWhere.itemId);
-    return { amount: owns ? 1 : 0 };
+  mysql.raw.mockImplementation(async (sql, params) => {
+    if (sql !== OWNED_SQL) throw new Error(`unexpected query: ${sql}`);
+    expect(params[0]).toBe(USER);
+    order.push(params[1]);
+    return [[{ amount: owns ? 1 : 0 }]];
   });
 
   return order;
@@ -84,10 +88,7 @@ function stubTrxReads({ balance = 0, owns = false } = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
 
-  mysql.where.mockReturnValue(mysql);
-  mysql.sum.mockReturnValue(mysql);
-  mysql.forUpdate = jest.fn().mockReturnValue(mysql);
-  mysql.first.mockResolvedValue(null);
+  mysql.raw.mockResolvedValue([[]]);
 
   InventoryModel.fetchUserOwnItems.mockResolvedValue([]);
   InventoryModel.create.mockResolvedValue(1);
@@ -282,7 +283,7 @@ describe("重複持有的權威檢查", () => {
     expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(1);
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
     expect(StoneLedger.getBalance).not.toHaveBeenCalled();
-    expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
+    expect(ownedReads()).toHaveLength(1);
   });
 
   it("鎖序是 999（餘額）→ itemId（持有），與 PublicMarketService 一致", async () => {
@@ -324,6 +325,7 @@ describe("女神石兌換金流", () => {
     });
     expect(mysql.del).not.toHaveBeenCalled();
     expect(mysql.delete).not.toHaveBeenCalled();
+    expect(mysql.raw.mock.calls.filter(([sql]) => /^delete/i.test(sql))).toEqual([]);
   });
 
   it("餘額檢查在交易內，並發兌換才會排隊", async () => {
@@ -333,7 +335,7 @@ describe("女神石兌換金流", () => {
 
     expect(mysql.transaction).toHaveBeenCalled();
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
-    expect(mysql.forUpdate).toHaveBeenCalled();
+    expect(ownedReads()).toHaveLength(1);
   });
 
   it("餘額不足回 400，且不寫入任何東西", async () => {

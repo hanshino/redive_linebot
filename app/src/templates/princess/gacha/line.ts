@@ -1,62 +1,58 @@
-const { PALETTE, SEMANTIC, RARITY, SURFACE, OVERLAY } = require("../../common/theme");
-/**
- * 產出轉蛋頭像框
- * @param {Array} rewards
- */
-function genGachaContent(rewards) {
-  let bubbleMessage = {
-    type: "bubble",
-    body: { type: "box", layout: "vertical", spacing: "sm", contents: [] },
-  };
+import { chunk } from "lodash";
+import type { FlexBubble, FlexNode } from "../../common";
+import { OVERLAY, PALETTE, RARITY, SEMANTIC, SURFACE } from "../../common/theme";
 
-  let box = {
-    type: "box",
-    layout: "horizontal",
-    contents: [],
-    spacing: "sm",
-  };
+/** 星數 → 數量 */
+type RareCount = Readonly<Record<string, number>>;
 
-  let temp = [];
-
-  rewards.forEach((reward, index, selfAry) => {
-    temp.push({
-      type: "image",
-      url: reward.imageUrl,
-      size: "xs",
-    });
-
-    if (temp.length === 5 || index === selfAry.length - 1) {
-      bubbleMessage.body.contents.push({
-        ...box,
-        contents: temp,
-      });
-      temp = [];
-    }
-  });
-
-  return bubbleMessage;
+export interface GachaResult {
+  rewards: readonly { imageUrl: string }[];
+  tag: string | undefined;
+  rareCount: RareCount;
+  hasCooldown: boolean;
 }
 
-/**
- * 產生每日一抽報表
- * @param {Object}  DailyGachaInfo
- * @param {Array}   DailyGachaInfo.newCharacters
- * @param {Number}  DailyGachaInfo.collectedCount
- * @param {Number}  DailyGachaInfo.allCount
- * @param {Number}  DailyGachaInfo.gainGodStoneAmount
- * @param {Number}  DailyGachaInfo.ownGodStone  擁有女神石
- * @param {Number}  DailyGachaInfo.costGodStone 消耗女神石
- */
-function genDailyGacha({
+export interface DailyGachaInfo {
+  newCharacters: readonly { name: string }[];
+  collectedCount: number;
+  allCount: number | string;
+  gainGodStoneAmount: number;
+  /** 擁有女神石 */
+  ownGodStone: number;
+  /** 消耗女神石 */
+  costGodStone: number;
+}
+
+const IMAGES_PER_ROW = 5;
+
+/** 產出轉蛋頭像框 */
+function genGachaContent(rewards: GachaResult["rewards"]): FlexNode {
+  const images = rewards.map(({ imageUrl }) => ({ type: "image", url: imageUrl, size: "xs" }));
+  return {
+    type: "box",
+    layout: "vertical",
+    spacing: "sm",
+    contents: chunk(images, IMAGES_PER_ROW).map(contents => ({
+      type: "box",
+      layout: "horizontal",
+      contents,
+      spacing: "sm",
+    })),
+  };
+}
+
+/** 產生每日一抽報表 */
+export function generateDailyGachaInfo({
   newCharacters,
   collectedCount,
   allCount,
   gainGodStoneAmount,
   ownGodStone,
   costGodStone,
-}) {
-  let collectRate = Math.round((collectedCount / allCount) * 10000) / 100;
-  let bubble = {
+}: DailyGachaInfo): FlexBubble {
+  const collectRate = Math.round((collectedCount / Number(allCount)) * 10000) / 100;
+  const cost = costGodStone === 0 ? "" : `- ${String(costGodStone)}`;
+  return {
     type: "bubble",
     body: {
       type: "box",
@@ -99,6 +95,7 @@ function genDailyGacha({
                       type: "span",
                       text: "新角色：",
                     },
+                    ...newCharacters.map(({ name }) => ({ type: "span", text: `${name} ` })),
                   ],
                   wrap: true,
                 },
@@ -109,9 +106,7 @@ function genDailyGacha({
                   contents: [
                     {
                       type: "span",
-                      text: `獲得女神石：${ownGodStone} + ${gainGodStoneAmount} ${
-                        costGodStone ? `- ${costGodStone}` : ""
-                      }`,
+                      text: `獲得女神石：${String(ownGodStone)} + ${String(gainGodStoneAmount)} ${cost}`,
                     },
                   ],
                 },
@@ -134,7 +129,7 @@ function genDailyGacha({
                     },
                     {
                       type: "text",
-                      text: `${collectedCount}/${allCount}`,
+                      text: `${String(collectedCount)}/${String(allCount)}`,
                       color: OVERLAY.onColor,
                       size: "xs",
                       align: "end",
@@ -150,7 +145,7 @@ function genDailyGacha({
                       layout: "vertical",
                       contents: [],
                       height: "6px",
-                      width: `${collectRate}%`,
+                      width: `${String(collectRate)}%`,
                       backgroundColor: SEMANTIC.secondary.light,
                     },
                   ],
@@ -194,80 +189,61 @@ function genDailyGacha({
       paddingAll: "0px",
     },
   };
-
-  newCharacters.forEach(character => {
-    bubble.body.contents[1].contents[1].contents[0].contents.push({
-      type: "span",
-      text: `${character.name} `,
-    });
-  });
-
-  return bubble;
 }
 
-// 稀有度上色：彩 / 金 / 銀 各取 theme.js 的 RARITY，文字同時保留名稱，不單靠顏色辨識
-const RARE_STYLE = {
+// 稀有度上色：彩 / 金 / 銀 各取 theme.ts 的 RARITY，文字同時保留名稱，不單靠顏色辨識
+const RARE_STYLE: Readonly<Record<string, { name: string; color: string }>> = {
   3: { name: "彩", color: RARITY.epic.main },
   2: { name: "金", color: RARITY.legendary.text },
   1: { name: "銀", color: RARITY.common.text },
 };
 
-/**
- * 轉蛋結果摘要文字（給 altText 用），例如「彩×1 金×2 銀×7」
- * @param {Object} rareCount 星數 → 數量
- * @returns {String}
- */
-function formatRareSummary(rareCount) {
-  return Object.keys(rareCount || {})
-    .sort((a, b) => b - a)
-    .filter(key => RARE_STYLE[key])
-    .map(key => `${RARE_STYLE[key].name}×${rareCount[key]}`)
+/** 每種稀有度一段「名稱×數量」，稀有的在前 */
+function rareParts(rareCount: RareCount): { text: string; color: string }[] {
+  return Object.entries(rareCount)
+    .sort(([a], [b]) => Number(b) - Number(a))
+    .flatMap(([star, count]) => {
+      const style = RARE_STYLE[star];
+      return style ? [{ text: `${style.name}×${String(count)}`, color: style.color }] : [];
+    });
+}
+
+/** 轉蛋結果摘要文字（給 altText 用），例如「彩×1 金×2 銀×7」 */
+export function formatRareSummary(rareCount: RareCount): string {
+  return rareParts(rareCount)
+    .map(part => part.text)
     .join(" ");
 }
 
-function generateGachaResult({ rewards, tag, rareCount, hasCooldown }) {
-  let bubbleMessage = genGachaContent(rewards);
-
-  let reportBox = {
-    type: "box",
-    layout: "vertical",
-    contents: [],
-    spacing: "md",
-  };
-
-  reportBox.contents.push({
-    type: "text",
-    contents: [
-      { type: "span", text: "許願內容：" },
-      { type: "span", text: tag || "-" },
-    ],
-    weight: "bold",
-    align: "center",
+export function generateGachaResult({
+  rewards,
+  tag,
+  rareCount,
+  hasCooldown,
+}: GachaResult): FlexBubble {
+  const reportSpans = rareParts(rareCount).flatMap(({ text, color }, index): FlexNode[] => {
+    const span = { type: "span", text, color, weight: "bold" };
+    return index === 0 ? [span] : [{ type: "span", text: " " }, span];
   });
 
-  const reportSpans = [];
-  Object.keys(rareCount)
-    .sort((a, b) => b - a)
-    .forEach(key => {
-      const style = RARE_STYLE[key];
-      if (!style) return;
-      if (reportSpans.length > 0) reportSpans.push({ type: "span", text: " " });
-      reportSpans.push({
-        type: "span",
-        text: `${style.name}×${rareCount[key]}`,
-        color: style.color,
-        weight: "bold",
-      });
-    });
-
-  reportBox.contents.push({
-    type: "text",
-    contents: reportSpans.length > 0 ? reportSpans : [{ type: "span", text: "-" }],
-    align: "center",
-  });
-
+  const report: FlexNode[] = [
+    {
+      type: "text",
+      contents: [
+        { type: "span", text: "許願內容：" },
+        { type: "span", text: tag === undefined || tag === "" ? "-" : tag },
+      ],
+      weight: "bold",
+      align: "center",
+    },
+    {
+      type: "text",
+      contents: reportSpans.length > 0 ? reportSpans : [{ type: "span", text: "-" }],
+      align: "center",
+    },
+  ];
   if (hasCooldown) {
-    reportBox.contents.push({
+    report.push({
       type: "text",
       text: "群組聊天室，每位成員限定120秒CD",
       size: "xs",
@@ -276,11 +252,9 @@ function generateGachaResult({ rewards, tag, rareCount, hasCooldown }) {
     });
   }
 
-  bubbleMessage.footer = reportBox;
-
-  return bubbleMessage;
+  return {
+    type: "bubble",
+    body: genGachaContent(rewards),
+    footer: { type: "box", layout: "vertical", contents: report, spacing: "md" },
+  };
 }
-
-exports.generateGachaResult = generateGachaResult;
-exports.formatRareSummary = formatRareSummary;
-exports.generateDailyGachaInfo = genDailyGacha;
