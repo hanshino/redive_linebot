@@ -13,7 +13,7 @@ interface BotContext {
   event: {
     source: {
       type?: string;
-      userId?: string;
+      userId: string;
       groupId?: string;
       displayName?: string;
       pictureUrl?: string;
@@ -74,9 +74,7 @@ function textOr(value: string | undefined, fallback: string): string {
 
 /** 查詢猜拳段位 */
 async function queryRank(context: BotContext): Promise<void> {
-  const { userId = "", displayName } = context.event.source;
-  if (userId === "") return;
-
+  const { userId, displayName } = context.event.source;
   const rank = await JankenStandingsService.getPlayerRank(userId);
   await context.replyFlex(
     `${textOr(displayName, "玩家")} 的猜拳段位：${rank.rankLabel}（積分 ${String(rank.elo)}）`,
@@ -94,7 +92,7 @@ function betIn(message: string, { index, length }: Mentionee): number {
 /** 實現決鬥功能，可以與其他人決鬥 */
 async function duel(context: CommandContext): Promise<void> {
   const { text: rawText, mention } = context.event.message;
-  const { groupId, type, displayName, pictureUrl, userId = "" } = context.event.source;
+  const { groupId, type, displayName, pictureUrl, userId } = context.event.source;
   const mentionees = mention?.mentionees ?? [];
   const [target] = mentionees;
 
@@ -108,11 +106,6 @@ async function duel(context: CommandContext): Promise<void> {
   }
   if (mentionees.length > 1) {
     await context.replyText(i18n.__("message.duel.too_many_mentions"));
-    return;
-  }
-
-  if (userId === "") {
-    await context.replyText(i18n.__("message.duel.failed_to_get_user_id"));
     return;
   }
 
@@ -250,7 +243,7 @@ export async function decide(
     betAmount = 0,
     type: choice = "random",
   } = payload;
-  const { userId = "", groupId = null } = context.event.source;
+  const { userId, groupId = null } = context.event.source;
 
   const outcome = await JankenMatchService.playDuel({
     matchId,
@@ -275,14 +268,12 @@ export async function decide(
 
 /** 實現挑戰功能，舉辦方可以接受任何人的挑戰 */
 async function holdingChallenge(context: CommandContext): Promise<void> {
-  const { userId = "", pictureUrl, displayName, groupId, type } = context.event.source;
+  const { userId, pictureUrl, displayName, groupId, type } = context.event.source;
 
   if (type !== "group") {
     await context.replyText(i18n.__("message.duel.only_in_group"));
     return;
   }
-
-  if (userId === "") return;
 
   const [, title = ""] = context.event.message.text.split(/\s+/);
 
@@ -306,9 +297,7 @@ export async function challenge(
   { payload }: { payload: ArenaPayload }
 ): Promise<void> {
   const { userId: holderUserId, groupId, type: choice = "random" } = payload;
-  const { userId = "", displayName } = context.event.source;
-
-  if (userId === "") return;
+  const { userId, displayName } = context.event.source;
 
   DefaultLogger.info(
     `[Janken] ${userId} ${userId === holderUserId ? "holder" : "challenger"} action vs ${holderUserId}`

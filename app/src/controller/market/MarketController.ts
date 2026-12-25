@@ -10,7 +10,7 @@ import { isLineUserId, removeOrder } from "../../util/string";
 import { notifyUnlocks } from "../achievement/unlockNotice";
 
 interface BotSource {
-  userId?: string;
+  userId: string;
   groupId?: string;
   displayName?: string;
 }
@@ -70,7 +70,7 @@ async function transferMoney(context: CommandContext): Promise<void> {
     return;
   }
   const { targetId, targetName, amount } = command;
-  const { userId = "", displayName } = context.event.source;
+  const { userId, displayName } = context.event.source;
 
   if (amount > (await StoneLedger.getBalance(userId))) {
     await context.replyText(i18n.__("message.trade.transfer_money_not_enough"));
@@ -115,7 +115,7 @@ async function doFastTransfer(context: CommandContext): Promise<void> {
     return;
   }
   const { targetId, targetName, amount } = command;
-  const { userId = "" } = context.event.source;
+  const { userId } = context.event.source;
 
   const transferId = await StoneTransferService.requestTransfer({
     sourceId: userId,
@@ -131,7 +131,7 @@ export async function doTransfer(
   context: BotContext,
   { payload }: { payload: { transferId?: unknown } }
 ): Promise<void> {
-  const { userId = "", displayName } = context.event.source;
+  const { userId, displayName } = context.event.source;
   const result = await StoneTransferService.confirmTransfer(String(payload.transferId), userId);
 
   switch (result.status) {

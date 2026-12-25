@@ -9,7 +9,7 @@ import { notifyUnlocks } from "../achievement/unlockNotice";
 
 /** What these commands use of the bot context. */
 interface BotContext {
-  event: { text: string; source: { userId?: string; groupId?: string } };
+  event: { text: string; source: { userId: string; groupId?: string } };
   replyText: (message: string) => Promise<unknown>;
 }
 
@@ -65,12 +65,7 @@ async function adminAdd(context: BotContext): Promise<void> {
 /** 使用者使用優惠券 */
 async function userUse(context: BotContext, { match }: CommandProps): Promise<void> {
   const code = match.groups?.["code"] ?? "";
-  const { userId = "" } = context.event.source;
-
-  if (userId === "") {
-    await context.replyText(i18n.__("message.user_unreconized"));
-    return;
-  }
+  const { userId } = context.event.source;
 
   let result: RedeemResult;
   try {

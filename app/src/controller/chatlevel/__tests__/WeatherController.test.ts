@@ -7,7 +7,7 @@ jest.mock("../../../service/chatlevel/ChatWeatherService");
 
 const WeatherService = jest.mocked(WeatherServiceModule);
 
-function ctx(userId: string | null = "U1") {
+function ctx(userId = "U1") {
   return { event: { source: { userId } }, replyText: jest.fn(), replyFlex: jest.fn() };
 }
 
@@ -51,12 +51,5 @@ describe("WeatherController.showToday", () => {
     const [altText, bubble] = c.replyFlex.mock.calls[0];
     expect(altText).toBe("今日天氣");
     expect(bubble.type).toBe("bubble");
-  });
-
-  it("replies an identification-failure text when userId is missing", async () => {
-    const c = ctx(null);
-    await Controller.showToday(c);
-    expect(c.replyText).toHaveBeenCalledWith("獲取失敗，無法辨識用戶");
-    expect(c.replyFlex).not.toHaveBeenCalled();
   });
 });

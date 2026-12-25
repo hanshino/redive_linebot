@@ -27,6 +27,11 @@ interface BotContext {
   replyFlex: (altText: string, contents: object) => Promise<unknown>;
 }
 
+/** The commands mounted for a known player only. */
+interface PlayerContext extends BotContext {
+  event: { source: BotContext["event"]["source"] & { userId: string } };
+}
+
 // v2 合併了頁面：經驗歷程併進說話等級，簽到月曆是首頁的抽屜（舊網址仍有轉址，給舊卡片用）
 const PRESTIGE_LIFF_PATH = "/prestige";
 const SIGNIN_LIFF_PATH = "/?stamps=1";
@@ -117,11 +122,10 @@ function activeTrialFields(
  * `!轉生狀態` — Flex bubble of prestige progress (4 scenarios: honeymoon /
  * in-trial / ready-to-prestige / awakened).
  */
-export async function showPrestigeStatus(context: BotContext): Promise<void> {
+export async function showPrestigeStatus(context: PlayerContext): Promise<void> {
   try {
     const { source } = context.event;
-    const { userId = "" } = source;
-    if (userId === "") return;
+    const { userId } = source;
 
     const profile =
       source.type === "user" ? source : await memberProfileOrNull(source.groupId, userId);
@@ -156,10 +160,9 @@ export async function showPrestigeStatus(context: BotContext): Promise<void> {
 }
 
 /** `#經驗歷程` — Flex bubble of today's XP summary + last event breakdown. */
-export async function showXpHistory(context: BotContext): Promise<void> {
+export async function showXpHistory(context: PlayerContext): Promise<void> {
   try {
-    const { type, userId = "" } = context.event.source;
-    if (userId === "") return;
+    const { type, userId } = context.event.source;
 
     const summary = await XpHistoryService.buildSummary(userId);
     const lastGroupId = summary.last_event?.group_id ?? "";

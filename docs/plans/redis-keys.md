@@ -28,7 +28,7 @@
 | `profile:<userId>`                  | 30 分（備援名稱 1 分） |                            |
 | `user:<userId>`                     | 無                     | user 表的 id，不會變       |
 | `alias:<別名>`                      | 7 天                   | 管理員設定的資料，不是快取 |
-| `rate-limit:<userId>`               | 0.5 秒                 |                            |
+| `rate-limit:<userId>`               | 0.5 秒                 | 沒有 userId 時用聊天室 id  |
 | `achievement:tracked:<userId>:<id>` | 舊資料                 | 只讀，供搬進資料庫用       |
 | `bot:native:v1:line:<type>:<id>`    | 1 小時                 | 對話狀態                   |
 | `group:session:<id>`                | 1 小時                 | AI 對話紀錄                |

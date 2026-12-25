@@ -26,13 +26,16 @@ export async function HandlePostback(
   try {
     const payload = fieldsOf(JSON.parse(String(context.event.payload)));
     const { action, cooldown } = payload;
-    const { type, userId } = context.event.source;
+    const { type, userId = "" } = context.event.source;
+    // 每個按鈕都是玩家的動作，認不出玩家就不處理
+    if (userId === "") return next;
+
     const isPrivateAction = (expectedAction: string): boolean =>
       type === "user" && action === expectedAction;
 
     // 預設每位使用者 1 秒內不能連續重複動作，payload 可指定別的秒數
     const isClaimed = await claimPostback(
-      String(userId),
+      userId,
       String(action),
       typeof cooldown === "number" ? cooldown : 1
     );

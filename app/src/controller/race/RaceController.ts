@@ -6,7 +6,7 @@ import { notifyUnlocks } from "../achievement/unlockNotice";
 
 /** What these commands use of the bot context. */
 interface BotContext {
-  event: { source: { userId?: string; groupId?: string } };
+  event: { source: { userId: string; groupId?: string } };
   replyText: (message: string) => Promise<unknown>;
   replyFlex: (altText: string, contents: object) => Promise<unknown>;
 }
@@ -26,7 +26,7 @@ async function placeBet(
   context: BotContext,
   { match }: { match: RegExpMatchArray }
 ): Promise<void> {
-  const { userId = "" } = context.event.source;
+  const { userId } = context.event.source;
   const lane = parseInt(String(match[1]), 10);
   const amount = parseInt(String(match[2]), 10);
 
@@ -75,7 +75,7 @@ function betLine(bet: { character_name: string; amount: number; payout: number |
 }
 
 async function showBetHistory(context: BotContext): Promise<void> {
-  const { userId = "" } = context.event.source;
+  const { userId } = context.event.source;
   const recentBets = await RaceBoardService.getLatestBets(userId, 10);
 
   if (recentBets.length === 0) {
@@ -89,7 +89,10 @@ async function showBetHistory(context: BotContext): Promise<void> {
 
 export const router = [
   text(/^[.#/](賽跑)$/i, showRaceStatus),
-  text(/^[.#/]賽跑下注\s*(\d+)\s+(\d+)$/i, placeBet),
   text(/^[.#/]賽跑下注\s*$/i, placeBetHelp),
+];
+
+export const playerRouter = [
+  text(/^[.#/]賽跑下注\s*(\d+)\s+(\d+)$/i, placeBet),
   text(/^[.#/](賽跑紀錄)$/i, showBetHistory),
 ];

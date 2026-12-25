@@ -1,5 +1,6 @@
 import { route, router, text, withProps, type BotAction, type Route } from "../../lib/bot";
 import * as AdminService from "../../service/system/AdminService";
+import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import * as battle from "../guildbattle/GuildBattleController";
 import * as CharacterController from "../character/CharacterController";
@@ -38,6 +39,7 @@ interface BotContext {
     source: { type: string; userId?: string };
   };
   state: { guildConfig: { Battle?: string; CustomerOrder?: string; Gacha?: string } };
+  replyText: (message: string) => unknown;
 }
 
 interface MentionContext {
@@ -53,26 +55,30 @@ export async function OrderBased(
   const { userId = "", type } = context.event.source;
   const isAdmin = userId !== "" && (await AdminService.isAdminFromCache(userId));
 
+  const player = (routes: readonly Route[]): readonly Route[] => playerOnly(context, routes);
+
   return router([
     ...BattleOrder(context),
     ...(isAdmin ? AdminOrder() : []),
     ...CustomerOrder(context),
     ...GroupOrder(context),
     ...GodStoneShopController.router,
-    ...JankenController.router,
+    ...player(JankenController.router),
     ...WorldBossController.router,
     ...RaceController.router,
-    ...AchievementController.router,
-    ...AchievementController.titleRouter,
-    ...MarketController.router,
+    ...player(RaceController.playerRouter),
+    ...player(AchievementController.router),
+    ...player(AchievementController.titleRouter),
+    ...player(MarketController.router),
     // 放在 MarketController 之後：`.市場` 與 `.交易`/`.trade` 前綴不重疊，不會互相遮蔽
-    ...PublicMarketController.router,
-    ...CouponController.router,
+    ...player(PublicMarketController.router),
+    ...player(CouponController.router),
     ...ImageController.router,
-    ...StatusController.router,
-    ...SubscribeController.router,
+    ...player(StatusController.router),
+    ...player(SubscribeController.router),
     ...TopicController.router,
-    ...CharacterController.router,
+    ...player(TopicController.playerRouter),
+    ...player(CharacterController.router),
     ...(type === "user" ? JobController.router : []),
     ...(type === "user" ? SubscribeController.privateRouter : []),
     text(/^[/#.](使用說明|help)$/, HelpController.showHelp),
@@ -82,11 +88,13 @@ export async function OrderBased(
     text("/source", SystemController.showSource),
     text("/resetstate", SystemController.resetState),
     text(/^[.#]自訂頭像( (?<param1>\S+))?( (?<param2>\S+))?/, GroupConfigController.setSender),
-    text(/^(#我的狀態|\/me)$/, showMyStatus),
+    ...player([text(/^(#我的狀態|\/me)$/, showMyStatus)]),
     text(/^[.#/](你的狀態|you)/, showYourStatus),
-    text(/^[#!！]轉生狀態$/, ChatLevelController.showPrestigeStatus),
-    text(/^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
-    text(/^[#!！]今天天氣$/, WeatherController.showToday),
+    ...player([
+      text(/^[#!！]轉生狀態$/, ChatLevelController.showPrestigeStatus),
+      text(/^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
+      text(/^[#!！]今天天氣$/, WeatherController.showToday),
+    ]),
     text(/^[/#.]年度回顧$/, YearRecapController.showEntry),
     text(["#轉生", "/轉生"], SystemController.showPrestigeEntry),
     text(["/link", "#實用連結", "#連結"], SystemController.showLinks),
@@ -98,14 +106,26 @@ export async function OrderBased(
   ]);
 }
 
+/**
+ * Commands about the player who sent them. LINE leaves the user id out for some members, who get
+ * the same answer to all of these; the commands themselves can rely on the id.
+ */
+function playerOnly(context: BotContext, routes: readonly Route[]): readonly Route[] {
+  if ((context.event.source.userId ?? "") !== "") return routes;
+  const refuse = (): unknown => context.replyText(i18n.__("message.user_unreconized"));
+  return routes.map(({ predicate }) => route(predicate, refuse));
+}
+
 function GachaOrder(context: BotContext): Route[] {
   if (context.state.guildConfig.Gacha === "N") return [];
 
   return [
-    text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
-    text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ pickup: true })),
-    text(/^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ europe: true })),
-    text(/^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ ensure: true })),
+    ...playerOnly(context, [
+      text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
+      text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ pickup: true })),
+      text(/^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ europe: true })),
+      text(/^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ ensure: true })),
+    ]),
     text(["#我的包包", "/mybag"], gacha.showGachaBag),
   ];
 }
@@ -155,18 +175,20 @@ function CustomerOrder(context: BotContext): Route[] {
 
   return [
     text(/^[#.]?(指令列表|orderlist)$/, CustomerOrderController.showOrderManager),
-    text(
-      /^[#.]?新增指令/,
-      withProps(CustomerOrderController.insertCustomerOrder, { touchType: 1 })
-    ),
-    text(
-      /^[#.]?新增關鍵字指令/,
-      withProps(CustomerOrderController.insertCustomerOrder, { touchType: 2 })
-    ),
-    text(
-      /^[#.]?[移刪]除指令(\s*(?<order>\S+))?(\s*(?<orderKey>\S+))?$/,
-      CustomerOrderController.deleteCustomerOrder
-    ),
+    ...playerOnly(context, [
+      text(
+        /^[#.]?新增指令/,
+        withProps(CustomerOrderController.insertCustomerOrder, { touchType: 1 })
+      ),
+      text(
+        /^[#.]?新增關鍵字指令/,
+        withProps(CustomerOrderController.insertCustomerOrder, { touchType: 2 })
+      ),
+      text(
+        /^[#.]?[移刪]除指令(\s*(?<order>\S+))?(\s*(?<orderKey>\S+))?$/,
+        CustomerOrderController.deleteCustomerOrder
+      ),
+    ]),
   ];
 }
 
@@ -176,8 +198,10 @@ function BattleOrder(context: BotContext): Route[] {
   if (context.state.guildConfig.Battle === "N") return [];
 
   return [
-    text(/^[#.](三刀出完|出完三刀|done)$/, battle.reportFinish),
-    text(/^[#.](三刀重置|重置三刀|reset)$/, battle.reportReset),
+    ...playerOnly(context, [
+      text(/^[#.](三刀出完|出完三刀|done)$/, battle.reportFinish),
+      text(/^[#.](三刀重置|重置三刀|reset)$/, battle.reportReset),
+    ]),
     text(/^[#.](出完沒|趕快出|gblist)(\s(?<date>\d{1,2}))?$/, battle.showSigninList),
   ];
 }

@@ -13,7 +13,7 @@ import { notifyUnlocks } from "../achievement/unlockNotice";
 
 /** What these commands use of the bot context. */
 interface BotContext {
-  event: { source: { type: string; userId?: string; groupId?: string } };
+  event: { source: { type: string; userId: string; groupId?: string } };
   replyText: (message: string) => unknown;
   replyFlex: (altText: string, contents: object) => unknown;
 }
@@ -48,7 +48,7 @@ export async function play(
   { match, pickup = false, ensure = false, europe = false }: GachaProps
 ): Promise<unknown> {
   const tag = match.groups?.["tag"];
-  const { type, groupId, userId = "" } = context.event.source;
+  const { type, groupId, userId } = context.event.source;
   const isGroup = type === "group";
 
   // Europe banner pre-check for the early-return text; the service resolves the cost itself.
