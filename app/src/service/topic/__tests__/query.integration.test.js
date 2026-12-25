@@ -1,10 +1,9 @@
-// Integration test for service/topic/query against a REAL MySQL (Princess DB).
+// Integration test for service/topic/query against a REAL MySQL.
 //
-// The local knex migrate runner is broken (unrelated worldboss records), but the
-// MySQL container is up and the topic_daily migration FILE is valid. So we build
-// the table directly from the migration's up(), seed a handful of rows, assert
-// the query behavior, then down() to drop. A unique afterAll guard drops the
-// table even on assertion failure.
+// It runs in a throwaway database of its own (created here, dropped in afterAll),
+// never in Princess: the table name is fixed in the model, and building it in the
+// shared database meant every test run dropped the developer's topic_daily. The
+// table is built from the migration's up(), so the migration file is covered too.
 //
 // The global setup.js mocks ../../util/mysql, so we feed the query module a REAL
 // knex via jest.isolateModules + doMock — that is the only DB connection here.
@@ -23,6 +22,16 @@ const G2 = "C" + "2".repeat(32);
 const U1 = "U" + "1".repeat(32);
 const U2 = "U" + "2".repeat(32);
 
+const DATABASE = `Princess_topic_test_${process.pid}`;
+// Creating a database needs root, as scripts/db-types.js does.
+const connection = {
+  host: process.env.DB_HOST,
+  user: "root",
+  password: process.env.DB_PASSWORD,
+  port: process.env.DB_PORT,
+};
+
+let admin;
 let db;
 let query;
 
@@ -37,20 +46,15 @@ function loadQueryWithRealDb(realDb) {
 }
 
 beforeAll(async () => {
+  admin = knex({ client: "mysql2", connection, pool: { min: 0, max: 1 } });
+  // No collation: the migrations assume the server default.
+  await admin.raw("CREATE DATABASE ??", [DATABASE]);
   db = knex({
     client: "mysql2",
-    connection: {
-      host: process.env.DB_HOST,
-      user: process.env.DB_USER,
-      password: process.env.DB_USER_PASSWORD,
-      port: process.env.DB_PORT,
-      database: "Princess",
-    },
+    connection: { ...connection, database: DATABASE },
     pool: { min: 0, max: 2 },
   });
 
-  // Fresh table (drop any stale leftover first for an idempotent start).
-  await migration.down(db);
   await migration.up(db);
 
   // Seed across users / groups / dates.
@@ -73,9 +77,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (db) {
-    await migration.down(db);
-    await db.destroy();
+  if (db) await db.destroy();
+  if (admin) {
+    await admin.raw("DROP DATABASE IF EXISTS ??", [DATABASE]);
+    await admin.destroy();
   }
 });
 
