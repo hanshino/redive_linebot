@@ -113,3 +113,15 @@ export async function updateSender(
     .where("GuildId", "=", guildId)
     .execute();
 }
+
+/** @returns how many rows were deleted */
+export async function deleteConfigs(
+  guildIds: readonly string[],
+  trx?: Executor | null
+): Promise<number> {
+  const result = await queryBuilder(trx)
+    .deleteFrom("guild_config")
+    .where("GuildId", "in", guildIds)
+    .executeTakeFirstOrThrow();
+  return Number(result.numDeletedRows);
+}

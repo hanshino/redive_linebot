@@ -43,6 +43,10 @@ export const getGroupMemberProfile = (groupId: string, userId: string): Promise<
     return await lineClient.getGroupMemberProfile(groupId, userId);
   });
 
+/** The member as LINE lists them now, never from the cache. Rejects when they are not in the group. */
+export const fetchGroupMember = (groupId: string, userId: string): Promise<unknown> =>
+  doGet(`/bot/group/${groupId}/member/${userId}`);
+
 function canLookUpMembers(client: unknown): client is MemberProfileClient {
   return (
     typeof client === "object" &&

@@ -10,7 +10,7 @@ export interface GroupAccess {
  * Who may see / manage a LINE group from the web (LIFF) side.
  *
  * - member: the user has an active `guild_members` row (Status = 1) for the group.
- *   That table is maintained by bin/EventDequeue.js (message / memberJoined /
+ *   That table is maintained by bin/EventDequeue (message / memberJoined /
  *   memberLeft events) and audited weekly by WeeklyMemberAudit + ConsumeCleanUpMembers.
  * - admin: may change the group's settings. LINE groups have no admin/owner role
  *   (the Messaging API exposes none, and every member can rename / invite / kick),

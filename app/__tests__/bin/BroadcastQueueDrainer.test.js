@@ -10,7 +10,8 @@ jest.mock("../../src/util/replyTokenQueue", () => ({
 
 const redis = require("../../src/util/redis");
 const broadcastQueue = require("../../src/util/broadcastQueue");
-const main = require("../../bin/BroadcastQueueDrainer");
+const { DefaultLogger } = require("../../src/util/Logger");
+const { main } = require("../../bin/BroadcastQueueDrainer");
 
 function makeAsyncIterator(values) {
   return (async function* () {
@@ -35,6 +36,23 @@ describe("BroadcastQueueDrainer", () => {
     expect(broadcastQueue.drain).toHaveBeenCalledWith("Rrm1", expect.any(Object));
   });
 
+  it("drains every key of a page, which is what the redis client yields", async () => {
+    redis.scanIterator.mockReturnValueOnce(
+      makeAsyncIterator([
+        ["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"],
+        ["BROADCAST_QUEUE_Rrm1"],
+      ])
+    );
+
+    await main();
+
+    expect(broadcastQueue.drain.mock.calls.map(([sourceId]) => sourceId)).toEqual([
+      "Ggrp1",
+      "Ggrp2",
+      "Rrm1",
+    ]);
+  });
+
   it("continues iteration when a single drain rejects", async () => {
     redis.scanIterator.mockReturnValueOnce(
       makeAsyncIterator(["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"])
@@ -56,7 +74,7 @@ describe("BroadcastQueueDrainer", () => {
   });
 
   it("swallows scanIterator failure so cron doesn't crash", async () => {
-    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     redis.scanIterator.mockImplementationOnce(() => {
       throw new Error("redis down");
     });

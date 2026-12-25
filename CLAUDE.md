@@ -141,6 +141,6 @@ Copy `.env.example` to root `.env`. Required: `LINE_ACCESS_TOKEN`, `LINE_CHANNEL
 ## Key Config Files
 
 - `app/config/default.json` — game logic constants, external link URLs, color palette; read via `require("config").get(...)`.
-- `app/config/crontab.config.js` — cron schedule → `app/bin/<Script>.js` mapping (edit here when adding background jobs).
+- `app/config/crontab.config.js` — cron schedule → `app/bin/<Script>` mapping (edit here when adding background jobs).
 - `docker-compose.yml` — infra only. No longer mounts any SQL init; schema is bootstrapped purely by knex.
 - `docker-compose.traefik.yml` — stale Traefik + Portainer-era compose; not used by production (which runs Caddy from `~/stack` on the host) or locally. Kept only as the canonical list of bot path prefixes — see Production above.

@@ -297,3 +297,47 @@ export async function ensureUser(
     .executeTakeFirstOrThrow();
   return Number(result.insertId);
 }
+
+/** 1 啟用、0 關閉；查無玩家回 undefined */
+export async function findStatus(
+  platformId: string,
+  trx?: Executor | null
+): Promise<number | undefined> {
+  const row = await queryBuilder(trx)
+    .selectFrom("user")
+    .select("status")
+    .where("platform_id", "=", platformId)
+    .executeTakeFirst();
+  return row?.status;
+}
+
+export async function insertUser(
+  platformId: string,
+  platform: string,
+  trx?: Executor | null
+): Promise<void> {
+  await queryBuilder(trx)
+    .insertInto("user")
+    .values({ platform, platform_id: platformId, created_at: new Date() })
+    .execute();
+}
+
+/** 已關閉的玩家重新啟用 */
+export async function reopen(platformId: string, trx?: Executor | null): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("user")
+    .set({ status: 1, closed_at: null })
+    .where("status", "=", 0)
+    .where("platform_id", "=", platformId)
+    .execute();
+}
+
+/** 玩家封鎖或刪除好友 */
+export async function close(platformId: string, trx?: Executor | null): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("user")
+    .set({ status: 0, closed_at: null })
+    .where("status", "=", 1)
+    .where("platform_id", "=", platformId)
+    .execute();
+}

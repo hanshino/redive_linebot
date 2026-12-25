@@ -219,3 +219,34 @@ export async function deleteRepliesFrom(
     .where("No", ">=", no)
     .execute();
 }
+
+/** Deletes the replies disabled before `date`. */
+export async function deleteDisabledBefore(date: Date, trx?: Executor | null): Promise<void> {
+  await queryBuilder(trx)
+    .deleteFrom("customer_order")
+    .where("Status", "=", 0)
+    .where("ModifyDTM", "<", date)
+    .execute();
+}
+
+/** Deletes the enabled replies last used before `date`. @returns how many */
+export async function deleteUnusedSince(date: Date, trx?: Executor | null): Promise<number> {
+  const result = await queryBuilder(trx)
+    .deleteFrom("customer_order")
+    .where("Status", "=", 1)
+    .where("TouchDTM", "<", date)
+    .executeTakeFirstOrThrow();
+  return Number(result.numDeletedRows);
+}
+
+/** @returns how many rows were deleted */
+export async function deleteBySources(
+  sourceIds: readonly string[],
+  trx?: Executor | null
+): Promise<number> {
+  const result = await queryBuilder(trx)
+    .deleteFrom("customer_order")
+    .where("SourceId", "in", sourceIds)
+    .executeTakeFirstOrThrow();
+  return Number(result.numDeletedRows);
+}
