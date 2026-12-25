@@ -2,7 +2,7 @@
 // jest.config disables babel transform — jest.mock must precede requires.
 // See feedback_jest_mock_hoisting.md
 
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 const replyTokenQueue = require("../../src/util/replyTokenQueue");
 
@@ -20,7 +20,7 @@ function installFakeRedis() {
   // until the key is removed. That is the whole basis of the drain lock, so the
   // fake has to honour it rather than always succeed.
   redis.set.mockImplementation(async (key, value, options) => {
-    if (options && options.NX && strings.has(key)) return null;
+    if (options && options.condition === "NX" && strings.has(key)) return null;
     strings.set(key, value);
     return "OK";
   });

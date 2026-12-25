@@ -1,27 +1,30 @@
 // GachaBanner.allWithCharacterIds — one extra query attaches characterIds to every banner.
 
+const { mysql } = require("../../src/util/mysql");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 
 describe("GachaBanner.allWithCharacterIds", () => {
-  afterEach(() => jest.restoreAllMocks());
+  beforeEach(() => mysql.raw.mockClear());
 
   it("groups character ids by banner and defaults to an empty list", async () => {
-    jest.spyOn(GachaBanner, "all").mockResolvedValue([{ id: 1 }, { id: 2 }]);
-    const query = {
-      whereIn: jest.fn(() => query),
-      select: jest.fn().mockResolvedValue([
+    mysql.raw.mockResolvedValueOnce([[{ id: 1 }, { id: 2 }]]).mockResolvedValueOnce([
+      [
         { banner_id: 1, character_id: 10 },
         { banner_id: 1, character_id: 11 },
-      ]),
-    };
-    const connection = jest.fn(() => query);
-    jest.spyOn(GachaBanner, "connection", "get").mockReturnValue(connection);
+      ],
+    ]);
 
-    const out = await GachaBanner.allWithCharacterIds({ order: [] });
+    const out = await GachaBanner.allWithCharacterIds({
+      order: [{ column: "start_at", direction: "desc" }],
+    });
 
-    expect(GachaBanner.all).toHaveBeenCalledWith({ order: [] });
-    expect(connection).toHaveBeenCalledWith("gacha_banner_characters");
-    expect(query.whereIn).toHaveBeenCalledWith("banner_id", [1, 2]);
+    expect(mysql.raw.mock.calls).toEqual([
+      ["select * from `gacha_banner` order by `start_at` desc", []],
+      [
+        "select `banner_id`, `character_id` from `gacha_banner_characters` where `banner_id` in (?, ?)",
+        [1, 2],
+      ],
+    ]);
     expect(out).toEqual([
       { id: 1, characterIds: [10, 11] },
       { id: 2, characterIds: [] },
@@ -29,11 +32,10 @@ describe("GachaBanner.allWithCharacterIds", () => {
   });
 
   it("skips the character query when there are no banners", async () => {
-    jest.spyOn(GachaBanner, "all").mockResolvedValue([]);
-    const connection = jest.fn();
-    jest.spyOn(GachaBanner, "connection", "get").mockReturnValue(connection);
+    mysql.raw.mockResolvedValueOnce([[]]);
 
     expect(await GachaBanner.allWithCharacterIds()).toEqual([]);
-    expect(connection).not.toHaveBeenCalled();
+    expect(mysql.raw).toHaveBeenCalledTimes(1);
+    expect(mysql.raw).toHaveBeenCalledWith("select * from `gacha_banner`", []);
   });
 });

@@ -7,9 +7,9 @@ describe("bin/BroadcastQueueDrainer ioredis leak guard", () => {
   beforeAll(() => {
     jest.resetModules();
     mockBot = require("../../src/lib/bot");
-    const mockRedis = require("../../src/util/redis");
+    const { redis: mockRedis } = require("../../src/util/redis");
     mockRedis.scanIterator = jest.fn(() => (async function* () {})());
-    main = require("../BroadcastQueueDrainer");
+    main = require("../BroadcastQueueDrainer").main;
   });
 
   it("requires getClient exactly once at module load", () => {

@@ -20,7 +20,7 @@ jest.mock("config", () => {
 });
 
 jest.mock("../../src/model/application/UserAutoPreference", () => ({
-  first: jest.fn(),
+  findByUserId: jest.fn(),
 }));
 jest.mock("../../src/model/application/JankenAutoFateLog", () => ({
   create: jest.fn(),
@@ -38,7 +38,7 @@ jest.mock("../../src/service/StoneLedger", () => ({
 }));
 
 const config = require("config");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
 const JankenAutoFateLog = require("../../src/model/application/JankenAutoFateLog");
 const SubscriptionService = require("../../src/service/SubscriptionService");
@@ -51,7 +51,7 @@ describe("JankenService.autoFateIfEligible", () => {
     config.__reset();
     redis.set.mockResolvedValue("OK");
     redis.get.mockResolvedValue(null);
-    UserAutoPreference.first.mockResolvedValue({ user_id: "Up2", auto_janken_fate: 1 });
+    UserAutoPreference.findByUserId.mockResolvedValue({ user_id: "Up2", auto_janken_fate: 1 });
     SubscriptionService.hasEffect.mockResolvedValue(true);
     JankenAutoFateLog.create.mockResolvedValue(1);
   });
@@ -73,12 +73,12 @@ describe("JankenService.autoFateIfEligible", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "jankenDecide:match-1:Up2",
       result.choice,
-      expect.objectContaining({ EX: 60 * 60 })
+      expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 } })
     );
   });
 
   it("no-ops when user has no preference row", async () => {
-    UserAutoPreference.first.mockResolvedValueOnce(null);
+    UserAutoPreference.findByUserId.mockResolvedValueOnce(null);
     const result = await JankenService.autoFateIfEligible("Up2", "match-1", "p2", {
       p1UserId: "Up1",
       p2UserId: "Up2",
@@ -89,7 +89,7 @@ describe("JankenService.autoFateIfEligible", () => {
   });
 
   it("no-ops when user opted out (auto_janken_fate = 0)", async () => {
-    UserAutoPreference.first.mockResolvedValueOnce({ user_id: "Up2", auto_janken_fate: 0 });
+    UserAutoPreference.findByUserId.mockResolvedValueOnce({ user_id: "Up2", auto_janken_fate: 0 });
     const result = await JankenService.autoFateIfEligible("Up2", "match-1", "p2", {
       p1UserId: "Up1",
       p2UserId: "Up2",
@@ -111,7 +111,7 @@ describe("JankenService.autoFateIfEligible", () => {
 
   describe("bet-mode auto-fate (fund-leak safety)", () => {
     it("bet match: skips when auto_janken_fate_with_bet is not opted in", async () => {
-      UserAutoPreference.first.mockResolvedValueOnce({
+      UserAutoPreference.findByUserId.mockResolvedValueOnce({
         user_id: "Up2",
         auto_janken_fate: 1,
         auto_janken_fate_with_bet: 0,
@@ -130,7 +130,7 @@ describe("JankenService.autoFateIfEligible", () => {
     });
 
     it("bet match: escrow fails (insufficient funds) → skip auto-fate, no log, no submit", async () => {
-      UserAutoPreference.first.mockResolvedValueOnce({
+      UserAutoPreference.findByUserId.mockResolvedValueOnce({
         user_id: "Up2",
         auto_janken_fate: 1,
         auto_janken_fate_with_bet: 1,
@@ -151,7 +151,7 @@ describe("JankenService.autoFateIfEligible", () => {
     });
 
     it("bet match: with_bet=1 and escrow succeeds → proceed with auto-fate", async () => {
-      UserAutoPreference.first.mockResolvedValueOnce({
+      UserAutoPreference.findByUserId.mockResolvedValueOnce({
         user_id: "Up2",
         auto_janken_fate: 1,
         auto_janken_fate_with_bet: 1,

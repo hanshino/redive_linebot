@@ -1,4 +1,4 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const replyTokenQueue = require("../../src/util/replyTokenQueue");
 
 describe("replyTokenQueue.saveToken", () => {

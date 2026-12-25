@@ -6,10 +6,10 @@ jest.mock("../../../service/StoneLedger", () => {
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({ notifyUnlocks: jest.fn() }));
+jest.mock("../unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/application/Market", () => ({}));
 
-const redis = require("../../../util/redis");
+const { redis } = require("../../../util/redis");
 const StoneLedger = require("../../../service/StoneLedger");
 const AchievementEngine = require("../../../service/AchievementEngine");
 const MarketController = require("../MarketController");

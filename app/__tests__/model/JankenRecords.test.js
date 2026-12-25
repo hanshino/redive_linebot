@@ -15,7 +15,7 @@ jest.mock("../../src/util/mysql", () => {
   const knex = jest.fn(() => mockQuery);
   knex.raw = jest.fn(val => val);
   knex.__mockQuery = mockQuery;
-  return knex;
+  return { mysql: knex };
 });
 
 describe("JankenRecords", () => {

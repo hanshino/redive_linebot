@@ -1,18 +1,13 @@
 const request = require("supertest");
 const createApp = require("../../helpers/createApp");
 
-jest.mock("../../../src/controller/princess/gacha", () => ({
-  api: {
-    showGachaPool: jest.fn((req, res) => res.json([])),
-    updateCharacter: jest.fn((req, res) => res.json({ success: true })),
-    insertCharacter: jest.fn((req, res) => res.status(201).json({ id: 1 })),
-    deleteCharacter: jest.fn((req, res) => res.json({ success: true })),
-    showGachaRank: jest.fn((req, res) => res.json([])),
-    showGodStoneRank: jest.fn((req, res) => res.json([])),
-  },
-  play: jest.fn(),
-  showGachaBag: jest.fn(),
-  purgeDailyGachaCache: jest.fn(),
+jest.mock("../../../src/handler/Gacha", () => ({
+  showGachaPool: jest.fn((req, res) => res.json([])),
+  updateCharacter: jest.fn((req, res) => res.json({ success: true })),
+  insertCharacter: jest.fn((req, res) => res.status(201).json({ id: 1 })),
+  deleteCharacter: jest.fn((req, res) => res.json({ success: true })),
+  showGachaRank: jest.fn((req, res) => res.json([])),
+  showGodStoneRank: jest.fn((req, res) => res.json([])),
 }));
 
 let app;

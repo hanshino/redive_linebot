@@ -2,20 +2,17 @@ const getUserProfileMock = jest.fn();
 jest.mock("../../src/lib/bot", () => ({
   getClient: () => ({ getUserProfile: getUserProfileMock }),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(),
 }));
 jest.mock("../../src/util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../src/util/mysql");
-const mysql = require("../../src/util/mysql");
-const lineUtil = require("../../src/util/line");
-const {
-  notifyUnlocks,
-  renderTemplate,
-  _getDisplayName: getDisplayName,
-} = require("../../src/service/achievementNotifier");
+const { mysql } = require("../../src/util/mysql");
+const lineUtil = require("../../src/lib/line");
+const { renderTemplate, getDisplayName } = require("../../src/service/achievementNotifier");
+const { notifyUnlocks } = require("../../src/controller/application/unlockNotice");
 
 describe("achievementNotifier", () => {
   describe("renderTemplate", () => {
@@ -67,11 +64,7 @@ describe("achievementNotifier", () => {
 
     beforeEach(() => {
       context = { replyText: jest.fn() };
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue({ display_name: "Eve" }),
-      });
+      mysql.raw.mockResolvedValue([[{ display_name: "Eve" }]]);
     });
 
     it("does nothing when no achievement opts in", async () => {
@@ -84,7 +77,7 @@ describe("achievementNotifier", () => {
     it("skips user lookup when list is empty", async () => {
       await notifyUnlocks(context, "user1", []);
       expect(context.replyText).not.toHaveBeenCalled();
-      expect(mysql).not.toHaveBeenCalled();
+      expect(mysql.raw).not.toHaveBeenCalled();
     });
 
     it("replies once per opt-in achievement", async () => {
@@ -120,11 +113,7 @@ describe("achievementNotifier", () => {
     });
 
     it("uses fallback display name 玩家 when all lookups fail", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      mysql.raw.mockResolvedValue([[]]);
       lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("no group"));
       getUserProfileMock.mockRejectedValue(new Error("not friends"));
       await notifyUnlocks(context, "missing-user", [
@@ -140,11 +129,7 @@ describe("achievementNotifier", () => {
     });
 
     it("falls back to getUserProfile when DB row is missing", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      mysql.raw.mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "直通阿明" });
       await notifyUnlocks(context, "U1", [
         {
@@ -159,7 +144,7 @@ describe("achievementNotifier", () => {
     });
 
     it("swallows internal errors so the middleware chain never breaks", async () => {
-      mysql.mockImplementation(() => {
+      mysql.raw.mockImplementation(() => {
         throw new Error("db down");
       });
       lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("no group"));
@@ -184,73 +169,49 @@ describe("achievementNotifier", () => {
     });
 
     it("DB hit short-circuits LINE API calls", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue({ display_name: "DB名" }),
-      });
-      const name = await getDisplayName("U1", { event: { source: { groupId: "G1" } } });
+      mysql.raw.mockResolvedValue([[{ display_name: "DB名" }]]);
+      const name = await getDisplayName("U1", "G1");
       expect(name).toBe("DB名");
       expect(lineUtil.getGroupMemberProfile).not.toHaveBeenCalled();
       expect(getUserProfileMock).not.toHaveBeenCalled();
     });
 
     it("DB miss + groupId → getGroupMemberProfile", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      mysql.raw.mockResolvedValue([[]]);
       lineUtil.getGroupMemberProfile.mockResolvedValue({ displayName: "群組名" });
-      const name = await getDisplayName("U1", { event: { source: { groupId: "G1" } } });
+      const name = await getDisplayName("U1", "G1");
       expect(name).toBe("群組名");
       expect(lineUtil.getGroupMemberProfile).toHaveBeenCalledWith("G1", "U1");
       expect(getUserProfileMock).not.toHaveBeenCalled();
     });
 
     it("DB miss + no groupId → getUserProfile", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      mysql.raw.mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "直通名" });
-      const name = await getDisplayName("U1", { event: { source: {} } });
+      const name = await getDisplayName("U1", undefined);
       expect(name).toBe("直通名");
       expect(lineUtil.getGroupMemberProfile).not.toHaveBeenCalled();
       expect(getUserProfileMock).toHaveBeenCalledWith("U1");
     });
 
     it("getGroupMemberProfile fails → getUserProfile", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      mysql.raw.mockResolvedValue([[]]);
       lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("403"));
       getUserProfileMock.mockResolvedValue({ displayName: "救援名" });
-      const name = await getDisplayName("U1", { event: { source: { groupId: "G1" } } });
+      const name = await getDisplayName("U1", "G1");
       expect(name).toBe("救援名");
     });
 
     it("all fail → 玩家", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockRejectedValue(new Error("db")),
-      });
+      mysql.raw.mockRejectedValue(new Error("db"));
       lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("403"));
       getUserProfileMock.mockRejectedValue(new Error("404"));
-      const name = await getDisplayName("U1", { event: { source: { groupId: "G1" } } });
+      const name = await getDisplayName("U1", "G1");
       expect(name).toBe("玩家");
     });
 
-    it("works with undefined context", async () => {
-      mysql.mockReturnValue({
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockReturnThis(),
-        first: jest.fn().mockResolvedValue(null),
-      });
+    it("works without a group id argument", async () => {
+      mysql.raw.mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "無 ctx 名" });
       const name = await getDisplayName("U1");
       expect(name).toBe("無 ctx 名");

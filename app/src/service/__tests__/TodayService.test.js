@@ -10,27 +10,17 @@ jest.mock("../ChatWeatherService", () => ({ getTodayStatus: jest.fn() }));
 jest.mock("../WorldBossSeasonService", () => ({ getBattleStatus: jest.fn() }));
 jest.mock("../WorldBossBattleService", () => ({ getRemainingDailyCost: jest.fn() }));
 jest.mock("../WorldBossAttackService", () => ({ getLoadout: jest.fn() }));
-jest.mock("../../model/application/Race", () => ({ race: { getActive: jest.fn() } }));
-jest.mock("../../model/application/RaceBet", () => ({ raceBet: { getUserBets: jest.fn() } }));
+jest.mock("../../model/application/Race", () => ({ getActive: jest.fn() }));
+jest.mock("../../model/application/RaceBet", () => ({ getUserBets: jest.fn() }));
 jest.mock("../JankenAutoMatchResultService", () => ({
   getTodayResult: jest.fn(),
 }));
 jest.mock("../../model/application/UserAchievementProgress", () => ({
   getNearCompletion: jest.fn(),
 }));
-jest.mock("../../model/application/PublicMarket", () => {
-  const chain = {};
-  chain.where = jest.fn(arg => {
-    if (typeof arg === "function") arg({});
-    return chain;
-  });
-  chain.orderBy = jest.fn(() => Promise.resolve(global.__MARKET_ROWS__ || []));
-  return {
-    table: "public_market",
-    selectWithName: jest.fn(() => chain),
-    applyRequesterFilter: jest.fn(),
-  };
-});
+jest.mock("../../model/application/PublicMarket", () => ({
+  getSoldByRequester: jest.fn(async () => global.__MARKET_ROWS__ || []),
+}));
 jest.mock("../../model/application/ChatExpUnit", () => {
   const actual = jest.requireActual("../../model/application/ChatExpUnit");
   return {
@@ -54,8 +44,8 @@ const ChatWeatherService = require("../ChatWeatherService");
 const WorldBossSeasonService = require("../WorldBossSeasonService");
 const WorldBossBattleService = require("../WorldBossBattleService");
 const WorldBossAttackService = require("../WorldBossAttackService");
-const { race } = require("../../model/application/Race");
-const { raceBet } = require("../../model/application/RaceBet");
+const race = require("../../model/application/Race");
+const raceBet = require("../../model/application/RaceBet");
 const JankenAutoMatchResultService = require("../JankenAutoMatchResultService");
 const UserProgressModel = require("../../model/application/UserAchievementProgress");
 const ChatExpUnit = require("../../model/application/ChatExpUnit");

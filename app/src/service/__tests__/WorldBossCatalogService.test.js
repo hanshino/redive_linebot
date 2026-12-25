@@ -7,7 +7,7 @@ const {
 } = require("../../__tests__/helpers/worldBossFixture");
 const testDatabase = createWorldBossTestDatabase("catalog");
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 const WorldBoss = require("../../model/application/WorldBoss");
 const WorldBossCatalogService = require("../WorldBossCatalogService");
 
@@ -91,7 +91,7 @@ describe("WorldBossCatalogService", () => {
       sqlMessage:
         "Cannot delete or update a parent row: a foreign key constraint fails (`Princess`.`world_boss_season_boss`, CONSTRAINT `fk_wbsb_world_boss` FOREIGN KEY (`world_boss_id`) REFERENCES `world_boss` (`id`))",
     });
-    const deleteSpy = jest.spyOn(WorldBoss.model, "delete").mockRejectedValue(deleteError);
+    const deleteSpy = jest.spyOn(WorldBoss, "remove").mockRejectedValue(deleteError);
 
     try {
       await expect(WorldBossCatalogService.deleteBoss(123)).rejects.toMatchObject({
@@ -134,7 +134,7 @@ describe("WorldBossCatalogService", () => {
       sqlMessage:
         "Cannot delete or update a parent row: a foreign key constraint fails (`Princess`.`other_child`, CONSTRAINT `fk_other_child_parent` FOREIGN KEY (`parent_id`) REFERENCES `other_parent` (`id`))",
     });
-    const deleteSpy = jest.spyOn(WorldBoss.model, "delete").mockRejectedValue(deleteError);
+    const deleteSpy = jest.spyOn(WorldBoss, "remove").mockRejectedValue(deleteError);
 
     try {
       await expect(WorldBossCatalogService.deleteBoss(123)).rejects.toBe(deleteError);

@@ -1,7 +1,28 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
+const { mysql } = require("../../src/util/mysql");
 const TopicAnalysisUpdate = require("../../bin/TopicAnalysisUpdate");
 const { toUtc8Date } = require("../../src/util/date");
-const { aggregate, buildRows, popQueue } = TopicAnalysisUpdate.__testing;
+const {
+  aggregate,
+  buildRows,
+  popQueue,
+  upsertRows,
+} = require("../../src/service/topic/aggregation");
+
+const COLUMNS = ["group_id", "user_id", "stat_date", "keyword", "message_count"];
+
+// The topic_daily upserts that reached the database, each with its rows read back from the bindings.
+function upserts() {
+  return mysql.raw.mock.calls
+    .filter(([sql]) => sql.startsWith("insert into `topic_daily`"))
+    .map(([sql, params]) => {
+      const rows = [];
+      for (let i = 0; i < params.length; i += COLUMNS.length) {
+        rows.push(Object.fromEntries(COLUMNS.map((column, j) => [column, params[i + j]])));
+      }
+      return { sql, rows };
+    });
+}
 
 // aggregate buckets each event by toUtc8Date(ts); these guard that UTC+8 day boundary.
 describe("toUtc8Date (per-event day bucketing)", () => {
@@ -178,44 +199,31 @@ describe("TopicAnalysisUpdate.popQueue", () => {
 });
 
 describe("TopicAnalysisUpdate.upsertRows", () => {
-  const { upsertRows } = TopicAnalysisUpdate.__testing;
-
-  function makeKnexSpy() {
-    const merge = jest.fn().mockResolvedValue();
-    const onConflict = jest.fn().mockReturnValue({ merge });
-    const insert = jest.fn().mockReturnValue({ onConflict });
-    const knex = jest.fn().mockReturnValue({ insert });
-    // knex.raw must round-trip so .merge() gets the increment expression.
-    knex.raw = jest.fn(sql => ({ __raw: sql }));
-    return { knex, insert, onConflict, merge };
-  }
+  beforeEach(() => jest.clearAllMocks());
 
   it("does nothing for an empty row set", async () => {
-    const { knex } = makeKnexSpy();
-    await upsertRows([], knex);
-    expect(knex).not.toHaveBeenCalled();
+    await upsertRows([]);
+    expect(mysql.raw).not.toHaveBeenCalled();
   });
 
-  it("inserts into topic_daily with onConflict + increment merge", async () => {
-    const { knex, insert, onConflict, merge } = makeKnexSpy();
+  it("inserts into topic_daily and increments on a duplicate key", async () => {
     const rows = [
       { group_id: "G1", user_id: "U1", stat_date: "2026-06-22", keyword: "凱留", message_count: 3 },
     ];
 
-    await upsertRows(rows, knex);
+    await upsertRows(rows);
 
-    expect(knex).toHaveBeenCalledWith("topic_daily");
-    expect(insert).toHaveBeenCalledWith(rows);
-    expect(onConflict).toHaveBeenCalledWith(["group_id", "user_id", "stat_date", "keyword"]);
+    expect(upserts()).toHaveLength(1);
+    const [{ sql, rows: inserted }] = upserts();
+    expect(sql).toContain(`(${COLUMNS.map(column => `\`${column}\``).join(", ")})`);
+    expect(inserted).toEqual(rows);
     // increment-on-conflict: message_count = message_count + VALUES(message_count)
-    expect(knex.raw).toHaveBeenCalledWith("message_count + VALUES(message_count)");
-    expect(merge).toHaveBeenCalledWith({
-      message_count: { __raw: "message_count + VALUES(message_count)" },
-    });
+    expect(sql).toMatch(
+      /on duplicate key update `message_count` = message_count \+ VALUES\(message_count\)$/
+    );
   });
 
   it("chunks large row sets into batched inserts", async () => {
-    const { knex, insert } = makeKnexSpy();
     const rows = Array.from({ length: 1201 }, (_, i) => ({
       group_id: "G1",
       user_id: "U1",
@@ -224,31 +232,21 @@ describe("TopicAnalysisUpdate.upsertRows", () => {
       message_count: 1,
     }));
 
-    await upsertRows(rows, knex);
+    await upsertRows(rows);
 
     // 1201 rows / 500 per batch → 3 inserts
-    expect(insert).toHaveBeenCalledTimes(3);
-    const inserted = insert.mock.calls.reduce((n, c) => n + c[0].length, 0);
-    expect(inserted).toBe(1201);
+    expect(upserts()).toHaveLength(3);
+    expect(upserts().flatMap(upsert => upsert.rows)).toEqual(rows);
   });
 });
 
 describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
-  const knex = require("../../src/util/mysql");
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    // knex is the global mock query builder; make the upsert chain resolve.
-    const merge = jest.fn().mockResolvedValue();
-    const onConflict = jest.fn().mockReturnValue({ merge });
-    knex.insert.mockReturnValue({ onConflict });
-    knex.raw.mockImplementation(sql => ({ __raw: sql }));
-  });
+  beforeEach(() => jest.clearAllMocks());
 
   it("no-ops when the queue is empty", async () => {
     redis.rPop.mockResolvedValue(null);
-    await TopicAnalysisUpdate();
-    expect(knex.insert).not.toHaveBeenCalled();
+    await TopicAnalysisUpdate.main();
+    expect(mysql.raw).not.toHaveBeenCalled();
   });
 
   it("drains the queue, jieba-extracts real keywords, and upserts rows", async () => {
@@ -261,10 +259,10 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
       .mockResolvedValueOnce(JSON.stringify(events[1]))
       .mockResolvedValueOnce(null);
 
-    await TopicAnalysisUpdate();
+    await TopicAnalysisUpdate.main();
 
-    expect(knex.insert).toHaveBeenCalledTimes(1);
-    const rows = knex.insert.mock.calls[0][0];
+    expect(upserts()).toHaveLength(1);
+    const [{ rows }] = upserts();
     const byKeyword = Object.fromEntries(rows.map(r => [r.keyword, r.message_count]));
     // alias normalization: 黑貓 → 凱留 ; slang kept whole: 爆死, 好可愛 ;
     // alias normalization: 世王 → 世界王
@@ -280,7 +278,7 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
     redis.rPop.mockImplementation(
       () => new Promise(resolve => setTimeout(() => resolve(null), 20))
     );
-    await Promise.all([TopicAnalysisUpdate(), TopicAnalysisUpdate()]);
+    await Promise.all([TopicAnalysisUpdate.main(), TopicAnalysisUpdate.main()]);
     expect(redis.rPop.mock.calls.length).toBeGreaterThanOrEqual(1);
   });
 });

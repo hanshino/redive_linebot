@@ -1,6 +1,6 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../.env") });
 jest.unmock("../../util/mysql");
-const mysql = jest.requireActual("../../util/mysql");
+const { mysql } = jest.requireActual("../../util/mysql");
 const JankenSeasonService = require("../JankenSeasonService");
 
 describe("JankenSeasonService.endCurrentAndOpenNext", () => {

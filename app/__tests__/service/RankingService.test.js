@@ -32,27 +32,21 @@ describe("RankingService.getMyRanks", () => {
 });
 
 describe("RankingService.queries (rank = strictly-ahead count + 1)", () => {
-  const mysql = require("../../src/util/mysql");
-  // the shared knex mock has no havingRaw; it chains like the rest
-  beforeAll(() => {
-    mysql.havingRaw = jest.fn(() => mysql);
-  });
+  const { mysql } = require("../../src/util/mysql");
+  // Every query reaches the mock as mysql.raw(sql, params), in the order it is sent.
+  const answer = (...results) => results.forEach(rows => mysql.raw.mockResolvedValueOnce([rows]));
 
   afterEach(() => {
-    mysql.first.mockReset().mockResolvedValue(null);
-    mysql.count.mockReset().mockResolvedValue([{ "count(*)": 0 }]);
-    mysql.sum.mockReset().mockResolvedValue([{ sum: 0 }]);
+    mysql.raw.mockReset().mockResolvedValue([]);
   });
 
   it("level: null when the user has never earned chat exp", async () => {
-    mysql.first.mockResolvedValueOnce({ current_level: 1, current_exp: 0, prestige_count: 0 });
+    answer([{ current_level: 1, current_exp: 0, prestige_count: 0 }]);
     await expect(RankingService.queries.level(U)).resolves.toBeNull();
   });
 
   it("level: ranks after everyone with more prestige or more exp", async () => {
-    mysql.first.mockResolvedValueOnce({ current_level: 62, current_exp: 50000, prestige_count: 1 });
-    mysql.count.mockReturnValueOnce(mysql);
-    mysql.andWhere.mockImplementationOnce(() => Promise.resolve([{ n: 4 }]));
+    answer([{ current_level: 62, current_exp: 50000, prestige_count: 1 }], [{ n: 4 }]);
     await expect(RankingService.queries.level(U)).resolves.toEqual({
       rank: 5,
       level: 62,
@@ -62,21 +56,18 @@ describe("RankingService.queries (rank = strictly-ahead count + 1)", () => {
   });
 
   it("gacha: null with no characters", async () => {
-    mysql.count.mockReturnValueOnce(mysql);
-    mysql.andWhere.mockImplementationOnce(() => Promise.resolve([{ n: 0 }]));
+    answer([{ n: 0 }]);
     await expect(RankingService.queries.gacha(U)).resolves.toBeNull();
   });
 
   it("godStone: null when the user has no 餘額 row", async () => {
-    mysql.first.mockResolvedValueOnce(undefined);
+    answer([]);
     await expect(RankingService.queries.godStone(U)).resolves.toBeNull();
   });
 
   it("achievement: counts users with more unlocks", async () => {
     // own count, then the grouped "ahead" subquery count
-    mysql.count.mockReturnValueOnce(mysql);
-    mysql.where.mockImplementationOnce(() => Promise.resolve([{ n: 7 }]));
-    mysql.count.mockReturnValueOnce({ from: () => Promise.resolve([{ n: 2 }]) });
+    answer([{ count: 7 }], [{ n: 2 }]);
     await expect(RankingService.queries.achievement(U)).resolves.toEqual({ rank: 3, value: 7 });
   });
 });

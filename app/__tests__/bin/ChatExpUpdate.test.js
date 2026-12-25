@@ -1,6 +1,6 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const pipeline = require("../../src/service/chatXp/pipeline");
-const ChatExpUpdate = require("../../bin/ChatExpUpdate");
+const { main: ChatExpUpdate } = require("../../bin/ChatExpUpdate");
 
 describe("ChatExpUpdate", () => {
   beforeEach(() => {

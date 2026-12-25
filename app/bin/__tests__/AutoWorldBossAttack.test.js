@@ -28,7 +28,7 @@ jest.mock("../../src/model/application/WorldBossRound", () => ({
   listCurrentCycle: jest.fn(),
 }));
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const SubscriptionService = require("../../src/service/SubscriptionService");
 const SeasonService = require("../../src/service/WorldBossSeasonService");
 const BattleService = require("../../src/service/WorldBossBattleService");
@@ -39,7 +39,7 @@ const AutoWorldBossAttack = require("../../bin/AutoWorldBossAttack");
 /** Tonight's targets: who is entitled, and the preference rows that exist for them. */
 function primeTargets(userIds, preferences = []) {
   SubscriptionService.listUserIdsWithEffect.mockResolvedValue(userIds);
-  mysql.select.mockResolvedValueOnce(preferences);
+  mysql.raw.mockResolvedValueOnce([preferences]);
 }
 
 function round(id, currentHp, { clearedAt = null } = {}) {
@@ -57,7 +57,7 @@ function err(code) {
 function resetDomainMocks() {
   SubscriptionService.hasEffect.mockReset();
   SubscriptionService.listUserIdsWithEffect.mockReset().mockResolvedValue([]);
-  mysql.select.mockReset().mockReturnValue(mysql);
+  mysql.raw.mockReset().mockResolvedValue([]);
   AttackService.getLoadout.mockReset();
   AttackService.autoAttack.mockReset();
   BattleService.getRemainingDailyCost.mockReset();
@@ -359,7 +359,10 @@ describe("AutoWorldBossAttack.loadTargets", () => {
       { user_id: "Unull", auto_world_boss_mode: null },
       { user_id: "Uskill", auto_world_boss_mode: "skill" },
     ]);
-    expect(mysql.whereIn).toHaveBeenCalledWith("user_id", ["Unone", "Unull", "Uoff", "Uskill"]);
+    expect(mysql.raw).toHaveBeenCalledTimes(1);
+    const [sql, params] = mysql.raw.mock.calls[0];
+    expect(sql).toMatch(/from `user_auto_preference` where `user_id` in/);
+    expect(params).toEqual(["Unone", "Unull", "Uoff", "Uskill"]);
   });
 });
 
@@ -382,7 +385,7 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     SeasonService.getBattleStatus.mockResolvedValueOnce(null);
     primeTargets(["Ua"]);
 
-    await AutoWorldBossAttack();
+    await AutoWorldBossAttack.main();
 
     expect(AttackService.autoAttack).not.toHaveBeenCalled();
   });
@@ -391,7 +394,7 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     SeasonService.getBattleStatus.mockResolvedValueOnce({ ended: true, season: { id: 1 } });
     primeTargets(["Ua"]);
 
-    await AutoWorldBossAttack();
+    await AutoWorldBossAttack.main();
 
     expect(AttackService.autoAttack).not.toHaveBeenCalled();
   });
@@ -408,7 +411,7 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     WorldBossRound.listCurrentCycle.mockResolvedValue({ rounds: [round(1, 100)] });
     AttackService.autoAttack.mockRejectedValue(err("NO_ACTIVE_SEASON"));
 
-    await AutoWorldBossAttack();
+    await AutoWorldBossAttack.main();
 
     // First user's attack triggers the abort; the second user must never be reached.
     expect(AttackService.autoAttack).toHaveBeenCalledTimes(1);
@@ -421,8 +424,8 @@ describe("AutoWorldBossAttack.main — batch orchestration", () => {
     );
     primeTargets([]);
 
-    const first = AutoWorldBossAttack();
-    const second = AutoWorldBossAttack(); // should return immediately, no-op
+    const first = AutoWorldBossAttack.main();
+    const second = AutoWorldBossAttack.main(); // should return immediately, no-op
     resolveGate({ ended: false, season: { id: 1 } });
     await Promise.all([first, second]);
 

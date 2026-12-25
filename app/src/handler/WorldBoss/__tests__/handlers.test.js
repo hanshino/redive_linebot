@@ -39,6 +39,7 @@ const UserModel = require("../../../model/application/UserModel");
 const express = require("express");
 const supertest = require("supertest");
 const { throughApi } = require("../../../../__tests__/helpers/throughApi");
+const { DefaultLogger } = require("../../../util/Logger");
 const { toApiError } = require("..");
 // The handlers throw; the router's translation and the API error handler answer.
 const admin = throughApi(require("../admin"), toApiError);
@@ -967,7 +968,7 @@ describe("World Boss public handlers", () => {
     expect(badRes.status).toHaveBeenCalledWith(400);
 
     const databaseError = new Error("database unavailable");
-    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     SeasonService.getBattleStatus.mockRejectedValueOnce(databaseError);
     const failedRes = response();
     await publicHandler.status(request(), failedRes);
@@ -976,8 +977,8 @@ describe("World Boss public handlers", () => {
       error: "internal_error",
       message: "系統忙碌中，請稍後再試",
     });
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("[api]"), databaseError);
-    consoleError.mockRestore();
+    expect(loggedError).toHaveBeenCalledWith(expect.stringContaining("[api]"), databaseError);
+    loggedError.mockRestore();
   });
 });
 
@@ -1293,7 +1294,7 @@ describe("World Boss attack handler", () => {
   });
 
   it("maps an unexpected failure to 500 without leaking the message", async () => {
-    const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     AttackService.attack.mockRejectedValue(new Error("secret cookie=abc"));
     const res = response();
 
@@ -1304,7 +1305,7 @@ describe("World Boss attack handler", () => {
       error: "internal_error",
       message: "系統忙碌中，請稍後再試",
     });
-    consoleError.mockRestore();
+    loggedError.mockRestore();
   });
 });
 
@@ -1316,8 +1317,8 @@ describe("World Boss router auth wiring", () => {
     jest.isolateModules(() => {
       const validation = require("../../../middleware/validation");
       const worldBossRouters = require("../../../router/WorldBoss");
-      const adminRouter = require("../../../router/admin");
-      const api = require("../../../router/api");
+      const { router: adminRouter } = require("../../../router/admin");
+      const { router: api } = require("../../../router/api");
       const app = express();
       app.use(express.json());
       app.use("/api", api);
@@ -1328,7 +1329,9 @@ describe("World Boss router auth wiring", () => {
     await supertest(isolated.app).get("/api/admin/world-bosses").expect(200);
 
     const { api, validation, worldBossRouters, adminRouter } = isolated;
-    const publicIndex = api.stack.findIndex(layer => layer.handle === worldBossRouters.public);
+    const publicIndex = api.stack.findIndex(
+      layer => layer.handle === worldBossRouters.publicRouter
+    );
     const publicTokenIndex = api.stack
       .slice(0, publicIndex)
       .findLastIndex(layer => layer.handle === validation.verifyToken);
@@ -1336,11 +1339,11 @@ describe("World Boss router auth wiring", () => {
     expect(publicIndex).toBeGreaterThan(publicTokenIndex);
 
     expect(api.stack.some(layer => layer.handle === adminRouter)).toBe(true);
-    expect(api.stack.some(layer => layer.handle === worldBossRouters.admin)).toBe(false);
+    expect(api.stack.some(layer => layer.handle === worldBossRouters.adminRouter)).toBe(false);
     // The guard is the admin router's first layer; every router mounted in it comes after.
     const firstMounted = adminRouter.stack.findIndex(layer => layer.handle && layer.handle.stack);
     const worldBossIndex = adminRouter.stack.findIndex(
-      layer => layer.handle === worldBossRouters.admin
+      layer => layer.handle === worldBossRouters.adminRouter
     );
     expect(firstMounted).toBeGreaterThan(0);
     expect(worldBossIndex).toBeGreaterThanOrEqual(firstMounted);
@@ -1348,7 +1351,10 @@ describe("World Boss router auth wiring", () => {
   });
 
   it("registers the required public and admin route handlers", () => {
-    const { admin: AdminRouter, public: PublicRouter } = require("../../../router/WorldBoss");
+    const {
+      adminRouter: AdminRouter,
+      publicRouter: PublicRouter,
+    } = require("../../../router/WorldBoss");
     const adminRoutes = AdminRouter.stack
       .filter(layer => layer.route)
       .map(layer => ({
@@ -1387,12 +1393,14 @@ describe("World Boss router auth wiring", () => {
       const validation = require("../../../middleware/validation");
       validation.verifyPrivilege = jest.fn(() => (req, res, next) => next());
       const worldBossRouters = require("../../../router/WorldBoss");
-      const api = require("../../../router/api");
+      const { router: api } = require("../../../router/api");
       isolated = { api, validation, worldBossRouters };
     });
 
     const { api, validation, worldBossRouters } = isolated;
-    const publicIndex = api.stack.findIndex(layer => layer.handle === worldBossRouters.public);
+    const publicIndex = api.stack.findIndex(
+      layer => layer.handle === worldBossRouters.publicRouter
+    );
     const tokenIndex = api.stack
       .slice(0, publicIndex)
       .findLastIndex(layer => layer.handle === validation.verifyToken);
@@ -1401,7 +1409,7 @@ describe("World Boss router auth wiring", () => {
     expect(publicIndex).toBeGreaterThan(tokenIndex);
     // Attack lives on that same guarded router, so it inherits the same gate.
     expect(
-      worldBossRouters.public.stack.some(
+      worldBossRouters.publicRouter.stack.some(
         layer => layer.route && layer.route.path === "/attack" && layer.route.methods.post
       )
     ).toBe(true);

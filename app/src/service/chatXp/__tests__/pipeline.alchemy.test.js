@@ -1,6 +1,6 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const mysql = jest.requireActual("../../../util/mysql");
+const { mysql } = jest.requireActual("../../../util/mysql");
 
 // Rate lives on the DB weather row (pipeline reads ctx.weather.effects), so each
 // test pre-inserts the row it wants. The config pool only matters for the
@@ -25,9 +25,11 @@ jest.mock("config", () => {
   return { get: jest.fn(k => (k === "chat_level.dailyWeather" ? WEATHER_CFG : orig.get(k))) };
 });
 jest.mock("../../../util/redis", () => ({
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue("OK"),
-  del: jest.fn().mockResolvedValue(0),
+  redis: {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue("OK"),
+    del: jest.fn().mockResolvedValue(0),
+  },
 }));
 jest.mock("../../../util/broadcastQueue", () => ({ pushEvent: jest.fn().mockResolvedValue() }));
 // chat_daily_weather's PK is `date` alone, so a suite that regenerates "today"

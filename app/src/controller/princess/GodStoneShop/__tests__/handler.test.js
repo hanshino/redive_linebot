@@ -5,10 +5,11 @@
 //   3. 「已持有」的權威檢查必須在交易內用 locking read 做，交易外那次只是 fast-path。
 
 jest.mock("../../../../model/application/Inventory", () => ({
+  // The locking read runs for real, so its SQL reaches the mysql mock.
+  sumAmountForUpdate: jest.requireActual("../../../../model/application/Inventory")
+    .sumAmountForUpdate,
   fetchUserOwnItems: jest.fn(),
-  inventory: {
-    create: jest.fn(),
-  },
+  create: jest.fn(),
 }));
 
 jest.mock("../../../../service/StoneLedger", () => ({
@@ -25,19 +26,19 @@ jest.mock("../../../../model/princess/GodStoneShop", () => ({
 }));
 
 jest.mock("../../../../model/princess/gacha", () => ({
-  model: { find: jest.fn() },
+  find: jest.fn(),
 }));
 
 jest.mock("../../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
-const handler = require("../handler");
+const handler = require("../../../../handler/GodStoneShop");
 const InventoryModel = require("../../../../model/application/Inventory");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const GachaModel = require("../../../../model/princess/gacha");
 const AchievementEngine = require("../../../../service/AchievementEngine");
-const mysql = require("../../../../util/mysql");
+const { mysql } = require("../../../../util/mysql");
 const StoneLedger = require("../../../../service/StoneLedger");
 
 const USER = "U" + "a".repeat(32);
@@ -57,27 +58,28 @@ function createRes() {
   };
 }
 
+/** 交易內的持有檢查（locking read） */
+const OWNED_SQL =
+  "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ? for update";
+const ownedReads = () => mysql.raw.mock.calls.filter(([sql]) => sql === OWNED_SQL);
+
 /**
  * 交易內有兩次 locking read，順序固定：先 999（餘額，走帳本 lockBalance）再 itemId（持有）。
  * 兩邊寫進同一個 order 陣列，讓測試能斷言鎖序。
  */
 function stubTrxReads({ balance = 0, owns = false } = {}) {
   const order = [];
-  let lastWhere = {};
-
-  mysql.where.mockImplementation(cond => {
-    if (cond && typeof cond === "object") lastWhere = cond;
-    return mysql;
-  });
 
   StoneLedger.lockBalance.mockImplementation(async () => {
     order.push(999);
     return balance;
   });
 
-  mysql.first.mockImplementation(async () => {
-    order.push(lastWhere.itemId);
-    return { amount: owns ? 1 : 0 };
+  mysql.raw.mockImplementation(async (sql, params) => {
+    if (sql !== OWNED_SQL) throw new Error(`unexpected query: ${sql}`);
+    expect(params[0]).toBe(USER);
+    order.push(params[1]);
+    return [[{ amount: owns ? 1 : 0 }]];
   });
 
   return order;
@@ -86,24 +88,21 @@ function stubTrxReads({ balance = 0, owns = false } = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
 
-  mysql.where.mockReturnValue(mysql);
-  mysql.sum.mockReturnValue(mysql);
-  mysql.forUpdate = jest.fn().mockReturnValue(mysql);
-  mysql.first.mockResolvedValue(null);
+  mysql.raw.mockResolvedValue([[]]);
 
   InventoryModel.fetchUserOwnItems.mockResolvedValue([]);
-  InventoryModel.inventory.create.mockResolvedValue(1);
+  InventoryModel.create.mockResolvedValue(1);
   StoneLedger.lockBalance.mockResolvedValue(0);
   StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   GodStoneShopModel.findByItemId.mockResolvedValue({ itemId: 101, price: 3000 });
-  GachaModel.model.find.mockResolvedValue({ ID: 101, Name: "佩可莉ーヌ", Star: 3 });
+  GachaModel.find.mockResolvedValue({ ID: 101, Name: "佩可莉ーヌ", Star: 3 });
   AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
 });
 
 const req = () => ({ profile: { userId: USER }, body: { itemId: 101, itemCount: 1 } });
 
 function expectNothingWritten() {
-  expect(InventoryModel.inventory.create).not.toHaveBeenCalled();
+  expect(InventoryModel.create).not.toHaveBeenCalled();
   expect(StoneLedger.deduct).not.toHaveBeenCalled();
   expect(StoneLedger.grant).not.toHaveBeenCalled();
 }
@@ -163,7 +162,7 @@ describe("itemCount 信任邊界", () => {
       createRes()
     );
 
-    expect(InventoryModel.inventory.create).toHaveBeenCalledWith(
+    expect(InventoryModel.create).toHaveBeenCalledWith(
       expect.objectContaining({ itemAmount: 1 }),
       expect.anything()
     );
@@ -239,7 +238,7 @@ describe("商品資料防呆", () => {
   });
 
   it("gacha_pool 查無角色時拒絕（否則 attributes 會寫入 undefined 星數）", async () => {
-    GachaModel.model.find.mockResolvedValue(null);
+    GachaModel.find.mockResolvedValue(null);
     stubTrxReads({ balance: 999999 });
     const res = createRes();
 
@@ -284,7 +283,7 @@ describe("重複持有的權威檢查", () => {
     expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(1);
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
     expect(StoneLedger.getBalance).not.toHaveBeenCalled();
-    expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
+    expect(ownedReads()).toHaveLength(1);
   });
 
   it("鎖序是 999（餘額）→ itemId（持有），與 PublicMarketService 一致", async () => {
@@ -326,6 +325,7 @@ describe("女神石兌換金流", () => {
     });
     expect(mysql.del).not.toHaveBeenCalled();
     expect(mysql.delete).not.toHaveBeenCalled();
+    expect(mysql.raw.mock.calls.filter(([sql]) => /^delete/i.test(sql))).toEqual([]);
   });
 
   it("餘額檢查在交易內，並發兌換才會排隊", async () => {
@@ -335,7 +335,7 @@ describe("女神石兌換金流", () => {
 
     expect(mysql.transaction).toHaveBeenCalled();
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
-    expect(mysql.forUpdate).toHaveBeenCalled();
+    expect(ownedReads()).toHaveLength(1);
   });
 
   it("餘額不足回 400，且不寫入任何東西", async () => {
@@ -362,7 +362,7 @@ describe("女神石兌換金流", () => {
   it("物品與扣款在同一筆交易內寫入（不會扣了錢拿不到東西）", async () => {
     stubTrxReads({ balance: 5000 });
     const order = [];
-    InventoryModel.inventory.create.mockImplementation(async (_data, trx) => {
+    InventoryModel.create.mockImplementation(async (_data, trx) => {
       order.push(["create", trx != null]);
       return 1;
     });

@@ -20,6 +20,8 @@ jest.mock("../../model/application/Sponsorship", () => ({
   create: jest.fn(),
   find: jest.fn(),
   findByRequestId: jest.fn(),
+  lockById: jest.fn(),
+  bindUser: jest.fn(),
 }));
 jest.mock("../../model/application/SponsorshipAudit", () => ({ create: jest.fn() }));
 jest.mock("../../model/application/UserModel", () => ({
@@ -46,7 +48,7 @@ const OLD_ENV = process.env;
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../api"));
+  app.use("/api", require("../api").router);
   return app;
 }
 

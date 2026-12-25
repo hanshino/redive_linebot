@@ -28,10 +28,10 @@ if (!/^Princess_wbtest_ajm_consumer_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 // Runtime modules are deliberately required only after the local guard and mysql mock above.
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const { getClient } = require("../../lib/bot");
 const { DefaultLogger } = require("../../util/Logger");
 const AchievementEngine = require("../AchievementEngine");
@@ -366,7 +366,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("bin 只匯出 cron main，require 時不直接 drain", () => {
     const drain = jest.spyOn(Service, "drain");
-    const main = require("../../../bin/JankenAutoMatchOutboxDrainer");
+    const { main } = require("../../../bin/JankenAutoMatchOutboxDrainer");
 
     expect(main).toEqual(expect.any(Function));
     expect(drain).not.toHaveBeenCalled();

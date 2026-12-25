@@ -66,7 +66,7 @@ const {
 } = require("../../__tests__/helpers/worldBossFixture");
 const testDatabase = createWorldBossTestDatabase("sponsorship");
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 const Sponsorship = require("../../model/application/Sponsorship");
 const SponsorshipAudit = require("../../model/application/SponsorshipAudit");

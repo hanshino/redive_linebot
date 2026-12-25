@@ -1,5 +1,5 @@
 // 兌換交易的「決策邏輯」單元測試：鎖序、重試分類、handleUser 延長/建立分支。
-// model 層全部 mock，測的是 SubscribeController 內的決策，不是真實交易/併發。
+// model 層全部 mock，測的是 SubscribeController 與 SubscribeCardExchangeService 內的決策，不是真實交易/併發。
 //
 // 規格 §11 要求的真實 DB 整合測試
 // `SubscribeController.redeem.test.js`（真實隔離測試 DB、真正交易重疊，涵蓋
@@ -11,11 +11,14 @@
 const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
-jest.mock("../../../model/application/SubscribeCard", () => ({ first: jest.fn() }));
+jest.mock("../../../model/application/SubscribeCard", () => ({
+  findByKey: jest.fn(),
+  SUPERSEDED_BY: {},
+}));
 jest.mock("../../../model/application/SubscribeCardCoupon", () => ({
   status: { unused: 0, used: 1 },
-  table: "subscribe_card_coupon",
   lockBySerialNumber: jest.fn(),
+  markUsed: jest.fn(),
 }));
 jest.mock("../../../model/application/SubscribeUser", () => {
   const model = jest.requireActual("../../../model/application/SubscribeUser");
@@ -30,22 +33,21 @@ jest.mock("../../../model/application/UserAutoPreference", () => ({
   updateByUserId: jest.fn(),
   create: jest.fn(),
 }));
-jest.mock("../../../model/application/Inventory", () => ({
-  inventory: {},
-}));
+jest.mock("../../../model/application/Inventory", () => ({}));
 jest.mock("../../../service/GachaService", () => ({ clearDailyQuotaCache: jest.fn() }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn());
+jest.mock("../../../service/DailyRationService", () => ({ grantDailyRations: jest.fn() }));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({
+jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
 const SubscribeCard = require("../../../model/application/SubscribeCard");
 const SubscribeCardCoupon = require("../../../model/application/SubscribeCardCoupon");
 const SubscribeUser = require("../../../model/application/SubscribeUser");
-const mysql = require("../../../util/mysql");
+const { mysql } = require("../../../util/mysql");
+const { DefaultLogger } = require("../../../util/Logger");
 const GachaService = require("../../../service/GachaService");
 const SubscribeController = require("../SubscribeController");
 
@@ -72,12 +74,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mysql.raw.mockResolvedValue([[{ id: 1 }]]);
   mysql.transaction.mockImplementation(cb => cb(mysql));
-  mysql.update.mockReturnValue(mysql);
-  // 全域 mock 的 chainMethods 清單沒有 "table"（SubscribeController 用
-  // `trx.update(...).table(...).where(...)` 這個寫法），這裡直接賦值補上。
-  mysql.table = jest.fn().mockReturnValue(mysql);
-  mysql.where.mockResolvedValue(1);
-  SubscribeCard.first.mockResolvedValue({
+  SubscribeCard.findByKey.mockResolvedValue({
     key: "month",
     name: "月卡",
     duration: 30,
@@ -109,7 +106,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   test.each(["month", "season"])(
     "%s renews existing row without INSERT or consent reset",
     async key => {
-      SubscribeCard.first.mockResolvedValue({ key, duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue({ key, duration: 30, effects: [] });
       SubscribeUser.lockAllByUser.mockResolvedValue([
         {
           id: 9,
@@ -125,7 +122,6 @@ describe("Plus eligibility does not change ordinary renewal", () => {
         expect.objectContaining({
           end_at: new Date(+now + 31 * day),
         }),
-        {},
         mysql
       );
       expect(Preference.updateByUserId).not.toHaveBeenCalled();
@@ -136,7 +132,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   test.each(["month", "season"])(
     "expired Plus requires reconsent despite active %s",
     async baseKey => {
-      SubscribeCard.first.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+      SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
       SubscribeUser.lockAllByUser.mockResolvedValue([
         {
           id: 8,
@@ -168,7 +164,7 @@ describe("Plus eligibility does not change ordinary renewal", () => {
   );
 
   test("continuous Plus renewal preserves consent", async () => {
-    SubscribeCard.first.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
+    SubscribeCard.findByKey.mockResolvedValue({ key: "month_plus", duration: 30, effects: [] });
     SubscribeUser.lockAllByUser.mockResolvedValue([
       {
         id: 9,
@@ -215,7 +211,7 @@ describe("subscribeCouponExchange：查無序號 / 已使用 / 查無卡片", ()
       status: 0,
       subscribe_card_key: "ghost",
     });
-    SubscribeCard.first.mockResolvedValue(null);
+    SubscribeCard.findByKey.mockResolvedValue(null);
     const c = ctx();
 
     await callExchange(c, "s".repeat(36));
@@ -377,8 +373,8 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
     );
   });
 
-  it("sentinel：Knex 例外 message/sqlMessage 帶假金額/序號時，console.error 絕不能印出該原始字串", async () => {
-    const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+  it("sentinel：Knex 例外 message/sqlMessage 帶假金額/序號時，log 絕不能印出該原始字串", async () => {
+    const spy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     const SENTINEL_AMOUNT = "8888888.88";
     const SENTINEL_SERIAL = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     const sqlLikeError = Object.assign(
@@ -429,7 +425,7 @@ describe("subscribeCouponExchange：副作用在交易之外", () => {
 
   it("commit 後的副作用（clearDailyQuotaCache）失敗，不會觸發重新開一個兌換交易", async () => {
     // 見 docs/plans/2026-09-09-sponsorship-admin-v1-plan.md §7：兌換交易本身的
-    // 重試（deadlock/唯一鍵競態）只包在 exchangeCouponWithRetry 內；一旦交易 commit
+    // 重試（deadlock/唯一鍵競態）只包在 SubscribeCardExchangeService.redeem 內；一旦交易 commit
     // 成功，後續的快取清除等副作用即使失敗，也絕不能倒回去重跑整筆兌換交易
     // （否則同一張序號可能被判定「已使用」而重複觸發 SubscribeUser 的建立/更新）。
     SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue({

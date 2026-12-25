@@ -29,23 +29,25 @@ if (!/^Princess_wbtest_reconsent_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../../util/mysql", () => mysql);
+jest.mock("../../../util/mysql", () => ({ mysql }));
 const mockBot = jest.requireMock("../../../lib/bot");
 const { router, route, text, line } = jest.requireActual("../../../lib/bot");
 Object.assign(mockBot, { router, route, text, line });
 jest.mock("../../princess/gacha", () => ({ purgeDailyGachaCache: jest.fn().mockResolvedValue() }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
+jest.mock("../../../service/DailyRationService", () => ({
+  grantDailyRations: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({
+jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(),
 }));
 
 // Runtime modules load only after the guard and isolated mysql mock.
 const uuid = require("uuid-random");
 const SubscribeController = require("../SubscribeController");
-const AutoPreferenceController = require("../AutoPreferenceController");
+const AutoPreferenceHandler = require("../../../handler/AutoPreference");
 const SubscribeUser = require("../../../model/application/SubscribeUser");
 
 jest.setTimeout(90000);
@@ -323,7 +325,7 @@ describe("SubscribeController re-consent (isolated DB)", () => {
       const res = apiRes();
       pending = Promise.all([
         callExchange(ctx(userId), serial),
-        AutoPreferenceController.api.setMatchPreference(
+        AutoPreferenceHandler.setMatchPreference(
           { profile: { userId }, body: { enabled: false } },
           res
         ),

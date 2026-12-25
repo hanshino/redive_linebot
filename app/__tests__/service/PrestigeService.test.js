@@ -3,9 +3,9 @@ const ChatUserData = require("../../src/model/application/ChatUserData");
 const PrestigeTrial = require("../../src/model/application/PrestigeTrial");
 const UserPrestigeTrial = require("../../src/model/application/UserPrestigeTrial");
 const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHistory");
-const chatUserState = require("../../src/util/chatUserState");
+const chatUserState = require("../../src/service/chatUserState");
 const broadcastQueue = require("../../src/util/broadcastQueue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const AchievementEngine = require("../../src/service/AchievementEngine");
 const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
 
@@ -32,13 +32,13 @@ describe("PrestigeService.startTrial", () => {
       duration_days: 60,
     });
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeTrial.model, "create").mockResolvedValueOnce(42);
+    jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Glast");
 
     const result = await PrestigeService.startTrial("Uabc", 1);
 
-    expect(UserPrestigeTrial.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeTrial.create).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "Uabc",
         trial_id: 1,
@@ -88,7 +88,7 @@ describe("PrestigeService.startTrial", () => {
       duration_days: 60,
     });
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeTrial.model, "create").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce(null);
 
@@ -233,7 +233,7 @@ describe("PrestigeService.startTrial", () => {
     jest
       .spyOn(UserPrestigeHistory, "listByUserId")
       .mockResolvedValueOnce([{ trial_id: 1, blessing_id: 1, prestige_count_after: 1 }]);
-    jest.spyOn(UserPrestigeTrial.model, "create").mockResolvedValueOnce(50);
+    jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Glast");
 
@@ -262,19 +262,19 @@ describe("PrestigeService.forfeitTrial", () => {
       trial_id: 2,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     const result = await PrestigeService.forfeitTrial("Uabc");
 
-    expect(UserPrestigeTrial.model.update).toHaveBeenCalledWith(
+    expect(UserPrestigeTrial.update).toHaveBeenCalledWith(
       42,
       expect.objectContaining({
         status: "forfeited",
         final_exp_progress: 1200,
       })
     );
-    const updateArgs = UserPrestigeTrial.model.update.mock.calls[0][1];
+    const updateArgs = UserPrestigeTrial.update.mock.calls[0][1];
     expect(updateArgs.ended_at).toBeInstanceOf(Date);
 
     const upsertArgs = ChatUserData.upsert.mock.calls[0];
@@ -378,12 +378,12 @@ describe("PrestigeService.checkTrialCompletion", () => {
       trial_id: 2,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     const result = await PrestigeService.checkTrialCompletion("Uabc", "Ghint");
 
-    expect(UserPrestigeTrial.model.update).toHaveBeenCalledWith(
+    expect(UserPrestigeTrial.update).toHaveBeenCalledWith(
       55,
       expect.objectContaining({
         status: "passed",
@@ -429,7 +429,7 @@ describe("PrestigeService.checkTrialCompletion", () => {
       trial_id: 1,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Gfallback");
 
@@ -458,7 +458,7 @@ describe("PrestigeService.checkTrialCompletion", () => {
       id: 11,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
@@ -488,7 +488,7 @@ describe("PrestigeService.checkTrialCompletion", () => {
       id: 12,
       status: "active",
     });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
@@ -531,21 +531,21 @@ describe("PrestigeService.prestige", () => {
         { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
       ]);
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(99);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(100);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Glast");
 
     const result = await PrestigeService.prestige("Uabc", 1);
 
-    expect(UserBlessing.model.create).toHaveBeenCalledWith(
+    expect(UserBlessing.create).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "Uabc",
         blessing_id: 1,
         acquired_at_prestige: 1,
       })
     );
-    expect(UserPrestigeHistory.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
         user_id: "Uabc",
         prestige_count_after: 1,
@@ -620,14 +620,14 @@ describe("PrestigeService.prestige", () => {
       prestige_count_after: 4,
       prestiged_at: new Date("2026-05-10T00:00:00Z"),
     });
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(1);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(2);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Gg");
 
     const result = await PrestigeService.prestige("Uold", 5);
 
-    expect(UserPrestigeHistory.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
         prestige_count_after: 5,
         trial_id: 5,
@@ -677,13 +677,13 @@ describe("PrestigeService.prestige", () => {
       { id: 2, trial_id: 3, ended_at: new Date("2026-03-20T00:00:00Z") },
     ]);
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(1);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(1);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     await PrestigeService.prestige("Udefer", 1);
 
-    expect(UserPrestigeHistory.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({ trial_id: 1 })
     );
   });
@@ -785,13 +785,13 @@ describe("PrestigeService.prestige", () => {
       prestige_count_after: 1,
       prestiged_at: new Date("2026-03-15T00:00:00Z"),
     });
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(1);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(1);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
 
     await PrestigeService.prestige("Uabc", 2);
 
-    expect(UserPrestigeHistory.model.create).toHaveBeenCalledWith(
+    expect(UserPrestigeHistory.create).toHaveBeenCalledWith(
       expect.objectContaining({
         cycle_started_at: new Date("2026-03-15T00:00:00Z"),
       })
@@ -1133,7 +1133,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
     jest
       .spyOn(UserPrestigeTrial, "findActiveByUserId")
       .mockResolvedValueOnce({ id: 1, status: "active" });
-    jest.spyOn(UserPrestigeTrial.model, "update").mockResolvedValueOnce(1);
+    jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
   }
 
@@ -1240,8 +1240,8 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
       prestige_count_after: 4,
       prestiged_at: new Date("2026-05-10T00:00:00Z"),
     });
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(1);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(2);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Gg");
   }
@@ -1293,8 +1293,8 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
       prestige_count_after: 3,
       prestiged_at: new Date("2026-04-10T00:00:00Z"),
     });
-    jest.spyOn(UserBlessing.model, "create").mockResolvedValueOnce(1);
-    jest.spyOn(UserPrestigeHistory.model, "create").mockResolvedValueOnce(2);
+    jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
+    jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
     jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
     redis.get.mockResolvedValueOnce("Gg");
 

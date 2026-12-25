@@ -1,5 +1,5 @@
 const { __testing } = require("../../bin/EventDequeue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 
 describe("EventDequeue.handleChatExp — CHAT_USER_LAST_GROUP tracking", () => {
   beforeEach(() => {
@@ -19,7 +19,7 @@ describe("EventDequeue.handleChatExp — CHAT_USER_LAST_GROUP tracking", () => {
     const call = redis.set.mock.calls.find(c => c[0] === "CHAT_USER_LAST_GROUP_Uuser1");
     expect(call).toBeDefined();
     expect(call[1]).toBe("Ggroup1");
-    expect(call[2]).toEqual({ EX: 86400 });
+    expect(call[2]).toEqual({ expiration: { type: "EX", value: 86400 } });
   });
 
   it("does NOT write CHAT_USER_LAST_GROUP for non-group messages", async () => {

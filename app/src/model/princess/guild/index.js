@@ -1,1 +1,0 @@
-exports.battle = require("./battle");

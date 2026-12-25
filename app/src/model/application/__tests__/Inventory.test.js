@@ -7,19 +7,15 @@
 // false → 餘額檢查被跳過（真實案例：SubscribeController.buyMonthCard 讓從未持有
 // 女神石的玩家扣成 -500000）。
 //
-// 這裡是純 unit test：mock `util/mysql` 的 query builder chain，只驗證
+// 這裡是純 unit test：mock `util/mysql` 的 raw，只驗證
 // getUserOwnCountByItemId/getUserMoney 對 { amount: null } 的正規化，以及對其餘數值
 // （含 DECIMAL 字串、負數）原樣保留、不經 Number()/parseInt() 造成精度流失或吞掉非法值。
 // 真實 DB 端到端的 redeem 競態驗證由另一支 writer 負責的
 // SubscribeController.redeem.test.js（真 DB 整合測試）覆蓋，這裡不重複。
 
-function makeBuilder(resolvedRow) {
-  const builder = {
-    sum: jest.fn(() => builder),
-    where: jest.fn(() => builder),
-    first: jest.fn(() => Promise.resolve(resolvedRow)),
-  };
-  return builder;
+// 查詢經 Kysely 送到 mysql.raw(sql, params)，mysql2 的回應是 [rows, fields]。
+function makeMysql(resolvedRow) {
+  return { raw: jest.fn(async () => [resolvedRow === undefined ? [] : [resolvedRow]]) };
 }
 
 describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
@@ -28,16 +24,16 @@ describe("Inventory.getUserOwnCountByItemId — null 正規化", () => {
   });
 
   function loadInventoryWithRow(resolvedRow) {
-    let builder;
+    let mysql;
+    let inventory;
     jest.isolateModules(() => {
       jest.doMock("../../../util/mysql", () => {
-        builder = makeBuilder(resolvedRow);
-        return jest.fn(() => builder);
+        mysql = makeMysql(resolvedRow);
+        return { mysql };
       });
-      const { inventory } = require("../Inventory");
-      loadInventoryWithRow.inventory = inventory;
+      inventory = require("../Inventory");
     });
-    return { inventory: loadInventoryWithRow.inventory, builder };
+    return { inventory, mysql };
   }
 
   it("SUM 空集合回 { amount: null } 時，正規化為 { amount: 0 }（regression 本體）", async () => {

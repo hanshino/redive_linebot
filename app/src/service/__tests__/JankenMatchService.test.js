@@ -13,11 +13,11 @@ if (!/^Princess_wbtest_janken_match_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 jest.mock("../AchievementEngine", () => ({ evaluate: jest.fn() }));
 
 const config = require("config");
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");
 const JankenMatchService = require("../JankenMatchService");
@@ -40,7 +40,7 @@ function useMemoryRedis() {
   keys.clear();
   pendingEscrows.clear();
   redis.set.mockImplementation(async (key, value, options = {}) => {
-    if (options.NX && keys.has(key)) return null;
+    if (options.condition === "NX" && keys.has(key)) return null;
     keys.set(key, String(value));
     return "OK";
   });

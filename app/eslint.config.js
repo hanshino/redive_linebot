@@ -2,12 +2,20 @@ const js = require("@eslint/js");
 const globals = require("globals");
 const prettier = require("eslint-config-prettier");
 const prettierPlugin = require("eslint-plugin-prettier");
+const tseslint = require("typescript-eslint");
+const arch = require("./eslint/arch-plugin");
+const architecture = require("./eslint/architecture");
 
 // 女神石 is money, not a 物品: every read or change of a 餘額 goes through the 帳本
-// (src/service/StoneLedger.js). See docs/adr/0001-currency-ledger-separate-from-items.md.
+// (src/service/StoneLedger). See docs/adr/0001-currency-ledger-separate-from-items.md.
 // The itemId 999 rows in `inventory` are the frozen pre-2026-12 history: nothing reads or
 // writes them any more. Leaving them OUT of an item query (whereNot / "<>") stays allowed.
-const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/StoneLedger.js instead.";
+const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/StoneLedger instead.";
+const stoneItemIdDeclared = {
+  selector: "VariableDeclarator[init.value=999]",
+  message:
+    "Import STONE_ITEM_ID from src/util/stoneItemId instead of repeating the 女神石 item id.",
+};
 const stoneLedgerOnly = [
   "error",
   { selector: "Property[key.name='itemId'][value.value=999]", message: LEDGER_ONLY },
@@ -40,13 +48,11 @@ const stoneLedgerOnly = [
       "CallExpression[callee.property.name=/^(whereIn|orWhereIn)$/][arguments.0.value=/itemId$/] > ArrayExpression > :matches(Literal[value=999], Identifier[name=/STONE_ITEM_ID/])",
     message: LEDGER_ONLY,
   },
-  {
-    selector: "VariableDeclarator[init.value=999]",
-    message: "Import src/service/stoneItemId.js instead of repeating the 女神石 item id.",
-  },
+  stoneItemIdDeclared,
   {
     selector: "CallExpression[arguments.0.value=/itemId$/] > Literal[value=999]",
-    message: "Import src/service/stoneItemId.js instead of repeating the 女神石 item id.",
+    message:
+      "Import STONE_ITEM_ID from src/util/stoneItemId instead of repeating the 女神石 item id.",
   },
 ];
 
@@ -57,7 +63,46 @@ const ledgerTablesOnly = {
   message: LEDGER_ONLY,
 };
 
+// TypeScript is held to the strictest stock presets from its first file: nothing written in .ts is
+// ever added to eslint-suppressions.json.
+const typescript = tseslint.config(
+  {
+    files: ["**/*.ts"],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      sourceType: "module",
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
+    plugins: { arch },
+    rules: {
+      "arch/no-default-export": "error",
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/consistent-type-exports": "error",
+      "@typescript-eslint/no-import-type-side-effects": "error",
+      "@typescript-eslint/explicit-module-boundary-types": "error",
+      "@typescript-eslint/explicit-member-accessibility": "error",
+      "@typescript-eslint/strict-boolean-expressions": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/prefer-readonly": "error",
+      "@typescript-eslint/no-shadow": "error",
+      "@typescript-eslint/require-array-sort-compare": "error",
+      "@typescript-eslint/method-signature-style": "error",
+      "@typescript-eslint/default-param-last": "error",
+    },
+  },
+  {
+    // A test hands a function partial objects and jest mocks on purpose.
+    files: ["**/*.test.ts", "**/__tests__/**/*.ts"],
+    rules: {
+      "@typescript-eslint/unbound-method": "off",
+      "@typescript-eslint/explicit-module-boundary-types": "off",
+    },
+  }
+);
+
 module.exports = [
+  // schema.generated.ts is written by `yarn db:types`.
+  { ignores: ["dist/**", "doc/**", "src/model/schema.generated.ts"] },
   js.configs.recommended,
   prettier,
   {
@@ -82,25 +127,37 @@ module.exports = [
     },
   },
   {
-    files: ["src/**/*.js", "bin/**/*.js"],
-    ignores: ["**/*.test.js", "**/__tests__/**"],
+    files: ["src/**/*.{js,ts}", "bin/**/*.{js,ts}"],
+    ignores: ["**/*.test.{js,ts}", "**/__tests__/**"],
     rules: {
       "no-restricted-syntax": [...stoneLedgerOnly, ledgerTablesOnly],
     },
   },
   {
-    // The 帳本 itself and its reconciliation are the two readers of the 帳本 tables.
-    files: ["src/service/StoneLedger.js", "bin/ReconcileStoneLedger.js"],
+    // The one model behind the 帳本 (and its reconciliation) names the 帳本 tables.
+    files: ["src/model/application/StoneLedger.ts"],
     rules: {
       "no-restricted-syntax": stoneLedgerOnly,
     },
   },
   {
-    files: ["**/*.test.js", "**/__tests__/**/*.js"],
+    // The one place the 女神石 item id is written down.
+    files: ["src/util/stoneItemId.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        ...stoneLedgerOnly.filter(rule => rule !== stoneItemIdDeclared),
+        ledgerTablesOnly,
+      ],
+    },
+  },
+  {
+    files: ["**/*.test.{js,ts}", "**/__tests__/**/*.{js,ts}"],
     languageOptions: {
       globals: {
         ...globals.jest,
       },
     },
   },
+  ...typescript,
+  ...architecture,
 ];

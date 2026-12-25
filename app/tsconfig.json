@@ -1,0 +1,35 @@
+{
+  // Type-check config: `yarn typecheck`, the editor, and typescript-eslint all read this file.
+  // It never emits; tsconfig.build.json does.
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024"],
+    "module": "nodenext",
+    "types": ["node", "jest"],
+
+    // .js and .ts live side by side while the backend is converted. Existing .js is resolved
+    // (so a .ts file can import it) but not type-checked.
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false
+  },
+  "include": ["src", "bin", "config", "scripts", "__tests__", "*.ts", "*.js"],
+  "exclude": ["node_modules", "dist", "migrations", "seeds"]
+}

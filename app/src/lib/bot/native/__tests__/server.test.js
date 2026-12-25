@@ -2,7 +2,8 @@ const express = require("express");
 const request = require("supertest");
 const { createHmac } = require("node:crypto");
 const http = require("node:http");
-const { createWebhookHandler, mountWebhook } = require("../server");
+const { createWebhookReceiver, mountWebhook } = require("../server");
+const { createWebhookHandler } = require("../../../../middleware/lineWebhook");
 const { createStateStore } = require("../state-store");
 
 const channelSecret = "test-only-channel-secret";
@@ -38,6 +39,7 @@ function harness(options = {}) {
   const errorHandler = jest.fn();
   const app = express();
   const config = {
+    http: createWebhookHandler,
     app: entry,
     errorHandler,
     client,
@@ -395,5 +397,5 @@ test("drain includes ACKed callbacks not yet enqueued in the store", async () =>
 });
 
 test("missing entry fails at startup", () => {
-  expect(() => createWebhookHandler({ channelSecret })).toThrow("Missing native bot entry action");
+  expect(() => createWebhookReceiver({ channelSecret })).toThrow("Missing native bot entry action");
 });

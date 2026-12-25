@@ -1,7 +1,8 @@
 const request = require("supertest");
 const createApp = require("../../helpers/createApp");
 
-jest.mock("../../../src/controller/princess/GodStoneShop/handler", () => ({
+jest.mock("../../../src/handler/GodStoneShop", () => ({
+  listItems: jest.requireActual("../../../src/handler/GodStoneShop").listItems,
   exchangeItem: jest.fn((req, res) => res.json({ success: true })),
   history: jest.fn((req, res) => res.json([])),
   addGodStoneShopItem: jest.fn((req, res) => res.status(201).json({ id: 1 })),

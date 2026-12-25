@@ -8,7 +8,9 @@ const minigameLevelSeeder = require("../../../seeds/MinigameLevelSeeder");
 const PREFIX = "__wbtest_";
 const ACTIVE_SLOT = 1;
 const DATABASE_PREFIX = "Princess_wbtest_";
-const SETUP_TIMEOUT_MS = 30000;
+// Setup runs every migration: about 5 s on an idle machine, but over 30 s when other work competes
+// for the CPU and disk. Matches the 90 s several of these suites give their tests.
+const SETUP_TIMEOUT_MS = 90000;
 
 function slotFor() {
   return ACTIVE_SLOT;

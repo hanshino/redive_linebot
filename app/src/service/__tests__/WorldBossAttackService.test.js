@@ -5,10 +5,12 @@ jest.mock("../WorldBossSeasonService", () => ({ getLatestSettledResult: jest.fn(
 jest.mock("../MinigameService", () => ({ findByUserId: jest.fn(), createByUserId: jest.fn() }));
 jest.mock("../EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
 jest.mock("../AchievementEngine", () => ({ evaluate: jest.fn() }));
-jest.mock("../../model/application/RPGCharacter", () => ({ make: jest.fn() }));
+jest.mock("../RPGCharacterService", () => ({ make: jest.fn() }));
 jest.mock("../../model/application/UserModel", () => ({ getProfile: jest.fn() }));
 jest.mock("../../util/broadcastQueue", () => ({ pushEvent: jest.fn() }));
-jest.mock("../../util/redis", () => ({ set: jest.fn(), get: jest.fn(), eval: jest.fn() }));
+jest.mock("../../util/redis", () => ({
+  redis: { set: jest.fn(), get: jest.fn(), eval: jest.fn() },
+}));
 
 const mockLineClient = {
   pushMessage: jest.fn(),
@@ -24,13 +26,13 @@ const SeasonService = require("../WorldBossSeasonService");
 const MinigameService = require("../MinigameService");
 const EquipmentService = require("../EquipmentService");
 const AchievementEngine = require("../AchievementEngine");
-const RPGCharacter = require("../../model/application/RPGCharacter");
+const RPGCharacter = require("../RPGCharacterService");
 const UserModel = require("../../model/application/UserModel");
 const broadcastQueue = require("../../util/broadcastQueue");
-const redis = require("../../util/redis");
+const { redis } = require("../../util/redis");
 const { DefaultLogger } = require("../../util/Logger");
 const AttackService = require("../WorldBossAttackService");
-const ActualRPGCharacter = jest.requireActual("../../model/application/RPGCharacter");
+const ActualRPGCharacter = jest.requireActual("../RPGCharacterService");
 
 const USER = "Uattacker";
 const GROUP = `C${"a".repeat(32)}`;
@@ -293,7 +295,8 @@ describe("WorldBossAttackService — the shared attack seam", () => {
     expect(redis.set).toHaveBeenCalledTimes(1);
     const [key, token, options] = redis.set.mock.calls[0];
     expect(key).toBe(`worldboss-v2:${USER}`);
-    expect(options).toEqual({ EX: 5, NX: true });
+    // node-redis sends this as `SET key token EX 5 NX`; the flat { EX, NX } form is deprecated.
+    expect(options).toEqual({ expiration: { type: "EX", value: 5 }, condition: "NX" });
     // The value is an ownership token, not a constant: release must be a
     // compare-and-delete so a late release cannot wipe a successor's reservation.
     expect(typeof token).toBe("string");

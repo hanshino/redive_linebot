@@ -50,7 +50,7 @@ const mysql = testDatabase.mysql;
 const stonesFor = require("../../../__tests__/helpers/stones");
 const stones = stonesFor(mysql);
 // 全域 setup.js 的 mock knex 在這裡被真 knex 取代；必須在任何 model/controller require 之前。
-jest.mock("../../../util/mysql", () => mysql);
+jest.mock("../../../util/mysql", () => ({ mysql }));
 
 // 使用 facade 的真 router symbols 取得 handler，保留全域 fake getClient/chain。
 const mockBot = jest.requireMock("../../../lib/bot");
@@ -61,11 +61,13 @@ Object.assign(mockBot, { router, route, text, line });
 jest.mock("../../../service/GachaService", () => ({
   clearDailyQuotaCache: jest.fn().mockResolvedValue(),
 }));
-jest.mock("../../../../bin/DailyRation", () => jest.fn().mockResolvedValue());
+jest.mock("../../../service/DailyRationService", () => ({
+  grantDailyRations: jest.fn().mockResolvedValue(),
+}));
 jest.mock("../../../service/AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({
+jest.mock("../unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 // uuid-random 只在「發卡失敗回滾」情境被強制回傳既有序號，讓真 DB 的唯一鍵去拒絕 INSERT。
@@ -79,12 +81,13 @@ jest.mock("uuid-random", () => {
 const moment = require("moment");
 const uuid = require("uuid-random");
 const GachaService = require("../../../service/GachaService");
-const DailyRation = require("../../../../bin/DailyRation");
+const { grantDailyRations } = require("../../../service/DailyRationService");
 const StoneLedger = require("../../../service/StoneLedger");
+const { DefaultLogger } = require("../../../util/Logger");
 const SubscribeController = require("../SubscribeController");
 const SponsorshipService = require("../../../service/SponsorshipService");
-const IssueSubscribeCard = require("../../../../bin/IssueSubscribeCard");
-const CleanExpiredSubscriber = require("../../../../bin/CleanExpiredSubscriber");
+const { main: IssueSubscribeCard } = require("../../../../bin/IssueSubscribeCard");
+const { main: CleanExpiredSubscriber } = require("../../../../bin/CleanExpiredSubscriber");
 
 jest.setTimeout(60000);
 
@@ -243,7 +246,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
   // ---------------------------------------------------------------------------------------
   describe("smoke：fresh migration 與連線目標", () => {
     it("util/mysql 已被真 knex 取代，且連到自己 generated 的測試 DB（非 Princess）", async () => {
-      expect(require("../../../util/mysql")).toBe(mysql);
+      expect(require("../../../util/mysql").mysql).toBe(mysql);
 
       const [rows] = await mysql.raw("SELECT DATABASE() AS db");
       expect(rows[0].db).toBe(testDatabase.databaseName);
@@ -306,7 +309,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const replies = repliesOf(c);
       expect(replies).toContain("message.subscribe.coupon_exchange_success");
       expect(replies).not.toContain("coupon_exchange_success_continue");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
       expect(GachaService.clearDailyQuotaCache).toHaveBeenCalledWith(user);
     });
 
@@ -411,7 +414,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       for (const c of [c1, c2]) {
         expect(repliesOf(c)).toContain("message.subscribe.coupon_exchange_success_continue");
       }
-      expect(DailyRation).not.toHaveBeenCalled();
+      expect(grantDailyRations).not.toHaveBeenCalled();
     });
   });
 
@@ -461,7 +464,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
         expect(repliesOf(c)).toContain("message.subscribe.coupon_exchange_success");
         expect(repliesOf(c)).not.toContain("message.error_contact_admin");
       }
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
 
       // 只記錄、不斷言引擎走的是 deadlock 還是唯一鍵競態（依 isolation 而異）。
       const retried = lockQueryCount - lockQueriesBefore > 4;
@@ -500,7 +503,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(ms(rows[0].start_at)).toBeLessThanOrEqual(after + 1000);
       expectWithin(rows[0].end_at, ms(rows[0].start_at) + MONTH_DURATION_DAYS * DAY_MS, 1000);
       expect(repliesOf(c)).not.toContain("coupon_exchange_success_continue");
-      expect(DailyRation).toHaveBeenCalledTimes(1);
+      expect(grantDailyRations).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -561,7 +564,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
   // ---------------------------------------------------------------------------------------
   describe("⑦ CLI 發卡", () => {
     it("IssueSubscribeCard 產出的序號 sponsorship_id 為 NULL、issued_by=system，且不產生 sponsorship", async () => {
-      const logSpy = jest.spyOn(console, "log").mockImplementation(() => {});
+      const logSpy = jest.spyOn(process.stdout, "write").mockImplementation(() => true);
       const maxBefore = await mysql("subscribe_card_coupon")
         .max({ m: "id" })
         .first()
@@ -642,7 +645,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const existing = await seedCoupon();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       // 強制 issue 產出的第一個序號撞既有序號 → 真 DB ER_DUP_ENTRY → 交易 rollback。
       uuid.forced.push(existing);
       const c = ctx(user);
@@ -666,7 +669,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const maxBefore = await maxCouponId();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       const original = StoneLedger.deduct;
       // 交易內觀察到的中間狀態（用同一個 trx 查，證明 issue 與真 debit 都已寫進交易再被回滾）。
       const insideTrx = { coupons: -1, debits: -1, sameTrx: false };
@@ -749,7 +752,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       // 只有女神石、沒有 user 列：FOR UPDATE 只會拿到 gap lock，不能當同玩家鎖 → 必須拒絕。
       await stones.seed(user, cost);
       const couponsBefore = await count("subscribe_card_coupon");
-      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+      const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
       const c = ctx(user);
 
       await callBuyMonthCard(c, "1");

@@ -3,12 +3,10 @@
 jest.mock("../../src/util/mysql", () => {
   const knex = jest.fn();
   knex.raw = jest.fn().mockResolvedValue([{}]);
-  // base.js calls mysql.transactionProvider() at module load.
-  knex.transactionProvider = jest.fn(() => jest.fn());
-  return knex;
+  return { mysql: knex };
 });
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const UserProgress = require("../../src/model/application/UserAchievementProgress");
 
 describe("UserAchievementProgress.upsertMany", () => {
@@ -27,8 +25,8 @@ describe("UserAchievementProgress.upsertMany", () => {
     const [sql, bindings] = mysql.raw.mock.calls[0];
     const groups = sql.match(/\(\?, \?, \?, NOW\(\)\)/g) || [];
     expect(groups).toHaveLength(1);
-    expect(sql).toMatch(/INSERT INTO user_achievement_progress/);
-    expect(sql).toMatch(/ON DUPLICATE KEY UPDATE current_value = VALUES\(current_value\)/);
+    expect(sql).toMatch(/insert into `user_achievement_progress`/);
+    expect(sql).toMatch(/on duplicate key update `current_value` = VALUES\(current_value\)/);
     expect(bindings).toEqual(["U1", 7, 42]);
   });
 

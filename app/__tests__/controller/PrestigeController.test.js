@@ -1,4 +1,4 @@
-// PrestigeController — unit tests invoking handlers with fake req/res.
+// Prestige HTTP handlers — unit tests invoking handlers with fake req/res.
 // IMPORTANT: jest.mock calls MUST come before any require() of the mocked path
 // because app jest.config has transform:{} (babel-jest disabled) so mocks are
 // NOT hoisted automatically.
@@ -12,9 +12,9 @@ jest.mock("../../src/service/PrestigeService", () => ({
 
 const PrestigeService = require("../../src/service/PrestigeService");
 const { throughApi } = require("../helpers/throughApi");
-const PrestigeController = require("../../src/controller/application/PrestigeController");
+const PrestigeHandler = require("../../src/handler/Prestige");
 // The handlers throw; the router's translation and the API error handler answer.
-const controller = { api: throughApi(PrestigeController.api, PrestigeController.toApiError) };
+const controller = { api: throughApi(PrestigeHandler, PrestigeHandler.toApiError) };
 
 function mockRes() {
   const res = {};

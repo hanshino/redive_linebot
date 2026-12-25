@@ -1,19 +1,16 @@
 const request = require("supertest");
 const createApp = require("../helpers/createApp");
 
-jest.mock("../../src/controller/princess/character", () => ({
-  router: [],
-  api: {
-    getCharacterImages: jest.fn((req, res) => {
-      res.json([
-        { unitId: 100101, unitName: "Pecorine", fullImage: "full.png", headImage: "head.png" },
-        { unitId: 100201, unitName: "Kokkoro", fullImage: "full.png", headImage: "head.png" },
-      ]);
-    }),
-  },
+jest.mock("../../src/handler/Character", () => ({
+  getCharacterImages: jest.fn((req, res) => {
+    res.json([
+      { unitId: 100101, unitName: "Pecorine", fullImage: "full.png", headImage: "head.png" },
+      { unitId: 100201, unitName: "Kokkoro", fullImage: "full.png", headImage: "head.png" },
+    ]);
+  }),
 }));
 
-const PrincessCharacterController = require("../../src/controller/princess/character");
+const CharacterHandler = require("../../src/handler/Character");
 
 let app;
 beforeAll(() => {
@@ -47,6 +44,6 @@ describe("GET /api/characters/images", () => {
   it("calls getCharacterImages handler", async () => {
     await request(app).get("/api/characters/images");
 
-    expect(PrincessCharacterController.api.getCharacterImages).toHaveBeenCalledTimes(1);
+    expect(CharacterHandler.getCharacterImages).toHaveBeenCalledTimes(1);
   });
 });

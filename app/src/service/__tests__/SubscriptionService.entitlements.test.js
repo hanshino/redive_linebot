@@ -14,7 +14,7 @@ if (!/^Princess_wbtest_sub_entitle_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 const moment = require("moment");
 const subscribeCardSeeder = require("../../../seeds/SubscribeCardSeeder");
@@ -312,12 +312,8 @@ describe("cron target lists", () => {
       created_at: new Date(),
     });
 
-    const month = await SubscribeUser.getDailyRation({ key: "month", now: moment() }).select(
-      "user_id"
-    );
-    const plus = await SubscribeUser.getDailyRation({ key: "month_plus", now: moment() }).select(
-      "user_id"
-    );
+    const month = await SubscribeUser.getDailyRation({ key: "month", now: moment() });
+    const plus = await SubscribeUser.getDailyRation({ key: "month_plus", now: moment() });
 
     expect(month.map(row => row.user_id)).toEqual([U("a")]);
     expect(plus.map(row => row.user_id)).toEqual([U("b")]);

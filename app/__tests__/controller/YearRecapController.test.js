@@ -1,15 +1,10 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const YearRecapController = require("../../src/controller/application/YearRecapController");
+const YearRecapHandler = require("../../src/handler/YearRecap");
 
-// mysql is mocked globally in __tests__/setup.js.
+// mysql is mocked globally in __tests__/setup.js; a query reaches it as mysql.raw(sql, params).
 function mockRow(row) {
-  const qb = {
-    where: jest.fn().mockReturnThis(),
-    orderBy: jest.fn().mockReturnThis(),
-    first: jest.fn().mockResolvedValue(row),
-  };
-  mysql.mockImplementation(() => qb);
-  return qb;
+  mysql.raw.mockResolvedValueOnce([row ? [row] : []]);
 }
 
 const makeRes = () => {
@@ -21,13 +16,14 @@ const req = { profile: { userId: "Uself" } };
 
 describe("YearRecapController", () => {
   test("apiGetLatest returns only the caller's newest recap, flattened with its year", async () => {
-    const qb = mockRow({ year: 2026, payload: { chat: { messages: 5 } } });
+    mockRow({ year: 2026, payload: { chat: { messages: 5 } } });
     const res = makeRes();
 
-    await YearRecapController.apiGetLatest(req, res);
+    await YearRecapHandler.apiGetLatest(req, res);
 
-    expect(qb.where).toHaveBeenCalledWith({ user_id: "Uself" });
-    expect(qb.orderBy).toHaveBeenCalledWith("year", "desc");
+    const [sql, params] = mysql.raw.mock.calls.at(-1);
+    expect(sql).toContain("where `user_id` = ? order by `year` desc limit ?");
+    expect(params).toEqual(["Uself", 1]);
     expect(res.json).toHaveBeenCalledWith({ year: 2026, chat: { messages: 5 } });
   });
 
@@ -35,7 +31,7 @@ describe("YearRecapController", () => {
     mockRow(undefined);
     const res = makeRes();
 
-    await YearRecapController.apiGetLatest(req, res);
+    await YearRecapHandler.apiGetLatest(req, res);
 
     expect(res.status).toHaveBeenCalledWith(404);
     expect(res.json).toHaveBeenCalledWith({ error: "not_found" });

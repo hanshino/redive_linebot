@@ -1,13 +1,13 @@
 jest.mock("../../src/model/application/Guild", () => ({
   fetchGuildInfoByUser: jest.fn(),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupSummary: jest.fn(),
 }));
 
 const GuildModel = require("../../src/model/application/Guild");
-const line = require("../../src/util/line");
-const Guild = require("../../src/controller/application/Guild");
+const line = require("../../src/lib/line");
+const GuildService = require("../../src/service/GuildService");
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -25,7 +25,7 @@ describe("getGuildListByUser", () => {
       return { groupId, groupName: groupId.slice(1), pictureUrl: null };
     });
 
-    const list = await Guild.getGuildListByUser("U1");
+    const list = await GuildService.getGuildListByUser("U1");
 
     expect(list.map(g => g.groupId)).toEqual(["Cnew", "Cold"]);
     expect(list[0]).toMatchObject({

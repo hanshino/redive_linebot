@@ -5,7 +5,7 @@ jest.mock("../../src/model/application/UserModel", () => ({
 jest.mock("../../src/lib/bot", () => ({ getClient: jest.fn() }));
 
 const { getProfile } = require("../../src/handler/Profile");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const UserModel = require("../../src/model/application/UserModel");
 const { getClient } = require("../../src/lib/bot");
 
@@ -54,7 +54,7 @@ describe("Profile handler GET /:userId", () => {
     expect(redis.set).toHaveBeenCalledWith(
       "profile:Ubob",
       JSON.stringify({ displayName: "Bob", pictureUrl: "y" }),
-      { EX: 1800 }
+      { expiration: { type: "EX", value: 1800 } }
     );
     expect(res.json).toHaveBeenCalledWith({
       userId: "Ubob",

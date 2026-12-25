@@ -1,4 +1,4 @@
-jest.mock("../../src/model/application/GuildConfig", () => ({
+jest.mock("../../src/service/GroupConfigService", () => ({
   setDiscordWebhook: jest.fn().mockResolvedValue(1),
   fetchConfig: jest.fn().mockResolvedValue({ Gacha: "Y" }),
   getDiscordWebhook: jest.fn().mockResolvedValue("https://discord.com/api/webhooks/42/secret"),
@@ -6,9 +6,9 @@ jest.mock("../../src/model/application/GuildConfig", () => ({
   getSender: jest.fn().mockResolvedValue({}),
 }));
 
-const GuildConfigModel = require("../../src/model/application/GuildConfig");
+const GroupConfigService = require("../../src/service/GroupConfigService");
 const discord = require("../../src/util/discord");
-const GroupConfig = require("../../src/controller/application/GroupConfig");
+const GroupConfig = require("../../src/handler/GroupConfig");
 
 const groupId = "C" + "a".repeat(32);
 
@@ -21,13 +21,13 @@ function mockRes() {
 
 beforeEach(() => jest.clearAllMocks());
 
-describe("isDiscordWebhook", () => {
+describe("discord.webhook.isValid", () => {
   it.each([
     "https://discord.com/api/webhooks/123/abc-DEF_9",
     "https://discordapp.com/api/webhooks/123/abc",
     "https://ptb.discord.com/api/webhooks/123/abc",
   ])("accepts %s", url => {
-    expect(GroupConfig.isDiscordWebhook(url)).toBe(true);
+    expect(discord.webhook.isValid(url)).toBe(true);
   });
 
   it.each([
@@ -39,37 +39,37 @@ describe("isDiscordWebhook", () => {
     null,
     42,
   ])("rejects %s", url => {
-    expect(GroupConfig.isDiscordWebhook(url)).toBe(false);
+    expect(discord.webhook.isValid(url)).toBe(false);
   });
 });
 
-describe("api.setDiscordWebhook", () => {
+describe("setDiscordWebhook", () => {
   it("refuses the masked value instead of saving it", async () => {
     const res = mockRes();
-    await GroupConfig.api.setDiscordWebhook(
+    await GroupConfig.setDiscordWebhook(
       { params: { groupId }, body: { webhook: "https://discord.com/api/webhooks/42/****" } },
       res
     );
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(GuildConfigModel.setDiscordWebhook).not.toHaveBeenCalled();
+    expect(GroupConfigService.setDiscordWebhook).not.toHaveBeenCalled();
     expect(discord.webhook.send).not.toHaveBeenCalled();
   });
 
   it("saves a real webhook", async () => {
     const res = mockRes();
     const webhook = "https://discord.com/api/webhooks/42/token";
-    await GroupConfig.api.setDiscordWebhook({ params: { groupId }, body: { webhook } }, res);
+    await GroupConfig.setDiscordWebhook({ params: { groupId }, body: { webhook } }, res);
 
-    expect(GuildConfigModel.setDiscordWebhook).toHaveBeenCalledWith(groupId, webhook);
+    expect(GroupConfigService.setDiscordWebhook).toHaveBeenCalledWith(groupId, webhook);
     expect(res.json).toHaveBeenCalledWith({});
   });
 });
 
-describe("api.fetchConfig", () => {
+describe("fetchConfig", () => {
   it("masks the webhook token for non-admins", async () => {
     const res = mockRes();
-    await GroupConfig.api.fetchConfig(
+    await GroupConfig.fetchConfig(
       { params: { groupId }, groupAccess: { member: true, admin: false } },
       res
     );

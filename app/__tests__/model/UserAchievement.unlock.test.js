@@ -7,10 +7,10 @@ jest.mock("../../src/util/mysql", () => {
     first: jest.fn().mockResolvedValue(null),
   }));
   knex.raw = jest.fn();
-  return knex;
+  return { mysql: knex };
 });
 
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const UserAchievement = require("../../src/model/application/UserAchievement");
 
 beforeEach(() => jest.clearAllMocks());
@@ -34,7 +34,7 @@ describe("UserAchievement.unlock", () => {
     await UserAchievement.unlock("Uabc", 7);
 
     const [sql, bindings] = mysql.raw.mock.calls[0];
-    expect(sql).toContain("INSERT IGNORE INTO user_achievements");
+    expect(sql).toContain("insert ignore into `user_achievements`");
     expect(bindings).toEqual(["Uabc", 7]);
   });
 

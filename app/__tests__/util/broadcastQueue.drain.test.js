@@ -5,7 +5,7 @@ jest.mock("../../src/util/replyTokenQueue", () => ({
   pullFreshToken: jest.fn(),
 }));
 
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const replyTokenQueue = require("../../src/util/replyTokenQueue");
 const broadcastQueue = require("../../src/util/broadcastQueue");
 
@@ -85,8 +85,8 @@ describe("broadcastQueue.drain", () => {
     await broadcastQueue.drain("Gabc", { lineClient, replyTokenQueue });
 
     expect(redis.set).toHaveBeenCalledWith("BROADCAST_DRAIN_LOCK_Gabc", expect.any(String), {
-      EX: 10,
-      NX: true,
+      expiration: { type: "EX", value: 10 },
+      condition: "NX",
     });
     // The value must be an unguessable per-call token, not a constant — a
     // constant makes compare-and-delete meaningless.
@@ -283,7 +283,7 @@ describe("broadcastQueue.drain lock ownership", () => {
     // compare-and-delete release.
     let held = null;
     redis.set.mockImplementation(async (key, value, options) => {
-      if (options && options.NX && held !== null) return null;
+      if (options && options.condition === "NX" && held !== null) return null;
       held = value;
       return "OK";
     });

@@ -10,6 +10,7 @@ jest.mock("../../src/model/application/UserAchievement", () => ({
   isUnlocked: jest.fn(),
   // unlock 回傳「這次是否真的 INSERT」；預設為 true（贏得 race）
   unlock: jest.fn().mockResolvedValue(true),
+  listUnlocksOf: jest.fn().mockResolvedValue([]),
   countByUser: jest.fn(),
   getRecentByUser: jest.fn(),
   getUnlockedIds: jest.fn().mockResolvedValue(new Set()),
@@ -31,8 +32,10 @@ jest.mock("../../src/util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../src/util/redis", () => ({
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue("OK"),
+  redis: {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue("OK"),
+  },
 }));
 // availableFrom 以台灣日期比對；固定「今天」才能穩定測到期前/後兩側。
 jest.mock("../../src/util/date", () => ({
@@ -56,25 +59,17 @@ jest.mock("../../src/util/mysql", () => {
   });
   const knex = jest.fn(mockChain);
   knex.fn = { now: jest.fn() };
-  knex.raw = jest.fn(v => v);
+  // The engine's models reach the driver as raw(sql, params). Mutex locking is always a real row in
+  // production after ensureUserLock's autocommit INSERT IGNORE, so the lock read finds one.
+  knex.raw = jest.fn(async sql =>
+    /from `achievement_user_lock`.*for update/.test(sql) ? [[{ user_id: "test" }]] : [[]]
+  );
   knex.transaction = jest.fn(async cb => {
-    // Transaction callback gets a dedicated builder: mutex locking is always a real row in
-    // production after ensureUserLock's autocommit INSERT IGNORE. Keeping this separate from
-    // per-test mysql table stubs lets legacy pure-mock tests focus on their original behavior.
-    const trx = jest.fn(table => {
-      if (table === "achievement_user_lock") {
-        return {
-          where: jest.fn().mockReturnThis(),
-          forUpdate: jest.fn().mockReturnThis(),
-          first: jest.fn().mockResolvedValue({ user_id: "test" }),
-        };
-      }
-      return knex(table);
-    });
+    const trx = jest.fn(table => knex(table));
     trx.raw = knex.raw;
     return cb(trx);
   });
-  return knex;
+  return { mysql: knex };
 });
 
 const AchievementEngine = require("../../src/service/AchievementEngine");
@@ -83,7 +78,7 @@ const UserAchievementModel = require("../../src/model/application/UserAchievemen
 const UserProgressModel = require("../../src/model/application/UserAchievementProgress");
 const CategoryModel = require("../../src/model/application/AchievementCategory");
 const { DefaultLogger } = require("../../src/util/Logger");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const StoneLedger = require("../../src/service/StoneLedger");
 
 const CACHE_DATA = [
@@ -1355,6 +1350,30 @@ describe("AchievementEngine", () => {
     });
   });
 
+  describe("race_all_in strategy", () => {
+    it.each([true, false])(
+      "compares the isAllIn=%s flag with the row's minValue",
+      async isAllIn => {
+        AchievementEngine._setCache([
+          {
+            id: 302,
+            key: "race_all_in",
+            type: "hidden",
+            target_value: 1,
+            reward_stones: 0,
+            condition: { contextKey: "isAllIn", minValue: 1 },
+          },
+        ]);
+        UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
+        UserProgressModel.getProgressByIds.mockResolvedValue(new Map());
+
+        const result = await AchievementEngine.evaluate("Uabc", "race_bet_placed", { isAllIn });
+
+        expect(result.unlocked.map(a => a.key)).toEqual(isAllIn ? ["race_all_in"] : []);
+      }
+    );
+  });
+
   describe("prestige_5 strategy", () => {
     it.each([4, 5, 6])("uses the prestige threshold for prestigeCount=%i", async prestigeCount => {
       AchievementEngine._setCache([
@@ -1387,28 +1406,14 @@ describe("AchievementEngine", () => {
       { id: 3, key: "chat_5000", type: "milestone", target_value: 5000, reward_stones: 500 },
     ];
 
-    // Stub the knex chain so chat_user_data query returns fake lifetime-XP rows
-    // and user_achievements query returns the existing unlocks set.
+    // Answer the chat_user_data query with fake lifetime-XP rows, and the broad unlock scan
+    // with the existing unlocks set.
     function stubMysqlChain(chatRows, existingUnlocks = []) {
-      mysql.mockImplementation(table => {
-        if (table === "chat_user_data") {
-          return {
-            select: jest.fn().mockResolvedValue(chatRows),
-          };
-        }
-        if (table === "user_achievements") {
-          return {
-            whereIn: jest.fn().mockReturnThis(),
-            select: jest.fn().mockResolvedValue(existingUnlocks),
-          };
-        }
-        if (table === "user") {
-          return {
-            select: jest.fn().mockReturnThis(),
-            where: jest.fn().mockResolvedValue([]),
-          };
-        }
-        return { where: jest.fn().mockResolvedValue([]) };
+      UserAchievementModel.listUnlocksOf.mockResolvedValue(existingUnlocks);
+      mysql.raw.mockImplementation(async sql => {
+        if (/from `achievement_user_lock`.*for update/.test(sql)) return [[{ user_id: "test" }]];
+        if (/from `chat_user_data`/.test(sql)) return [chatRows];
+        return [[]];
       });
     }
 

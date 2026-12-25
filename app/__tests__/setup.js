@@ -2,30 +2,32 @@
 
 // Mock Redis client (connects on require)
 jest.mock("../src/util/redis", () => ({
-  get: jest.fn().mockResolvedValue(null),
-  set: jest.fn().mockResolvedValue("OK"),
-  del: jest.fn().mockResolvedValue(0),
-  hGet: jest.fn().mockResolvedValue(null),
-  hSet: jest.fn().mockResolvedValue(0),
-  hDel: jest.fn().mockResolvedValue(0),
-  hGetAll: jest.fn().mockResolvedValue({}),
-  exists: jest.fn().mockResolvedValue(0),
-  expire: jest.fn().mockResolvedValue(1),
-  lPush: jest.fn().mockResolvedValue(0),
-  rPush: jest.fn().mockResolvedValue(0),
-  rPop: jest.fn().mockResolvedValue(null),
-  lRange: jest.fn().mockResolvedValue([]),
-  lTrim: jest.fn().mockResolvedValue("OK"),
-  zAdd: jest.fn().mockResolvedValue(0),
-  zRangeByScore: jest.fn().mockResolvedValue([]),
-  zRem: jest.fn().mockResolvedValue(0),
-  zRemRangeByRank: jest.fn().mockResolvedValue(0),
-  zRemRangeByScore: jest.fn().mockResolvedValue(0),
-  scanIterator: jest.fn(() => (async function* () {})()),
-  connect: jest.fn(),
-  on: jest.fn(),
-  quit: jest.fn(),
-  isOpen: true,
+  redis: {
+    get: jest.fn().mockResolvedValue(null),
+    set: jest.fn().mockResolvedValue("OK"),
+    del: jest.fn().mockResolvedValue(0),
+    hGet: jest.fn().mockResolvedValue(null),
+    hSet: jest.fn().mockResolvedValue(0),
+    hDel: jest.fn().mockResolvedValue(0),
+    hGetAll: jest.fn().mockResolvedValue({}),
+    exists: jest.fn().mockResolvedValue(0),
+    expire: jest.fn().mockResolvedValue(1),
+    lPush: jest.fn().mockResolvedValue(0),
+    rPush: jest.fn().mockResolvedValue(0),
+    rPop: jest.fn().mockResolvedValue(null),
+    lRange: jest.fn().mockResolvedValue([]),
+    lTrim: jest.fn().mockResolvedValue("OK"),
+    zAdd: jest.fn().mockResolvedValue(0),
+    zRangeByScore: jest.fn().mockResolvedValue([]),
+    zRem: jest.fn().mockResolvedValue(0),
+    zRemRangeByRank: jest.fn().mockResolvedValue(0),
+    zRemRangeByScore: jest.fn().mockResolvedValue(0),
+    scanIterator: jest.fn(() => (async function* () {})()),
+    connect: jest.fn(),
+    on: jest.fn(),
+    quit: jest.fn(),
+    isOpen: true,
+  },
 }));
 
 // Mock connection.js (creates Socket.IO on require)
@@ -62,7 +64,6 @@ jest.mock("../src/middleware/validation", () => ({
   lineGroupIdParam: () => (_req, _res, next) => next(),
   lineUserIdParam: () => (_req, _res, next) => next(),
   verifySponsorshipOwner: (_req, _res, next) => next(),
-  isSponsorshipOwner: jest.fn().mockReturnValue(false),
   socketSetProfile: jest.fn(),
   socketVerifyAdmin: jest.fn(),
 }));
@@ -131,7 +132,7 @@ function createMockQueryBuilder() {
 }
 
 const mockKnex = createMockQueryBuilder();
-jest.mock("../src/util/mysql", () => mockKnex);
+jest.mock("../src/util/mysql", () => ({ mysql: mockKnex }));
 
 // Mock the bot facade (prevents LINE client initialization)
 jest.mock("../src/lib/bot", () => ({
@@ -177,7 +178,7 @@ jest.mock("imgur", () => ({
 
 // Mock SQLite utility (prevents real SQLite file access)
 const mockSqliteKnex = createMockQueryBuilder();
-jest.mock("../src/util/sqlite", () => () => mockSqliteKnex);
+jest.mock("../src/util/sqlite", () => ({ openSqlite: () => mockSqliteKnex }));
 
 // Mock i18n (prevents locale file loading)
 jest.mock("../src/util/i18n", () => ({

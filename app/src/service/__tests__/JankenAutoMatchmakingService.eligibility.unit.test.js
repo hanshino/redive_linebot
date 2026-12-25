@@ -3,7 +3,7 @@ jest.mock("../JankenService", () => ({
   settleMatchInTransaction: jest.fn(),
   isRetryableLockError: jest.fn(() => false),
 }));
-const mysql = require("../../util/mysql");
+const { mysql } = require("../../util/mysql");
 const SubscribeUser = require("../../model/application/SubscribeUser");
 const Preference = require("../../model/application/UserAutoPreference");
 const Participant = require("../../model/application/JankenAutoMatchParticipant");
@@ -35,35 +35,28 @@ test("Plus-only half-open interval, no ordinary/season fallback", () => {
 });
 
 test("all-row lock uses supplied transaction and ascending id, never a card filter", async () => {
-  const query = {
-    where: jest.fn().mockReturnThis(),
-    orderBy: jest.fn().mockReturnThis(),
-    forUpdate: jest.fn().mockResolvedValue([]),
-  };
-  const trx = jest.fn(() => query);
+  const trx = { raw: jest.fn().mockResolvedValue([[]]) };
   await SubscribeUser.lockAllByUser("u", trx);
-  expect(trx).toHaveBeenCalledWith("subscribe_user");
-  expect(query.where).toHaveBeenCalledWith({ user_id: "u" });
-  expect(query.orderBy).toHaveBeenCalledWith("id", "asc");
-  expect(query.forUpdate).toHaveBeenCalledTimes(1);
+  expect(trx.raw).toHaveBeenCalledTimes(1);
+  expect(trx.raw).toHaveBeenCalledWith(
+    "select * from `subscribe_user` where `user_id` = ? order by `id` asc for update",
+    ["u"]
+  );
+  expect(mysql.raw).not.toHaveBeenCalled();
 });
 
 test("manifest SQL uses central Plus keys and current-time bounds", async () => {
   jest.spyOn(Run, "tryClaim").mockResolvedValue(true);
   jest.spyOn(Participant, "findByeUserIds").mockResolvedValue([]);
-  const query = {};
-  for (const method of ["join", "where", "whereIn", "distinct"])
-    query[method] = jest.fn(() => query);
-  query.orderBy = jest.fn().mockResolvedValue([]);
-  const trx = jest.fn(() => query);
+  const trx = { raw: jest.fn().mockResolvedValue([[]]) };
   mysql.transaction.mockImplementationOnce(cb => cb(trx));
   await Service.createDailyManifest({ runDate: "2026-09-16", now });
-  expect(query.whereIn).toHaveBeenCalledWith(
-    "s.subscribe_card_key",
-    SubscribeUser.eligibleAutoMatchCardKeys
-  );
-  expect(query.where).toHaveBeenCalledWith("s.start_at", "<=", now);
-  expect(query.where).toHaveBeenCalledWith("s.end_at", ">", now);
+  expect(trx.raw).toHaveBeenCalledTimes(1);
+  const [sql, params] = trx.raw.mock.calls[0];
+  expect(sql).toContain("`s`.`subscribe_card_key` in (?)");
+  expect(sql).toContain("`s`.`start_at` <= ? and `s`.`end_at` > ?");
+  // auto_match_enabled = 1, the card keys, then start_at <= now and end_at > now.
+  expect(params).toEqual([1, ...SubscribeUser.eligibleAutoMatchCardKeys, now, now]);
 });
 
 test.each(["month", "season", "expired_plus", "month_plus"])(
@@ -129,10 +122,10 @@ test("completed result remains readable without current eligibility", async () =
   const eligibility = jest
     .spyOn(SubscribeUser, "findAllByUser")
     .mockResolvedValue([row("month_plus", +now - 1, +now)]);
-  mysql.first
-    .mockResolvedValueOnce({ p1_choice: "rock", p2_choice: "scissors" })
-    .mockResolvedValueOnce({ result: 1 })
-    .mockResolvedValueOnce({ display_name: "opponent" });
+  mysql.raw
+    .mockResolvedValueOnce([[{ p1_choice: "rock", p2_choice: "scissors" }]])
+    .mockResolvedValueOnce([[{ result: 1 }]])
+    .mockResolvedValueOnce([[{ display_name: "opponent" }]]);
   const result = await ResultService.getTodayResult("u", now);
   expect(result.status).toBe("completed");
   expect(result.match.result).toBe("win");

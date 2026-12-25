@@ -9,32 +9,42 @@ jest.mock("fs", () => {
   };
 });
 
-const mysql = require("../../src/util/mysql");
-const redis = require("../../src/util/redis");
-const main = require("../../bin/rollback-prestige-system");
+const fs = require("fs");
+const { mysql } = require("../../src/util/mysql");
+const { redis } = require("../../src/util/redis");
+const { main } = require("../../bin/rollback-prestige-system");
 const {
   LEGACY_TIERS,
   SENTINEL_NOTE,
 } = require("../../migrations/20260501150000_grant_legacy_tier_achievements");
 
-function buildSchemaMock({ hasLegacy = true, hasNew = true } = {}) {
-  return {
-    hasTable: jest.fn(table => {
-      if (table === "chat_user_data_legacy_snapshot") return Promise.resolve(hasLegacy);
-      if (table === "chat_user_data") return Promise.resolve(hasNew);
-      return Promise.resolve(false);
-    }),
-    dropTable: jest.fn().mockResolvedValue(undefined),
-    renameTable: jest.fn().mockResolvedValue(undefined),
-  };
+const DROP_NEW = "drop table `chat_user_data`";
+const RENAME_LEGACY = "rename table `chat_user_data_legacy_snapshot` to `chat_user_data`";
+
+/** Answers the rollback's queries; `statements` collects the ones that change something. */
+function primeDatabase({ hasLegacy = true, hasNew = true, tiers = LEGACY_TIERS } = {}) {
+  const statements = [];
+  const present = { chat_user_data_legacy_snapshot: hasLegacy, chat_user_data: hasNew };
+  mysql.raw.mockImplementation(async (sql, params) => {
+    if (sql.includes("information_schema.tables")) return [present[params[0]] ? [{}] : []];
+    if (sql.startsWith("select `id`, `key` from `achievements`")) {
+      return [tiers.map((t, i) => ({ id: i + 1, key: t.key }))];
+    }
+    statements.push([sql, params]);
+    if (sql === DROP_NEW || sql === RENAME_LEGACY) return [{ affectedRows: 0 }];
+    if (sql.startsWith("delete from `user_achievements`")) return [{ affectedRows: 2572 }];
+    if (sql.startsWith("delete from `inventory`")) return [{ affectedRows: 2571 }];
+    throw new Error(`unexpected ${sql}`);
+  });
+  return statements;
 }
 
 describe("rollback-prestige-system", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     redis.get.mockReset();
-    mysql.mockReset?.();
-    mysql.schema = buildSchemaMock();
+    mysql.raw.mockReset();
+    primeDatabase();
   });
 
   describe("pause guard", () => {
@@ -55,13 +65,15 @@ describe("rollback-prestige-system", () => {
     });
 
     it("aborts when legacy snapshot was already dropped (T+72h passed)", async () => {
-      mysql.schema = buildSchemaMock({ hasLegacy: false });
+      const statements = primeDatabase({ hasLegacy: false });
       await expect(main()).rejects.toThrow(/rollback window has likely closed/);
+      expect(statements).toEqual([]);
     });
 
     it("aborts when chat_user_data is missing (partially rolled back)", async () => {
-      mysql.schema = buildSchemaMock({ hasLegacy: true, hasNew: false });
+      const statements = primeDatabase({ hasLegacy: true, hasNew: false });
       await expect(main()).rejects.toThrow(/already partially rolled back/);
+      expect(statements).toEqual([]);
     });
   });
 
@@ -71,65 +83,32 @@ describe("rollback-prestige-system", () => {
     });
 
     it("drops the new table, renames legacy back, and revokes 3-tier unlocks + sentinel inventory", async () => {
-      const userAchievementsDelMock = jest.fn().mockResolvedValue(2572);
-      const inventoryDelMock = jest.fn().mockResolvedValue(2572);
-
-      mysql.mockImplementation(table => {
-        if (table === "achievements") {
-          return {
-            whereIn: jest.fn().mockReturnThis(),
-            select: jest
-              .fn()
-              .mockResolvedValue(LEGACY_TIERS.map((t, i) => ({ id: i + 1, key: t.key }))),
-          };
-        }
-        if (table === "user_achievements") {
-          return {
-            whereIn: jest.fn().mockReturnThis(),
-            del: userAchievementsDelMock,
-          };
-        }
-        if (table === "inventory") {
-          return {
-            where: jest.fn().mockReturnThis(),
-            del: inventoryDelMock,
-          };
-        }
-        throw new Error(`unexpected ${table}`);
-      });
+      const statements = primeDatabase();
 
       const audit = await main();
 
-      expect(mysql.schema.dropTable).toHaveBeenCalledWith("chat_user_data");
-      expect(mysql.schema.renameTable).toHaveBeenCalledWith(
-        "chat_user_data_legacy_snapshot",
-        "chat_user_data"
-      );
+      // Exactly these, in this order: the drop has to come before the rename.
+      expect(statements).toEqual([
+        [DROP_NEW, []],
+        [RENAME_LEGACY, []],
+        ["delete from `user_achievements` where `achievement_id` in (?, ?, ?)", [1, 2, 3]],
+        ["delete from `inventory` where `note` = ?", [SENTINEL_NOTE]],
+      ]);
       expect(audit.tier_achievement_ids).toEqual([1, 2, 3]);
-      expect(userAchievementsDelMock).toHaveBeenCalledTimes(1);
-      expect(inventoryDelMock).toHaveBeenCalledTimes(1);
       expect(audit.revoked_count).toBe(2572);
-      expect(audit.inventory_revoked_count).toBe(2572);
+      expect(audit.inventory_revoked_count).toBe(2571);
       expect(audit.schema_swapped).toBe(true);
+      expect(fs.writeFileSync).toHaveBeenCalledTimes(1);
     });
 
     it("aborts cleanly when any tier achievement is missing from cache", async () => {
-      mysql.mockImplementation(table => {
-        if (table === "achievements") {
-          return {
-            whereIn: jest.fn().mockReturnThis(),
-            // Only return 2 of the 3 expected tier rows
-            select: jest.fn().mockResolvedValue([
-              { id: 1, key: "prestige_pioneer" },
-              { id: 2, key: "legacy_lv80" },
-            ]),
-          };
-        }
-        throw new Error(`unexpected ${table}`);
+      // Only return 2 of the 3 expected tier rows
+      const statements = primeDatabase({
+        tiers: [{ key: "prestige_pioneer" }, { key: "legacy_lv80" }],
       });
 
       await expect(main()).rejects.toThrow(/missing.*legacy_lv50/);
-      expect(mysql.schema.dropTable).not.toHaveBeenCalled();
+      expect(statements).toEqual([]);
     });
   });
 

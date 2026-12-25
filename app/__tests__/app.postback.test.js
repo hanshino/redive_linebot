@@ -19,7 +19,7 @@ jest.mock("../src/controller/application/OpenaiController", () => ({ recordSessi
 const JobController = require("../src/controller/application/JobController");
 const JankenController = require("../src/controller/application/JankenController");
 const { DefaultLogger } = require("../src/util/Logger");
-const { HandlePostback } = require("../src/app");
+const { HandlePostback } = require("../src/controller/application/PostbackController");
 
 const jobActions = [
   ["startSwordmanChangeJobMission", "startSwordmanJobMission"],

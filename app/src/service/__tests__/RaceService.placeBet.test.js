@@ -12,7 +12,7 @@ if (!/^Princess_wbtest_race_bet_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 jest.mock("../AchievementEngine", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
@@ -212,7 +212,7 @@ describe("RaceService.settleBets (isolated DB)", () => {
   });
 
   test("a finished race is listed as unsettled until its bets are settled", async () => {
-    const { race } = require("../../model/application/Race");
+    const race = require("../../model/application/Race");
     await finishRace([[BOB, "winner", 100]]);
 
     expect((await race.getFinishedUnsettled()).map(r => r.id)).toEqual([raceId]);
@@ -223,7 +223,7 @@ describe("RaceService.settleBets (isolated DB)", () => {
   });
 
   test("a race that finished long ago is not picked up again", async () => {
-    const { race } = require("../../model/application/Race");
+    const race = require("../../model/application/Race");
     await finishRace([[BOB, "winner", 100]]);
     await mysql("race")
       .where({ id: raceId })
@@ -233,7 +233,7 @@ describe("RaceService.settleBets (isolated DB)", () => {
   });
 
   test("a race with no bets, or one still running, is not listed", async () => {
-    const { race } = require("../../model/application/Race");
+    const race = require("../../model/application/Race");
     await finishRace([]);
     await expect(race.getFinishedUnsettled()).resolves.toEqual([]);
 

@@ -1,15 +1,12 @@
-jest.mock("../../../model/application/GlobalOrders", () => ({
+jest.mock("../../../service/GlobalOrderService", () => ({
   insertData: jest.fn(),
   updateData: jest.fn(),
   deleteData: jest.fn(),
   fetchAllData: jest.fn(),
 }));
-jest.mock("../../../templates/application/Order", () => ({ send: jest.fn() }));
-jest.mock("../../../util/traffic", () => ({ recordSign: jest.fn() }));
-jest.mock("../../../util/umami", () => ({ track: jest.fn(), getSourceData: jest.fn() }));
 
-const OrderModel = require("../../../model/application/GlobalOrders");
-const controller = require("../GlobalOrders");
+const OrderService = require("../../../service/GlobalOrderService");
+const handler = require("../../../handler/GlobalOrders");
 
 function mockReqRes(body = {}) {
   let status = 200;
@@ -27,7 +24,7 @@ function mockReqRes(body = {}) {
   return { req: { body, params: {} }, res, next, get: () => ({ status, payload }) };
 }
 
-describe("GlobalOrders.api.insertGlobalOrders", () => {
+describe("GlobalOrders handler insertGlobalOrders", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("coerces empty senderName/senderIcon to null instead of leaving them undefined", async () => {
@@ -40,10 +37,10 @@ describe("GlobalOrders.api.insertGlobalOrders", () => {
       replyDatas: [{ messageType: "text", reply: "yo" }],
     });
 
-    await controller.api.insertGlobalOrders(req, res, next);
+    await handler.insertGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
-    const passed = OrderModel.insertData.mock.calls[0][0];
+    const passed = OrderService.insertData.mock.calls[0][0];
     expect(passed.senderName).toBeNull();
     expect(passed.senderIcon).toBeNull();
     expect(passed.replyDatas[0].messageType).toBe("text");
@@ -59,9 +56,9 @@ describe("GlobalOrders.api.insertGlobalOrders", () => {
       replyDatas: [{ reply: "yo" }],
     });
 
-    await controller.api.insertGlobalOrders(req, res, next);
+    await handler.insertGlobalOrders(req, res, next);
 
-    const passed = OrderModel.insertData.mock.calls[0][0];
+    const passed = OrderService.insertData.mock.calls[0][0];
     expect(passed.replyDatas[0].messageType).toBe("text");
     expect(passed.replyDatas[0].reply).toBe("yo");
   });
@@ -74,15 +71,15 @@ describe("GlobalOrders.api.insertGlobalOrders", () => {
       replyDatas: [],
     });
 
-    await controller.api.insertGlobalOrders(req, res, next);
+    await handler.insertGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(get().status).toBe(400);
-    expect(OrderModel.insertData).not.toHaveBeenCalled();
+    expect(OrderService.insertData).not.toHaveBeenCalled();
   });
 
   it("forwards model errors via next() instead of rethrowing into async void", async () => {
-    OrderModel.insertData.mockRejectedValueOnce(new Error("boom"));
+    OrderService.insertData.mockRejectedValueOnce(new Error("boom"));
     const { req, res, next } = mockReqRes({
       orderKey: "",
       order: "hi",
@@ -90,7 +87,7 @@ describe("GlobalOrders.api.insertGlobalOrders", () => {
       replyDatas: [{ messageType: "text", reply: "yo" }],
     });
 
-    await controller.api.insertGlobalOrders(req, res, next);
+    await handler.insertGlobalOrders(req, res, next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
@@ -104,14 +101,14 @@ describe("GlobalOrders.api.insertGlobalOrders", () => {
       replyDatas: Array.from({ length: 8 }, (_, i) => ({ messageType: "text", reply: `r${i}` })),
     });
 
-    await controller.api.insertGlobalOrders(req, res, next);
+    await handler.insertGlobalOrders(req, res, next);
 
-    const passed = OrderModel.insertData.mock.calls[0][0];
+    const passed = OrderService.insertData.mock.calls[0][0];
     expect(passed.replyDatas).toHaveLength(5);
   });
 });
 
-describe("GlobalOrders.api.updateGlobalOrders", () => {
+describe("GlobalOrders handler updateGlobalOrders", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("rejects missing orderKey with 400", async () => {
@@ -122,11 +119,11 @@ describe("GlobalOrders.api.updateGlobalOrders", () => {
       replyDatas: [{ messageType: "text", reply: "yo" }],
     });
 
-    await controller.api.updateGlobalOrders(req, res, next);
+    await handler.updateGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
     expect(get().status).toBe(400);
-    expect(OrderModel.updateData).not.toHaveBeenCalled();
+    expect(OrderService.updateData).not.toHaveBeenCalled();
   });
 
   it("normalizes payload before calling model", async () => {
@@ -139,10 +136,10 @@ describe("GlobalOrders.api.updateGlobalOrders", () => {
       replyDatas: [{ reply: "yo" }],
     });
 
-    await controller.api.updateGlobalOrders(req, res, next);
+    await handler.updateGlobalOrders(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
-    const passed = OrderModel.updateData.mock.calls[0][0];
+    const passed = OrderService.updateData.mock.calls[0][0];
     expect(passed.orderKey).toBe("abc");
     expect(passed.senderName).toBeNull();
     expect(passed.senderIcon).toBeNull();

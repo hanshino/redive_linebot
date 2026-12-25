@@ -5,10 +5,10 @@ const mockRace = {
   getActive: jest.fn(),
   find: jest.fn(),
   getRecentFinished: jest.fn(),
-  knex: { where: jest.fn() },
+  getLastFinished: jest.fn(),
 };
-jest.mock("../../src/model/application/Race", () => ({ race: mockRace }));
-jest.mock("../../src/model/application/RaceBet", () => ({ raceBet: {} }));
+jest.mock("../../src/model/application/Race", () => mockRace);
+jest.mock("../../src/model/application/RaceBet", () => ({}));
 jest.mock("../../src/service/RaceService", () => ({
   getRaceDetails: jest.fn(),
   getSettlement: jest.fn(),
@@ -61,8 +61,7 @@ describe("GET /api/race/current", () => {
   it("falls back to the last finished race and includes its settlement", async () => {
     const finished = { id: 6, status: "finished", winner_runner_id: 11 };
     mockRace.getActive.mockResolvedValue(undefined);
-    const first = jest.fn().mockResolvedValue(finished);
-    mockRace.knex.where.mockReturnValue({ orderBy: () => ({ first }) });
+    mockRace.getLastFinished.mockResolvedValue(finished);
     RaceService.getSettlement.mockResolvedValue(settled);
 
     const res = await request(app).get("/api/race/current");

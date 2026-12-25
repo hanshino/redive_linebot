@@ -1,4 +1,4 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const { handleTopicAnalysis } = require("../../bin/EventDequeue").__testing;
 
 function groupTextEvent({

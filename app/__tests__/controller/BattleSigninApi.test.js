@@ -4,19 +4,19 @@ jest.mock("../../src/model/princess/guild/battle", () => ({
 jest.mock("../../src/model/application/Guild", () => ({
   fetchGuildMembers: jest.fn(),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(async (_g, userId) => ({ userId, displayName: "N" + userId })),
 }));
 
 const BattleModel = require("../../src/model/princess/guild/battle");
 const GuildModel = require("../../src/model/application/Guild");
-const battle = require("../../src/controller/princess/battle");
+const battle = require("../../src/handler/GuildBattle");
 
 const guildId = "C" + "a".repeat(32);
 
 function run(month) {
   const res = { json: jest.fn() };
-  return battle.api
+  return battle
     .showSigninList({ params: { guildId, month } }, res)
     .then(() => res.json.mock.calls[0][0]);
 }
@@ -29,7 +29,7 @@ beforeEach(() => {
   ]);
 });
 
-describe("api.showSigninList", () => {
+describe("showSigninList", () => {
   it("reads YYYYMM as year + month", async () => {
     BattleModel.getMonthFinishList.mockResolvedValue([]);
     await run("202611");

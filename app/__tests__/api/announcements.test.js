@@ -1,15 +1,13 @@
 const request = require("supertest");
 const createApp = require("../helpers/createApp");
 
-jest.mock("../../src/controller/application/AnnounceController", () => ({
-  api: {
-    queryData: jest.fn((req, res) => {
-      res.json({ data: [], page: parseInt(req.params.page) });
-    }),
-  },
+jest.mock("../../src/handler/Announcement", () => ({
+  queryData: jest.fn((req, res) => {
+    res.json({ data: [], page: parseInt(req.params.page) });
+  }),
 }));
 
-const AnnounceController = require("../../src/controller/application/AnnounceController");
+const AnnouncementHandler = require("../../src/handler/Announcement");
 
 let app;
 beforeAll(() => {
@@ -33,12 +31,12 @@ describe("GET /api/announcements/:page", () => {
 
     expect(res.status).toBe(200);
     expect(res.body.page).toBe(5);
-    expect(AnnounceController.api.queryData).toHaveBeenCalled();
+    expect(AnnouncementHandler.queryData).toHaveBeenCalled();
   });
 
   it("calls queryData handler exactly once per request", async () => {
     await request(app).get("/api/announcements/3");
 
-    expect(AnnounceController.api.queryData).toHaveBeenCalledTimes(1);
+    expect(AnnouncementHandler.queryData).toHaveBeenCalledTimes(1);
   });
 });

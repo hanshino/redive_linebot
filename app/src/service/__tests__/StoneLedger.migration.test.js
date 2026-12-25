@@ -7,7 +7,7 @@ const {
 
 const testDatabase = createWorldBossTestDatabase("stone_migrate");
 const { mysql } = testDatabase;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 
 const migration = require("../../../migrations/20261224210758_create_stone_ledger_tables");
 const { reconcile } = require("../../../bin/ReconcileStoneLedger");

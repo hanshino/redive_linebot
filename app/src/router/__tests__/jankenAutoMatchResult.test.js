@@ -29,7 +29,7 @@ if (!/^Princess_wbtest_auto_result_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 jest.unmock("../../middleware/validation");
 jest.mock("../../service/AuthSessionService", () => {
   const actual = jest.requireActual("../../service/AuthSessionService");
@@ -63,7 +63,7 @@ let app;
 function createApp() {
   const server = express();
   server.use(express.json());
-  server.use("/api", require("../api"));
+  server.use("/api", require("../api").router);
   return server;
 }
 

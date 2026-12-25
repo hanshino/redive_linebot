@@ -1,6 +1,6 @@
 require("dotenv").config({ path: require("path").resolve(__dirname, "../../../../../.env") });
 jest.unmock("../../../util/mysql");
-const mysql = jest.requireActual("../../../util/mysql");
+const { mysql } = jest.requireActual("../../../util/mysql");
 const line = require("../line");
 
 // Read-only against the real schema: catches stale table prefixes such as the

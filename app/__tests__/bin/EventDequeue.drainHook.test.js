@@ -5,6 +5,7 @@ jest.mock("../../src/util/broadcastQueue", () => ({
 }));
 
 const broadcastQueue = require("../../src/util/broadcastQueue");
+const { DefaultLogger } = require("../../src/util/Logger");
 const { tryDrainBroadcast } = require("../../bin/EventDequeue").__testing;
 
 function makeEvent(type, id) {
@@ -56,7 +57,7 @@ describe("EventDequeue.tryDrainBroadcast", () => {
   });
 
   it("swallows drain errors without throwing", async () => {
-    const errSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const errSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
     broadcastQueue.drain.mockRejectedValueOnce(new Error("boom"));
     expect(() => tryDrainBroadcast(makeEvent("group", "Ggrp1"))).not.toThrow();
     await flush();

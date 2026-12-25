@@ -27,7 +27,7 @@ describe("app/tasks.js cron registration", () => {
     jest.isolateModules(() => {
       require("../tasks");
     });
-    crontab = require("../config/crontab.config");
+    ({ crontab } = require("../config/crontab.config"));
   });
 
   test("every configured job is registered exactly once", () => {

@@ -247,7 +247,7 @@ test.each(["0", "1"])(
         ENABLED: false,
         emitSummary: jest.fn(),
       }));
-      timing = require("../../../../middleware/timing");
+      timing = require("../../../../util/timing");
     });
     try {
       const finish = jest.fn(() => "finished");

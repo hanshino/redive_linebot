@@ -6,7 +6,8 @@ jest.mock("../../model/application/Admin", () => ({
   getList: jest.fn().mockResolvedValue([]),
 }));
 
-const { verifySponsorshipOwner, isSponsorshipOwner } = jest.requireActual("../validation");
+const { verifySponsorshipOwner } = jest.requireActual("../validation");
+const { isSponsorshipOwner } = require("../../service/SponsorshipOwner");
 
 const OWNER_ID = "U" + "a".repeat(32);
 const OTHER_ID = "U" + "b".repeat(32);

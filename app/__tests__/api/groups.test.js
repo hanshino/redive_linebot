@@ -7,27 +7,25 @@ jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
-jest.mock("../../src/controller/application/GroupRecord", () => ({
+jest.mock("../../src/handler/GroupRecord", () => ({
   getRankDatas: jest.fn((req, res) => res.json({ groupId: req.params.groupId, ranks: [] })),
 }));
 
-jest.mock("../../src/controller/application/GroupConfig", () => ({
-  api: {
-    setSender: jest.fn((req, res) => res.json({ success: true })),
-    switchConfig: jest.fn((req, res) =>
-      res.json({ name: req.params.name, status: req.params.status })
-    ),
-    setDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
-    setWelcomeMessage: jest.fn((req, res) => res.json({ success: true })),
-    removeDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
-    fetchConfig: jest.fn((req, res) => res.json({ config: {} })),
-  },
-  setSender: jest.fn(),
-  switchConfig: jest.fn(),
+jest.mock("../../src/handler/GroupConfig", () => ({
+  setSender: jest.fn((req, res) => res.json({ success: true })),
+  switchConfig: jest.fn((req, res) =>
+    res.json({ name: req.params.name, status: req.params.status })
+  ),
+  setDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
+  setWelcomeMessage: jest.fn((req, res) => res.json({ success: true })),
+  removeDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
+  listConfigs: jest.fn((req, res) => res.json([])),
+  fetchConfig: jest.fn((req, res) => res.json({ config: {} })),
+  testDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
 }));
 
-const GroupRecordController = require("../../src/controller/application/GroupRecord");
-const GroupConfigController = require("../../src/controller/application/GroupConfig");
+const GroupRecordHandler = require("../../src/handler/GroupRecord");
+const GroupConfigHandler = require("../../src/handler/GroupConfig");
 
 const groupId = "C" + "a".repeat(32);
 
@@ -47,7 +45,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ groupId, ranks: [] });
-      expect(GroupRecordController.getRankDatas).toHaveBeenCalledTimes(1);
+      expect(GroupRecordHandler.getRankDatas).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -57,7 +55,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(GroupConfigController.api.setSender).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.setSender).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -67,7 +65,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ name: "Gacha", status: "1" });
-      expect(GroupConfigController.api.switchConfig).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.switchConfig).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -79,7 +77,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(GroupConfigController.api.setDiscordWebhook).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.setDiscordWebhook).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -91,7 +89,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(GroupConfigController.api.setWelcomeMessage).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.setWelcomeMessage).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -101,7 +99,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(GroupConfigController.api.removeDiscordWebhook).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.removeDiscordWebhook).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -111,7 +109,7 @@ describe("Group API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ config: {} });
-      expect(GroupConfigController.api.fetchConfig).toHaveBeenCalledTimes(1);
+      expect(GroupConfigHandler.fetchConfig).toHaveBeenCalledTimes(1);
     });
   });
 });

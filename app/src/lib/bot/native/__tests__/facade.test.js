@@ -45,7 +45,7 @@ test.each([undefined, "native"])(
       ]) {
         expect(facade[name]).toBe(native[name]);
       }
-      const redis = require("../../../../util/redis");
+      const { redis } = require("../../../../util/redis");
       redis.del.mockResolvedValueOnce(7);
       expect(await facade.clearLineSession("C1")).toBe(7);
       expect(redis.del).toHaveBeenLastCalledWith("bot:native:v1:line:group:C1");
@@ -70,15 +70,18 @@ test("native selects once and does not load the removed engine, server, or Redis
   const output = execFileSync(
     process.execPath,
     [
+      "--import",
+      "tsx",
       "-e",
       `
     const assert = require('node:assert/strict');
     const bot = require('./src/lib/bot');
     assert.equal(bot.engine, 'native');
     assert.equal(bot.getClient('line'), bot.getClient('line'));
-    const loaded = Object.keys(require.cache);
+    const loaded = Object.keys(require.cache).map(p => p.split('?')[0]);
+    assert(loaded.some(p => /\\/native\\/client\\.[jt]s$/.test(p)));
     assert(!loaded.some(p => p.includes('/node_modules/bottender/')));
-    assert(!loaded.some(p => p.endsWith('/native/server.js') || p.endsWith('/native/state-store.js') || p.endsWith('/util/redis.js')));
+    assert(!loaded.some(p => /\\/(native\\/(server|state-store)|util\\/redis)\\.[jt]s$/.test(p)));
     console.log('isolated native ok');
   `,
     ],
@@ -95,7 +98,7 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
   process.env.BOT_ENGINE = "native";
   await jest.isolateModulesAsync(async () => {
     const facade = jest.requireActual("../../index");
-    const redis = require("../../../../util/redis");
+    const { redis } = require("../../../../util/redis");
     const data = new Map([["line:C1", "legacy untouched"]]);
     redis.get.mockImplementation(async key => data.get(key) ?? null);
     redis.set.mockImplementation(async (key, value) => data.set(key, value));
@@ -110,7 +113,9 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
     });
     const server = express();
     const channelSecret = "test-only-secret";
+    const { createWebhookHandler } = require("../../../../middleware/lineWebhook");
     const handler = facade.mountWebhook(server, {
+      http: createWebhookHandler,
       app: async ctx => {
         started();
         await barrier;
@@ -140,13 +145,13 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
   });
 });
 
-test("Guild delegates and preserves the facade return value", () => {
+test("GuildSessionService delegates and preserves the facade return value", () => {
   jest.isolateModules(() => {
     const facade = require("../../index");
     const promise = Promise.resolve(4);
     facade.clearLineSession.mockReturnValueOnce(promise);
-    const Guild = require("../../../../model/application/Guild");
-    expect(Guild.clearLineSession("C1")).toBe(promise);
+    const GuildSessionService = require("../../../../service/GuildSessionService");
+    expect(GuildSessionService.clearLineSession("C1")).toBe(promise);
     expect(facade.clearLineSession).toHaveBeenCalledWith("C1");
   });
 });
@@ -162,18 +167,20 @@ test("group cache uses axios with the shared timeout, preserving keys, shapes an
       .spyOn(axios, "get")
       .mockResolvedValueOnce({ data: { groupId: "C1", groupName: "name" } })
       .mockResolvedValueOnce({ data: { count: 3 } });
-    redis = require("../../../../util/redis");
+    redis = require("../../../../util/redis").redis;
     redis.get.mockResolvedValue(null);
-    line = require("../../../../util/line");
+    line = require("../../../line");
   });
   expect(await line.getGroupSummary("C1")).toEqual({ groupId: "C1", groupName: "name" });
   expect(await line.getGroupCount("C1")).toEqual({ count: 3 });
   expect(redis.set).toHaveBeenCalledWith(
     "C1_summary",
     JSON.stringify({ groupId: "C1", groupName: "name" }),
-    { EX: 60 }
+    { expiration: { type: "EX", value: 60 } }
   );
-  expect(redis.set).toHaveBeenCalledWith("C1_count", '{"count":3}', { EX: 60 });
+  expect(redis.set).toHaveBeenCalledWith("C1_count", '{"count":3}', {
+    expiration: { type: "EX", value: 60 },
+  });
   redis.get.mockResolvedValueOnce('{"groupName":"cached"}').mockResolvedValueOnce('{"count":9}');
   expect(await line.getGroupSummary("C1")).toEqual({ groupName: "cached" });
   expect(await line.getGroupCount("C1")).toEqual({ count: 9 });

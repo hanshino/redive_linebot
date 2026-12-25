@@ -29,7 +29,7 @@ if (!/^Princess_wbtest_daily_quest_/.test(testDatabase.databaseName)) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
-jest.mock("../../util/mysql", () => mysql);
+jest.mock("../../util/mysql", () => ({ mysql }));
 jest.mock("config", () => ({
   get: jest.fn(key => {
     const values = {
@@ -48,8 +48,8 @@ const config = require("config");
 const AchievementEngine = require("../AchievementEngine");
 const DailyQuest = require("../../model/application/DailyQuest");
 const Service = require("../DailyQuestService");
-const DailyQuestProcess = require("../../../bin/DailyQuestProcess");
-const redis = require("../../util/redis");
+const { main: DailyQuestProcess } = require("../../../bin/DailyQuestProcess");
+const { redis } = require("../../util/redis");
 const stones = require("../../__tests__/helpers/stones")(mysql);
 
 jest.setTimeout(90000);
@@ -399,13 +399,16 @@ describe("DailyQuestService (isolated DB)", () => {
       const deadline = Date.now() + 15000;
       while (
         Date.now() < deadline &&
-        [...inflight.values()].filter(sql => /insert ignore into achievement_user_lock/i.test(sql))
-          .length < 2
+        [...inflight.values()].filter(sql =>
+          /insert ignore into `achievement_user_lock`/i.test(sql)
+        ).length < 2
       ) {
         await new Promise(resolve => setTimeout(resolve, 20));
       }
       expect(
-        [...inflight.values()].filter(sql => /insert ignore into achievement_user_lock/i.test(sql))
+        [...inflight.values()].filter(sql =>
+          /insert ignore into `achievement_user_lock`/i.test(sql)
+        )
       ).toHaveLength(2);
       await holder.rollback();
       await pending;

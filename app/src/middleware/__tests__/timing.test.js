@@ -1,6 +1,6 @@
 // Use the real bot chain (setup.js stubs it for other suites).
 const { chain } = jest.requireActual("../../lib/bot");
-const { withTiming, wrapChain } = require("../timing");
+const { withTiming, wrapChain } = require("../../util/timing");
 const { DefaultLogger } = require("../../util/Logger");
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

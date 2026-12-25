@@ -1,8 +1,17 @@
-const chatUserState = require("../../src/util/chatUserState");
-const redis = require("../../src/util/redis");
-const mysql = require("../../src/util/mysql");
+const chatUserState = require("../../src/service/chatUserState");
+const { redis } = require("../../src/util/redis");
+const { mysql } = require("../../src/util/mysql");
 const ChatUserData = require("../../src/model/application/ChatUserData");
 const UserBlessing = require("../../src/model/application/UserBlessing");
+
+/** Answers the passed-trial rewards query and the prestige_trials lookup by id. */
+function primeQueries({ passed = [], trial } = {}) {
+  mysql.raw.mockImplementation(async sql => {
+    if (sql.includes("from `user_prestige_trials`")) return [passed];
+    if (sql.includes("from `prestige_trials`")) return [trial ? [trial] : []];
+    throw new Error(`unexpected query ${sql}`);
+  });
+}
 
 describe("chatUserState", () => {
   beforeEach(() => {
@@ -19,13 +28,7 @@ describe("chatUserState", () => {
     it("returns all-zero default state for unknown user", async () => {
       jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(null);
       jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
-      // mysql("user_prestige_trials").join(...).where(...).select(...) -> returns [] for "no passed trials"
-      mysql.mockReturnValue({
-        join: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockResolvedValue([]),
-        first: jest.fn().mockResolvedValue(null),
-      });
+      primeQueries();
 
       const state = await chatUserState.hydrate("Unew");
       expect(state).toEqual({
@@ -67,15 +70,7 @@ describe("chatUserState", () => {
           }),
         },
       ];
-      mysql.mockImplementation(() => {
-        const qb = {
-          join: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnThis(),
-          select: jest.fn().mockResolvedValue(passedRows),
-          first: jest.fn().mockResolvedValue(null),
-        };
-        return qb;
-      });
+      primeQueries({ passed: passedRows });
 
       const state = await chatUserState.hydrate("Uold");
       expect(state.prestige_count).toBe(2);
@@ -99,27 +94,16 @@ describe("chatUserState", () => {
       });
       jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1]);
 
-      // First mysql() call is for passed trials (returns []), second is for prestige_trials by id.
-      let call = 0;
-      mysql.mockImplementation(() => {
-        call++;
-        if (call === 1) {
-          return {
-            join: jest.fn().mockReturnThis(),
-            where: jest.fn().mockReturnThis(),
-            select: jest.fn().mockResolvedValue([]),
-          };
-        }
-        return {
-          where: jest.fn().mockReturnThis(),
-          first: jest.fn().mockResolvedValue({ id: 3, star: 3 }),
-        };
-      });
+      primeQueries({ trial: { id: 3, star: 3 } });
 
       const state = await chatUserState.hydrate("Uactive");
       expect(state.active_trial_id).toBe(3);
       expect(state.active_trial_star).toBe(3);
       expect(state.active_trial_exp_progress).toBe(1200);
+      expect(mysql.raw).toHaveBeenCalledWith(
+        "select * from `prestige_trials` where `id` = ? limit ?",
+        [3, 1]
+      );
     });
 
     it("sums multiple permanent_xp_multiplier rewards (★2 + ★5 = +0.25)", async () => {
@@ -139,12 +123,7 @@ describe("chatUserState", () => {
         { star: 5, reward_meta: JSON.stringify({ type: "permanent_xp_multiplier", value: 0.15 }) },
         { star: 4, reward_meta: JSON.stringify({ type: "group_bonus_double" }) },
       ];
-      mysql.mockImplementation(() => ({
-        join: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        select: jest.fn().mockResolvedValue(passedRows),
-        first: jest.fn().mockResolvedValue(null),
-      }));
+      primeQueries({ passed: passedRows });
 
       const state = await chatUserState.hydrate("Uboth");
       expect(state.permanent_xp_multiplier).toBeCloseTo(0.25, 5);
@@ -221,7 +200,7 @@ describe("chatUserState", () => {
       const state = await chatUserState.load("Um");
       expect(state).toEqual(hydrated);
       expect(redis.set).toHaveBeenCalledWith("CHAT_USER_STATE_Um", JSON.stringify(hydrated), {
-        EX: 600,
+        expiration: { type: "EX", value: 600 },
       });
     });
   });

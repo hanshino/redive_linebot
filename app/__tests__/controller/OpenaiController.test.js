@@ -8,7 +8,7 @@ jest.mock("@google/genai", () => ({
   })),
 }));
 
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const OpenaiController = require("../../src/controller/application/OpenaiController");
 
 function makeTextContext({ text, displayName = "Alice", source = {} }) {

@@ -10,52 +10,35 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
   getActiveBannersWithCharacters: jest.fn().mockResolvedValue([]),
 }));
 
-// Transaction builder — records inserts per-table for post-hoc assertions.
+// The transaction handed to the models. Queries reach it as raw(sql, params); inserts are
+// recorded per table for post-hoc assertions.
 const txInserts = [];
-function makeTrxBuilder() {
-  const trx = tableName => {
-    const chain = {
-      insert: jest.fn(async rows => {
-        txInserts.push({ table: tableName, rows });
-        // Simulate AUTO_INCREMENT: return [1] for gacha_record, [0] for others.
-        return tableName === "gacha_record" ? [42] : [0];
-      }),
+function recordInsert(sql, params) {
+  const [, table, columnList] = /^insert into `(\w+)` \(([^)]+)\) values/.exec(sql);
+  const columns = columnList.split(", ").map(name => name.replaceAll("`", ""));
+  const rows = [];
+  for (let i = 0; i < params.length; i += columns.length) {
+    rows.push(Object.fromEntries(columns.map((column, j) => [column, params[i + j]])));
+  }
+  txInserts.push({ table, rows });
+  // Simulate AUTO_INCREMENT: 42 for gacha_record, none for the others.
+  return [{ affectedRows: rows.length, insertId: table === "gacha_record" ? 42 : 0 }];
+}
+function makeTrx() {
+  return {
+    raw: jest.fn(async (sql, params) => {
+      if (sql.startsWith("insert into")) return recordInsert(sql, params);
       // Admission reads: the player's user row (lock) and today's draw count.
-      where: jest.fn(() => chain),
-      whereBetween: jest.fn(() => chain),
-      forUpdate: jest.fn(() => chain),
-      first: jest.fn(async () => ({ id: 1 })),
-      count: jest.fn(async () => [{ count: 0 }]),
+      if (sql.includes("from `user`")) return [[{ id: 1 }]];
+      if (sql.includes("from `gacha_record`")) return [[{ count: 0 }]];
       // Owned characters, read under the player lock: this player owns nothing yet.
-      select: jest.fn(() => chain),
-      andWhereNot: jest.fn(() => chain),
-      orderBy: jest.fn(async () => []),
-    };
-    return chain;
+      if (sql.includes("from `inventory`")) return [[]];
+      throw new Error(`unexpected query in the draw transaction: ${sql}`);
+    }),
   };
-  trx.commit = jest.fn().mockResolvedValue(undefined);
-  trx.rollback = jest.fn().mockResolvedValue(undefined);
-  return trx;
 }
 let currentTrx;
 
-jest.mock("../../src/model/application/Inventory", () => {
-  const inventory = {
-    table: "inventory",
-    transaction: jest.fn(async () => {
-      currentTrx = makeTrxBuilder();
-      return currentTrx;
-    }),
-  };
-  return { inventory };
-});
-
-jest.mock("../../src/model/princess/GachaRecord", () => ({
-  table: "gacha_record",
-}));
-jest.mock("../../src/model/princess/GachaRecordDetail", () => ({
-  table: "gacha_record_detail",
-}));
 jest.mock("../../src/service/SigninService", () => ({
   recordNormal: jest.fn(),
   evaluateAchievements: jest.fn().mockResolvedValue({ unlocked: [] }),
@@ -95,7 +78,7 @@ jest.mock("config", () => ({
 const GachaModel = require("../../src/model/princess/gacha");
 const GachaBanner = require("../../src/model/princess/GachaBanner");
 const GachaService = require("../../src/service/GachaService");
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const AchievementEngine = require("../../src/service/AchievementEngine");
 const signinService = require("../../src/service/SigninService");
 const StoneLedger = require("../../src/service/StoneLedger");
@@ -114,7 +97,7 @@ describe("GachaService.runDailyDraw", () => {
     txInserts.length = 0;
     // The write path now runs inside `mysql.transaction(async trx => ...)`.
     // Invoke the callback with a capturing trx so inserts land in `txInserts`.
-    currentTrx = makeTrxBuilder();
+    currentTrx = makeTrx();
     mysql.transaction.mockImplementation(async cb =>
       typeof cb === "function" ? cb(currentTrx) : currentTrx
     );

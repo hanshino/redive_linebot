@@ -1,39 +1,33 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
 const ChatUserData = require("../../src/model/application/ChatUserData");
-const chatUserState = require("../../src/util/chatUserState");
+const chatUserState = require("../../src/service/chatUserState");
 
-const main = require("../../bin/TrialExpiryCheck");
+const { DefaultLogger } = require("../../src/util/Logger");
 
-function buildMockSequence({ matched, orphans, updateMock }) {
-  // Recognizes builder intent from the chain method called:
-  // - `.join()` first  → matched SELECT (first call)
-  // - `.select()` after only `.where()` calls → orphans SELECT
-  // - `.update()` after `.where()` → per-row update
-  let matchedReturned = false;
+const { main } = require("../../bin/TrialExpiryCheck");
 
-  return () => {
-    const qb = {
-      join: jest.fn().mockReturnThis(),
-      where: jest.fn().mockReturnThis(),
-      select: jest.fn(() => {
-        if (!matchedReturned && qb.join.mock.calls.length > 0) {
-          matchedReturned = true;
-          return Promise.resolve(matched);
-        }
-        return Promise.resolve(orphans);
-      }),
-      update: updateMock,
-    };
-    return qb;
+/** Answers the matched SELECT (a join), the orphans SELECT and the per-row UPDATE. */
+function answerQueries({ matched, orphans, updateMock }) {
+  return async (sql, params) => {
+    if (sql.startsWith("update `user_prestige_trials` set ")) {
+      const columns = [...sql.split(" where ")[0].matchAll(/`(\w+)` = \?/g)].map(m => m[1]);
+      updateMock(
+        params.at(-1),
+        Object.fromEntries(columns.map((column, index) => [column, params[index]]))
+      );
+      return [{ affectedRows: 1 }];
+    }
+    expect(sql).toContain("< NOW() - INTERVAL ? DAY");
+    expect(params).toEqual(["active", 60]);
+    return [sql.includes(" join ") ? matched : orphans];
   };
 }
 
 describe("TrialExpiryCheck", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValue(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValue();
     jest.spyOn(chatUserState, "invalidate").mockResolvedValue(1);
-    mysql.raw = jest.fn(x => ({ __raw: x }));
   });
 
   it("marks matched active trials failed, clears chat_user_data, invalidates state", async () => {
@@ -41,16 +35,18 @@ describe("TrialExpiryCheck", () => {
       { id: 10, user_id: "Uold1", progress: 800 },
       { id: 11, user_id: "Uold2", progress: 1500 },
     ];
-    const updateMock = jest.fn().mockResolvedValue(1);
-    mysql.mockImplementation(buildMockSequence({ matched: matchedRows, orphans: [], updateMock }));
+    const updateMock = jest.fn();
+    mysql.raw.mockImplementation(answerQueries({ matched: matchedRows, orphans: [], updateMock }));
 
     await main();
 
     expect(updateMock).toHaveBeenCalledTimes(2);
     expect(updateMock).toHaveBeenCalledWith(
+      10,
       expect.objectContaining({ status: "failed", final_exp_progress: 800 })
     );
     expect(updateMock).toHaveBeenCalledWith(
+      11,
       expect.objectContaining({ status: "failed", final_exp_progress: 1500 })
     );
 
@@ -69,13 +65,14 @@ describe("TrialExpiryCheck", () => {
 
   it("expires orphan rows without touching chat_user_data", async () => {
     const orphanRows = [{ id: 99, user_id: "Uorphan" }];
-    const updateMock = jest.fn().mockResolvedValue(1);
-    mysql.mockImplementation(buildMockSequence({ matched: [], orphans: orphanRows, updateMock }));
+    const updateMock = jest.fn();
+    mysql.raw.mockImplementation(answerQueries({ matched: [], orphans: orphanRows, updateMock }));
 
     await main();
 
     expect(updateMock).toHaveBeenCalledTimes(1);
     expect(updateMock).toHaveBeenCalledWith(
+      99,
       expect.objectContaining({ status: "failed", final_exp_progress: 0 })
     );
     expect(ChatUserData.upsert).not.toHaveBeenCalled();
@@ -83,8 +80,8 @@ describe("TrialExpiryCheck", () => {
   });
 
   it("returns cleanly when there's nothing to expire", async () => {
-    const updateMock = jest.fn().mockResolvedValue(1);
-    mysql.mockImplementation(buildMockSequence({ matched: [], orphans: [], updateMock }));
+    const updateMock = jest.fn();
+    mysql.raw.mockImplementation(answerQueries({ matched: [], orphans: [], updateMock }));
 
     await expect(main()).resolves.toBeUndefined();
     expect(updateMock).not.toHaveBeenCalled();
@@ -93,13 +90,10 @@ describe("TrialExpiryCheck", () => {
   });
 
   it("swallows errors so cron doesn't crash", async () => {
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-    mysql.mockImplementation(() => {
-      throw new Error("db connection lost");
-    });
+    const failure = new Error("db connection lost");
+    mysql.raw.mockRejectedValue(failure);
 
     await expect(main()).resolves.toBeUndefined();
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(DefaultLogger.error).toHaveBeenCalledWith(expect.any(String), failure);
   });
 });

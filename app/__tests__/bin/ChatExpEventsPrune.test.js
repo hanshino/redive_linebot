@@ -1,63 +1,49 @@
-const mysql = require("../../src/util/mysql");
+const { mysql } = require("../../src/util/mysql");
+const { DefaultLogger } = require("../../src/util/Logger");
 
-const main = require("../../bin/ChatExpEventsPrune");
-
-function buildMockChain({ delMock }) {
-  return () => {
-    const qb = {
-      where: jest.fn().mockReturnThis(),
-      del: delMock,
-    };
-    return qb;
-  };
-}
+const { main } = require("../../bin/ChatExpEventsPrune");
 
 describe("ChatExpEventsPrune", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mysql.raw = jest.fn(x => ({ __raw: x }));
+    mysql.raw.mockReset();
   });
 
   it("issues a single 30-day retention DELETE on chat_exp_events", async () => {
-    const tableSpy = jest.fn();
-    const delMock = jest.fn().mockResolvedValue(42);
-    mysql.mockImplementation(table => {
-      tableSpy(table);
-      return buildMockChain({ delMock })();
-    });
+    mysql.raw.mockResolvedValue([{ affectedRows: 42 }]);
 
     await main();
 
-    expect(tableSpy).toHaveBeenCalledWith("chat_exp_events");
-    expect(mysql.raw).toHaveBeenCalledWith(expect.stringMatching(/INTERVAL 30 DAY/));
-    expect(delMock).toHaveBeenCalledTimes(1);
+    expect(mysql.raw).toHaveBeenCalledTimes(1);
+    expect(mysql.raw).toHaveBeenCalledWith(
+      "delete from `chat_exp_events` where `ts` < NOW() - INTERVAL ? DAY",
+      [30]
+    );
+    expect(DefaultLogger.info).toHaveBeenCalledWith(
+      "[ChatExpEventsPrune] deleted 42 rows older than 30d"
+    );
   });
 
   it("returns cleanly when there's nothing to prune", async () => {
-    const delMock = jest.fn().mockResolvedValue(0);
-    mysql.mockImplementation(buildMockChain({ delMock }));
+    mysql.raw.mockResolvedValue([{ affectedRows: 0 }]);
     await expect(main()).resolves.toBeUndefined();
-    expect(delMock).toHaveBeenCalledTimes(1);
+    expect(mysql.raw).toHaveBeenCalledTimes(1);
+    expect(DefaultLogger.error).not.toHaveBeenCalled();
   });
 
   it("swallows errors so cron doesn't crash the worker", async () => {
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-    mysql.mockImplementation(() => {
+    mysql.raw.mockImplementation(() => {
       throw new Error("db connection lost");
     });
 
     await expect(main()).resolves.toBeUndefined();
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(DefaultLogger.error).toHaveBeenCalled();
   });
 
-  it("swallows errors raised inside del()", async () => {
-    const consoleSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-    const delMock = jest.fn().mockRejectedValue(new Error("lock wait timeout"));
-    mysql.mockImplementation(buildMockChain({ delMock }));
+  it("swallows errors the DELETE rejects with", async () => {
+    mysql.raw.mockRejectedValue(new Error("lock wait timeout"));
 
     await expect(main()).resolves.toBeUndefined();
-    expect(consoleSpy).toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    expect(DefaultLogger.error).toHaveBeenCalled();
   });
 });

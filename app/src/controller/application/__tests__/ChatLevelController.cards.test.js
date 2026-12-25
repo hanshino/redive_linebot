@@ -12,8 +12,9 @@ const JankenResult = require("../../../model/application/JankenResult");
 const SigninService = require("../../../service/SigninService");
 const DailyQuestModel = require("../../../model/application/DailyQuest");
 const UserModel = require("../../../model/application/UserModel");
-const { inventory } = require("../../../model/application/Inventory");
+const InventoryModel = require("../../../model/application/Inventory");
 const SubscriptionService = require("../../../service/SubscriptionService");
+const { DefaultLogger } = require("../../../util/Logger");
 const ChatLevelController = require("../ChatLevelController");
 
 const USER = "U" + "1".repeat(32);
@@ -50,7 +51,7 @@ let errorSpy;
 beforeEach(() => {
   jest.clearAllMocks();
   // Both handlers swallow errors; a logged one means the card was not sent.
-  errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+  errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
 });
 afterEach(() => {
   expect(errorSpy).not.toHaveBeenCalled();
@@ -279,13 +280,13 @@ describe("showPrestigeStatus on the real status", () => {
   });
 
   it("reads blessing ids in the order they were acquired", async () => {
-    const all = jest
-      .spyOn(UserBlessing.model, "all")
-      .mockResolvedValue([{ blessing_id: 4 }, { blessing_id: 1 }]);
+    const { mysql } = require("../../../util/mysql");
+    mysql.raw.mockResolvedValueOnce([[{ blessing_id: 4 }, { blessing_id: 1 }]]);
 
     expect(await UserBlessing.listBlessingIdsByUserId(USER)).toEqual([4, 1]);
-    expect(all).toHaveBeenCalledWith(
-      expect.objectContaining({ order: [{ column: "acquired_at_prestige", direction: "asc" }] })
+    expect(mysql.raw).toHaveBeenLastCalledWith(
+      "select `blessing_id` from `user_blessings` where `user_id` = ? order by `acquired_at_prestige` asc",
+      [USER]
     );
   });
 });
@@ -302,11 +303,11 @@ describe("showStatus", () => {
     jest.spyOn(JankenResult, "all").mockResolvedValue([]);
     jest.spyOn(SigninService, "getSummary").mockResolvedValue({ streak: 2 });
     jest.spyOn(DailyQuestModel, "all").mockResolvedValue([]);
-    jest
-      .spyOn(GachaRecord, "first")
-      .mockReturnValue(Object.assign(Promise.resolve(null), { andWhereBetween: async () => null }));
+    jest.spyOn(GachaRecord, "findLatestRainbow").mockResolvedValue(undefined);
+    jest.spyOn(GachaRecord, "findLatestWithNew").mockResolvedValue(undefined);
+    jest.spyOn(GachaRecord, "countBetween").mockResolvedValue(0);
     jest.spyOn(UserModel, "getId").mockResolvedValue(null);
-    jest.spyOn(inventory, "getAllUserOwnCharacters").mockResolvedValue([]);
+    jest.spyOn(InventoryModel, "getAllUserOwnCharacters").mockResolvedValue([]);
     jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);
   });
 

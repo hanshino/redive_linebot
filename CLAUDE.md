@@ -10,7 +10,7 @@ Princess Connect Re:Dive LINE chatbot — a production LINE messaging bot using 
 
 Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard, embedded as LINE LIFF). Design specs live in `docs/`.
 
-- There is no `job/` package — cron is `yarn worker` inside `app/` (see below).
+- There is no `job/` package — cron is the worker process inside `app/` (see below).
 - The legacy `migration/Princess.sql` docker init was folded into knex (`app/migrations/20210101000000_baseline_initial_schema.{js,sql}`); knex is now the single schema source.
 
 ## Runtime Architecture
@@ -19,10 +19,10 @@ Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard
 
 - `make infra` runs **only** MySQL + Redis + phpMyAdmin in Docker (`docker-compose.yml`).
 - `app/` and `frontend/` run on the host via `yarn dev`, **not** in containers.
-- The bot listens on `PORT=9527` (fallback default in `app/server.js`); frontend on `3000`.
+- The bot listens on `PORT=9527` (fallback default in `app/server.ts`); frontend on `3000`.
 - Vite proxies `/api`, `/webhooks`, `/socket.io` from `3000` → `9527` (`frontend/vite.config.js`), so the frontend talks to the bot directly without nginx.
 - For LINE webhook + LIFF testing, use Cloudflare quick tunnel: `make cf-go` (= `cf-up` + `cf-tunnel`) launches `cloudflared --url http://localhost:3000`, then syncs the trycloudflare URL into LINE's webhook, LIFF endpoint, and `.env`'s `APP_DOMAIN` in one shot. Restart the bot afterwards so Flex image URLs pick up the new `APP_DOMAIN`.
-- Root `.env` is the single env file — loaded by `app/server.js`, `app/tasks.js`, and `app/knexfile.js` via `dotenv` pointing at `../.env`.
+- Root `.env` is the single env file — loaded outside production by `app/server.ts`, `app/tasks.ts` and the bin scripts through `app/src/util/loadEnv.ts` (their first import), and by `app/knexfile.js` via `dotenv`.
 
 ### Production
 
@@ -37,12 +37,12 @@ Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard
 
 Both run from `app/`, sharing the same codebase and `.env`:
 
-- **bot** (`yarn dev` / `yarn start` → `server.js`): native bot layer + Express + Socket.IO on port 9527. Handles LINE webhooks, REST API under `/api`, static assets at `/bot-assets`.
-- **worker** (`yarn worker` → `tasks.js`): cron scheduler that reads `app/config/crontab.config.js` and executes scripts in `app/bin/` (auto-gacha, chat-exp aggregation, daily cleanup, achievement evaluation, race lifecycle, etc.). Never starts the HTTP server.
+- **bot** (`yarn dev` locally, `yarn start` in the image, which runs the compiled `server.ts`): native bot layer + Express + Socket.IO on port 9527. Handles LINE webhooks, REST API under `/api`, static assets at `/bot-assets`.
+- **worker** (`yarn dev:worker` locally, `yarn worker` in the image, which runs the compiled `tasks.ts`): cron scheduler that reads `app/config/crontab.config.ts` and executes scripts in `app/bin/` (auto-gacha, chat-exp aggregation, daily cleanup, achievement evaluation, race lifecycle, etc.). Never starts the HTTP server.
 
 ## Backend (app/) Internals
 
-### Bot middleware chain (`app/src/app.js#App`)
+### Bot middleware chain (`app/src/app.ts#App`)
 
 Order matters — this is the actual chain:
 
@@ -52,25 +52,45 @@ Order matters — this is the actual chain:
 4. `GlobalOrderBase` → `OrderBased` (main command router) → `CustomerOrderBased` (user-defined commands)
 5. `interactWithBot` (mention-triggered Gemini fallback) → `OpenaiController.recordSession` → `Nothing`
 
-Command routing in `OrderBased` composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
+Command routing in `OrderBased` (`app/src/controller/application/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
+
+### TypeScript (migration in progress)
+
+The backend is being converted from CommonJS `.js` to TypeScript, one domain at a time; `.js` and `.ts` sit side by side until it is done.
+
+- Write new files in `.ts`, with `import` / named `export` (no default export). A `.js` file `require`s a `.ts` module the same way it requires any other.
+- Plain `node` cannot load the source tree any more. Locally, `yarn dev` / `yarn dev:worker` run through `tsx`, and a test that spawns `node` passes `--import tsx`. `yarn start` / `yarn worker` are for the image, where `yarn build` (`tsc -p tsconfig.build.json`) has compiled each `.ts` to a `.js` beside it; existing `.js` ships untouched.
+- Jest transforms only `.ts` (ts-jest, transpile only). In a `.js` test `jest.mock` is still not hoisted.
+- `migrations/` and `seeds/` stay `.js`.
+
+### Architecture rules
+
+`app/eslint/architecture.js` is the definition of the target layering, enforced by `yarn lint`: which layer may import which, that only `src/model` opens the database, that Express `(req, res)` handlers live only in `src/handler`, that the bot `context` stops at `src/controller`, and that everything is TypeScript. Read it before adding a file.
+
+- Violations that predate the rules are counted per file in `app/eslint-suppressions.json`. A new violation fails lint; so does an entry that no longer has one, until `yarn lint:prune` shrinks the file.
+- Never add to `eslint-suppressions.json` to get a change through. A file converted to `.ts` gets a new path, so its old suppressions stop applying: fix its layer violations in the same change.
+- The descriptions below are how the code is laid out today, which the rules do not yet fully match; `yarn lint:debt` shows the gap.
 
 ### Layers
 
 `app/src/` splits into `controller/`, `service/`, `model/`, `templates/` (LINE Flex builders), `middleware/`, `router/`. Inside `controller/`, `model/`, and `templates/` the same two-way split repeats: `princess/` = game features, `application/` = group/system features.
 
-- **Models** all extend `app/src/model/base.js` — supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
-- **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.js`).
+- **Models (target shape)**: a model is a module of named, typed query functions for one table or one join, each taking an optional `trx` last (or a required one first when it only makes sense inside a transaction). Queries are written with Kysely through `queryBuilder(trx)` from `app/src/model/queryBuilder.ts`, which builds the SQL against `schema.generated.ts` and runs it through the knex connection, so it joins any knex transaction it is handed. A service opens a transaction with `transaction(async trx => ...)` from the same file (knex underneath) and passes `trx` to every model call inside. The World Boss models (`app/src/model/application/WorldBoss*.ts`) are the reference.
+- **`schema.generated.ts`** is produced by `cd app && yarn db:types` from a throwaway database built by the migrations; run it after adding a migration (CI runs `--verify`). A BIGINT reads as `number | string` (mysql2 `supportBigNumbers`), which is why ids and sums go through `util/decimalInteger`.
+- **Kysely is pinned to 0.28**: 0.29 is ESM-only and jest cannot `require` it without `--experimental-vm-modules`. Move up when the backend is ESM.
+- **Shared clients**: `app/src/util/mysql.ts` exports `mysql` (the knex pool), which only `queryBuilder.ts` imports, and `app/src/util/redis.ts` exports `redis`. A `jest.mock` factory for either returns `{ mysql }` / `{ redis }`.
+- **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.ts`).
 
 ### Data layer
 
 - **MySQL** via Knex (`app/knexfile.js`) — database is hardcoded `Princess`. Host-run migrations read the root `.env` (`DB_HOST=mysql` maps to the docker-exposed port 3306 on localhost).
-- **Redis** — per-source bot state + general cache (`app/src/util/redis.js`). State TTL is 3600 seconds, refreshed on write (`app/src/lib/bot/native/state-store.js`); defaults live in `app/bot.config.js`. There is no separate 15-minute state TTL.
-- **SQLite** — read-only game data (`app/assets/redive_tw.db`) and a local task log (`app/assets/task.db`); accessed via `better-sqlite3` through `app/src/model/princess/character/index.js`, with `app/src/util/sqlite.js` as the connection factory.
+- **Redis** — per-source bot state + general cache (`app/src/util/redis.ts`). State TTL is 3600 seconds, refreshed on write (`app/src/lib/bot/native/state-store.ts`); defaults live in `app/bot.config.ts`. There is no separate 15-minute state TTL.
+- **SQLite** — read-only game data (`app/assets/redive_tw.db`) and a local task log (`app/assets/task.db`); accessed via `better-sqlite3`: the game data through `app/src/model/princess/character/UnitProfile.ts`, with `app/src/util/sqlite.ts` as the connection factory, and the task log through `app/src/model/application/Task.ts`.
 - **Migrations** — `app/migrations/`. Create new ones with `cd app && yarn knex migrate:make <name>` — never hand-write. knex is the single schema source (the old docker `Princess.sql` init was folded into the `20210101000000_baseline_initial_schema` migration). **Fresh DB bootstrap**: `cd app && yarn migrate && yarn knex seed:run` (migrate builds all tables, seeders fill `chat_exp_unit` / `GachaPool` / etc.) — there is no more SQL injected at container first-boot. **Do not specify a collation when creating the database** (or specify `utf8mb4_0900_ai_ci` explicitly) — MySQL 8's default must match what `20260327_unify_all_collation_to_0900.js` assumes, or later migrations fail with `Illegal mix of collations`; see the comment in `20210101000000_baseline_initial_schema.js` for the full story.
 
 ### Socket.IO
 
-`app/src/util/connection.js` constructs the shared Express `server`, wraps it in `http`, and attaches `io` to the same port. Frontend connects through the Vite proxy in dev, through Caddy in prod.
+`app/src/util/connection.ts` constructs the shared Express `server`, wraps it in `http`, and attaches `io` to the same port. Frontend connects through the Vite proxy in dev, through Caddy in prod.
 
 ## Frontend (frontend/) Internals
 
@@ -87,7 +107,10 @@ Command routing in `OrderBased` composes routers from every domain controller (g
 ```bash
 make infra                                    # MySQL + Redis + phpMyAdmin only — bot/frontend run on the host
 make cf-go                                    # tunnel + sync URL into LINE webhook, LIFF, .env APP_DOMAIN
-cd app && yarn worker                         # cron scheduler (tasks.js + app/bin/*) — no HTTP server
+cd app && yarn dev:worker                     # cron scheduler (tasks.ts + app/bin/*) — no HTTP server
+cd app && yarn db:types                       # regenerate src/model/schema.generated.ts after a migration
+cd app && yarn typecheck                      # tsc --noEmit; jest and the build do not type-check
+cd app && yarn lint:debt                      # architecture violations still suppressed, by rule and layer
 cd app && yarn test -- path/to/file.test.js   # single test file
 cd app && yarn knex migrate:make <name>       # never hand-write a migration
 cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
@@ -96,7 +119,7 @@ cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data
 
 ## LINE Webhook Flow
 
-`POST /webhooks/line` is mounted by `app/src/lib/bot/native/server.js`; `app/bot.config.js` contains only initial state. `BOT_ENGINE` accepts unset or `native`; rollback requires a git revert. To rotate the public URL during development, run `make cf-go` (or just `make cf-tunnel` if cloudflared is already up) and restart the bot.
+`POST /webhooks/line` is mounted by `app/src/lib/bot/native/server.ts`, with its Express side in `app/src/middleware/lineWebhook.ts`; `app/bot.config.ts` contains only initial state. `BOT_ENGINE` accepts unset or `native`; rollback requires a git revert. To rotate the public URL during development, run `make cf-go` (or just `make cf-tunnel` if cloudflared is already up) and restart the bot.
 
 ### Group message design
 
@@ -108,8 +131,8 @@ cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data
 
 ## Code Style
 
-- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/eslint.config.js`, `app/.prettierrc`). Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
-- CommonJS throughout the backend (`require` / `module.exports`). Frontend is ESM (`"type": "module"`).
+- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/eslint.config.js`, root `.prettierrc`). `.ts` files are linted with typescript-eslint's `strictTypeChecked` + `stylisticTypeChecked` plus the extra rules in `app/eslint.config.js`, with no suppressions. Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
+- Backend `.js` is CommonJS (`require` / `module.exports`); backend `.ts` uses `import` / `export` and compiles to CommonJS. Frontend is ESM (`"type": "module"`).
 
 ## Environment
 
@@ -118,6 +141,6 @@ Copy `.env.example` to root `.env`. Required: `LINE_ACCESS_TOKEN`, `LINE_CHANNEL
 ## Key Config Files
 
 - `app/config/default.json` — game logic constants, external link URLs, color palette; read via `require("config").get(...)`.
-- `app/config/crontab.config.js` — cron schedule → `app/bin/<Script>.js` mapping (edit here when adding background jobs).
+- `app/config/crontab.config.ts` — cron schedule → `app/bin/<Script>` mapping (edit here when adding background jobs).
 - `docker-compose.yml` — infra only. No longer mounts any SQL init; schema is bootstrapped purely by knex.
 - `docker-compose.traefik.yml` — stale Traefik + Portainer-era compose; not used by production (which runs Caddy from `~/stack` on the host) or locally. Kept only as the canonical list of bot path prefixes — see Production above.

@@ -1,4 +1,4 @@
-// Regression coverage for ChatLevelController.api.queryRank.
+// Regression coverage for GET /api/chat-levels/rankings (handler/ChatLevel queryRank).
 //
 // Ordering contract (after unchanged primary prestige_count DESC,
 // current_exp DESC): final_max_level_reached_at ASC (NULL first — legacy
@@ -10,10 +10,10 @@
 // final stable fallback.
 //
 // This suite has two kinds of evidence, not one:
-//   1. `queryRank builds the documented ORDER BY clause` compiles the exact
-//      SQL via a real, unconnected `knex({ client: "mysql2" })` instance and
-//      asserts the literal generated SQL string/bindings — this is the
-//      actual DB contract, not an assumption about what the code intends.
+//   1. `queryRank builds the documented ORDER BY clause` captures the exact
+//      SQL and bindings the query builder hands to the (mocked) connection —
+//      this is the actual DB contract, not an assumption about what the code
+//      intends.
 //   2. `mirrors the SQL semantics over a representative dataset` re-implements
 //      that same multi-key ORDER BY as a pure JS comparator and sorts a
 //      mixed dataset (legacy order 1/2, legacy unknown NULL, two timestamped
@@ -23,69 +23,27 @@
 //      model of the SQL, not a live DB execution; no MySQL server is started
 //      or written to here (none is available in this environment).
 // The remaining "pass-through" tests below intentionally do NOT claim that
-// pre-ordered mock rows prove DB sorting — they only prove the controller
+// pre-ordered mock rows prove DB sorting — they only prove the service
 // trusts whatever order the DB query already returned and never re-sorts
 // client-side (name resolution, rank numbering, JSON shape).
 jest.mock("../../../model/application/UserModel", () => ({
   getProfiles: jest.fn(),
 }));
 
-const realKnex = require("knex")({ client: "mysql2" }); // unconnected; SQL compile only
-const mysql = require("../../../util/mysql");
+const { mysql } = require("../../../util/mysql");
 const UserModel = require("../../../model/application/UserModel");
-const ChatLevelController = require("../ChatLevelController");
+const ChatLevelHandler = require("../../../handler/ChatLevel");
 
-afterAll(() => realKnex.destroy());
+const isRankQuery = ([sql]) => sql.includes("from `chat_user_data`");
+const isBlessingQuery = ([sql]) => sql.includes("from `user_blessings`");
 
-function makeRankQuery(rows) {
-  const q = {};
-  q.select = jest.fn(() => q);
-  q.where = jest.fn(() => q);
-  q.orderBy = jest.fn(() => q);
-  q.orderByRaw = jest.fn(() => q);
-  q.limit = jest.fn().mockResolvedValue(rows);
-  return q;
-}
-
-function makeBlessingQuery(rows) {
-  const q = {};
-  q.select = jest.fn(() => q);
-  q.whereIn = jest.fn().mockResolvedValue(rows);
-  return q;
-}
-
+// Answers the two queries behind the ranking; every call stays on mysql.raw.mock.
 function stubMysql({ rankRows, blessingRows = [] }) {
-  const rankQuery = makeRankQuery(rankRows);
-  const blessingQuery = makeBlessingQuery(blessingRows);
-  mysql.mockImplementation(table => {
-    if (table === "chat_user_data") return rankQuery;
-    if (table === "user_blessings") return blessingQuery;
-    throw new Error(`unexpected table: ${table}`);
+  mysql.raw.mockImplementation(async (sql, params) => {
+    if (isRankQuery([sql, params])) return [rankRows];
+    if (isBlessingQuery([sql, params])) return [blessingRows];
+    throw new Error(`unexpected query: ${sql}`);
   });
-  return { rankQuery, blessingQuery };
-}
-
-// Captures the exact SQL the real query-builder chain compiles to, by
-// wiring `mysql("chat_user_data")` to a real unconnected knex builder
-// instead of a plain jest.fn() chain. `.limit()` (the final chain call in
-// queryRank) is intercepted to snapshot `.toSQL().toNative()` before
-// resolving with the given fixture rows — no network/DB access happens.
-function stubMysqlWithRealSql(rows) {
-  const capture = {};
-  mysql.mockImplementation(table => {
-    const qb = realKnex(table);
-    const originalLimit = qb.limit.bind(qb);
-    qb.limit = (...args) => {
-      const withLimit = originalLimit(...args);
-      const native = withLimit.toSQL().toNative();
-      capture.sql = native.sql;
-      capture.bindings = native.bindings;
-      withLimit.then = resolve => resolve(rows);
-      return withLimit;
-    };
-    return qb;
-  });
-  return capture;
 }
 
 function createRes() {
@@ -106,18 +64,19 @@ function createRes() {
 const A = "U" + "a".repeat(32);
 const B = "U" + "b".repeat(32);
 
-describe("ChatLevelController.api.queryRank", () => {
+describe("ChatLevelHandler.queryRank", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
-  it("builds the documented ORDER BY clause exactly (real, unconnected knex compile — the actual SQL contract)", async () => {
-    const capture = stubMysqlWithRealSql([]);
+  it("builds the documented ORDER BY clause exactly (the SQL and bindings sent to the connection — the actual SQL contract)", async () => {
+    stubMysql({ rankRows: [] });
     UserModel.getProfiles.mockResolvedValue(new Map());
 
-    await ChatLevelController.api.queryRank({}, createRes());
+    await ChatLevelHandler.queryRank({}, createRes());
 
-    expect(capture.sql).toBe(
+    const [[sql, bindings]] = mysql.raw.mock.calls.filter(isRankQuery);
+    expect(sql).toBe(
       "select `user_id`, `current_level`, `current_exp`, `prestige_count` " +
         "from `chat_user_data` where `current_exp` > ? " +
         "order by `prestige_count` desc, `current_exp` desc, " +
@@ -128,7 +87,7 @@ describe("ChatLevelController.api.queryRank", () => {
         "`final_max_level_legacy_order` end asc, " +
         "`user_id` asc limit ?"
     );
-    expect(capture.bindings).toEqual([0, 10]);
+    expect(bindings).toEqual([0, 10]);
   });
 
   it("mirrors the SQL semantics over a representative dataset: legacy order 1/2, legacy unknown, timestamped, adversarial user_id lexical order, primary prestige/exp dominance (pure JS model — no MySQL server involved)", () => {
@@ -265,7 +224,7 @@ describe("ChatLevelController.api.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelController.api.queryRank({}, res);
+    await ChatLevelHandler.queryRank({}, res);
 
     // Whatever order the DB returned (rowA, rowB) is preserved verbatim as
     // rank 1/2 — the actual sorting correctness is established by the two
@@ -291,7 +250,7 @@ describe("ChatLevelController.api.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelController.api.queryRank({}, res);
+    await ChatLevelHandler.queryRank({}, res);
 
     expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
     expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
@@ -309,20 +268,21 @@ describe("ChatLevelController.api.queryRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map([[B, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
-    await expect(ChatLevelController.api.queryRank({}, res)).resolves.toBeUndefined();
+    await expect(ChatLevelHandler.queryRank({}, res)).resolves.toBeUndefined();
 
     expect(res.statusCode).toBe(200);
     expect(res.body.map(r => r.displayName)).toEqual(["未知1", "未知2"]);
   });
 
   it("returns [] and skips both blessing lookup and getProfiles when there are no ranked rows", async () => {
-    const { blessingQuery } = stubMysql({ rankRows: [] });
+    stubMysql({ rankRows: [] });
 
     const res = createRes();
-    await ChatLevelController.api.queryRank({}, res);
+    await ChatLevelHandler.queryRank({}, res);
 
     expect(res.body).toEqual([]);
-    expect(blessingQuery.whereIn).not.toHaveBeenCalled();
+    expect(mysql.raw.mock.calls.filter(isRankQuery)).toHaveLength(1);
+    expect(mysql.raw.mock.calls.filter(isBlessingQuery)).toHaveLength(0);
     expect(UserModel.getProfiles).not.toHaveBeenCalled();
   });
 });

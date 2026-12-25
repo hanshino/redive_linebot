@@ -1,7 +1,9 @@
 // The one place an /api failure becomes a response.
 const express = require("express");
 const request = require("supertest");
-const { ApiError, translateErrors, apiErrorHandler, INTERNAL_ERROR_BODY } = require("../apiError");
+const { translateErrors, apiErrorHandler } = require("../../middleware/apiError");
+const { ApiError, INTERNAL_ERROR_BODY } = require("../../util/ApiError");
+const { DefaultLogger } = require("../../util/Logger");
 
 function appWith(build) {
   const app = express();
@@ -16,7 +18,7 @@ function appWith(build) {
 describe("apiErrorHandler", () => {
   let logged;
   beforeEach(() => {
-    logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    logged = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
   });
   afterEach(() => logged.mockRestore());
 
@@ -92,7 +94,7 @@ describe("apiErrorHandler", () => {
 describe("translateErrors", () => {
   let logged;
   beforeEach(() => {
-    logged = jest.spyOn(console, "error").mockImplementation(() => {});
+    logged = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
   });
   afterEach(() => logged.mockRestore());
 

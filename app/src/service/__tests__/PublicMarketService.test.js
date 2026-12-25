@@ -23,10 +23,12 @@ jest.mock("../../model/application/PublicMarket", () => ({
 }));
 
 jest.mock("../../model/application/Inventory", () => ({
-  inventory: {
-    create: jest.fn(),
-    deleteUserItem: jest.fn(),
-  },
+  // The ownership reads run for real, so their SQL reaches the mysql mock.
+  sumAmountForUpdate: jest.requireActual("../../model/application/Inventory").sumAmountForUpdate,
+  getUserOwnCountByItemId: jest.requireActual("../../model/application/Inventory")
+    .getUserOwnCountByItemId,
+  create: jest.fn(),
+  deleteUserItem: jest.fn(),
 }));
 
 jest.mock("../StoneLedger", () => ({
@@ -40,7 +42,7 @@ jest.mock("../StoneLedger", () => ({
 }));
 
 jest.mock("../../model/princess/gacha", () => ({
-  model: { find: jest.fn() },
+  find: jest.fn(),
 }));
 
 jest.mock("../ProfileService", () => ({
@@ -53,30 +55,31 @@ jest.mock("../AchievementEngine", () => ({
 
 const Service = require("../PublicMarketService");
 const PublicMarketModel = require("../../model/application/PublicMarket");
-const { inventory: InventoryModel } = require("../../model/application/Inventory");
-const { model: GachaPoolModel } = require("../../model/princess/gacha");
+const InventoryModel = require("../../model/application/Inventory");
+const GachaPoolModel = require("../../model/princess/gacha");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");
 
 const SELLER = "U" + "1".repeat(32);
 const BUYER = "U" + "2".repeat(32);
 
+/** 持有檢查；交易內的那次多了 for update */
+const OWNED_SQL =
+  "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ?";
+const LOCKED_OWNED_SQL = `${OWNED_SQL} for update`;
+const lockedOwnedReads = () =>
+  require("../../util/mysql").mysql.raw.mock.calls.filter(([sql]) => sql === LOCKED_OWNED_SQL);
+
 /**
- * 餘額走帳本（lockBalance / getBalance），ownsCharacter 直接打 mysql("inventory")；
- * 這裡 stub 帳本的兩個讀取，並改寫 mock builder 的 first()，依查詢條件回不同 sum。
+ * 餘額走帳本（lockBalance / getBalance），ownsCharacter 的查詢經 mysql.raw 送出；
+ * 這裡 stub 帳本的兩個讀取，並改寫 mysql.raw，依查詢條件回不同 sum。
  *
  * owner 可以是布林（單一使用者情境）或 `{ [userId]: bool }`（收購單有兩造）。
  * 回傳值是被讀取到的 itemId 順序，測試靠它斷言鎖序。
  */
 function stubInventoryReads({ balance = 0, buyerOwns = false, owns = null } = {}) {
-  const mysql = require("../../util/mysql");
+  const { mysql } = require("../../util/mysql");
   const readOrder = [];
-  let lastWhere = {};
-
-  mysql.where.mockImplementation(cond => {
-    if (cond && typeof cond === "object") lastWhere = cond;
-    return mysql;
-  });
 
   const readBalance = async () => {
     readOrder.push(999);
@@ -85,12 +88,13 @@ function stubInventoryReads({ balance = 0, buyerOwns = false, owns = null } = {}
   StoneLedger.lockBalance.mockImplementation(readBalance);
   StoneLedger.getBalance.mockImplementation(readBalance);
 
-  mysql.first.mockImplementation(async () => {
-    readOrder.push(lastWhere.itemId);
+  mysql.raw.mockImplementation(async (sql, [userId, itemId]) => {
+    if (sql !== OWNED_SQL && sql !== LOCKED_OWNED_SQL) throw new Error(`unexpected query: ${sql}`);
+    readOrder.push(itemId);
     if (owns && typeof owns === "object") {
-      return { amount: owns[lastWhere.userId] ? 1 : 0 };
+      return [[{ amount: owns[userId] ? 1 : 0 }]];
     }
-    return { amount: buyerOwns ? 1 : 0 };
+    return [[{ amount: buyerOwns ? 1 : 0 }]];
   });
 
   return readOrder;
@@ -99,11 +103,8 @@ function stubInventoryReads({ balance = 0, buyerOwns = false, owns = null } = {}
 beforeEach(() => {
   jest.clearAllMocks();
 
-  const mysql = require("../../util/mysql");
-  mysql.where.mockReturnValue(mysql);
-  mysql.sum.mockReturnValue(mysql);
-  mysql.forUpdate = jest.fn().mockReturnValue(mysql);
-  mysql.first.mockResolvedValue(null);
+  const { mysql } = require("../../util/mysql");
+  mysql.raw.mockResolvedValue([[]]);
 
   InventoryModel.deleteUserItem.mockResolvedValue(1);
   InventoryModel.create.mockResolvedValue(1);
@@ -710,7 +711,7 @@ describe("購買競態（賣單）", () => {
   });
 
   it("交易內的持有檢查是 locking read（FOR UPDATE），關掉快照空窗", async () => {
-    const mysql = require("../../util/mysql");
+    const { mysql } = require("../../util/mysql");
     PublicMarketModel.lockById.mockResolvedValue(openListing());
     stubInventoryReads({ balance: 5000 });
 
@@ -723,7 +724,7 @@ describe("購買競態（賣單）", () => {
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(BUYER, mysql);
     expect(StoneLedger.lockBalance).toHaveBeenCalledWith(SELLER, mysql);
     expect(StoneLedger.getBalance).not.toHaveBeenCalled();
-    expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
+    expect(lockedOwnedReads()).toHaveLength(1);
   });
 
   it("鎖序是 999（餘額）→ itemId（持有），與 createBuyOrder / GodStoneShop 一致", async () => {
@@ -1050,7 +1051,6 @@ describe("履約收購單（fulfill）", () => {
   });
 
   it("持有檢查全程 locking read：收購方與履約者各鎖一次", async () => {
-    const mysql = require("../../util/mysql");
     PublicMarketModel.lockById.mockResolvedValue(buyOrder());
     stubInventoryReads({ balance: 0, owns: { [BUYER]: false, [SELLER]: true } });
 
@@ -1058,7 +1058,7 @@ describe("履約收購單（fulfill）", () => {
 
     // fulfill 不讀餘額（買家已預扣），所以這一次就是收購方的持有檢查
     expect(StoneLedger.lockBalance).not.toHaveBeenCalled();
-    expect(mysql.forUpdate).toHaveBeenCalledTimes(1);
+    expect(lockedOwnedReads()).toHaveLength(1);
   });
 });
 

@@ -1,4 +1,4 @@
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 const { handleChatExp } = require("../../bin/EventDequeue").__testing;
 
 function groupTextEvent({
@@ -92,7 +92,7 @@ describe("EventDequeue.handleChatExp", () => {
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
     expect(redis.set).toHaveBeenCalledWith("CHAT_TOUCH_TIMESTAMP_Uaaa", "1700000000000", {
-      EX: 172800,
+      expiration: { type: "EX", value: 172800 },
     });
   });
 
@@ -105,7 +105,7 @@ describe("EventDequeue.handleChatExp", () => {
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
     expect(redis.set).toHaveBeenCalledWith("CHAT_TOUCH_TIMESTAMP_Uaaa", "1700000000000", {
-      EX: 172800,
+      expiration: { type: "EX", value: 172800 },
     });
   });
 

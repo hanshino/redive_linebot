@@ -1,5 +1,5 @@
 const broadcastQueue = require("../../src/util/broadcastQueue");
-const redis = require("../../src/util/redis");
+const { redis } = require("../../src/util/redis");
 
 describe("broadcastQueue.pushEvent", () => {
   beforeEach(() => {

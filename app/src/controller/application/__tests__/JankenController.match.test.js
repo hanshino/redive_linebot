@@ -4,7 +4,7 @@ jest.mock("../../../service/JankenMatchService", () => ({
   playDuel: jest.fn(),
   playArena: jest.fn(),
 }));
-jest.mock("../../../service/achievementNotifier", () => ({ notifyUnlocks: jest.fn() }));
+jest.mock("../unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/application/Janken", () => ({
   generateResultCard: jest.fn(args => ({ card: "result", args })),
   generateDuelCard: jest.fn(args => ({ card: "duel", args })),
@@ -21,7 +21,7 @@ bot.text.mockImplementation((pattern, handler) => {
 });
 
 const JankenMatchService = require("../../../service/JankenMatchService");
-const { notifyUnlocks } = require("../../../service/achievementNotifier");
+const { notifyUnlocks } = require("../unlockNotice");
 const jankenTemplate = require("../../../templates/application/Janken");
 const JankenController = require("../JankenController");
 
