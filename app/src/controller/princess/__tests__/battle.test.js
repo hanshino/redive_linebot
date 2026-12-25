@@ -1,8 +1,8 @@
-jest.mock("../../../model/princess/guild", () => ({
-  battle: { setFinishBattle: jest.fn() },
+jest.mock("../../../service/GuildBattleService", () => ({
+  setFinishBattle: jest.fn(),
 }));
 
-const { battle: BattleModel } = require("../../../model/princess/guild");
+const GuildBattleService = require("../../../service/GuildBattleService");
 const { reportFinish } = require("../battle");
 
 describe("battle.reportFinish", () => {
@@ -10,7 +10,7 @@ describe("battle.reportFinish", () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    BattleModel.setFinishBattle.mockResolvedValue();
+    GuildBattleService.setFinishBattle.mockResolvedValue();
     context = {
       event: { source: { groupId: "Gtest", userId: "Utest" } },
       state: { userDatas: { Utest: { displayName: "TestUser" } } },
@@ -20,7 +20,7 @@ describe("battle.reportFinish", () => {
 
   it("enqueues the unchanged reply after the DB completes and before the handler resolves", async () => {
     let finishDb;
-    BattleModel.setFinishBattle.mockReturnValue(
+    GuildBattleService.setFinishBattle.mockReturnValue(
       new Promise(resolve => {
         finishDb = resolve;
       })
@@ -28,7 +28,7 @@ describe("battle.reportFinish", () => {
 
     const handler = reportFinish(context);
     expect(handler).toBeInstanceOf(Promise);
-    expect(BattleModel.setFinishBattle).toHaveBeenCalledWith("Gtest", "Utest");
+    expect(GuildBattleService.setFinishBattle).toHaveBeenCalledWith("Gtest", "Utest");
     expect(context.replyText).not.toHaveBeenCalled();
 
     finishDb();
@@ -64,7 +64,7 @@ describe("battle.reportFinish", () => {
 
   it("rejects the handler on DB failure without replying or detaching the rejection", async () => {
     const error = new Error("DB failed");
-    BattleModel.setFinishBattle.mockRejectedValue(error);
+    GuildBattleService.setFinishBattle.mockRejectedValue(error);
 
     await expect(reportFinish(context)).rejects.toBe(error);
     expect(context.replyText).not.toHaveBeenCalled();

@@ -7,7 +7,7 @@ jest.mock("../../src/lib/line", () => ({
 
 const LineModel = require("../../src/model/platform/line");
 const line = require("../../src/lib/line");
-const GroupRecord = require("../../src/controller/application/GroupRecord");
+const GroupRecord = require("../../src/handler/GroupRecord");
 
 const groupId = "C" + "a".repeat(32);
 

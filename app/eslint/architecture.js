@@ -163,8 +163,8 @@ module.exports = [
         "error",
         { default: "disallow", checkAllOrigins: true, policies },
       ],
-      // A file under src/ or bin/ that belongs to no layer above (src/repositories, a new
-      // top-level folder) is a layer nobody agreed on.
+      // A file under src/ or bin/ that belongs to no layer above (a new top-level folder) is a
+      // layer nobody agreed on.
       "boundaries/no-unknown-files": "error",
     },
   },

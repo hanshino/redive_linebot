@@ -784,60 +784,6 @@
       "count": 6
     }
   },
-  "src/controller/application/GroupConfig.js": {
-    "arch/no-http-handler": {
-      "count": 6
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/controller/application/GroupRecord.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 2
-    },
-    "prefer-const": {
-      "count": 3
-    }
-  },
-  "src/controller/application/Guild.js": {
-    "arch/no-http-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 2
-    }
-  },
   "src/controller/application/ImageController.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1007,9 +953,6 @@
   "src/controller/lineEvent.js": {
     "arch/no-javascript": {
       "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
     }
   },
   "src/controller/princess/GodStoneShop/__tests__/api.test.js": {
@@ -1030,23 +973,6 @@
   "src/controller/princess/__tests__/gacha.rankings.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/controller/princess/battle.js": {
-    "arch/no-http-handler": {
-      "count": 3
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
-    },
-    "no-var": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 18
     }
   },
   "src/handler/WorldBoss/__tests__/handlers.test.js": {
@@ -1167,14 +1093,11 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     }
   },
   "src/middleware/dcWebhook.js": {
     "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     },
     "no-var": {
@@ -1215,17 +1138,6 @@
   "src/model/application/AnnounceModel.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/model/application/GuildConfig.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 3
-    },
-    "prefer-const": {
-      "count": 3
     }
   },
   "src/model/application/Statistics.js": {
@@ -1325,49 +1237,6 @@
       "count": 1
     }
   },
-  "src/model/platform/line.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 1
-    }
-  },
-  "src/model/princess/guild/battle.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 11
-    }
-  },
-  "src/model/princess/guild/config.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/model/princess/guild/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/repositories/princess/guild/ConfigRepository.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/no-unknown-files": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/router/Imgur/index.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1423,16 +1292,13 @@
   },
   "src/router/api.js": {
     "arch/no-http-handler": {
-      "count": 11
+      "count": 10
     },
     "arch/no-javascript": {
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 15
-    },
-    "no-console": {
-      "count": 1
+      "count": 11
     }
   },
   "src/router/apiError.js": {
@@ -1777,17 +1643,6 @@
   "src/templates/application/__tests__/WorldBoss.test.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/templates/princess/guild/battle.js": {
-    "arch/no-bot-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 3
     }
   },
   "src/util/mysql.js": {

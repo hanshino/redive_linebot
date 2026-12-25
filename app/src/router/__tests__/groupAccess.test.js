@@ -14,24 +14,23 @@ jest.mock("../../model/application/Admin", () => ({
 jest.mock("../../service/GroupAccessService", () => ({ resolve: jest.fn() }));
 
 const ok = (_req, res) => res.json({ ok: true });
-jest.mock("../../controller/application/GroupRecord", () => ({ getRankDatas: jest.fn(ok) }));
+jest.mock("../../handler/GroupRecord", () => ({ getRankDatas: jest.fn(ok) }));
 jest.mock("../../handler/CustomerOrder", () => ({
   fetchCustomerOrders: jest.fn(ok),
   insertOrder: jest.fn(ok),
   updateOrder: jest.fn(ok),
   setCustomerOrderStatus: jest.fn(ok),
 }));
-jest.mock("../../controller/princess/battle", () => ({
-  api: {
-    showSigninList: jest.fn(ok),
-    getGuildBattleConfig: jest.fn(ok),
-    updateGuildBattleConfig: jest.fn(ok),
-  },
+jest.mock("../../handler/GuildBattle", () => ({
+  showSigninList: jest.fn(ok),
+  getGuildBattleConfig: jest.fn(ok),
+  updateGuildBattleConfig: jest.fn(ok),
 }));
-jest.mock("../../controller/application/Guild", () => ({
-  api: { getGuildSummarys: jest.fn(ok), getGuildSummary: jest.fn(ok) },
+jest.mock("../../handler/Guild", () => ({
+  getGuildSummarys: jest.fn(ok),
+  getGuildSummary: jest.fn(ok),
 }));
-jest.mock("../../model/application/GuildConfig", () => ({
+jest.mock("../../service/GroupConfigService", () => ({
   fetchConfig: jest.fn().mockResolvedValue({ Battle: "Y" }),
   getDiscordWebhook: jest.fn().mockResolvedValue(null),
   getWelcomeMessage: jest.fn().mockResolvedValue(""),
@@ -62,7 +61,7 @@ const request = require("supertest");
 const express = require("express");
 const AuthSessionService = require("../../service/AuthSessionService");
 const GroupAccessService = require("../../service/GroupAccessService");
-const GuildConfigModel = require("../../model/application/GuildConfig");
+const GroupConfigService = require("../../service/GroupConfigService");
 const TopicQuery = require("../../service/topic/query");
 const AchievementModel = require("../../model/application/Achievement");
 const CategoryModel = require("../../model/application/AchievementCategory");
@@ -205,7 +204,7 @@ describe("admin-level endpoints", () => {
     await call("post", `${G}/discord-webhook`, {
       body: { webhook: "https://discord.com/api/webhooks/1/x" },
     });
-    expect(GuildConfigModel.setDiscordWebhook).not.toHaveBeenCalled();
+    expect(GroupConfigService.setDiscordWebhook).not.toHaveBeenCalled();
   });
 });
 
@@ -236,7 +235,7 @@ describe("GET /api/groups/:groupId/config webhook masking", () => {
   const WEBHOOK = "https://discord.com/api/webhooks/123456789/s3cr3t-token";
 
   beforeEach(() => {
-    GuildConfigModel.getDiscordWebhook.mockResolvedValue(WEBHOOK);
+    GroupConfigService.getDiscordWebhook.mockResolvedValue(WEBHOOK);
   });
 
   it("masks the webhook token for a member who cannot manage the group", async () => {
@@ -254,7 +253,7 @@ describe("GET /api/groups/:groupId/config webhook masking", () => {
   });
 
   it("keeps an unset webhook as-is", async () => {
-    GuildConfigModel.getDiscordWebhook.mockResolvedValue(null);
+    GroupConfigService.getDiscordWebhook.mockResolvedValue(null);
     GroupAccessService.resolve.mockResolvedValue(MEMBER_ONLY);
     const res = await call("get", `${G}/config`);
     expect(res.body.DiscordWebhook).toBeNull();

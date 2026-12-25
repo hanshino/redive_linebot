@@ -1,12 +1,12 @@
 const discord = require("../util/discord");
-const GroupConfigModel = require("../model/application/GuildConfig");
+const GroupConfigService = require("../service/GroupConfigService");
 
 exports.transfer = async (context, { next }) => {
   const { groupId, type } = context.event.source;
   if (type !== "group") return next;
   if (!context.event.isText) return next;
 
-  const webhook = await GroupConfigModel.getDiscordWebhook(groupId);
+  const webhook = await GroupConfigService.getDiscordWebhook(groupId);
   if (webhook === "" || /discord.com\/api\/webhooks\/([^/]+)\/([^/]+)/.test(webhook) === false)
     return next;
 
@@ -20,7 +20,7 @@ exports.transfer = async (context, { next }) => {
     })
     .then(result => {
       // 發送失敗，清除此群組的Webhook
-      if (result === false) GroupConfigModel.removeDicordWebhook(groupId);
+      if (result === false) GroupConfigService.removeDicordWebhook(groupId);
     });
 
   return next;

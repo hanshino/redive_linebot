@@ -1,10 +1,10 @@
 const express = require("express");
 const router = express.Router();
-const GroupRecordController = require("../controller/application/GroupRecord");
+const GroupRecordHandler = require("../handler/GroupRecord");
 const CustomerOrderHandler = require("../handler/CustomerOrder");
-const GroupConfigController = require("../controller/application/GroupConfig");
-const GuildBattleController = require("../controller/princess/battle");
-const GuildController = require("../controller/application/Guild");
+const GroupConfigHandler = require("../handler/GroupConfig");
+const GuildBattleHandler = require("../handler/GuildBattle");
+const GuildHandler = require("../handler/Guild");
 const CharacterHandler = require("../handler/Character");
 const GroupConfig = require("../../doc/GroupConfig.json");
 const {
@@ -28,7 +28,6 @@ const quietErrors = eventName =>
     return new ApiError(500, INTERNAL_ERROR_BODY);
   });
 const GachaHandler = require("../handler/Gacha");
-const { webhook } = require("../util/discord");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
 const ChatLevelController = require("../controller/application/ChatLevelController");
 const AnnounceController = require("../controller/application/AnnounceController");
@@ -174,7 +173,7 @@ router.get(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
-  GroupRecordController.getRankDatas
+  GroupRecordHandler.getRankDatas
 );
 
 /** Customer Orders */
@@ -224,7 +223,7 @@ router.put(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
-  GroupConfigController.api.setSender
+  GroupConfigHandler.setSender
 );
 
 /**
@@ -235,7 +234,7 @@ router.put(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
-  GroupConfigController.api.switchConfig
+  GroupConfigHandler.switchConfig
 );
 
 /**
@@ -246,7 +245,7 @@ router.post(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
-  GroupConfigController.api.setDiscordWebhook
+  GroupConfigHandler.setDiscordWebhook
 );
 
 /**
@@ -257,7 +256,7 @@ router.post(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
-  GroupConfigController.api.setWelcomeMessage
+  GroupConfigHandler.setWelcomeMessage
 );
 
 /**
@@ -268,24 +267,13 @@ router.delete(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("admin"),
-  GroupConfigController.api.removeDiscordWebhook
+  GroupConfigHandler.removeDiscordWebhook
 );
 
 /**
  * 綁定群組 Discord Webhook
  */
-router.post("/discord/webhook-test", verifyToken, (req, res) => {
-  if (!GroupConfigController.isDiscordWebhook(req.body.webhook)) {
-    return res.status(400).json({ code: "invalid_webhook", message: "invalid webhook" });
-  }
-  webhook
-    .test(req.body.webhook)
-    .then(isSuccess => res.status(isSuccess ? 200 : 403).send(""))
-    .catch(err => {
-      console.error(err);
-      res.status(403).send("");
-    });
-});
+router.post("/discord/webhook-test", verifyToken, GroupConfigHandler.testDiscordWebhook);
 
 /**
  * 取得群組設定
@@ -295,7 +283,7 @@ router.get(
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
-  GroupConfigController.api.fetchConfig
+  GroupConfigHandler.fetchConfig
 );
 
 /**
@@ -326,7 +314,7 @@ router.get("/users/me/statistics", verifyToken, showUserStatistics);
 /**
  * 取得個人群組資料
  */
-router.get("/guilds", verifyToken, GuildController.api.getGuildSummarys);
+router.get("/guilds", verifyToken, GuildHandler.getGuildSummarys);
 
 /**
  * 取得特定群組資訊
@@ -336,7 +324,7 @@ router.get(
   lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
-  GuildController.api.getGuildSummary
+  GuildHandler.getGuildSummary
 );
 
 /**
@@ -347,7 +335,7 @@ router.get(
   lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
-  GuildBattleController.api.showSigninList
+  GuildBattleHandler.showSigninList
 );
 
 /**
@@ -358,7 +346,7 @@ router.get(
   lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("member", "guildId"),
-  GuildBattleController.api.getGuildBattleConfig
+  GuildBattleHandler.getGuildBattleConfig
 );
 
 router.put(
@@ -366,7 +354,7 @@ router.put(
   lineGroupIdParam("guildId"),
   verifyToken,
   requireGroupAccess("admin", "guildId"),
-  GuildBattleController.api.updateGuildBattleConfig
+  GuildBattleHandler.updateGuildBattleConfig
 );
 
 router.get("/characters/images", CharacterHandler.getCharacterImages);

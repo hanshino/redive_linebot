@@ -10,13 +10,13 @@ jest.mock("../../src/lib/line", () => ({
 
 const BattleModel = require("../../src/model/princess/guild/battle");
 const GuildModel = require("../../src/model/application/Guild");
-const battle = require("../../src/controller/princess/battle");
+const battle = require("../../src/handler/GuildBattle");
 
 const guildId = "C" + "a".repeat(32);
 
 function run(month) {
   const res = { json: jest.fn() };
-  return battle.api
+  return battle
     .showSigninList({ params: { guildId, month } }, res)
     .then(() => res.json.mock.calls[0][0]);
 }
@@ -29,7 +29,7 @@ beforeEach(() => {
   ]);
 });
 
-describe("api.showSigninList", () => {
+describe("showSigninList", () => {
   it("reads YYYYMM as year + month", async () => {
     BattleModel.getMonthFinishList.mockResolvedValue([]);
     await run("202611");

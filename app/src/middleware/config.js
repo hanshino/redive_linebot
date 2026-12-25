@@ -1,4 +1,4 @@
-const GuildConfigModel = require("../model/application/GuildConfig");
+const GroupConfigService = require("../service/GroupConfigService");
 const AdminModel = require("../model/application/Admin");
 
 /**
@@ -25,8 +25,8 @@ module.exports = async (context, props) => {
   const { groupId } = context.event.source;
 
   const [sender, guildConfig] = await Promise.all([
-    GuildConfigModel.getSender(groupId),
-    GuildConfigModel.fetchConfig(groupId),
+    GroupConfigService.getSender(groupId),
+    GroupConfigService.fetchConfig(groupId),
   ]);
 
   context.setState({

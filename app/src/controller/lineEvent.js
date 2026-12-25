@@ -1,6 +1,6 @@
 const { router, route, line } = require("../lib/bot");
 const CustomerOrderService = require("../service/CustomerOrderService");
-const GuildConfigModel = require("../model/application/GuildConfig");
+const GroupConfigService = require("../service/GroupConfigService");
 const { showHelp } = require("./application/HelpController");
 const lineAPI = require("../lib/line");
 const { assemble } = require("../templates/common");
@@ -24,7 +24,7 @@ async function HandleMemberJoined(context) {
   const { userId } = context.event._rawEvent.joined.members[0];
   if (type !== "group") return;
 
-  const WelcomeMessage = await GuildConfigModel.getWelcomeMessage(groupId);
+  const WelcomeMessage = await GroupConfigService.getWelcomeMessage(groupId);
   if (WelcomeMessage === "") return;
 
   const { displayName } = await LineClient.getGroupMemberProfile(groupId, userId);
