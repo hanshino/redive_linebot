@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const GroupRecordController = require("../controller/application/GroupRecord");
-const CustomerOrderController = require("../controller/application/CustomerOrder");
+const CustomerOrderHandler = require("../handler/CustomerOrder");
 const GroupConfigController = require("../controller/application/GroupConfig");
 const GuildBattleController = require("../controller/princess/battle");
 const GuildController = require("../controller/application/Guild");
@@ -183,14 +183,14 @@ router.get(
   lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("member"),
-  CustomerOrderController.api.fetchCustomerOrders
+  CustomerOrderHandler.fetchCustomerOrders
 );
 router.post(
   "/sources/:sourceId/custom-orders",
   lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
-  CustomerOrderController.api.insertOrder
+  CustomerOrderHandler.insertOrder
 );
 
 /**
@@ -201,7 +201,7 @@ router.put(
   lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
-  CustomerOrderController.api.updateOrder
+  CustomerOrderHandler.updateOrder
 );
 
 /**
@@ -212,7 +212,7 @@ router.put(
   lineSourceIdParam("sourceId"),
   verifyToken,
   requireSourceAccess("admin"),
-  CustomerOrderController.api.setCustomerOrderStatus
+  CustomerOrderHandler.setCustomerOrderStatus
 );
 /** Customer Orders */
 

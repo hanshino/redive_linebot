@@ -1,14 +1,11 @@
 const request = require("supertest");
 const createApp = require("../../helpers/createApp");
 
-jest.mock("../../../src/controller/application/GlobalOrders", () => ({
-  api: {
-    showGlobalOrders: jest.fn((req, res) => res.json([])),
-    insertGlobalOrders: jest.fn((req, res) => res.status(201).json({ success: true })),
-    updateGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
-    deleteGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
-  },
-  GlobalOrderBase: jest.fn(),
+jest.mock("../../../src/handler/GlobalOrders", () => ({
+  showGlobalOrders: jest.fn((req, res) => res.json([])),
+  insertGlobalOrders: jest.fn((req, res) => res.status(201).json({ success: true })),
+  updateGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
+  deleteGlobalOrders: jest.fn((req, res) => res.json({ success: true })),
 }));
 
 let app;

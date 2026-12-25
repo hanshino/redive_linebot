@@ -15,13 +15,11 @@ jest.mock("../../service/GroupAccessService", () => ({ resolve: jest.fn() }));
 
 const ok = (_req, res) => res.json({ ok: true });
 jest.mock("../../controller/application/GroupRecord", () => ({ getRankDatas: jest.fn(ok) }));
-jest.mock("../../controller/application/CustomerOrder", () => ({
-  api: {
-    fetchCustomerOrders: jest.fn(ok),
-    insertOrder: jest.fn(ok),
-    updateOrder: jest.fn(ok),
-    setCustomerOrderStatus: jest.fn(ok),
-  },
+jest.mock("../../handler/CustomerOrder", () => ({
+  fetchCustomerOrders: jest.fn(ok),
+  insertOrder: jest.fn(ok),
+  updateOrder: jest.fn(ok),
+  setCustomerOrderStatus: jest.fn(ok),
 }));
 jest.mock("../../controller/princess/battle", () => ({
   api: {

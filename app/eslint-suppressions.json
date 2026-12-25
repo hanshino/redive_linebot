@@ -730,7 +730,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 4
+      "count": 3
     },
     "no-console": {
       "count": 2
@@ -750,14 +750,6 @@
       "count": 1
     },
     "no-console": {
-      "count": 1
-    }
-  },
-  "src/controller/application/AliasController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -790,40 +782,6 @@
     },
     "prefer-const": {
       "count": 6
-    }
-  },
-  "src/controller/application/CustomerOrder.js": {
-    "arch/no-http-handler": {
-      "count": 4
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 40
-    }
-  },
-  "src/controller/application/GlobalOrders.js": {
-    "arch/no-http-handler": {
-      "count": 4
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 2
-    },
-    "prefer-const": {
-      "count": 4
     }
   },
   "src/controller/application/GroupConfig.js": {
@@ -1051,7 +1009,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     }
   },
   "src/controller/princess/GodStoneShop/__tests__/api.test.js": {
@@ -1259,31 +1217,6 @@
       "count": 1
     }
   },
-  "src/model/application/CustomerOrder.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 4
-    },
-    "prefer-const": {
-      "count": 9
-    }
-  },
-  "src/model/application/GlobalOrders.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 3
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/model/application/GuildConfig.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1486,9 +1419,6 @@
   "src/router/admin.js": {
     "arch/no-javascript": {
       "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
     }
   },
   "src/router/api.js": {
@@ -1499,7 +1429,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 16
+      "count": 15
     },
     "no-console": {
       "count": 1
@@ -1776,39 +1706,6 @@
       "count": 1
     }
   },
-  "src/templates/application/CustomerOrder/console.js": {
-    "arch/no-bot-handler": {
-      "count": 3
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 1
-    }
-  },
-  "src/templates/application/CustomerOrder/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/CustomerOrder/line.js": {
-    "arch/no-bot-handler": {
-      "count": 4
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 2
-    },
-    "prefer-const": {
-      "count": 11
-    }
-  },
   "src/templates/application/Me/Profile.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1842,23 +1739,6 @@
   "src/templates/application/Me/index.js": {
     "arch/no-javascript": {
       "count": 1
-    }
-  },
-  "src/templates/application/Order.js": {
-    "arch/no-bot-handler": {
-      "count": 5
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 8
     }
   },
   "src/templates/application/Prestige/Status.js": {

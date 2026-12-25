@@ -1,5 +1,5 @@
 const { router, route, line } = require("../lib/bot");
-const CustomerOrderModel = require("../model/application/CustomerOrder");
+const CustomerOrderService = require("../service/CustomerOrderService");
 const GuildConfigModel = require("../model/application/GuildConfig");
 const { showHelp } = require("./application/HelpController");
 const lineAPI = require("../lib/line");
@@ -72,10 +72,10 @@ async function HandleJoin(context) {
 
 function HandleUnfollow(context) {
   // 進行自訂指令刪除
-  CustomerOrderModel.orderShutdown(context.event.source.userId);
+  CustomerOrderService.orderShutdown(context.event.source.userId);
 }
 
 function HandleLeave(context) {
   // 進行自訂指令刪除
-  CustomerOrderModel.orderShutdown(context.event.source.groupId || context.event.source.roomId);
+  CustomerOrderService.orderShutdown(context.event.source.groupId || context.event.source.roomId);
 }

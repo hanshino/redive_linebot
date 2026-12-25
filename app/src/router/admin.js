@@ -10,7 +10,7 @@ const router = require("express").Router();
 const { requireAdmin, verifyPrivilege } = require("../middleware/validation");
 const GachaHandler = require("../handler/Gacha");
 const GachaBannerHandler = require("../handler/GachaBanner");
-const GlobalOrdersController = require("../controller/application/GlobalOrders");
+const GlobalOrdersHandler = require("../handler/GlobalOrders");
 const { admin: EquipmentRouter } = require("./Equipment");
 const { admin: CouponRouter } = require("./Coupon");
 const { admin: WorldBossRouter } = require("./WorldBoss");
@@ -55,17 +55,17 @@ router.delete("/gacha-banners/:id", verifyPrivilege(9), GachaBannerHandler.delet
 /**
  * 取得管理員全群指令
  */
-router.get("/global-orders", GlobalOrdersController.api.showGlobalOrders);
+router.get("/global-orders", GlobalOrdersHandler.showGlobalOrders);
 
 /**
  * 新增管理員全群指令
  */
-router.post("/global-orders", verifyPrivilege(9), GlobalOrdersController.api.insertGlobalOrders);
+router.post("/global-orders", verifyPrivilege(9), GlobalOrdersHandler.insertGlobalOrders);
 
 /**
  * 編輯管理員全群指令
  */
-router.put("/global-orders", verifyPrivilege(9), GlobalOrdersController.api.updateGlobalOrders);
+router.put("/global-orders", verifyPrivilege(9), GlobalOrdersHandler.updateGlobalOrders);
 
 /**
  * 刪除管理員全群指令
@@ -73,7 +73,7 @@ router.put("/global-orders", verifyPrivilege(9), GlobalOrdersController.api.upda
 router.delete(
   "/global-orders/:orderKey",
   verifyPrivilege(9),
-  GlobalOrdersController.api.deleteGlobalOrders
+  GlobalOrdersHandler.deleteGlobalOrders
 );
 
 module.exports = router;

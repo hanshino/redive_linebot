@@ -8,3 +8,10 @@ export function optionalText(value: unknown): string | null {
   if (typeof value === "number") return String(value);
   throw new TypeError("Expected text");
 }
+
+/** The same for a column that takes no null: absent is refused too. */
+export function requiredText(value: unknown): string {
+  const text = optionalText(value);
+  if (text === null) throw new TypeError("Expected text");
+  return text;
+}

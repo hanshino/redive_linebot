@@ -16,7 +16,6 @@ const commonTemplate = require("./templates/common");
 const config = require("./middleware/config");
 const GroupStatusController = require("./controller/application/GroupStatusController");
 const { GlobalOrderBase } = require("./controller/application/GlobalOrders");
-const { showOrderManager } = require("./templates/application/CustomerOrder/line");
 const ChatLevelController = require("./controller/application/ChatLevelController");
 const WeatherController = require("./controller/application/WeatherController");
 const YearRecapController = require("./controller/application/YearRecapController");
@@ -302,7 +301,7 @@ function CustomerOrder(context) {
   if (context.state.guildConfig.CustomerOrder === "N") return [];
 
   return [
-    text(/^[#.]?(指令列表|orderlist)$/, showOrderManager),
+    text(/^[#.]?(指令列表|orderlist)$/, customerOrder.showOrderManager),
     text(/^[#.]?新增指令/, withProps(customerOrder.insertCustomerOrder, { touchType: 1 })),
     text(/^[#.]?新增關鍵字指令/, withProps(customerOrder.insertCustomerOrder, { touchType: 2 })),
     text(

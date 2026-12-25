@@ -6,6 +6,8 @@ import { format } from "node:util";
 import config from "config";
 import * as Inventory from "../model/application/Inventory";
 import type { OwnedCharacter } from "../model/application/Inventory";
+import * as Character from "../model/princess/character";
+import type { CharacterInfo } from "../model/princess/character";
 import * as UnitProfile from "../model/princess/character/UnitProfile";
 import { transaction } from "../model/queryBuilder";
 import * as StoneLedger from "./StoneLedger";
@@ -177,6 +179,11 @@ export async function rankUp(request: RankUpRequest): Promise<RankUpResult> {
   }
 
   return { ...prepared, status: "done" };
+}
+
+/** 全角色的名稱與初始星數 */
+export function listCharacters(): CharacterInfo[] {
+  return Character.getDatas();
 }
 
 /** 全角色的立繪與頭像網址 */

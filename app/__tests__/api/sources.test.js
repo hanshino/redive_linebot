@@ -7,19 +7,14 @@ jest.mock("../../src/service/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
-jest.mock("../../src/controller/application/CustomerOrder", () => ({
-  api: {
-    fetchCustomerOrders: jest.fn((req, res) => res.json({ orders: [] })),
-    insertOrder: jest.fn((req, res) => res.status(201).json({ success: true })),
-    updateOrder: jest.fn((req, res) => res.json({ success: true })),
-    setCustomerOrderStatus: jest.fn((req, res) => res.json({ success: true })),
-  },
-  insertCustomerOrder: jest.fn(),
-  CustomerOrderDetect: jest.fn(),
-  deleteCustomerOrder: jest.fn(),
+jest.mock("../../src/handler/CustomerOrder", () => ({
+  fetchCustomerOrders: jest.fn((req, res) => res.json({ orders: [] })),
+  insertOrder: jest.fn((req, res) => res.status(201).json({ success: true })),
+  updateOrder: jest.fn((req, res) => res.json({ success: true })),
+  setCustomerOrderStatus: jest.fn((req, res) => res.json({ success: true })),
 }));
 
-const CustomerOrderController = require("../../src/controller/application/CustomerOrder");
+const CustomerOrderHandler = require("../../src/handler/CustomerOrder");
 
 const sourceId = "C" + "a".repeat(32);
 
@@ -39,7 +34,7 @@ describe("Customer Order API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ orders: [] });
-      expect(CustomerOrderController.api.fetchCustomerOrders).toHaveBeenCalledTimes(1);
+      expect(CustomerOrderHandler.fetchCustomerOrders).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -51,7 +46,7 @@ describe("Customer Order API endpoints", () => {
 
       expect(res.status).toBe(201);
       expect(res.body).toEqual({ success: true });
-      expect(CustomerOrderController.api.insertOrder).toHaveBeenCalledTimes(1);
+      expect(CustomerOrderHandler.insertOrder).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -63,7 +58,7 @@ describe("Customer Order API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(CustomerOrderController.api.updateOrder).toHaveBeenCalledTimes(1);
+      expect(CustomerOrderHandler.updateOrder).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -73,7 +68,7 @@ describe("Customer Order API endpoints", () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ success: true });
-      expect(CustomerOrderController.api.setCustomerOrderStatus).toHaveBeenCalledTimes(1);
+      expect(CustomerOrderHandler.setCustomerOrderStatus).toHaveBeenCalledTimes(1);
     });
   });
 });
