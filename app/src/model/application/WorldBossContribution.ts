@@ -1,12 +1,25 @@
-import { sql } from "kysely";
+import { sql, type Insertable } from "kysely";
 import { canonicalUnsignedInteger } from "../../util/decimalInteger";
 import { queryBuilder, type Executor, type Id } from "../queryBuilder";
+import type { WorldBossContribution as WorldBossContributionTable } from "../schema.generated";
 
 // SUM over a BIGINT column is a DECIMAL, which mysql2 returns as a string; over no rows it is NULL.
 type Sum = string | null;
 
 function sumOrZero(value: Sum | undefined): string {
   return value === null || value === undefined ? "0" : canonicalUnsignedInteger(value);
+}
+
+/** @returns the new contribution id */
+export async function insert(
+  trx: Executor,
+  row: Insertable<WorldBossContributionTable>
+): Promise<number> {
+  const result = await queryBuilder(trx)
+    .insertInto("world_boss_contribution")
+    .values(row)
+    .executeTakeFirstOrThrow();
+  return Number(result.insertId);
 }
 
 export async function sumCostInRange(

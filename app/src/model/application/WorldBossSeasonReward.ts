@@ -30,6 +30,33 @@ export async function tryInsert(
   }
 }
 
+/** Unlike tryInsert, a duplicate throws: the caller decides which unique index it may ignore. */
+export async function insert(
+  trx: Executor,
+  payload: Insertable<WorldBossSeasonRewardTable>
+): Promise<void> {
+  await queryBuilder(trx).insertInto("world_boss_season_reward").values(payload).execute();
+}
+
+/** Marks a ledger row as paid; a row that already is keeps its first paid_at. */
+export async function markPaid(trx: Executor, id: Id, paidAt: Date): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("world_boss_season_reward")
+    .set({ paid_at: paidAt })
+    .where("id", "=", id)
+    .where("paid_at", "is", null)
+    .execute();
+}
+
+export async function listBySeason(seasonId: Id, trx?: Executor | null): Promise<SeasonReward[]> {
+  return await queryBuilder(trx)
+    .selectFrom("world_boss_season_reward")
+    .selectAll()
+    .where("season_id", "=", seasonId)
+    .orderBy("user_id", "asc")
+    .execute();
+}
+
 export async function findForUpdate(
   seasonId: Id,
   userId: string,

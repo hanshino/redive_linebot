@@ -5,6 +5,8 @@ import type { WorldBossScoreEvent as WorldBossScoreEventTable } from "../schema.
 
 export const TABLE = "world_boss_score_event";
 
+export type NewScoreEvent = Insertable<WorldBossScoreEventTable>;
+
 // direct = 自己打出的 raw damage；assist = 留下效果的人；relay = 接棒引爆 banner 的人。
 export const KINDS = { DIRECT: "direct", ASSIST: "assist", RELAY: "relay" } as const;
 
@@ -33,10 +35,7 @@ export function withCompetitionRank<T extends { total_score: unknown }>(rows: T[
   });
 }
 
-export async function insertMany(
-  trx: Executor,
-  rows: Insertable<WorldBossScoreEventTable>[]
-): Promise<void> {
+export async function insertMany(trx: Executor, rows: NewScoreEvent[]): Promise<void> {
   if (rows.length === 0) return;
   await queryBuilder(trx).insertInto("world_boss_score_event").values(rows).execute();
 }

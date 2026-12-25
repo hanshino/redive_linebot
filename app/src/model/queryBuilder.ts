@@ -3,7 +3,7 @@
 // one timezone / big-number configuration, keeps knex's query events firing for queryProfiler,
 // and lets a query join a transaction that knex opened: pass that transaction in.
 //
-// Transactions are opened with knex (`mysql.transaction(async trx => ...)`), never with Kysely.
+// Transactions are opened with `transaction` below (knex underneath), never with Kysely.
 import type { Knex } from "knex";
 import {
   Kysely,
@@ -94,6 +94,14 @@ class KnexDriver implements Driver {
   public destroy(): Promise<void> {
     return Promise.resolve();
   }
+}
+
+/**
+ * Runs `work` in one transaction: committed when it resolves, rolled back when it throws.
+ * This is how a service opens a transaction; it passes `trx` to every model call inside.
+ */
+export async function transaction<T>(work: (trx: Transaction) => Promise<T>): Promise<T> {
+  return await mysql.transaction(work);
 }
 
 const builders = new WeakMap<object, Kysely<DB>>();

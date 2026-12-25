@@ -1955,16 +1955,6 @@
       "count": 1
     }
   },
-  "src/model/application/MinigameLevel.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/MinigameLevelUnit.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/PlayerEquipment.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2586,11 +2576,6 @@
       "count": 1
     }
   },
-  "src/service/MinigameService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/service/PrestigeService.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2678,32 +2663,6 @@
   },
   "src/service/TodayService.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/WorldBossAttackService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/WorldBossBattleService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/WorldBossCatalogService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/WorldBossSeasonService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },

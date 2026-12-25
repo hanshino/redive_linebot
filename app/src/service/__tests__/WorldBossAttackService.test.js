@@ -293,7 +293,8 @@ describe("WorldBossAttackService — the shared attack seam", () => {
     expect(redis.set).toHaveBeenCalledTimes(1);
     const [key, token, options] = redis.set.mock.calls[0];
     expect(key).toBe(`worldboss-v2:${USER}`);
-    expect(options).toEqual({ EX: 5, NX: true });
+    // node-redis sends this as `SET key token EX 5 NX`; the flat { EX, NX } form is deprecated.
+    expect(options).toEqual({ expiration: { type: "EX", value: 5 }, condition: "NX" });
     // The value is an ownership token, not a constant: release must be a
     // compare-and-delete so a late release cannot wipe a successor's reservation.
     expect(typeof token).toBe("string");

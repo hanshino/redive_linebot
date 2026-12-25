@@ -7,6 +7,8 @@ import type {
 
 export const TABLE = "world_boss_round";
 
+export type NewRound = Insertable<WorldBossRoundTable>;
+
 /** A round with the roster entry it was opened for. */
 export type RoundWithBoss = Pick<
   Selectable<WorldBossRoundTable>,
@@ -104,10 +106,19 @@ export async function findByIdForUpdate(
     .executeTakeFirst();
 }
 
-export async function insertCycle(
-  trx: Executor,
-  rows: Insertable<WorldBossRoundTable>[]
-): Promise<void> {
+export async function insertCycle(trx: Executor, rows: NewRound[]): Promise<void> {
   if (rows.length === 0) return;
   await queryBuilder(trx).insertInto("world_boss_round").values(rows).execute();
+}
+
+export async function updateHp(
+  trx: Executor,
+  roundId: Id,
+  { currentHp, clearedAt }: { currentHp: string; clearedAt: Date | null }
+): Promise<void> {
+  await queryBuilder(trx)
+    .updateTable("world_boss_round")
+    .set({ current_hp: currentHp, cleared_at: clearedAt })
+    .where("id", "=", roundId)
+    .execute();
 }
