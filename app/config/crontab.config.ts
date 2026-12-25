@@ -46,7 +46,7 @@ export const crontab: CronEntry[] = [
   {
     name: "Broadcast Queue Drainer",
     description:
-      "consume BROADCAST_QUEUE_* keys and reply to groups when a fresh token is available",
+      "consume broadcast:queue:* keys and reply to groups when a fresh token is available",
     period: ["*/30", "*", "*", "*", "*", "*"],
     immediate: false,
     require_path: "./bin/BroadcastQueueDrainer",

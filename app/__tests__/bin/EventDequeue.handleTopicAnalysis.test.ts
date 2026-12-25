@@ -36,7 +36,7 @@ describe("EventDequeue.handleTopicAnalysis", () => {
 
     expect(redis.lPush).toHaveBeenCalledTimes(1);
     const [key, raw] = jest.mocked(redis.lPush).mock.calls[0] ?? [];
-    expect(key).toBe("TOPIC_ANALYSIS_RECORD");
+    expect(key).toBe("topic:message-queue");
     expect(JSON.parse(String(raw))).toEqual({
       userId: "Uaaa",
       groupId: "Gbbb",
@@ -118,11 +118,11 @@ describe("EventDequeue.handleTopicAnalysis", () => {
     expect(payload.text).toBe(" 笑死 ");
   });
 
-  describe("TOPIC_ANALYSIS_PAUSED kill-switch", () => {
+  describe("topic:paused kill-switch", () => {
     it("short-circuits when flag is '1'", async () => {
       jest
         .mocked(redis.get)
-        .mockImplementation(key => Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "1" : null));
+        .mockImplementation(key => Promise.resolve(key === "topic:paused" ? "1" : null));
       await handleTopicAnalysis(groupTextEvent());
       expect(redis.lPush).not.toHaveBeenCalled();
     });
@@ -130,7 +130,7 @@ describe("EventDequeue.handleTopicAnalysis", () => {
     it("still records when flag is '0'", async () => {
       jest
         .mocked(redis.get)
-        .mockImplementation(key => Promise.resolve(key === "TOPIC_ANALYSIS_PAUSED" ? "0" : null));
+        .mockImplementation(key => Promise.resolve(key === "topic:paused" ? "0" : null));
       await handleTopicAnalysis(groupTextEvent());
       expect(redis.lPush).toHaveBeenCalledTimes(1);
     });

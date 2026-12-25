@@ -95,19 +95,19 @@ export async function topCollectors(
 /**
  * How many items each player has, 女神石 aside.
  * @param options.direction "desc" for the biggest collections first
- * @param options.limit 0 for every player
  */
 export async function countItemsByUser(
   { direction, limit }: { direction: "asc" | "desc"; limit: number },
   trx?: Executor | null
 ): Promise<{ userId: string; cnt: number }[]> {
-  const query = queryBuilder(trx)
+  return await queryBuilder(trx)
     .selectFrom("inventory")
     .select(eb => ["userId", eb.fn.count<number>("itemId").as("cnt")])
     .where("itemId", "!=", STONE_ITEM_ID)
     .groupBy("userId")
-    .orderBy("cnt", direction);
-  return await (limit === 0 ? query : query.limit(limit)).execute();
+    .orderBy("cnt", direction)
+    .limit(limit)
+    .execute();
 }
 
 /** The ids of the player's items, 女神石 aside, in id order. */

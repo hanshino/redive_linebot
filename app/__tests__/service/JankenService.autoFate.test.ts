@@ -76,9 +76,9 @@ describe("JankenService.autoFateIfEligible", () => {
       role: "p2",
       choice: result.choice,
     });
-    // submitChoice writes to redis under jankenDecide:{matchId}:{userId}
+    // submitChoice writes to redis under janken:choice:{matchId}:{userId}
     expect(redis.set).toHaveBeenCalledWith(
-      "jankenDecide:match-1:Up2",
+      "janken:choice:match-1:Up2",
       result.choice,
       expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 } })
     );
@@ -138,7 +138,7 @@ describe("JankenService.autoFateIfEligible", () => {
       expect(
         jest
           .mocked(redis.set)
-          .mock.calls.some(c => String(c[0]).startsWith("jankenDecide:match-b:"))
+          .mock.calls.some(c => String(c[0]).startsWith("janken:choice:match-b:"))
       ).toBe(false);
     });
 

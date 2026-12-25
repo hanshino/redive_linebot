@@ -161,9 +161,9 @@ describe("M4 integration: push -> drain -> reply", () => {
     expect(messages).toEqual([{ type: "text", text: "通過了 ★1 的試煉，永久解放 永久 XP +1%" }]);
 
     // token consumed (zRem'd)
-    expect(store.zsets.get("REPLY_TOKEN_QUEUE_Gxyz")).toEqual([]);
+    expect(store.zsets.get("reply-token:queue:Gxyz")).toEqual([]);
     // queue drained
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toEqual([]);
   });
 
   it("preserves events when no fresh token exists (drain is a no-op)", async () => {
@@ -173,7 +173,7 @@ describe("M4 integration: push -> drain -> reply", () => {
 
     expect(result).toEqual({ drained: 0, reason: "no_token" });
     expect(lineClient.reply).not.toHaveBeenCalled();
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toHaveLength(1);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toHaveLength(1);
   });
 
   it("drops expired tokens (>55s old) and falls through to no_token", async () => {
@@ -211,16 +211,16 @@ describe("M4 integration: push -> drain -> reply", () => {
     lineClient.reply.mockRejectedValueOnce(new Error("Invalid reply token"));
     const first = await broadcastQueue.drain("Gxyz", { lineClient, replyTokenQueue });
     expect(first.reason).toBe("reply_failed");
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toHaveLength(1);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toHaveLength(1);
 
     // The failed attempt released its own lock on the way out, so the immediate
     // retry is not turned away — no waiting out the TTL.
-    expect(store.strings.has("BROADCAST_DRAIN_LOCK_Gxyz")).toBe(false);
+    expect(store.strings.has("broadcast:drain-lock:Gxyz")).toBe(false);
 
     // Next drain picks up the other still-fresh token and succeeds
     const second = await broadcastQueue.drain("Gxyz", { lineClient, replyTokenQueue });
     expect(second).toEqual({ drained: 1 });
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toEqual([]);
   });
 });
 
@@ -284,10 +284,10 @@ describe("concurrent drain on one group", () => {
     expect(client.reply).toHaveBeenCalledTimes(1);
     expect(client.reply.mock.calls[0]?.[1].map(textOf)).toEqual(["event-1", "event-2"]);
     expect(redis.lTrim).toHaveBeenCalledTimes(1);
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toEqual([]);
     // Exactly one token was consumed: the loser never reached pullFreshToken, so
     // the other is still available for the next cycle.
-    expect(store.zsets.get("REPLY_TOKEN_QUEUE_Gxyz")?.map(m => m.value)).toEqual([
+    expect(store.zsets.get("reply-token:queue:Gxyz")?.map(m => m.value)).toEqual([
       "tok-eventdequeue",
     ]);
   });
@@ -312,15 +312,15 @@ describe("concurrent drain on one group", () => {
     expect(client.reply).toHaveBeenCalledTimes(1);
     expect(client.reply.mock.calls[0]?.[1].map(textOf)).toEqual(["in-batch"]);
     // The late event survives the winner's lTrim and is still deliverable.
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")?.map(queuedText)).toEqual(["arrived-late"]);
+    expect(store.lists.get("broadcast:queue:Gxyz")?.map(queuedText)).toEqual(["arrived-late"]);
 
     // The winner released its own lock when it finished, so the late event is
     // deliverable immediately rather than after the TTL.
-    expect(store.strings.has("BROADCAST_DRAIN_LOCK_Gxyz")).toBe(false);
+    expect(store.strings.has("broadcast:drain-lock:Gxyz")).toBe(false);
     const third = await broadcastQueue.drain("Gxyz", { lineClient, replyTokenQueue });
     expect(third).toEqual({ drained: 1 });
     expect(lineClient.reply.mock.calls[0][1].map(textOf)).toEqual(["arrived-late"]);
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toEqual([]);
   });
 
   it("serialises a burst of five simultaneous drains into one delivery", async () => {
@@ -337,7 +337,7 @@ describe("concurrent drain on one group", () => {
     expect(results.filter(r => r.reason === "locked")).toHaveLength(4);
     expect(lineClient.reply).toHaveBeenCalledTimes(1);
     expect(redis.lTrim).toHaveBeenCalledTimes(1);
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toEqual([]);
   });
 
   it("keeps different groups independent — one group's lock never blocks another", async () => {
@@ -355,8 +355,8 @@ describe("concurrent drain on one group", () => {
     expect(one).toEqual({ drained: 1 });
     expect(two).toEqual({ drained: 1 });
     expect(lineClient.reply).toHaveBeenCalledTimes(2);
-    expect(store.lists.get("BROADCAST_QUEUE_Gone")).toEqual([]);
-    expect(store.lists.get("BROADCAST_QUEUE_Gtwo")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gone")).toEqual([]);
+    expect(store.lists.get("broadcast:queue:Gtwo")).toEqual([]);
   });
 
   it("releases the lock at the end of each drain so the next cycle proceeds", async () => {
@@ -366,7 +366,7 @@ describe("concurrent drain on one group", () => {
 
     // Previously this needed the 10s TTL to lapse; the compare-and-delete
     // release makes the very next drain eligible.
-    expect(store.strings.has("BROADCAST_DRAIN_LOCK_Gxyz")).toBe(false);
+    expect(store.strings.has("broadcast:drain-lock:Gxyz")).toBe(false);
 
     await broadcastQueue.pushEvent("Gxyz", { type: "prestige", text: "second" });
     await replyTokenQueue.saveToken("Gxyz", "tok-2", Date.now());
@@ -392,7 +392,7 @@ describe("concurrent drain on one group", () => {
       // Mid-reply the TTL lapses and another drainer takes the key. Overwriting
       // the value is exactly what SET NX does after an expiry.
       reply: jest.fn(() => {
-        store.strings.set("BROADCAST_DRAIN_LOCK_Gxyz", "successor-token");
+        store.strings.set("broadcast:drain-lock:Gxyz", "successor-token");
         return Promise.resolve({});
       }),
     };
@@ -406,10 +406,10 @@ describe("concurrent drain on one group", () => {
     expect(result).toEqual({ drained: 0, reason: "lock_lost" });
     expect(redis.lTrim).not.toHaveBeenCalled();
     // The event is still queued — undelivered-looking but not lost.
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")).toHaveLength(1);
+    expect(store.lists.get("broadcast:queue:Gxyz")).toHaveLength(1);
     // The successor's lock is untouched: our release compared and found a
     // foreign token.
-    expect(store.strings.get("BROADCAST_DRAIN_LOCK_Gxyz")).toBe("successor-token");
+    expect(store.strings.get("broadcast:drain-lock:Gxyz")).toBe("successor-token");
     expect(logger.error).toHaveBeenCalled();
   });
 
@@ -421,7 +421,7 @@ describe("concurrent drain on one group", () => {
       reply: jest.fn(async () => {
         // Lock lapses and is taken over, and a new event lands, both while the
         // reply is in flight.
-        store.strings.set("BROADCAST_DRAIN_LOCK_Gxyz", "successor-token");
+        store.strings.set("broadcast:drain-lock:Gxyz", "successor-token");
         await broadcastQueue.pushEvent("Gxyz", { type: "prestige", text: "arrived-late" });
         return {};
       }),
@@ -431,7 +431,7 @@ describe("concurrent drain on one group", () => {
 
     // The old TTL-only code would lTrim(0, -2) here and silently delete
     // "arrived-late", which was never sent.
-    expect(store.lists.get("BROADCAST_QUEUE_Gxyz")?.map(queuedText)).toEqual([
+    expect(store.lists.get("broadcast:queue:Gxyz")?.map(queuedText)).toEqual([
       "arrived-late",
       "in-batch",
     ]);

@@ -342,7 +342,7 @@ describe("worldBossAttack postback — group attack", () => {
     redis.set.mockResolvedValue(null);
     const ctx = postbackContext("worldBossAttack");
     await runPostback(ctx);
-    expect(redis.set).toHaveBeenCalledWith("Postback_Uworldboss_worldBossAttack", 1, {
+    expect(redis.set).toHaveBeenCalledWith("postback:cooldown:Uworldboss:worldBossAttack", 1, {
       expiration: { type: "EX", value: 1 },
       condition: "NX",
     });
@@ -354,7 +354,7 @@ describe("worldBossAttack postback — group attack", () => {
     redis.set.mockResolvedValue(null);
     const ctx = postbackContext("janken", "Ulegacy", 7);
     await runPostback(ctx);
-    expect(redis.set).toHaveBeenCalledWith("Postback_Ulegacy_janken", 1, {
+    expect(redis.set).toHaveBeenCalledWith("postback:cooldown:Ulegacy:janken", 1, {
       expiration: { type: "EX", value: 7 },
       condition: "NX",
     });

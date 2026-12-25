@@ -1,4 +1,4 @@
-// The worker's side of the ChatBotEvent list: every webhook event the bot received is taken off it
+// The worker's side of the event queue: every webhook event the bot received is taken off it
 // once a second, to track members, record XP and topics, and keep the reply tokens.
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";

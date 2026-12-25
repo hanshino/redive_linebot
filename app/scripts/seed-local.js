@@ -232,7 +232,7 @@ async function removeAll() {
   fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2));
   const keys = await withRedis(async r => {
     let n = 0;
-    for (const p of ["*C5eed000000*", "*U5eed000000*", "AchievementRanking_v2", "GachaRank_*"])
+    for (const p of ["*C5eed000000*", "*U5eed000000*", "achievement:ranking:*", "gacha:rank:*"])
       n += await delPattern(r, p);
     return n;
   });
@@ -462,13 +462,16 @@ async function seed() {
         MR_MODIFYDTM: minsAgo(lastAgo),
       });
       redisSets.push([
-        "GroupMemberProfile_" + g.id + "_" + m.u,
+        "line:member-profile:" + g.id + ":" + m.u,
         { userId: m.u, displayName: nameOf(m.u), pictureUrl: picOf(m.u), language: "zh-Hant" },
       ]);
       add("guildMembers");
     }
-    redisSets.push([g.id + "_summary", { groupId: g.id, groupName: g.name, pictureUrl: g.pic }]);
-    redisSets.push([g.id + "_count", { count: all.length + ri(0, 3) }]);
+    redisSets.push([
+      "line:group-summary:" + g.id,
+      { groupId: g.id, groupName: g.name, pictureUrl: g.pic },
+    ]);
+    redisSets.push(["line:group-count:" + g.id, { count: all.length + ri(0, 3) }]);
 
     // custom orders
     const orders = [
@@ -1671,12 +1674,12 @@ async function seed() {
   );
   const deleted = await withRedis(async r => {
     let n = 0;
-    for (const p of ["*C5eed000000*", "*U5eed000000*", "AchievementRanking_v2", "GachaRank_*"])
+    for (const p of ["*C5eed000000*", "*U5eed000000*", "achievement:ranking:*", "gacha:rank:*"])
       n += await delPattern(r, p);
     for (const [k, v] of redisSets) await r.set(k, JSON.stringify(v), { EX: 30 * 86400 });
     // The key GachaRankService reads for the default top ten with names.
     await r.set(
-      "GachaRank_0_10_named",
+      "gacha:rank:0",
       JSON.stringify(gachaRank.map(x => ({ ...x, displayName: names[x.userId] || "路人甲" }))),
       { EX: 86400 }
     );
@@ -1687,7 +1690,7 @@ async function seed() {
     deleted +
     " stale keys; set " +
     redisSets.length +
-    " group/member caches (30d) + GachaRank_0_10_named (24h)";
+    " group/member caches (30d) + gacha:rank:0 (24h)";
 }
 
 (async () => {

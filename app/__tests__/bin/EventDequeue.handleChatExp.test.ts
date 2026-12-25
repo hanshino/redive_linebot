@@ -59,7 +59,7 @@ describe("EventDequeue.handleChatExp", () => {
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", groupId: "Gbbb", ts: 1700000000000 }));
 
-    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
+    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "chat:exp-queue");
     expect(pushCall).toBeDefined();
     const payload = JSON.parse(String(pushCall?.[1]));
     expect(payload).toEqual(
@@ -75,47 +75,47 @@ describe("EventDequeue.handleChatExp", () => {
 
   it("computes timeSinceLastMsg from previous touch TS", async () => {
     jest.mocked(redis.get).mockImplementation(key => {
-      if (key === "CHAT_TOUCH_TIMESTAMP_Uaaa") return Promise.resolve("1699999997000");
+      if (key === "chat:last-message:Uaaa") return Promise.resolve("1699999997000");
       return Promise.resolve(null);
     });
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "CHAT_EXP_RECORD");
+    const pushCall = jest.mocked(redis.lPush).mock.calls.find(c => c[0] === "chat:exp-queue");
     const payload = JSON.parse(String(pushCall?.[1]));
     expect(payload.timeSinceLastMsg).toBe(3000);
   });
 
   // 48h: must exceed silence_burst's largest threshold (24h) so a long silence
   // stays distinguishable from an expired marker — see handleChatExp.
-  it("sets CHAT_TOUCH_TIMESTAMP_{userId} with 48h TTL", async () => {
+  it("sets chat:last-message:{userId} with 48h TTL", async () => {
     jest.mocked(redis.get).mockResolvedValue(null);
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-    expect(redis.set).toHaveBeenCalledWith("CHAT_TOUCH_TIMESTAMP_Uaaa", "1700000000000", {
+    expect(redis.set).toHaveBeenCalledWith("chat:last-message:Uaaa", "1700000000000", {
       expiration: { type: "EX", value: 172800 },
     });
   });
 
   it("always updates touch TS even when timeSinceLastMsg < 1s", async () => {
     jest.mocked(redis.get).mockImplementation(key => {
-      if (key === "CHAT_TOUCH_TIMESTAMP_Uaaa") return Promise.resolve("1699999999500");
+      if (key === "chat:last-message:Uaaa") return Promise.resolve("1699999999500");
       return Promise.resolve(null);
     });
 
     await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-    expect(redis.set).toHaveBeenCalledWith("CHAT_TOUCH_TIMESTAMP_Uaaa", "1700000000000", {
+    expect(redis.set).toHaveBeenCalledWith("chat:last-message:Uaaa", "1700000000000", {
       expiration: { type: "EX", value: 172800 },
     });
   });
 
-  describe("CHAT_XP_PAUSED kill-switch", () => {
+  describe("chat:exp-paused kill-switch", () => {
     it("short-circuits when flag is '1' — no touch TS, no XP push", async () => {
       jest
         .mocked(redis.get)
-        .mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "1" : null));
+        .mockImplementation(key => Promise.resolve(key === "chat:exp-paused" ? "1" : null));
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
@@ -128,17 +128,17 @@ describe("EventDequeue.handleChatExp", () => {
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-      expect(redis.lPush).toHaveBeenCalledWith("CHAT_EXP_RECORD", expect.any(String));
+      expect(redis.lPush).toHaveBeenCalledWith("chat:exp-queue", expect.any(String));
     });
 
     it("still records when flag is '0'", async () => {
       jest
         .mocked(redis.get)
-        .mockImplementation(key => Promise.resolve(key === "CHAT_XP_PAUSED" ? "0" : null));
+        .mockImplementation(key => Promise.resolve(key === "chat:exp-paused" ? "0" : null));
 
       await handleChatExp(groupTextEvent({ userId: "Uaaa", ts: 1700000000000 }));
 
-      expect(redis.lPush).toHaveBeenCalledWith("CHAT_EXP_RECORD", expect.any(String));
+      expect(redis.lPush).toHaveBeenCalledWith("chat:exp-queue", expect.any(String));
     });
   });
 });

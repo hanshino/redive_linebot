@@ -64,14 +64,14 @@ describe("rollback-prestige-system", () => {
   });
 
   describe("pause guard", () => {
-    it("aborts when CHAT_XP_PAUSED is unset", async () => {
+    it("aborts when chat:exp-paused is unset", async () => {
       jest.mocked(redis.get).mockResolvedValueOnce(null);
-      await expect(main()).rejects.toThrow(/CHAT_XP_PAUSED is not set/);
+      await expect(main()).rejects.toThrow(/chat:exp-paused is not set/);
     });
 
-    it("aborts when CHAT_XP_PAUSED is '0'", async () => {
+    it("aborts when chat:exp-paused is '0'", async () => {
       jest.mocked(redis.get).mockResolvedValueOnce("0");
-      await expect(main()).rejects.toThrow(/CHAT_XP_PAUSED is not set/);
+      await expect(main()).rejects.toThrow(/chat:exp-paused is not set/);
     });
   });
 

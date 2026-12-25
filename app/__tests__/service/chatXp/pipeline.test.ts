@@ -57,7 +57,7 @@ describe("pipeline.processBatch", () => {
     jest.spyOn(ChatExpUnit, "all").mockResolvedValue(EXP_UNIT_ROWS);
     jest.spyOn(ChatWeatherService, "getWeatherForDate").mockResolvedValue(null);
     jest.mocked(redis.get).mockImplementation(key => {
-      if (key === "CHAT_GLOBAL_RATE") return Promise.resolve(null);
+      if (key === "chat:exp-rate") return Promise.resolve(null);
       return Promise.resolve(null);
     });
   });
@@ -360,9 +360,9 @@ describe("pipeline.processBatch", () => {
     expect(insertedAt(1).getTime()).toBe(1700000010000);
   });
 
-  it("reads CHAT_GLOBAL_RATE when present", async () => {
+  it("reads chat:exp-rate when present", async () => {
     jest.mocked(redis.get).mockImplementation(key => {
-      if (key === "CHAT_GLOBAL_RATE") return Promise.resolve("120");
+      if (key === "chat:exp-rate") return Promise.resolve("120");
       return Promise.resolve(null);
     });
     loadSpy.mockResolvedValueOnce(baseState);
