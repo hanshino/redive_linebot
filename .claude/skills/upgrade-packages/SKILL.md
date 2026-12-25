@@ -1,11 +1,11 @@
 ---
 name: upgrade-packages
-description: Audit and upgrade npm packages in app/ and frontend/ to mitigate security risks and keep dependencies current. Runs `ncu` + `yarn audit`, classifies each upgrade as safe / needs-review / skip based on semver and known breaking changes, delegates deeper investigation to the document-specialist agent, then applies approved upgrades, runs `yarn install`, and smoke-tests the result. Use this skill whenever the user says "升級套件", "update packages", "upgrade deps", "check package updates", "ncu", "資安檢查", "audit packages", or any variation of wanting to refresh dependencies / patch vulnerabilities. Also trigger when the user mentions CVE, vulnerability scan, or outdated npm packages in the context of this repo.
+description: Audit and upgrade npm packages in app/ and frontend/ to mitigate security risks and keep dependencies current. Runs `ncu` + `yarn audit`, classifies each upgrade as safe / needs-review / skip based on semver and known breaking changes, researches the risky ones, then applies approved upgrades, runs `yarn install`, and smoke-tests the result. Use this skill whenever the user says "升級套件", "update packages", "upgrade deps", "check package updates", "ncu", "資安檢查", "audit packages", or any variation of wanting to refresh dependencies / patch vulnerabilities. Also trigger when the user mentions CVE, vulnerability scan, or outdated npm packages in the context of this repo.
 ---
 
 # Upgrade Packages
 
-Two workspaces only: `app/` (native LINE backend + Express + Socket.IO) and `frontend/` (React 19 + MUI 7 + Vite). Both use **yarn**, not npm. Run every workspace step inside its own directory.
+Two workspaces only: `app/` (native LINE backend + Express + Socket.IO) and `frontend/` (React 19 + Tailwind v4 + shadcn/ui + Vite). Both use **yarn**, not npm. Run every workspace step inside its own directory.
 
 ## Workflow
 
@@ -27,7 +27,7 @@ Parallelise across workspaces: 4 commands total, all independent.
 **Transitive advisories matter.** `ncu -u` only rewrites top-level `package.json`, so it cannot fix all transitive advisories. For each transitive advisory, consider:
 
 - Is the vulnerable path reachable from our code or only used by development tooling?
-- Can a yarn `resolutions` block in the root `package.json` pin the transitive dep to a patched version without breaking the parent?
+- Can a yarn `resolutions` entry in that package's own `package.json` (`app/` or `frontend/`; the root one does not apply to them) pin the transitive dep to a patched version without breaking the parent?
 - Is there a newer parent dependency that cuts the vulnerable chain?
 
 Include these questions in the needs-review bucket when the CVE is critical/high.
@@ -39,38 +39,27 @@ For every package `ncu` flags, tag it into one of three buckets using semver + c
 | Bucket           | Criteria                                                                                                                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **safe**         | patch / minor bump, no known breaking changelog entry, or explicitly addresses a `yarn audit` advisory                                         |
-| **needs-review** | major bump, or minor bump on a package known to change APIs (React, MUI, Knex, @line/bot-sdk, Vite, ESLint, Jest, Socket.IO, react-router-dom) |
+| **needs-review** | major bump, or minor bump on a package known to change APIs (React, Tailwind, Radix, motion, Knex, @line/bot-sdk, Vite, ESLint, Jest, Socket.IO, react-router) |
 | **skip**         | pinned on purpose (e.g. React 19 ecosystem locks), or breaking change with no security benefit                                                 |
 
 Hints from `CLAUDE.md`:
 
-- Frontend is mid-migration to MUI 7 card layouts — watch MUI/Emotion majors.
+- Frontend is Tailwind v4 + shadcn/ui (Radix) + motion + React Router 8 — watch majors of those.
 - Backend is CommonJS. Don't silently bump packages that have gone ESM-only (chalk, node-fetch, got v12+, nanoid v4+, etc.) — those are `skip` or `needs-review`.
 - Knex + `better-sqlite3` have native bindings — major bumps are `needs-review`.
-- `react-router-dom` v7 and MUI `x-data-grid` v8 are already in use, don't regress.
+- `kysely` stays on 0.28: 0.29 is ESM-only and Jest cannot `require` it. Classify it as `skip`, although it is a minor bump.
 
-### Step 3 — Research needs-review items (delegate)
+### Step 3 — Research needs-review items
 
-For every package in the **needs-review** bucket, delegate a short investigation to the `oh-my-claudecode:document-specialist` agent (sonnet). Batch them: one agent call per workspace, listing every needs-review package in that workspace. The agent should pull the changelog / release notes / migration guide and report back.
+Read the official changelog, release notes or migration guide for each **needs-review** package. Do it yourself when there are a few; when there are many, use one `general-purpose` subagent per workspace and give it the full list with current and latest versions.
 
-Agent prompt template:
+For each package, establish:
 
-```
-Investigate major/risky upgrades for these packages in <app|frontend>/:
-
-<package@current> -> <latest>
-<package@current> -> <latest>
-...
-
-For each, report in under 60 words:
-1. Breaking changes that affect this project (CommonJS backend / React 19 + MUI 7 frontend).
+1. Breaking changes that affect this project.
 2. Security fixes included (CVE IDs if any).
-3. Recommendation: upgrade / defer / skip, with one-line reason.
+3. Recommendation: upgrade / defer / skip, with the reason.
 
-Prefer official changelog, release notes, or GitHub releases. If the package is ESM-only on the new major and the target is `app/` (CommonJS), flag it as skip.
-```
-
-Run both workspace agent calls in parallel when both have needs-review entries.
+A major that is ESM-only is a skip for `app/`, which compiles to CommonJS.
 
 ### Step 4 — Present recommendations to the user
 
@@ -81,7 +70,7 @@ Show a single consolidated report, grouped by workspace and bucket. One table pe
 | package | current | latest | bucket | reason |
 |---------|---------|--------|--------|--------|
 | lodash  | 4.17.20 | 4.17.21 | safe | patches prototype pollution CVE-2021-23337 |
-| knex    | 2.5.1   | 3.1.0  | needs-review | major; agent says compatible, migration doc linked |
+| knex    | 2.5.1   | 3.1.0  | needs-review | major; compatible per migration guide (linked) |
 | chalk   | 4.1.2   | 5.3.0  | skip | ESM-only, backend is CommonJS |
 
 ### frontend/
@@ -148,7 +137,6 @@ Do **not** commit. The user has a separate `commit-and-pr` skill for that — me
 ## Notes
 
 - Root `package.json` exists but only holds workspace glue scripts (`yarn test:app`, `yarn lint:frontend`, etc.). Don't run `ncu` on it.
-- `migration/` is SQL files, not a Node package. Ignore.
 - Respect `.env` — never log secrets if a package's postinstall script prints them.
 - If `ncu` and `yarn audit` both come back empty for a workspace, say so in one line and skip to the next workspace. Don't manufacture work.
 - Node engines in `app/package.json` and `frontend/package.json` constrain what versions are actually usable — honour them, and call out if an upgrade target exceeds the declared engine.

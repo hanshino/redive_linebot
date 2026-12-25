@@ -11,7 +11,7 @@
 | `yarn setup` | 安裝後端與前端依賴 |
 | `make infra` | 以 Docker 啟動 MySQL、Redis、phpMyAdmin |
 | `yarn dev` | 在主機同時啟動後端與前端 |
-| `yarn --cwd app worker` | 另行啟動排程，會實際執行背景工作 |
+| `yarn --cwd app dev:worker` | 另行啟動排程，會實際執行背景工作 |
 | `make help` | 查看可用的 Makefile 目標 |
 
 Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527 埠。需要公開測試 LINE 時，`make cf-go` 會啟動 Cloudflare tunnel、修改 LINE webhook 與 LIFF endpoint，並覆寫 `.env` 的 `APP_DOMAIN`。若 tunnel 已啟動，可用 `make cf-tunnel` 同步網址。更新後重啟 bot，讓 Flex 圖片使用新網址。
@@ -48,7 +48,7 @@ Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527
 
 沿用 ESLint 與 Prettier 設定，使用雙引號、ES5 尾逗號、每行 100 字元。依改動範圍從根目錄執行檢查，回報實際執行結果及未驗證項目。
 
-- 後端使用 Jest，測試放在相關模組旁的 `__tests__/`。單檔用 `yarn --cwd app test --runTestsByPath path/to/file.test.js`，路徑相對於 `app/`。完整後端測試用 `yarn test`。
+- 後端使用 Jest，測試放在相關模組旁的 `__tests__/`。單檔用 `yarn --cwd app test --runTestsByPath path/to/file.test.ts`，路徑相對於 `app/`。完整後端測試用 `yarn test`。
 - 前端尚未配置測試執行器。`yarn build:frontend` 先執行 `tsc --noEmit` 再以 Vite 建置。介面變更另驗證受影響的操作流程。
 - 使用 `yarn lint:app`、`yarn lint:frontend` 或 `yarn lint` 檢查程式碼，`yarn format:check` 檢查格式。
 

@@ -19,9 +19,9 @@ Business Logic (e.g. GachaController)
 
 Key files:
 
-- `app/src/service/AchievementEngine.js` — Event mapping, strategies, evaluate/unlock logic
+- `app/src/service/AchievementEngine.ts` — Event mapping, strategies, evaluate/unlock logic
 - `app/migrations/` — Achievement definitions (seed data)
-- `frontend/src/pages/Achievement/index.jsx` — Icon mapping (optional)
+- `frontend/src/pages/Achievements/index.tsx` — Category icons (only for a new category)
 
 ## Step-by-Step: Adding a New Achievement
 
@@ -75,9 +75,9 @@ await knex("achievement_categories").insert({
 });
 ```
 
-Existing categories: `chat`, `gacha`, `janken`, `world_boss`, `social`
+Existing categories: `chat`, `gacha`, `janken`, `world_boss`, `social`, `subscribe`, `race`, `market`
 
-### Step 2: Register the event mapping in AchievementEngine.js
+### Step 2: Register the event mapping in AchievementEngine.ts
 
 In `EVENT_ACHIEVEMENT_MAP`, either add the achievement key to an existing event type, or create a new event type:
 
@@ -104,17 +104,16 @@ In `ACHIEVEMENT_STRATEGY`, define how progress is calculated. Choose from built-
 ```js
 const ACHIEVEMENT_STRATEGY = {
   // ... existing strategies ...
-  purchase_monthly_card: (cv, a) => STRATEGIES.instant(cv, a),
+  purchase_monthly_card: instant,
 };
 ```
 
 For custom logic, write a plain function:
 
 ```js
-  some_complex_achievement: (cv, a, ctx) => {
-    // Custom calculation, return new progress value
-    return ctx.someCondition ? a.target_value : cv;
-  },
+  // Return the new progress value
+  some_complex_achievement: (currentValue, achievement, context) =>
+    context["someCondition"] ? achievement.target_value : currentValue,
 ```
 
 ### Step 4: Call evaluate() from business logic
@@ -122,38 +121,27 @@ For custom logic, write a plain function:
 In the relevant controller or service, add the fire-and-forget call:
 
 ```js
-const AchievementEngine = require("../service/AchievementEngine");
+import * as AchievementEngine from "./AchievementEngine"; // path from app/src/service/
 
 // After the action completes:
-AchievementEngine.evaluate(userId, "purchase", {/* optional context */});
+void AchievementEngine.evaluate(userId, "purchase", {/* optional context */});
 ```
 
 The `context` object passes extra data that strategies might need (e.g. `{ streak: 5 }`, `{ level: 10 }`, `{ uniqueCount: 50 }`).
 
 **evaluate() is fire-and-forget** — it catches all errors internally and logs them. It won't break the calling feature if something goes wrong.
 
-### Step 5 (Optional): Add frontend icon
+### Step 5 (Optional): Add a category icon
 
-In `frontend/src/pages/Achievement/index.jsx`, add to `ACHIEVEMENT_ICONS`:
-
-```js
-const ACHIEVEMENT_ICONS = {
-  // ... existing ...
-  purchase_monthly_card: ShoppingCartIcon, // import from @mui/icons-material
-};
-```
-
-If a new category was created, also add to `CATEGORY_ICONS`.
-
-If no icon is mapped, the system falls back to the category icon, then to `LockIcon`.
+The page shows one icon per category, not per achievement. Only when a new category was created, add its lucide icon to `CATEGORY_ICONS` in `frontend/src/pages/Achievements/index.tsx`. Without one, the page falls back to `MedalIcon`.
 
 ### Step 6 (Optional): Batch evaluation
 
-If the achievement can be retroactively checked for existing users (e.g. "registered 30+ days ago"), add batch logic in `batchEvaluate()` in `AchievementEngine.js`. This runs as a cron job.
+If the achievement can be retroactively checked for existing users (e.g. "registered 30+ days ago"), add batch logic in `batchEvaluate()` in `AchievementEngine.ts`. This runs as a cron job.
 
 ## References (read only when the case applies)
 
-- `references/mention-keyword.md` — read when the achievement is triggered by @mentioning a user (event type `mention_keyword`): `condition` schema (`targetUserIds` / `keywords`, AND semantics), when to leave keywords empty, two example migrations, and the two-line engine wiring. No controller call is needed for these.
+- `references/mention-keyword.md` — read when the achievement is triggered by @mentioning a user (event type `mention_keyword`): `condition` schema (`mentionTargetUserIds` / `keywords`, AND semantics), when to leave keywords empty, two example migrations, and the two-line engine wiring. No controller call is needed for these.
 - `references/unlock-notifications.md` — read when the achievement should reply in chat on unlock (`notify_on_unlock: true`) or when adding `evaluate()` to a call site that has a bot `context`: template placeholders, default templates, the `notifyUnlocks` call-site pattern, and the 5-message reply cap.
 - `references/types-rarity-tracked-sets.md` — read when choosing `type` / `rarity` / `reward_stones` for the migration, or when the achievement counts unique items (`tracked_groups` / `tracked_features`).
 
@@ -165,9 +153,9 @@ Before finishing, verify:
 - [ ] Achievement key is unique across all achievements
 - [ ] Event type added to `EVENT_ACHIEVEMENT_MAP`
 - [ ] Strategy defined in `ACHIEVEMENT_STRATEGY`
-- [ ] `evaluate()` called from the relevant business logic (skip for `mention_keyword` — `statistics.js` dispatches it automatically)
+- [ ] `evaluate()` called from the relevant business logic (skip for `mention_keyword` — `statistics.ts` dispatches it automatically)
 - [ ] If `condition` is needed, `JSON.stringify(...)` the object before insert
-- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` (already wired for `statistics.js`, gacha, janken, subscribe)
+- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` from `app/src/controller/application/unlockNotice.ts` (already wired for `statistics.ts`, gacha, janken, subscribe, coupon, race, market)
 - [ ] Migration runs cleanly: `cd app && yarn migrate`
-- [ ] (Optional) Frontend icon mapped
+- [ ] (Optional) Icon mapped in `CATEGORY_ICONS` for a new category
 - [ ] (Optional) Batch evaluation added if retroactive check is needed
