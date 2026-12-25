@@ -1,4 +1,4 @@
-const { applyDiminish } = require("../../../src/service/chatXp/diminishTier");
+import { applyDiminish } from "../../../src/service/chatXp/diminishTier";
 
 const base = { blessings: [] };
 

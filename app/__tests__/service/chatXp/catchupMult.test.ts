@@ -1,4 +1,4 @@
-const { computeCatchupMult } = require("../../../src/service/chatXp/catchupMult");
+import { computeCatchupMult } from "../../../src/service/chatXp/catchupMult";
 
 const cfg = {
   enabled: true,
@@ -10,7 +10,7 @@ const cfg = {
 };
 const DAY = 86400000;
 const now = 1_700_000_000_000;
-const daysAgo = d => new Date(now - d * DAY);
+const daysAgo = (d: number) => new Date(now - d * DAY);
 
 describe("computeCatchupMult", () => {
   it("on-track player (lifetime == expected) gets no boost", () => {

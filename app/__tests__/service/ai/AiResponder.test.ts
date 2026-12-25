@@ -1,6 +1,12 @@
-const { EMPTY_MENTION_REPLY, createAiResponder } = require("../../../src/service/ai/AiResponder");
+import {
+  EMPTY_MENTION_REPLY,
+  createAiResponder,
+  type ChatMessage,
+} from "../../../src/service/ai/AiResponder";
+import type { ConversationEvent, ConversationLog } from "../../../src/service/ai/ConversationLog";
+import { partial } from "../../helpers/partial";
 
-function makeMessage(overrides = {}) {
+function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
     groupId: "G1",
     speakerId: "U1",
@@ -10,20 +16,23 @@ function makeMessage(overrides = {}) {
   };
 }
 
-function makeConversationLog() {
-  const target = {
+function makeConversationLog(): ConversationLog {
+  const target = partial<ConversationEvent>({
     id: "target",
     role: "human",
     speakerName: "Alice",
     text: "救命",
-  };
+  });
   return {
     recordHumanMessage: jest.fn().mockResolvedValue(target),
     recordSelfReply: jest.fn().mockResolvedValue({ id: "self", role: "self" }),
     getRecentMessages: jest.fn().mockResolvedValue([{ id: "old", role: "human", text: "舊訊息" }]),
-    buildPromptContext: jest.fn((messages, targetMessage) => ({
+    buildPromptContext: jest.fn<
+      ReturnType<ConversationLog["buildPromptContext"]>,
+      Parameters<ConversationLog["buildPromptContext"]>
+    >((messages, targetMessage) => ({
       targetMessage,
-      contextMessages: messages,
+      contextMessages: [...messages],
     })),
     reset: jest.fn().mockResolvedValue(undefined),
   };

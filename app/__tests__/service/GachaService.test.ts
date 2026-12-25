@@ -1,3 +1,16 @@
+import type { Knex } from "knex";
+import * as GachaModule from "../../src/model/princess/gacha";
+import type { PoolCharacter } from "../../src/model/princess/gacha";
+import * as GachaBannerModule from "../../src/model/princess/GachaBanner";
+import type { GachaBannerWithCharacters } from "../../src/model/princess/GachaBanner";
+import * as AchievementEngineModule from "../../src/service/AchievementEngine";
+import type { EvaluationResult } from "../../src/service/AchievementEngine";
+import * as GachaService from "../../src/service/GachaService";
+import * as SigninServiceModule from "../../src/service/SigninService";
+import * as StoneLedger from "../../src/service/StoneLedger";
+import { mysql as knexMock } from "../../src/util/mysql";
+import { partial, stub } from "../helpers/partial";
+
 // GachaService.runDailyDraw — unit tests targeting the side-effect ledger
 // contract documented in .omc/plans/2026-04-18-subscriber-auto-actions.md §13.
 
@@ -12,11 +25,15 @@ jest.mock("../../src/model/princess/GachaBanner", () => ({
 
 // The transaction handed to the models. Queries reach it as raw(sql, params); inserts are
 // recorded per table for post-hoc assertions.
-const txInserts = [];
-function recordInsert(sql, params) {
-  const [, table, columnList] = /^insert into `(\w+)` \(([^)]+)\) values/.exec(sql);
+const txInserts: { table: string; rows: Record<string, unknown>[] }[] = [];
+function recordInsert(
+  sql: string,
+  params: unknown[]
+): { affectedRows: number; insertId: number }[] {
+  const [, table, columnList] = /^insert into `(\w+)` \(([^)]+)\) values/.exec(sql) ?? [];
+  if (table === undefined || columnList === undefined) throw new Error(`unexpected insert: ${sql}`);
   const columns = columnList.split(", ").map(name => name.replaceAll("`", ""));
-  const rows = [];
+  const rows: Record<string, unknown>[] = [];
   for (let i = 0; i < params.length; i += columns.length) {
     rows.push(Object.fromEntries(columns.map((column, j) => [column, params[i + j]])));
   }
@@ -24,20 +41,22 @@ function recordInsert(sql, params) {
   // Simulate AUTO_INCREMENT: 42 for gacha_record, none for the others.
   return [{ affectedRows: rows.length, insertId: table === "gacha_record" ? 42 : 0 }];
 }
-function makeTrx() {
-  return {
-    raw: jest.fn(async (sql, params) => {
-      if (sql.startsWith("insert into")) return recordInsert(sql, params);
-      // Admission reads: the player's user row (lock) and today's draw count.
-      if (sql.includes("from `user`")) return [[{ id: 1 }]];
-      if (sql.includes("from `gacha_record`")) return [[{ count: 0 }]];
-      // Owned characters, read under the player lock: this player owns nothing yet.
-      if (sql.includes("from `inventory`")) return [[]];
-      throw new Error(`unexpected query in the draw transaction: ${sql}`);
-    }),
-  };
+function answer(sql: string, params: unknown[]): unknown[] {
+  if (sql.startsWith("insert into")) return recordInsert(sql, params);
+  // Admission reads: the player's user row (lock) and today's draw count.
+  if (sql.includes("from `user`")) return [[{ id: 1 }]];
+  if (sql.includes("from `gacha_record`")) return [[{ count: 0 }]];
+  // Owned characters, read under the player lock: this player owns nothing yet.
+  if (sql.includes("from `inventory`")) return [[]];
+  throw new Error(`unexpected query in the draw transaction: ${sql}`);
 }
-let currentTrx;
+function makeTrx(): Knex.Transaction {
+  // Only raw() is ever called on it.
+  return stub({
+    raw: jest.fn((sql: string, params: unknown[]) => Promise.resolve(answer(sql, params))),
+  });
+}
+let currentTrx: ReturnType<typeof makeTrx>;
 
 jest.mock("../../src/service/SigninService", () => ({
   recordNormal: jest.fn(),
@@ -53,7 +72,7 @@ jest.mock("../../src/service/StoneLedger", () => ({
 
 jest.mock("../../src/service/SubscriptionService", () => ({
   listActive: jest.fn().mockResolvedValue([]),
-  parseEffects: jest.fn(effects => effects || []),
+  parseEffects: jest.fn((effects: unknown) => effects ?? []),
 }));
 
 jest.mock("../../src/service/AchievementEngine", () => ({
@@ -61,8 +80,8 @@ jest.mock("../../src/service/AchievementEngine", () => ({
 }));
 
 jest.mock("config", () => ({
-  get: jest.fn(key => {
-    const values = {
+  get: jest.fn((key: string) => {
+    const values: Record<string, number> = {
       "gacha.daily_limit": 1,
       "gacha.pick_up_cost": 1500,
       "gacha.ensure_cost": 3000,
@@ -75,20 +94,18 @@ jest.mock("config", () => ({
   }),
 }));
 
-const GachaModel = require("../../src/model/princess/gacha");
-const GachaBanner = require("../../src/model/princess/GachaBanner");
-const GachaService = require("../../src/service/GachaService");
-const { mysql } = require("../../src/util/mysql");
-const AchievementEngine = require("../../src/service/AchievementEngine");
-const signinService = require("../../src/service/SigninService");
-const StoneLedger = require("../../src/service/StoneLedger");
+const GachaModel = jest.mocked(GachaModule);
+const GachaBanner = jest.mocked(GachaBannerModule);
+const mysql = jest.mocked(knexMock);
+const AchievementEngine = jest.mocked(AchievementEngineModule);
+const signinService = jest.mocked(SigninServiceModule);
 
-function makePool() {
-  return [
+function makePool(): PoolCharacter[] {
+  return partial<PoolCharacter[]>([
     { id: 1, name: "silver-1", rate: "70%", star: "1", isPrincess: "1" },
     { id: 2, name: "gold-2", rate: "25%", star: "2", isPrincess: "1" },
     { id: 3, name: "rainbow-3", rate: "5%", star: "3", isPrincess: "1" },
-  ];
+  ]);
 }
 
 describe("GachaService.runDailyDraw", () => {
@@ -147,7 +164,7 @@ describe("GachaService.runDailyDraw", () => {
     expect(signinService.recordNormal).toHaveBeenCalledWith("Uabc", { trx: currentTrx });
 
     expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(1);
-    const [userIdArg, eventArg, metaArg] = AchievementEngine.evaluate.mock.calls[0];
+    const [userIdArg, eventArg, metaArg] = AchievementEngine.evaluate.mock.calls[0] ?? [];
     expect(userIdArg).toBe("Uabc");
     expect(eventArg).toBe("gacha_pull");
     expect(metaArg).toHaveProperty("threeStarCount");
@@ -160,8 +177,8 @@ describe("GachaService.runDailyDraw", () => {
       await GachaService.runDailyDraw("Utx");
 
       // 同一個 trx 物件 = 同一筆交易；轉蛋回滾時簽到跟著消失。
-      const [, opts] = signinService.recordNormal.mock.calls[0];
-      expect(opts.trx).toBe(currentTrx);
+      const [, opts] = signinService.recordNormal.mock.calls[0] ?? [];
+      expect(opts?.trx).toBe(currentTrx);
       expect(txInserts.some(t => t.table === "gacha_record")).toBe(true);
     });
 
@@ -184,10 +201,14 @@ describe("GachaService.runDailyDraw", () => {
     });
 
     it("merges signin unlocks with gacha unlocks in the returned unlocks array", async () => {
-      AchievementEngine.evaluate.mockResolvedValue({ unlocked: [{ key: "gacha_first" }] });
-      signinService.evaluateAchievements.mockResolvedValue({
-        unlocked: [{ key: "signin_secret" }],
-      });
+      AchievementEngine.evaluate.mockResolvedValue(
+        partial<EvaluationResult>({ unlocked: [{ key: "gacha_first" }] })
+      );
+      signinService.evaluateAchievements.mockResolvedValue(
+        partial<EvaluationResult>({
+          unlocked: [{ key: "signin_secret" }],
+        })
+      );
 
       const result = await GachaService.runDailyDraw("Umerge");
 
@@ -196,7 +217,7 @@ describe("GachaService.runDailyDraw", () => {
 
     it("still returns a result when signin achievement evaluation yields nothing", async () => {
       AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
-      signinService.evaluateAchievements.mockResolvedValue({ unlocked: undefined });
+      signinService.evaluateAchievements.mockResolvedValue(stub({ unlocked: undefined }));
       const result = await GachaService.runDailyDraw("Uempty");
       expect(result.unlocks).toEqual([]);
     });
@@ -207,16 +228,17 @@ describe("GachaService.runDailyDraw", () => {
 
     const gachaRecordInserts = txInserts.filter(t => t.table === "gacha_record");
     const detailInserts = txInserts.filter(t => t.table === "gacha_record_detail");
+    const details = detailInserts[0]?.rows ?? [];
     expect(gachaRecordInserts.length).toBe(1);
     expect(detailInserts.length).toBe(1);
-    expect(Array.isArray(detailInserts[0].rows)).toBe(true);
-    expect(detailInserts[0].rows.length).toBe(10);
-    for (const row of detailInserts[0].rows) {
-      expect(row.gacha_record_id).toBe(42);
-      expect(row.user_id).toBe("Uledger");
-      expect(typeof row.character_id).toBe("number");
-      expect(typeof row.star).toBe("number");
-      expect(row.is_new === 1 || row.is_new === 0).toBe(true);
+    expect(Array.isArray(detailInserts[0]?.rows)).toBe(true);
+    expect(details.length).toBe(10);
+    for (const row of details) {
+      expect(row["gacha_record_id"]).toBe(42);
+      expect(row["user_id"]).toBe("Uledger");
+      expect(typeof row["character_id"]).toBe("number");
+      expect(typeof row["star"]).toBe("number");
+      expect(row["is_new"] === 1 || row["is_new"] === 0).toBe(true);
     }
   });
 
@@ -255,9 +277,9 @@ describe("GachaService.runDailyDraw", () => {
     });
 
     it("europe: uses banner cost if active", async () => {
-      GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([
-        { type: "europe", cost: 4444 },
-      ]);
+      GachaBanner.getActiveBannersWithCharacters.mockResolvedValue(
+        partial<GachaBannerWithCharacters[]>([{ type: "europe", cost: 4444 }])
+      );
       const result = await GachaService.runDailyDraw("Ubanner", { europe: true });
       expect(result.godStoneCost).toBe(4444);
     });
@@ -271,15 +293,17 @@ describe("GachaService.runDailyDraw", () => {
       // Force the pool so that 1-star dominates natural draws (rate so high that 3-star's
       // 1% is statistically negligible over 10 pulls), while keeping rainbow rate > 0 so
       // the ensure-mode rainbow pool can still produce a reward via play().
-      GachaModel.getDatabasePool.mockResolvedValue([
-        { id: 1, name: "silver-1", rate: "10000%", star: "1", isPrincess: "1" },
-        { id: 3, name: "rainbow-3", rate: "1%", star: "3", isPrincess: "1" },
-      ]);
+      GachaModel.getDatabasePool.mockResolvedValue(
+        partial<PoolCharacter[]>([
+          { id: 1, name: "silver-1", rate: "10000%", star: "1", isPrincess: "1" },
+          { id: 3, name: "rainbow-3", rate: "1%", star: "3", isPrincess: "1" },
+        ])
+      );
 
       const result = await GachaService.runDailyDraw("Uensure", { ensure: true });
       expect(result.godStoneCost).toBe(3000);
       expect(result.rewards.length).toBe(10);
-      expect(result.rewards[9].star).toBe("3");
+      expect(result.rewards[9]?.star).toBe("3");
       // The other 9 should be 1-star based on our forced pool (natural rainbow chance ≈ 0.01%).
       const oneStars = result.rewards.slice(0, 9);
       expect(oneStars.every(r => r.star == "1")).toBe(true);

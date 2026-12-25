@@ -1,13 +1,25 @@
-const PrestigeService = require("../../src/service/PrestigeService");
-const ChatUserData = require("../../src/model/application/ChatUserData");
-const PrestigeTrial = require("../../src/model/application/PrestigeTrial");
-const UserPrestigeTrial = require("../../src/model/application/UserPrestigeTrial");
-const UserPrestigeHistory = require("../../src/model/application/UserPrestigeHistory");
-const chatUserState = require("../../src/service/chatUserState");
-const broadcastQueue = require("../../src/util/broadcastQueue");
-const { redis } = require("../../src/util/redis");
-const AchievementEngine = require("../../src/service/AchievementEngine");
-const ChatExpUnit = require("../../src/model/application/ChatExpUnit");
+import * as ChatExpUnit from "../../src/model/application/ChatExpUnit";
+import * as ChatUserData from "../../src/model/application/ChatUserData";
+import type { ChatUserDataRow } from "../../src/model/application/ChatUserData";
+import * as PrestigeBlessing from "../../src/model/application/PrestigeBlessing";
+import type { PrestigeBlessingRow } from "../../src/model/application/PrestigeBlessing";
+import * as PrestigeTrial from "../../src/model/application/PrestigeTrial";
+import type { PrestigeTrialRow } from "../../src/model/application/PrestigeTrial";
+import * as UserBlessing from "../../src/model/application/UserBlessing";
+import * as UserPrestigeHistory from "../../src/model/application/UserPrestigeHistory";
+import type { UserPrestigeHistoryRow } from "../../src/model/application/UserPrestigeHistory";
+import * as UserPrestigeTrial from "../../src/model/application/UserPrestigeTrial";
+import type { UserPrestigeTrialRow } from "../../src/model/application/UserPrestigeTrial";
+import * as AchievementEngine from "../../src/service/AchievementEngine";
+import type { UnlockByKeyResult } from "../../src/service/AchievementEngine";
+import * as chatUserState from "../../src/service/chatUserState";
+import * as PrestigeService from "../../src/service/PrestigeService";
+import * as broadcastQueue from "../../src/util/broadcastQueue";
+import { mysql } from "../../src/util/mysql";
+import { redis as redisClient } from "../../src/util/redis";
+import { partial } from "../helpers/partial";
+
+const redis = jest.mocked(redisClient);
 
 describe("PrestigeService.startTrial", () => {
   beforeEach(() => {
@@ -17,23 +29,27 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("inserts user_prestige_trials row + updates chat_user_data + invalidates state + emits trial_enter", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 50,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      display_name: "啟程",
-      star: 1,
-      required_exp: 2000,
-      duration_days: 60,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 50,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        display_name: "啟程",
+        star: 1,
+        required_exp: 2000,
+        duration_days: 60,
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Glast");
 
     const result = await PrestigeService.startTrial("Uabc", 1);
@@ -47,11 +63,11 @@ describe("PrestigeService.startTrial", () => {
       }),
       expect.anything()
     );
-    const upsertArgs = ChatUserData.upsert.mock.calls[0];
-    expect(upsertArgs[0]).toBe("Uabc");
-    expect(upsertArgs[1].active_trial_id).toBe(1);
-    expect(upsertArgs[1].active_trial_exp_progress).toBe(0);
-    expect(upsertArgs[1].active_trial_started_at).toBeInstanceOf(Date);
+    const upsertArgs = jest.mocked(ChatUserData.upsert).mock.calls[0];
+    expect(upsertArgs?.[0]).toBe("Uabc");
+    expect(upsertArgs?.[1].active_trial_id).toBe(1);
+    expect(upsertArgs?.[1].active_trial_exp_progress).toBe(0);
+    expect(upsertArgs?.[1].active_trial_started_at).toBeInstanceOf(Date);
 
     expect(chatUserState.invalidate).toHaveBeenCalledWith("Uabc");
 
@@ -74,23 +90,27 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("emits broadcast with null groupId when CHAT_USER_LAST_GROUP is not cached", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 50,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      display_name: "啟程",
-      star: 1,
-      required_exp: 2000,
-      duration_days: 60,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 50,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        display_name: "啟程",
+        star: 1,
+        required_exp: 2000,
+        duration_days: 60,
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce(null);
 
     const result = await PrestigeService.startTrial("Uabc", 1);
@@ -100,11 +120,13 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws AWAKENED when prestige_count >= 5", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 5,
-      active_trial_id: null,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 5,
+        active_trial_id: null,
+      })
+    );
 
     await expect(PrestigeService.startTrial("Uabc", 1)).rejects.toMatchObject({
       code: "AWAKENED",
@@ -112,7 +134,7 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws AWAKENED when chat_user_data row is missing", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(null);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(undefined);
 
     await expect(PrestigeService.startTrial("Uabc", 1)).rejects.toMatchObject({
       code: "AWAKENED",
@@ -120,12 +142,14 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws INVALID_TRIAL when trialId is not in prestige_trials", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(null);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(undefined);
 
     await expect(PrestigeService.startTrial("Uabc", 99)).rejects.toMatchObject({
       code: "INVALID_TRIAL",
@@ -133,17 +157,21 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws ALREADY_ACTIVE when chat_user_data.active_trial_id is set", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      active_trial_id: 2,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      star: 1,
-      required_exp: 2000,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        active_trial_id: 2,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        star: 1,
+        required_exp: 2000,
+      })
+    );
 
     await expect(PrestigeService.startTrial("Uabc", 1)).rejects.toMatchObject({
       code: "ALREADY_ACTIVE",
@@ -151,20 +179,26 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws ALREADY_PASSED when user already passed this trial", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      star: 1,
-      required_exp: 2000,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        star: 1,
+        required_exp: 2000,
+      })
+    );
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 10, trial_id: 1, status: "passed" }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([{ id: 10, trial_id: 1, status: "passed" }])
+      );
 
     await expect(PrestigeService.startTrial("Uabc", 1)).rejects.toMatchObject({
       code: "ALREADY_PASSED",
@@ -172,18 +206,22 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws LEVEL_GATE when current_level < 50", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 49,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      star: 1,
-      required_exp: 2000,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 49,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        star: 1,
+        required_exp: 2000,
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
 
     await expect(PrestigeService.startTrial("Uabc", 1)).rejects.toMatchObject({
@@ -192,20 +230,26 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("throws PENDING_PRESTIGE when a passed trial has not been consumed by prestige yet", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 2,
-      slug: "hardship",
-      star: 2,
-      required_exp: 3000,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 2,
+        slug: "hardship",
+        star: 2,
+        required_exp: 3000,
+      })
+    );
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 10, trial_id: 1, status: "passed" }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([{ id: 10, trial_id: 1, status: "passed" }])
+      );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
 
     await expect(PrestigeService.startTrial("Uabc", 2)).rejects.toMatchObject({
@@ -214,28 +258,38 @@ describe("PrestigeService.startTrial", () => {
   });
 
   it("permits a new trial when the previous pass has already been consumed by prestige", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 1,
-      current_level: 50,
-      active_trial_id: null,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 2,
-      slug: "hardship",
-      display_name: "刻苦",
-      star: 2,
-      required_exp: 3000,
-      duration_days: 60,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 1,
+        current_level: 50,
+        active_trial_id: null,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 2,
+        slug: "hardship",
+        display_name: "刻苦",
+        star: 2,
+        required_exp: 3000,
+        duration_days: 60,
+      })
+    );
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 10, trial_id: 1, status: "passed" }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([{ id: 10, trial_id: 1, status: "passed" }])
+      );
     jest
       .spyOn(UserPrestigeHistory, "listByUserId")
-      .mockResolvedValueOnce([{ trial_id: 1, blessing_id: 1, prestige_count_after: 1 }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeHistoryRow[]>([
+          { trial_id: 1, blessing_id: 1, prestige_count_after: 1 },
+        ])
+      );
     jest.spyOn(UserPrestigeTrial, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Glast");
 
     const result = await PrestigeService.startTrial("Uabc", 2);
@@ -252,19 +306,23 @@ describe("PrestigeService.forfeitTrial", () => {
   });
 
   it("marks row forfeited, clears chat_user_data, invalidates state, no broadcast", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 2,
-      active_trial_exp_progress: 1200,
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce({
-      id: 42,
-      user_id: "Uabc",
-      trial_id: 2,
-      status: "active",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 2,
+        active_trial_exp_progress: 1200,
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow>({
+        id: 42,
+        user_id: "Uabc",
+        trial_id: 2,
+        status: "active",
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     const result = await PrestigeService.forfeitTrial("Uabc");
 
@@ -276,12 +334,12 @@ describe("PrestigeService.forfeitTrial", () => {
       }),
       expect.anything()
     );
-    const updateArgs = UserPrestigeTrial.update.mock.calls[0][1];
-    expect(updateArgs.ended_at).toBeInstanceOf(Date);
+    const updateArgs = jest.mocked(UserPrestigeTrial.update).mock.calls[0]?.[1];
+    expect(updateArgs?.ended_at).toBeInstanceOf(Date);
 
-    const upsertArgs = ChatUserData.upsert.mock.calls[0];
-    expect(upsertArgs[0]).toBe("Uabc");
-    expect(upsertArgs[1]).toEqual({
+    const upsertArgs = jest.mocked(ChatUserData.upsert).mock.calls[0];
+    expect(upsertArgs?.[0]).toBe("Uabc");
+    expect(upsertArgs?.[1]).toEqual({
       active_trial_id: null,
       active_trial_started_at: null,
       active_trial_exp_progress: 0,
@@ -294,10 +352,12 @@ describe("PrestigeService.forfeitTrial", () => {
   });
 
   it("throws NO_ACTIVE_TRIAL when active_trial_id is null", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: null,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: null,
+      })
+    );
 
     await expect(PrestigeService.forfeitTrial("Uabc")).rejects.toMatchObject({
       code: "NO_ACTIVE_TRIAL",
@@ -305,7 +365,7 @@ describe("PrestigeService.forfeitTrial", () => {
   });
 
   it("throws NO_ACTIVE_TRIAL when chat_user_data row is missing", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(null);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(undefined);
 
     await expect(PrestigeService.forfeitTrial("Uabc")).rejects.toMatchObject({
       code: "NO_ACTIVE_TRIAL",
@@ -313,12 +373,14 @@ describe("PrestigeService.forfeitTrial", () => {
   });
 
   it("throws NO_ACTIVE_TRIAL when active row is missing despite active_trial_id set", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 2,
-      active_trial_exp_progress: 0,
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(null);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 2,
+        active_trial_exp_progress: 0,
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(undefined);
 
     await expect(PrestigeService.forfeitTrial("Uabc")).rejects.toMatchObject({
       code: "NO_ACTIVE_TRIAL",
@@ -334,54 +396,66 @@ describe("PrestigeService.checkTrialCompletion", () => {
   });
 
   it("returns completed:false when active_trial_id is null", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: null,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: null,
+      })
+    );
     const result = await PrestigeService.checkTrialCompletion("Uabc", "Ggroup1");
     expect(result).toEqual({ completed: false });
     expect(broadcastQueue.pushEvent).not.toHaveBeenCalled();
   });
 
   it("returns completed:false when progress is below required_exp", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 1,
-      active_trial_exp_progress: 1500,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      star: 1,
-      required_exp: 2000,
-      reward_meta: { type: "trigger_achievement", achievement_slug: "prestige_departure" },
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 1,
+        active_trial_exp_progress: 1500,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        star: 1,
+        required_exp: 2000,
+        reward_meta: { type: "trigger_achievement", achievement_slug: "prestige_departure" },
+      })
+    );
 
     const result = await PrestigeService.checkTrialCompletion("Uabc", "Ggroup1");
     expect(result).toEqual({ completed: false });
   });
 
   it("passes the trial, clears active, emits trial_pass with groupIdHint", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 2,
-      active_trial_exp_progress: 3100,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 2,
-      slug: "hardship",
-      star: 2,
-      required_exp: 3000,
-      reward_meta: { type: "permanent_xp_multiplier", value: 0.1 },
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce({
-      id: 55,
-      user_id: "Uabc",
-      trial_id: 2,
-      status: "active",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 2,
+        active_trial_exp_progress: 3100,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 2,
+        slug: "hardship",
+        star: 2,
+        required_exp: 3000,
+        reward_meta: { type: "permanent_xp_multiplier", value: 0.1 },
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow>({
+        id: 55,
+        user_id: "Uabc",
+        trial_id: 2,
+        status: "active",
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     const result = await PrestigeService.checkTrialCompletion("Uabc", "Ghint");
 
@@ -416,25 +490,31 @@ describe("PrestigeService.checkTrialCompletion", () => {
   });
 
   it("falls back to CHAT_USER_LAST_GROUP when groupIdHint is null", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 1,
-      active_trial_exp_progress: 2000,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "departure",
-      star: 1,
-      required_exp: 2000,
-      reward_meta: { type: "trigger_achievement", achievement_slug: "prestige_departure" },
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce({
-      id: 10,
-      trial_id: 1,
-      status: "active",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 1,
+        active_trial_exp_progress: 2000,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 1,
+        slug: "departure",
+        star: 1,
+        required_exp: 2000,
+        reward_meta: { type: "trigger_achievement", achievement_slug: "prestige_departure" },
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow>({
+        id: 10,
+        trial_id: 1,
+        status: "active",
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Gfallback");
 
     await PrestigeService.checkTrialCompletion("Uabc", null);
@@ -446,24 +526,30 @@ describe("PrestigeService.checkTrialCompletion", () => {
   });
 
   it("formats reward text for cooldown_tier_override as 律動精通", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 3,
-      active_trial_exp_progress: 2500,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 3,
-      slug: "rhythm",
-      star: 3,
-      required_exp: 2500,
-      reward_meta: { type: "cooldown_tier_override", tiers: { "2-4": 0.7, "4-6": 0.9 } },
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce({
-      id: 11,
-      status: "active",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 3,
+        active_trial_exp_progress: 2500,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 3,
+        slug: "rhythm",
+        star: 3,
+        required_exp: 2500,
+        reward_meta: { type: "cooldown_tier_override", tiers: { "2-4": 0.7, "4-6": 0.9 } },
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow>({
+        id: 11,
+        status: "active",
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
 
@@ -476,24 +562,30 @@ describe("PrestigeService.checkTrialCompletion", () => {
   });
 
   it("formats reward text for group_bonus_double as 群組加成翻倍", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: 4,
-      active_trial_exp_progress: 2500,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce({
-      id: 4,
-      slug: "solitude",
-      star: 4,
-      required_exp: 2500,
-      reward_meta: { type: "group_bonus_double" },
-    });
-    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce({
-      id: 12,
-      status: "active",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: 4,
+        active_trial_exp_progress: 2500,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(
+      partial<PrestigeTrialRow>({
+        id: 4,
+        slug: "solitude",
+        star: 4,
+        required_exp: 2500,
+        reward_meta: { type: "group_bonus_double" },
+      })
+    );
+    jest.spyOn(UserPrestigeTrial, "findActiveByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow>({
+        id: 12,
+        status: "active",
+      })
+    );
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
 
@@ -504,9 +596,6 @@ describe("PrestigeService.checkTrialCompletion", () => {
   });
 });
 
-const PrestigeBlessing = require("../../src/model/application/PrestigeBlessing");
-const UserBlessing = require("../../src/model/application/UserBlessing");
-
 describe("PrestigeService.prestige", () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -515,29 +604,35 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("prestige_count 0 → 1: claims FIFO passed trial, inserts history & blessing, emits prestige broadcast", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 100,
-      current_exp: 130000,
-      active_trial_id: null,
-      created_at: new Date("2026-04-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "language_gift",
-      display_name: "語言天賦",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 100,
+        current_exp: 130000,
+        active_trial_id: null,
+        created_at: new Date("2026-04-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 1,
+        slug: "language_gift",
+        display_name: "語言天賦",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([
-        { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
-      ]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([
+          { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
+        ])
+      );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Glast");
 
     const result = await PrestigeService.prestige("Uabc", 1);
@@ -597,39 +692,49 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("prestige_count 4 → 5: awakens, writes awakened_at, emits BOTH prestige and awakening", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uold",
-      prestige_count: 4,
-      current_level: 100,
-      current_exp: 130000,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 5,
-      slug: "rhythm_spring",
-      display_name: "節律之泉",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uold",
+        prestige_count: 4,
+        current_level: 100,
+        current_exp: 130000,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 5,
+        slug: "rhythm_spring",
+        display_name: "節律之泉",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1, 2, 4, 6]);
-    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([
-      { id: 10, trial_id: 1, ended_at: new Date("2026-02-01T00:00:00Z") },
-      { id: 11, trial_id: 2, ended_at: new Date("2026-03-01T00:00:00Z") },
-      { id: 12, trial_id: 3, ended_at: new Date("2026-04-01T00:00:00Z") },
-      { id: 13, trial_id: 4, ended_at: new Date("2026-05-01T00:00:00Z") },
-      { id: 14, trial_id: 5, ended_at: new Date("2026-06-01T00:00:00Z") },
-    ]);
-    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([
-      { prestige_count_after: 1, trial_id: 1, prestiged_at: new Date("2026-02-10T00:00:00Z") },
-      { prestige_count_after: 2, trial_id: 2, prestiged_at: new Date("2026-03-10T00:00:00Z") },
-      { prestige_count_after: 3, trial_id: 3, prestiged_at: new Date("2026-04-10T00:00:00Z") },
-      { prestige_count_after: 4, trial_id: 4, prestiged_at: new Date("2026-05-10T00:00:00Z") },
-    ]);
-    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce({
-      prestige_count_after: 4,
-      prestiged_at: new Date("2026-05-10T00:00:00Z"),
-    });
+    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow[]>([
+        { id: 10, trial_id: 1, ended_at: new Date("2026-02-01T00:00:00Z") },
+        { id: 11, trial_id: 2, ended_at: new Date("2026-03-01T00:00:00Z") },
+        { id: 12, trial_id: 3, ended_at: new Date("2026-04-01T00:00:00Z") },
+        { id: 13, trial_id: 4, ended_at: new Date("2026-05-01T00:00:00Z") },
+        { id: 14, trial_id: 5, ended_at: new Date("2026-06-01T00:00:00Z") },
+      ])
+    );
+    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow[]>([
+        { prestige_count_after: 1, trial_id: 1, prestiged_at: new Date("2026-02-10T00:00:00Z") },
+        { prestige_count_after: 2, trial_id: 2, prestiged_at: new Date("2026-03-10T00:00:00Z") },
+        { prestige_count_after: 3, trial_id: 3, prestiged_at: new Date("2026-04-10T00:00:00Z") },
+        { prestige_count_after: 4, trial_id: 4, prestiged_at: new Date("2026-05-10T00:00:00Z") },
+      ])
+    );
+    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow>({
+        prestige_count_after: 4,
+        prestiged_at: new Date("2026-05-10T00:00:00Z"),
+      })
+    );
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Gg");
 
     const result = await PrestigeService.prestige("Uold", 5);
@@ -643,11 +748,11 @@ describe("PrestigeService.prestige", () => {
       }),
       expect.anything()
     );
-    const upsertArgs = ChatUserData.upsert.mock.calls[0][1];
-    expect(upsertArgs.prestige_count).toBe(5);
-    expect(upsertArgs.current_level).toBe(0);
-    expect(upsertArgs.current_exp).toBe(0);
-    expect(upsertArgs.awakened_at).toBeInstanceOf(Date);
+    const upsertArgs = jest.mocked(ChatUserData.upsert).mock.calls[0]?.[1];
+    expect(upsertArgs?.prestige_count).toBe(5);
+    expect(upsertArgs?.current_level).toBe(0);
+    expect(upsertArgs?.current_exp).toBe(0);
+    expect(upsertArgs?.awakened_at).toBeInstanceOf(Date);
 
     expect(broadcastQueue.pushEvent).toHaveBeenCalledTimes(2);
     expect(broadcastQueue.pushEvent).toHaveBeenNthCalledWith(
@@ -668,26 +773,32 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("claims FIFO earliest-passed trial when multiple passes are unused", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Udefer",
-      prestige_count: 0,
-      current_level: 100,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "language_gift",
-      display_name: "語言天賦",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Udefer",
+        prestige_count: 0,
+        current_level: 100,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 1,
+        slug: "language_gift",
+        display_name: "語言天賦",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([
-      { id: 1, trial_id: 1, ended_at: new Date("2026-03-01T00:00:00Z") },
-      { id: 2, trial_id: 3, ended_at: new Date("2026-03-20T00:00:00Z") },
-    ]);
+    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow[]>([
+        { id: 1, trial_id: 1, ended_at: new Date("2026-03-01T00:00:00Z") },
+        { id: 2, trial_id: 3, ended_at: new Date("2026-03-20T00:00:00Z") },
+      ])
+    );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     await PrestigeService.prestige("Udefer", 1);
 
@@ -698,20 +809,24 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("throws AWAKENED when prestige_count is 5", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uawake",
-      prestige_count: 5,
-      current_level: 100,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uawake",
+        prestige_count: 5,
+        current_level: 100,
+      })
+    );
     await expect(PrestigeService.prestige("Uawake", 1)).rejects.toMatchObject({ code: "AWAKENED" });
   });
 
   it("throws NOT_LEVEL_100 when current_level < 100", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Ulow",
-      prestige_count: 0,
-      current_level: 99,
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Ulow",
+        prestige_count: 0,
+        current_level: 99,
+      })
+    );
 
     await expect(PrestigeService.prestige("Ulow", 1)).rejects.toMatchObject({
       code: "NOT_LEVEL_100",
@@ -719,28 +834,34 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("throws INVALID_BLESSING for unknown blessingId", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 100,
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(null);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 100,
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(undefined);
     await expect(PrestigeService.prestige("Uabc", 99)).rejects.toMatchObject({
       code: "INVALID_BLESSING",
     });
   });
 
   it("throws BLESSING_ALREADY_OWNED when user already has this blessing", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 2,
-      current_level: 100,
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 1,
-      slug: "language_gift",
-      display_name: "語言天賦",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 2,
+        current_level: 100,
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 1,
+        slug: "language_gift",
+        display_name: "語言天賦",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1, 4]);
     await expect(PrestigeService.prestige("Uabc", 1)).rejects.toMatchObject({
       code: "BLESSING_ALREADY_OWNED",
@@ -748,55 +869,71 @@ describe("PrestigeService.prestige", () => {
   });
 
   it("throws NO_PASSED_TRIAL when no passed trials are unconsumed", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 1,
-      current_level: 100,
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 2,
-      slug: "swift_tongue",
-      display_name: "迅雷語速",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 1,
+        current_level: 100,
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 2,
+        slug: "swift_tongue",
+        display_name: "迅雷語速",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1]);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 1, trial_id: 1 }]);
+      .mockResolvedValueOnce(partial<UserPrestigeTrialRow[]>([{ id: 1, trial_id: 1 }]));
     jest
       .spyOn(UserPrestigeHistory, "listByUserId")
-      .mockResolvedValueOnce([{ trial_id: 1, prestige_count_after: 1 }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeHistoryRow[]>([{ trial_id: 1, prestige_count_after: 1 }])
+      );
     await expect(PrestigeService.prestige("Uabc", 2)).rejects.toMatchObject({
       code: "NO_PASSED_TRIAL",
     });
   });
 
   it("uses UserPrestigeHistory.latestByUserId for cycle_started_at on subsequent prestiges", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 1,
-      current_level: 100,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 2,
-      slug: "swift_tongue",
-      display_name: "迅雷語速",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 1,
+        current_level: 100,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 2,
+        slug: "swift_tongue",
+        display_name: "迅雷語速",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1]);
-    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([
-      { id: 1, trial_id: 1 },
-      { id: 2, trial_id: 2 },
-    ]);
+    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow[]>([
+        { id: 1, trial_id: 1 },
+        { id: 2, trial_id: 2 },
+      ])
+    );
     jest
       .spyOn(UserPrestigeHistory, "listByUserId")
-      .mockResolvedValueOnce([{ prestige_count_after: 1, trial_id: 1 }]);
-    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce({
-      prestige_count_after: 1,
-      prestiged_at: new Date("2026-03-15T00:00:00Z"),
-    });
+      .mockResolvedValueOnce(
+        partial<UserPrestigeHistoryRow[]>([{ prestige_count_after: 1, trial_id: 1 }])
+      );
+    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow>({
+        prestige_count_after: 1,
+        prestiged_at: new Date("2026-03-15T00:00:00Z"),
+      })
+    );
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
 
     await PrestigeService.prestige("Uabc", 2);
 
@@ -816,16 +953,20 @@ describe("PrestigeService.getPrestigeStatus", () => {
   });
 
   it("returns fresh-user shape when chat_user_data is missing", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(null);
-    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([
-      { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
-      { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
-    ]);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(undefined);
+    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(
+      partial<PrestigeTrialRow[]>([
+        { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
+        { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
+      ])
+    );
     jest
       .spyOn(PrestigeBlessing, "all")
-      .mockResolvedValueOnce([
-        { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
-      ]);
+      .mockResolvedValueOnce(
+        partial<PrestigeBlessingRow[]>([
+          { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
+        ])
+      );
 
     const status = await PrestigeService.getPrestigeStatus("Unew");
 
@@ -845,25 +986,29 @@ describe("PrestigeService.getPrestigeStatus", () => {
 
   it("returns active trial with startedAt + expiresAt when an active trial exists", async () => {
     const startedAt = new Date("2026-04-01T00:00:00Z");
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uactive",
-      prestige_count: 0,
-      current_level: 40,
-      current_exp: 4320,
-      active_trial_id: 3,
-      active_trial_started_at: startedAt,
-      active_trial_exp_progress: 1100,
-    });
-    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([
-      {
-        id: 3,
-        slug: "rhythm",
-        star: 3,
-        display_name: "律動",
-        required_exp: 2500,
-        duration_days: 60,
-      },
-    ]);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uactive",
+        prestige_count: 0,
+        current_level: 40,
+        current_exp: 4320,
+        active_trial_id: 3,
+        active_trial_started_at: startedAt,
+        active_trial_exp_progress: 1100,
+      })
+    );
+    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(
+      partial<PrestigeTrialRow[]>([
+        {
+          id: 3,
+          slug: "rhythm",
+          star: 3,
+          display_name: "律動",
+          required_exp: 2500,
+          duration_days: 60,
+        },
+      ])
+    );
     jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
@@ -886,32 +1031,42 @@ describe("PrestigeService.getPrestigeStatus", () => {
   });
 
   it("excludes passed trials from availableTrials; excludes owned blessings from availableBlessings", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Upart",
-      prestige_count: 2,
-      current_level: 100,
-      current_exp: 130000,
-      active_trial_id: null,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([
-      { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
-      { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
-      { id: 3, slug: "rhythm", star: 3, display_name: "律動", required_exp: 2500 },
-    ]);
-    jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([
-      { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
-      { id: 4, slug: "whispering", display_name: "絮語之心", effect_meta: {} },
-    ]);
-    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([
-      { id: 10, trial_id: 1 },
-      { id: 11, trial_id: 2 },
-    ]);
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Upart",
+        prestige_count: 2,
+        current_level: 100,
+        current_exp: 130000,
+        active_trial_id: null,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(
+      partial<PrestigeTrialRow[]>([
+        { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
+        { id: 2, slug: "hardship", star: 2, display_name: "刻苦", required_exp: 3000 },
+        { id: 3, slug: "rhythm", star: 3, display_name: "律動", required_exp: 2500 },
+      ])
+    );
+    jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow[]>([
+        { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
+        { id: 4, slug: "whispering", display_name: "絮語之心", effect_meta: {} },
+      ])
+    );
+    jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeTrialRow[]>([
+        { id: 10, trial_id: 1 },
+        { id: 11, trial_id: 2 },
+      ])
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1]);
-    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([
-      { prestige_count_after: 1, trial_id: 1, blessing_id: 1 },
-      { prestige_count_after: 2, trial_id: 2 },
-    ]);
+    jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow[]>([
+        { prestige_count_after: 1, trial_id: 1, blessing_id: 1 },
+        { prestige_count_after: 2, trial_id: 2 },
+      ])
+    );
 
     const status = await PrestigeService.getPrestigeStatus("Upart");
     expect(status.levelCapExp).toBe(130000);
@@ -941,27 +1096,33 @@ describe("PrestigeService.getPrestigeStatus", () => {
   });
 
   it("canPrestige=true when Lv.100 + unconsumed passed trial + unused blessing", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uready",
-      prestige_count: 0,
-      current_level: 100,
-      current_exp: 130000,
-      active_trial_id: null,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uready",
+        prestige_count: 0,
+        current_level: 100,
+        current_exp: 130000,
+        active_trial_id: null,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
     jest
       .spyOn(PrestigeTrial, "all")
-      .mockResolvedValueOnce([
-        { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
-      ]);
+      .mockResolvedValueOnce(
+        partial<PrestigeTrialRow[]>([
+          { id: 1, slug: "departure", star: 1, display_name: "啟程", required_exp: 2000 },
+        ])
+      );
     jest
       .spyOn(PrestigeBlessing, "all")
-      .mockResolvedValueOnce([
-        { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
-      ]);
+      .mockResolvedValueOnce(
+        partial<PrestigeBlessingRow[]>([
+          { id: 1, slug: "language_gift", display_name: "語言天賦", effect_meta: {} },
+        ])
+      );
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 10, trial_id: 1 }]);
+      .mockResolvedValueOnce(partial<UserPrestigeTrialRow[]>([{ id: 10, trial_id: 1 }]));
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
 
@@ -978,23 +1139,29 @@ describe("PrestigeService.getPrestigeStatus", () => {
       { id: 3, slug: "rhythm", star: 3, display_name: "律動", required_exp: 2500 },
     ];
 
-    function prime({ passed, consumed }) {
-      jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-        user_id: "Uready",
-        prestige_count: consumed.length,
-        current_level: 60,
-        current_exp: 9000,
-      });
-      jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(TRIALS);
+    function prime({ passed, consumed }: { passed: number[]; consumed: number[] }): void {
+      jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+        partial<ChatUserDataRow>({
+          user_id: "Uready",
+          prestige_count: consumed.length,
+          current_level: 60,
+          current_exp: 9000,
+        })
+      );
+      jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce(partial<PrestigeTrialRow[]>(TRIALS));
       jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
       jest
         .spyOn(UserPrestigeTrial, "listPassedByUserId")
-        .mockResolvedValueOnce(passed.map(trial_id => ({ trial_id })));
+        .mockResolvedValueOnce(
+          partial<UserPrestigeTrialRow[]>(passed.map(trial_id => ({ trial_id })))
+        );
       jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
       jest
         .spyOn(UserPrestigeHistory, "listByUserId")
         .mockResolvedValueOnce(
-          consumed.map((trial_id, i) => ({ trial_id, prestige_count_after: i + 1 }))
+          partial<UserPrestigeHistoryRow[]>(
+            consumed.map((trial_id, i) => ({ trial_id, prestige_count_after: i + 1 }))
+          )
         );
     }
 
@@ -1026,13 +1193,15 @@ describe("PrestigeService.getPrestigeStatus", () => {
   });
 
   describe("level progress", () => {
-    function prime(row) {
-      ChatExpUnit.all.mockResolvedValue([
+    function prime(row: Partial<ChatUserDataRow> | undefined): void {
+      jest.mocked(ChatExpUnit.all).mockResolvedValue([
         { unit_level: 40, total_exp: 4160 },
         { unit_level: 41, total_exp: 4370 },
         { unit_level: 100, total_exp: 130000 },
       ]);
-      jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(row);
+      jest
+        .spyOn(ChatUserData, "findByUserId")
+        .mockResolvedValueOnce(row && partial<ChatUserDataRow>(row));
       jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([]);
       jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
       // A player with no chat row has nothing else to read; queue nothing that would leak.
@@ -1063,7 +1232,7 @@ describe("PrestigeService.getPrestigeStatus", () => {
     });
 
     it("is all zero for a player with no chat row", async () => {
-      prime(null);
+      prime(undefined);
 
       const status = await PrestigeService.getPrestigeStatus("Unew");
 
@@ -1073,13 +1242,15 @@ describe("PrestigeService.getPrestigeStatus", () => {
   });
 
   it("awakened=true when prestige_count === 5, canPrestige=false", async () => {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uawake",
-      prestige_count: 5,
-      current_level: 30,
-      current_exp: 2430,
-      awakened_at: new Date("2026-06-01T00:00:00Z"),
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uawake",
+        prestige_count: 5,
+        current_level: 30,
+        current_exp: 2430,
+        awakened_at: new Date("2026-06-01T00:00:00Z"),
+      })
+    );
     jest.spyOn(PrestigeTrial, "all").mockResolvedValueOnce([]);
     jest.spyOn(PrestigeBlessing, "all").mockResolvedValueOnce([]);
     jest.spyOn(UserPrestigeTrial, "listPassedByUserId").mockResolvedValueOnce([]);
@@ -1133,18 +1304,24 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
     jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
   });
 
-  function arrangePass(trialOverrides) {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      active_trial_id: trialOverrides.id,
-      active_trial_exp_progress: trialOverrides.required_exp,
-    });
-    jest.spyOn(PrestigeTrial, "findById").mockResolvedValueOnce(trialOverrides);
+  function arrangePass(
+    trialOverrides: Partial<PrestigeTrialRow> & Pick<PrestigeTrialRow, "id" | "required_exp">
+  ): void {
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        active_trial_id: trialOverrides.id,
+        active_trial_exp_progress: trialOverrides.required_exp,
+      })
+    );
+    jest
+      .spyOn(PrestigeTrial, "findById")
+      .mockResolvedValueOnce(partial<PrestigeTrialRow>(trialOverrides));
     jest
       .spyOn(UserPrestigeTrial, "findActiveByUserId")
-      .mockResolvedValueOnce({ id: 1, status: "active" });
+      .mockResolvedValueOnce(partial<UserPrestigeTrialRow>({ id: 1, status: "active" }));
     jest.spyOn(UserPrestigeTrial, "update").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
   }
 
   it("★1 departure trigger prestige_departure achievement", async () => {
@@ -1157,7 +1334,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
     });
     const unlockSpy = jest
       .spyOn(AchievementEngine, "unlockByKey")
-      .mockResolvedValueOnce({ unlocked: true });
+      .mockResolvedValueOnce(partial<UnlockByKeyResult>({ unlocked: true }));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
 
@@ -1178,7 +1355,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
     });
     const unlockSpy = jest
       .spyOn(AchievementEngine, "unlockByKey")
-      .mockResolvedValueOnce({ unlocked: true });
+      .mockResolvedValueOnce(partial<UnlockByKeyResult>({ unlocked: true }));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
 
@@ -1193,7 +1370,9 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
       required_exp: 3000,
       reward_meta: { type: "permanent_xp_multiplier", value: 0.1 },
     });
-    const unlockSpy = jest.spyOn(AchievementEngine, "unlockByKey").mockResolvedValue({});
+    const unlockSpy = jest
+      .spyOn(AchievementEngine, "unlockByKey")
+      .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
 
@@ -1228,37 +1407,49 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
     jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
   });
 
-  function arrangeAwakeningWith(ownedBlessingIds, chosenBlessingId) {
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uold",
-      prestige_count: 4,
-      current_level: 100,
-      current_exp: 130000,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: chosenBlessingId,
-      slug: "test",
-      display_name: "test",
-    });
+  function arrangeAwakeningWith(ownedBlessingIds: number[], chosenBlessingId: number): void {
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uold",
+        prestige_count: 4,
+        current_level: 100,
+        current_exp: 130000,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: chosenBlessingId,
+        slug: "test",
+        display_name: "test",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce(ownedBlessingIds);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 14, trial_id: 5, ended_at: new Date("2026-06-01T00:00:00Z") }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([
+          { id: 14, trial_id: 5, ended_at: new Date("2026-06-01T00:00:00Z") },
+        ])
+      );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce({
-      prestige_count_after: 4,
-      prestiged_at: new Date("2026-05-10T00:00:00Z"),
-    });
+    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow>({
+        prestige_count_after: 4,
+        prestiged_at: new Date("2026-05-10T00:00:00Z"),
+      })
+    );
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Gg");
   }
 
   it("unlocks breeze + torrent + solitude when awakening with build {1,2,3,4,5}", async () => {
     arrangeAwakeningWith([1, 2, 3, 4], 5);
-    const unlockSpy = jest.spyOn(AchievementEngine, "unlockByKey").mockResolvedValue({});
+    const unlockSpy = jest
+      .spyOn(AchievementEngine, "unlockByKey")
+      .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.prestige("Uold", 5);
 
@@ -1270,7 +1461,9 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
 
   it("unlocks temperature when awakening with build containing both 6 and 7", async () => {
     arrangeAwakeningWith([1, 2, 3, 6], 7);
-    const unlockSpy = jest.spyOn(AchievementEngine, "unlockByKey").mockResolvedValue({});
+    const unlockSpy = jest
+      .spyOn(AchievementEngine, "unlockByKey")
+      .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.prestige("Uold", 7);
 
@@ -1282,33 +1475,45 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
 
   it("does not evaluate build combos on non-awakening prestige (4th call = count 3 → 4)", async () => {
     // Override the awakening fixture: prestige_count=3 → 4 (not awakening)
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Umid",
-      prestige_count: 3,
-      current_level: 100,
-      current_exp: 130000,
-      created_at: new Date("2026-01-01T00:00:00Z"),
-    });
-    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce({
-      id: 4,
-      slug: "whispering",
-      display_name: "絮語之心",
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Umid",
+        prestige_count: 3,
+        current_level: 100,
+        current_exp: 130000,
+        created_at: new Date("2026-01-01T00:00:00Z"),
+      })
+    );
+    jest.spyOn(PrestigeBlessing, "findById").mockResolvedValueOnce(
+      partial<PrestigeBlessingRow>({
+        id: 4,
+        slug: "whispering",
+        display_name: "絮語之心",
+      })
+    );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([1, 2, 3]);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([{ id: 13, trial_id: 4, ended_at: new Date("2026-05-01T00:00:00Z") }]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([
+          { id: 13, trial_id: 4, ended_at: new Date("2026-05-01T00:00:00Z") },
+        ])
+      );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
-    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce({
-      prestige_count_after: 3,
-      prestiged_at: new Date("2026-04-10T00:00:00Z"),
-    });
+    jest.spyOn(UserPrestigeHistory, "latestByUserId").mockResolvedValueOnce(
+      partial<UserPrestigeHistoryRow>({
+        prestige_count_after: 3,
+        prestiged_at: new Date("2026-04-10T00:00:00Z"),
+      })
+    );
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
     jest.spyOn(UserPrestigeHistory, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
     redis.get.mockResolvedValueOnce("Gg");
 
-    const unlockSpy = jest.spyOn(AchievementEngine, "unlockByKey").mockResolvedValue({});
+    const unlockSpy = jest
+      .spyOn(AchievementEngine, "unlockByKey")
+      .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     const result = await PrestigeService.prestige("Umid", 4);
 
@@ -1318,32 +1523,36 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
 });
 
 describe("PrestigeService.prestige — one transaction", () => {
-  const { mysql } = require("../../src/util/mysql");
-
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(chatUserState, "invalidate").mockResolvedValue(1);
     jest.spyOn(broadcastQueue, "pushEvent").mockResolvedValue(true);
-    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce({
-      user_id: "Uabc",
-      prestige_count: 0,
-      current_level: 100,
-      current_exp: 130000,
-      active_trial_id: null,
-      created_at: new Date("2026-04-01T00:00:00Z"),
-    });
+    jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Uabc",
+        prestige_count: 0,
+        current_level: 100,
+        current_exp: 130000,
+        active_trial_id: null,
+        created_at: new Date("2026-04-01T00:00:00Z"),
+      })
+    );
     jest
       .spyOn(PrestigeBlessing, "findById")
-      .mockResolvedValueOnce({ id: 1, slug: "language_gift", display_name: "語言天賦" });
+      .mockResolvedValueOnce(
+        partial<PrestigeBlessingRow>({ id: 1, slug: "language_gift", display_name: "語言天賦" })
+      );
     jest.spyOn(UserBlessing, "listBlessingIdsByUserId").mockResolvedValueOnce([]);
     jest
       .spyOn(UserPrestigeTrial, "listPassedByUserId")
-      .mockResolvedValueOnce([
-        { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
-      ]);
+      .mockResolvedValueOnce(
+        partial<UserPrestigeTrialRow[]>([
+          { id: 1, trial_id: 1, status: "passed", ended_at: new Date("2026-05-01T00:00:00Z") },
+        ])
+      );
     jest.spyOn(UserPrestigeHistory, "listByUserId").mockResolvedValueOnce([]);
     jest.spyOn(UserBlessing, "create").mockResolvedValueOnce();
-    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce(1);
+    jest.spyOn(ChatUserData, "upsert").mockResolvedValueOnce();
   });
 
   it("locks the player's row and makes every write in the transaction that read it", async () => {
@@ -1352,13 +1561,13 @@ describe("PrestigeService.prestige — one transaction", () => {
     await PrestigeService.prestige("Uabc", 1);
 
     expect(mysql.transaction).toHaveBeenCalled();
-    const trx = ChatUserData.findByUserId.mock.calls[0][1];
+    const trx = jest.mocked(ChatUserData.findByUserId).mock.calls[0]?.[1];
     expect(trx).toBeDefined();
-    expect(UserPrestigeTrial.listPassedByUserId.mock.calls[0][1]).toBe(trx);
-    expect(UserPrestigeHistory.listByUserId.mock.calls[0][1]).toBe(trx);
-    expect(UserBlessing.create.mock.calls[0][1]).toBe(trx);
-    expect(UserPrestigeHistory.create.mock.calls[0][1]).toBe(trx);
-    expect(ChatUserData.upsert.mock.calls[0][2]).toBe(trx);
+    expect(jest.mocked(UserPrestigeTrial.listPassedByUserId).mock.calls[0]?.[1]).toBe(trx);
+    expect(jest.mocked(UserPrestigeHistory.listByUserId).mock.calls[0]?.[1]).toBe(trx);
+    expect(jest.mocked(UserBlessing.create).mock.calls[0]?.[1]).toBe(trx);
+    expect(jest.mocked(UserPrestigeHistory.create).mock.calls[0]?.[1]).toBe(trx);
+    expect(jest.mocked(ChatUserData.upsert).mock.calls[0]?.[2]).toBe(trx);
   });
 
   it("fails the transaction, and announces nothing, when a write after the blessing fails", async () => {
@@ -1366,7 +1575,9 @@ describe("PrestigeService.prestige — one transaction", () => {
 
     await expect(PrestigeService.prestige("Uabc", 1)).rejects.toThrow("history failed");
 
-    await expect(mysql.transaction.mock.results[0].value).rejects.toThrow("history failed");
+    await expect(jest.mocked(mysql.transaction).mock.results[0]?.value).rejects.toThrow(
+      "history failed"
+    );
     expect(ChatUserData.upsert).not.toHaveBeenCalled();
     expect(chatUserState.invalidate).not.toHaveBeenCalled();
     expect(broadcastQueue.pushEvent).not.toHaveBeenCalled();

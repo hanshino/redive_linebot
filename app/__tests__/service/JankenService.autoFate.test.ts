@@ -1,7 +1,15 @@
 // JankenService.autoFateIfEligible + resolveMatch NX-lock unit tests.
+import { redis } from "../../src/util/redis";
+import type { UserAutoPreferenceRow } from "../../src/model/application/UserAutoPreference";
+import * as UserAutoPreferenceModule from "../../src/model/application/UserAutoPreference";
+import * as JankenAutoFateLogModule from "../../src/model/application/JankenAutoFateLog";
+import * as SubscriptionServiceModule from "../../src/service/SubscriptionService";
+import * as StoneLedgerModule from "../../src/service/StoneLedger";
+import * as JankenService from "../../src/service/JankenService";
+import { partial, stub } from "../helpers/partial";
 
 jest.mock("config", () => {
-  const store = {
+  const store: Record<string, unknown> = {
     "redis.keys.jankenDecide": "jankenDecide",
     "redis.keys.jankenChallenge": "jankenChallenge",
     "minigame.janken.bet.feeRate": 0.1,
@@ -10,12 +18,12 @@ jest.mock("config", () => {
     "minigame.janken.streak.bountyClaimMultiplier": 5,
   };
   return {
-    get: jest.fn(key => store[key]),
-    has: jest.fn(key => key in store),
-    __setForTest: (k, v) => {
+    get: jest.fn((key: string) => store[key]),
+    has: jest.fn((key: string) => key in store),
+    __setForTest: (k: string, v: unknown) => {
       store[k] = v;
     },
-    __reset: () => {},
+    __reset: () => undefined,
   };
 });
 
@@ -37,23 +45,23 @@ jest.mock("../../src/service/StoneLedger", () => ({
   lockBalance: jest.fn().mockResolvedValue(0),
 }));
 
-const config = require("config");
-const { redis } = require("../../src/util/redis");
-const UserAutoPreference = require("../../src/model/application/UserAutoPreference");
-const JankenAutoFateLog = require("../../src/model/application/JankenAutoFateLog");
-const SubscriptionService = require("../../src/service/SubscriptionService");
-const StoneLedger = require("../../src/service/StoneLedger");
-const JankenService = require("../../src/service/JankenService");
+const config = jest.requireMock<{ __reset: () => void }>("config");
+const UserAutoPreference = jest.mocked(UserAutoPreferenceModule);
+const JankenAutoFateLog = jest.mocked(JankenAutoFateLogModule);
+const SubscriptionService = jest.mocked(SubscriptionServiceModule);
+const StoneLedger = jest.mocked(StoneLedgerModule);
 
 describe("JankenService.autoFateIfEligible", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     config.__reset();
-    redis.set.mockResolvedValue("OK");
-    redis.get.mockResolvedValue(null);
-    UserAutoPreference.findByUserId.mockResolvedValue({ user_id: "Up2", auto_janken_fate: 1 });
+    jest.mocked(redis.set).mockResolvedValue("OK");
+    jest.mocked(redis.get).mockResolvedValue(null);
+    UserAutoPreference.findByUserId.mockResolvedValue(
+      partial<UserAutoPreferenceRow>({ user_id: "Up2", auto_janken_fate: 1 })
+    );
     SubscriptionService.hasEffect.mockResolvedValue(true);
-    JankenAutoFateLog.create.mockResolvedValue(1);
+    JankenAutoFateLog.create.mockResolvedValue(undefined);
   });
 
   it("auto-submits a choice and writes a log row when user is eligible and opted-in", async () => {
@@ -62,6 +70,7 @@ describe("JankenService.autoFateIfEligible", () => {
       p2UserId: "Up2",
     });
     expect(result.eligible).toBe(true);
+    if (!result.eligible) throw new Error(result.reason);
     expect(["rock", "paper", "scissors"]).toContain(result.choice);
     expect(JankenAutoFateLog.create).toHaveBeenCalledWith({
       match_id: "match-1",
@@ -78,7 +87,7 @@ describe("JankenService.autoFateIfEligible", () => {
   });
 
   it("no-ops when user has no preference row", async () => {
-    UserAutoPreference.findByUserId.mockResolvedValueOnce(null);
+    UserAutoPreference.findByUserId.mockResolvedValueOnce(stub(null));
     const result = await JankenService.autoFateIfEligible("Up2", "match-1", "p2", {
       p1UserId: "Up1",
       p2UserId: "Up2",
@@ -89,7 +98,9 @@ describe("JankenService.autoFateIfEligible", () => {
   });
 
   it("no-ops when user opted out (auto_janken_fate = 0)", async () => {
-    UserAutoPreference.findByUserId.mockResolvedValueOnce({ user_id: "Up2", auto_janken_fate: 0 });
+    UserAutoPreference.findByUserId.mockResolvedValueOnce(
+      partial<UserAutoPreferenceRow>({ user_id: "Up2", auto_janken_fate: 0 })
+    );
     const result = await JankenService.autoFateIfEligible("Up2", "match-1", "p2", {
       p1UserId: "Up1",
       p2UserId: "Up2",
@@ -111,11 +122,13 @@ describe("JankenService.autoFateIfEligible", () => {
 
   describe("bet-mode auto-fate (fund-leak safety)", () => {
     it("bet match: skips when auto_janken_fate_with_bet is not opted in", async () => {
-      UserAutoPreference.findByUserId.mockResolvedValueOnce({
-        user_id: "Up2",
-        auto_janken_fate: 1,
-        auto_janken_fate_with_bet: 0,
-      });
+      UserAutoPreference.findByUserId.mockResolvedValueOnce(
+        partial<UserAutoPreferenceRow>({
+          user_id: "Up2",
+          auto_janken_fate: 1,
+          auto_janken_fate_with_bet: 0,
+        })
+      );
       const result = await JankenService.autoFateIfEligible("Up2", "match-b", "p2", {
         p1UserId: "Up1",
         p2UserId: "Up2",
@@ -124,21 +137,25 @@ describe("JankenService.autoFateIfEligible", () => {
       expect(result).toEqual({ eligible: false, reason: "bet_auto_fate_not_opted_in" });
       expect(JankenAutoFateLog.create).not.toHaveBeenCalled();
       // Confirm submitChoice was never called.
-      expect(redis.set.mock.calls.some(c => String(c[0]).startsWith("jankenDecide:match-b:"))).toBe(
-        false
-      );
+      expect(
+        jest
+          .mocked(redis.set)
+          .mock.calls.some(c => String(c[0]).startsWith("jankenDecide:match-b:"))
+      ).toBe(false);
     });
 
     it("bet match: escrow fails (insufficient funds) → skip auto-fate, no log, no submit", async () => {
-      UserAutoPreference.findByUserId.mockResolvedValueOnce({
-        user_id: "Up2",
-        auto_janken_fate: 1,
-        auto_janken_fate_with_bet: 1,
-      });
+      UserAutoPreference.findByUserId.mockResolvedValueOnce(
+        partial<UserAutoPreferenceRow>({
+          user_id: "Up2",
+          auto_janken_fate: 1,
+          auto_janken_fate_with_bet: 1,
+        })
+      );
       // First redis.set is tryEscrowOnce's NX lock acquiring → "OK"; escrowBet then
       // calls StoneLedger.lockBalance which returns insufficient balance.
       StoneLedger.lockBalance.mockResolvedValueOnce(10);
-      redis.set.mockResolvedValue("OK"); // escrow NX succeeds
+      jest.mocked(redis.set).mockResolvedValue("OK"); // escrow NX succeeds
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b2", "p2", {
         p1UserId: "Up1",
@@ -151,13 +168,15 @@ describe("JankenService.autoFateIfEligible", () => {
     });
 
     it("bet match: with_bet=1 and escrow succeeds → proceed with auto-fate", async () => {
-      UserAutoPreference.findByUserId.mockResolvedValueOnce({
-        user_id: "Up2",
-        auto_janken_fate: 1,
-        auto_janken_fate_with_bet: 1,
-      });
+      UserAutoPreference.findByUserId.mockResolvedValueOnce(
+        partial<UserAutoPreferenceRow>({
+          user_id: "Up2",
+          auto_janken_fate: 1,
+          auto_janken_fate_with_bet: 1,
+        })
+      );
       StoneLedger.lockBalance.mockResolvedValueOnce(10000);
-      redis.set.mockResolvedValue("OK");
+      jest.mocked(redis.set).mockResolvedValue("OK");
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b3", "p2", {
         p1UserId: "Up1",
@@ -165,6 +184,7 @@ describe("JankenService.autoFateIfEligible", () => {
         betAmount: 1000,
       });
       expect(result.eligible).toBe(true);
+      if (!result.eligible) throw new Error(result.reason);
       expect(["rock", "paper", "scissors"]).toContain(result.choice);
       expect(StoneLedger.deduct).toHaveBeenCalledWith(
         expect.objectContaining({ userId: "Up2", amount: 1000, kind: "janken_bet_escrow" })
@@ -177,12 +197,15 @@ describe("JankenService.autoFateIfEligible", () => {
 describe("JankenService.resolveMatch NX lock (AC-12)", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    redis.set.mockResolvedValue("OK");
+    jest.mocked(redis.set).mockResolvedValue("OK");
   });
 
   it("second concurrent call returns null because NX lock is held", async () => {
     // First call acquires the lock (redis.set with NX returns "OK"), second returns null.
-    redis.set.mockImplementationOnce(async () => "OK").mockImplementationOnce(async () => null);
+    jest
+      .mocked(redis.set)
+      .mockImplementationOnce(() => Promise.resolve("OK"))
+      .mockImplementationOnce(() => Promise.resolve(null));
 
     const params = {
       matchId: "m",

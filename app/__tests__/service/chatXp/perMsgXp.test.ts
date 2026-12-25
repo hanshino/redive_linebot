@@ -1,4 +1,4 @@
-const { computePerMsgXp } = require("../../../src/service/chatXp/perMsgXp");
+import { computePerMsgXp } from "../../../src/service/chatXp/perMsgXp";
 
 const baseStatus = { blessings: [] };
 

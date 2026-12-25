@@ -1,14 +1,20 @@
-const pipeline = require("../../../src/service/chatXp/pipeline");
-const chatUserState = require("../../../src/service/chatUserState");
-const ChatUserData = require("../../../src/model/application/ChatUserData");
-const ChatExpDaily = require("../../../src/model/application/ChatExpDaily");
-const ChatExpEvent = require("../../../src/model/application/ChatExpEvent");
-const ChatExpUnit = require("../../../src/model/application/ChatExpUnit");
-const { redis } = require("../../../src/util/redis");
-const { PRESTIGE_CAP } = require("../../../src/service/PrestigeService");
-const { LV_MAX_TOTAL_EXP } = require("../../../seeds/ChatExpUnitSeeder");
-const ChatWeatherService = require("../../../src/service/ChatWeatherService");
-const { mysql } = require("../../../src/util/mysql");
+import * as pipeline from "../../../src/service/chatXp/pipeline";
+import * as chatUserState from "../../../src/service/chatUserState";
+import type { ChatUserState } from "../../../src/service/chatUserState";
+import * as ChatUserData from "../../../src/model/application/ChatUserData";
+import type { ChatUserDataRow } from "../../../src/model/application/ChatUserData";
+import * as ChatExpDaily from "../../../src/model/application/ChatExpDaily";
+import type { ChatExpDailyRow } from "../../../src/model/application/ChatExpDaily";
+import * as ChatExpEvent from "../../../src/model/application/ChatExpEvent";
+import * as ChatExpUnit from "../../../src/model/application/ChatExpUnit";
+import type { UserWeatherProtectionRow } from "../../../src/model/application/UserWeatherProtection";
+import * as ChatWeatherService from "../../../src/service/ChatWeatherService";
+import type { DailyWeather } from "../../../src/service/ChatWeatherService";
+import { redis } from "../../../src/util/redis";
+import { PRESTIGE_CAP } from "../../../src/service/PrestigeService";
+import { LV_MAX_TOTAL_EXP } from "../../../seeds/ChatExpUnitSeeder";
+import { mysql } from "../../../src/util/mysql";
+import { partial } from "../../helpers/partial";
 
 // 101-row curve used for level lookups in tests
 const EXP_UNIT_ROWS = Array.from({ length: 101 }, (_, i) => ({
@@ -16,11 +22,12 @@ const EXP_UNIT_ROWS = Array.from({ length: 101 }, (_, i) => ({
   total_exp: Math.round(13 * i * i),
 }));
 
-const baseState = {
+const baseState: ChatUserState = {
   user_id: "Ua",
   prestige_count: 1,
   current_level: 50,
   current_exp: 6750,
+  created_at: null,
   blessings: [],
   active_trial_id: null,
   active_trial_star: null,
@@ -32,9 +39,12 @@ const baseState = {
 };
 
 describe("pipeline.processBatch", () => {
-  let loadSpy, findByUserIdSpy, findByUserDateSpy;
-  // eslint-disable-next-line no-unused-vars
-  let upsertSpy, upsertDailySpy, insertEventSpy, allExpUnitSpy;
+  let loadSpy: jest.SpiedFunction<typeof chatUserState.load>;
+  let findByUserIdSpy: jest.SpiedFunction<typeof ChatUserData.findByUserId>;
+  let findByUserDateSpy: jest.SpiedFunction<typeof ChatExpDaily.findByUserDate>;
+  let upsertSpy: jest.SpiedFunction<typeof ChatUserData.upsert>;
+  let upsertDailySpy: jest.SpiedFunction<typeof ChatExpDaily.upsertByUserDate>;
+  let insertEventSpy: jest.SpiedFunction<typeof ChatExpEvent.insertEvent>;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -43,10 +53,10 @@ describe("pipeline.processBatch", () => {
     findByUserDateSpy = jest.spyOn(ChatExpDaily, "findByUserDate");
     upsertSpy = jest.spyOn(ChatUserData, "upsert").mockResolvedValue();
     upsertDailySpy = jest.spyOn(ChatExpDaily, "upsertByUserDate").mockResolvedValue();
-    insertEventSpy = jest.spyOn(ChatExpEvent, "insertEvent").mockResolvedValue(1);
-    allExpUnitSpy = jest.spyOn(ChatExpUnit, "all").mockResolvedValue(EXP_UNIT_ROWS);
+    insertEventSpy = jest.spyOn(ChatExpEvent, "insertEvent").mockResolvedValue();
+    jest.spyOn(ChatExpUnit, "all").mockResolvedValue(EXP_UNIT_ROWS);
     jest.spyOn(ChatWeatherService, "getWeatherForDate").mockResolvedValue(null);
-    redis.get.mockImplementation(key => {
+    jest.mocked(redis.get).mockImplementation(key => {
       if (key === "CHAT_GLOBAL_RATE") return Promise.resolve(null);
       return Promise.resolve(null);
     });
@@ -62,13 +72,15 @@ describe("pipeline.processBatch", () => {
     "records the crossing event time at prestige %s, not batch end or processing time",
     async prestige_count => {
       loadSpy.mockResolvedValue({ ...baseState, prestige_count: 0 }); // stale cache is not authority
-      findByUserDateSpy.mockResolvedValue(null);
-      findByUserIdSpy.mockResolvedValue({
-        prestige_count,
-        current_exp: LV_MAX_TOTAL_EXP - 150,
-        current_level: 99,
-        final_max_level_reached_at: null,
-      });
+      findByUserDateSpy.mockResolvedValue(undefined);
+      findByUserIdSpy.mockResolvedValue(
+        partial<ChatUserDataRow>({
+          prestige_count,
+          current_exp: LV_MAX_TOTAL_EXP - 150,
+          current_level: 99,
+          final_max_level_reached_at: null,
+        })
+      );
       const times = [1700000020123, 1700000000123, 1700000010123];
       await pipeline.processBatch(
         times.map(ts => ({
@@ -79,13 +91,13 @@ describe("pipeline.processBatch", () => {
           groupCount: 3,
         }))
       );
-      expect(upsertSpy.mock.calls[0][1]).toMatchObject({
+      expect(upsertSpy.mock.calls[0]?.[1]).toMatchObject({
         current_exp: LV_MAX_TOTAL_EXP,
         final_max_level_reached_at: new Date(1700000010123),
       });
       expect(mysql.transaction).toHaveBeenCalledTimes(1);
       expect(findByUserIdSpy).toHaveBeenCalledWith("Ua", mysql);
-      expect(upsertSpy.mock.calls[0][2]).toBe(mysql);
+      expect(upsertSpy.mock.calls[0]?.[2]).toBe(mysql);
     }
   );
 
@@ -99,57 +111,70 @@ describe("pipeline.processBatch", () => {
     "does not stamp or overwrite prestige=%s exp=%s timestamp=%s",
     async (prestige_count, current_exp, final_max_level_reached_at) => {
       loadSpy.mockResolvedValue({ ...baseState, prestige_count: PRESTIGE_CAP });
-      findByUserDateSpy.mockResolvedValue(null);
-      findByUserIdSpy.mockResolvedValue({
-        prestige_count,
-        current_exp,
-        current_level: 99,
-        final_max_level_reached_at,
-      });
+      findByUserDateSpy.mockResolvedValue(undefined);
+      findByUserIdSpy.mockResolvedValue(
+        partial<ChatUserDataRow>({
+          prestige_count,
+          current_exp,
+          current_level: 99,
+          final_max_level_reached_at,
+        })
+      );
       await pipeline.processBatch([
         { userId: "Ua", groupId: "Gx", ts: 1700000000123, timeSinceLastMsg: 10000, groupCount: 3 },
       ]);
-      expect(upsertSpy.mock.calls[0][1]).not.toHaveProperty("final_max_level_reached_at");
+      expect(upsertSpy.mock.calls[0]?.[1]).not.toHaveProperty("final_max_level_reached_at");
     }
   );
 
   it("preserves the first crossing through subsequent batches", async () => {
-    const row = {
+    const row = partial<ChatUserDataRow>({
       prestige_count: PRESTIGE_CAP,
       current_exp: LV_MAX_TOTAL_EXP - 50,
       current_level: 99,
       final_max_level_reached_at: null,
-    };
+    });
     loadSpy.mockResolvedValue(baseState);
-    findByUserDateSpy.mockResolvedValue(null);
-    findByUserIdSpy.mockImplementation(async () => ({ ...row }));
-    upsertSpy.mockImplementation(async (_userId, updates) => Object.assign(row, updates));
+    findByUserDateSpy.mockResolvedValue(undefined);
+    findByUserIdSpy.mockImplementation(() => Promise.resolve({ ...row }));
+    upsertSpy.mockImplementation((_userId, updates) => {
+      Object.assign(row, updates);
+      return Promise.resolve();
+    });
     for (const ts of [1700000000123, 1700000010123]) {
       await pipeline.processBatch([
         { userId: "Ua", groupId: "Gx", ts, timeSinceLastMsg: 10000, groupCount: 3 },
       ]);
     }
     expect(row.final_max_level_reached_at).toEqual(new Date(1700000000123));
-    expect(upsertSpy.mock.calls[1][1]).not.toHaveProperty("final_max_level_reached_at");
+    expect(upsertSpy.mock.calls[1]?.[1]).not.toHaveProperty("final_max_level_reached_at");
   });
 
   it.each([false, true])("excludes alchemy EXP, with later protection=%s", async protectedLater => {
     loadSpy.mockResolvedValue(baseState);
-    findByUserDateSpy.mockResolvedValue(null);
-    findByUserIdSpy.mockResolvedValue({
-      prestige_count: PRESTIGE_CAP,
-      current_exp: LV_MAX_TOTAL_EXP - 50,
-      current_level: 99,
-      final_max_level_reached_at: null,
-    });
-    ChatWeatherService.getWeatherForDate.mockResolvedValue({
-      weather_key: "alchemy_mist",
-      category: "debuff",
-      effects: { exp_to_stone_rate: 1000 },
-    });
+    findByUserDateSpy.mockResolvedValue(undefined);
+    findByUserIdSpy.mockResolvedValue(
+      partial<ChatUserDataRow>({
+        prestige_count: PRESTIGE_CAP,
+        current_exp: LV_MAX_TOTAL_EXP - 50,
+        current_level: 99,
+        final_max_level_reached_at: null,
+      })
+    );
+    jest.mocked(ChatWeatherService.getWeatherForDate).mockResolvedValue(
+      partial<DailyWeather>({
+        weather_key: "alchemy_mist",
+        category: "debuff",
+        effects: { exp_to_stone_rate: 1000 },
+      })
+    );
     jest
       .spyOn(ChatWeatherService, "getUserProtection")
-      .mockResolvedValue(protectedLater ? { purchased_at: new Date(1700000010123) } : null);
+      .mockResolvedValue(
+        protectedLater
+          ? partial<UserWeatherProtectionRow>({ purchased_at: new Date(1700000010123) })
+          : undefined
+      );
     await pipeline.processBatch(
       [1700000000123, 1700000010123].map(ts => ({
         userId: "Ua",
@@ -160,23 +185,25 @@ describe("pipeline.processBatch", () => {
       }))
     );
     if (protectedLater) {
-      expect(upsertSpy.mock.calls[0][1].final_max_level_reached_at).toEqual(
+      expect(upsertSpy.mock.calls[0]?.[1].final_max_level_reached_at).toEqual(
         new Date(1700000010123)
       );
     } else {
-      expect(upsertSpy.mock.calls[0][1]).not.toHaveProperty("final_max_level_reached_at");
-      expect(upsertSpy.mock.calls[0][1].current_exp).toBe(LV_MAX_TOTAL_EXP - 50);
+      expect(upsertSpy.mock.calls[0]?.[1]).not.toHaveProperty("final_max_level_reached_at");
+      expect(upsertSpy.mock.calls[0]?.[1].current_exp).toBe(LV_MAX_TOTAL_EXP - 50);
     }
   });
 
   it("processes a single-user single-event batch with defaults", async () => {
     loadSpy.mockResolvedValueOnce(baseState);
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce({
-      user_id: "Ua",
-      current_exp: 6750,
-      active_trial_exp_progress: 0,
-    });
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Ua",
+        current_exp: 6750,
+        active_trial_exp_progress: 0,
+      })
+    );
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -204,8 +231,8 @@ describe("pipeline.processBatch", () => {
 
   it("applies honeymoon x1.2 when prestige_count=0", async () => {
     loadSpy.mockResolvedValueOnce({ ...baseState, prestige_count: 0 });
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce(null);
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(undefined);
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -223,13 +250,15 @@ describe("pipeline.processBatch", () => {
       active_trial_id: 2,
       active_trial_star: 2,
     });
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce({
-      user_id: "Ua",
-      current_exp: 6750,
-      active_trial_id: 2,
-      active_trial_exp_progress: 500,
-    });
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Ua",
+        current_exp: 6750,
+        active_trial_id: 2,
+        active_trial_exp_progress: 500,
+      })
+    );
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -251,12 +280,14 @@ describe("pipeline.processBatch", () => {
 
   it("caps current_exp at 130000 (Lv.100)", async () => {
     loadSpy.mockResolvedValueOnce({ ...baseState, current_level: 99, current_exp: 129950 });
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce({
-      user_id: "Ua",
-      current_exp: 129950,
-      active_trial_exp_progress: 0,
-    });
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Ua",
+        current_exp: 129950,
+        active_trial_exp_progress: 0,
+      })
+    );
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -272,12 +303,16 @@ describe("pipeline.processBatch", () => {
 
   it("accumulates dailyBefore across multiple events for same user", async () => {
     loadSpy.mockResolvedValueOnce(baseState);
-    findByUserDateSpy.mockResolvedValueOnce({ raw_exp: 350, effective_exp: 350 });
-    findByUserIdSpy.mockResolvedValueOnce({
-      user_id: "Ua",
-      current_exp: 6750,
-      active_trial_exp_progress: 0,
-    });
+    findByUserDateSpy.mockResolvedValueOnce(
+      partial<ChatExpDailyRow>({ raw_exp: 350, effective_exp: 350 })
+    );
+    findByUserIdSpy.mockResolvedValueOnce(
+      partial<ChatUserDataRow>({
+        user_id: "Ua",
+        current_exp: 6750,
+        active_trial_exp_progress: 0,
+      })
+    );
 
     // Two events, each raw=90; dailyBefore starts at 350 (tier1 cap=400)
     // Event 1: scaled=90, scaledBefore=350, diminish: 50 at 1.0 + 40 at 0.3 = 50+12=62, effective 62
@@ -296,8 +331,8 @@ describe("pipeline.processBatch", () => {
 
   it("processes multiple users independently", async () => {
     loadSpy.mockResolvedValueOnce(baseState).mockResolvedValueOnce({ ...baseState, user_id: "Ub" });
-    findByUserDateSpy.mockResolvedValue(null);
-    findByUserIdSpy.mockResolvedValue(null);
+    findByUserDateSpy.mockResolvedValue(undefined);
+    findByUserIdSpy.mockResolvedValue(undefined);
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -311,8 +346,8 @@ describe("pipeline.processBatch", () => {
 
   it("time-sorts events per user", async () => {
     loadSpy.mockResolvedValueOnce(baseState);
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce(null);
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(undefined);
 
     const outOfOrder = [
       { userId: "Ua", groupId: "Gx", ts: 1700000010000, timeSinceLastMsg: 10000, groupCount: 3 },
@@ -320,18 +355,19 @@ describe("pipeline.processBatch", () => {
     ];
     await pipeline.processBatch(outOfOrder);
 
-    expect(insertEventSpy.mock.calls[0][0].ts.getTime()).toBe(1700000000000);
-    expect(insertEventSpy.mock.calls[1][0].ts.getTime()).toBe(1700000010000);
+    const insertedAt = (call: number) => new Date(insertEventSpy.mock.calls[call]?.[0].ts ?? NaN);
+    expect(insertedAt(0).getTime()).toBe(1700000000000);
+    expect(insertedAt(1).getTime()).toBe(1700000010000);
   });
 
   it("reads CHAT_GLOBAL_RATE when present", async () => {
-    redis.get.mockImplementation(key => {
+    jest.mocked(redis.get).mockImplementation(key => {
       if (key === "CHAT_GLOBAL_RATE") return Promise.resolve("120");
       return Promise.resolve(null);
     });
     loadSpy.mockResolvedValueOnce(baseState);
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce(null);
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(undefined);
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
@@ -350,15 +386,15 @@ describe("pipeline.processBatch", () => {
       blessings: [1], // blessing 1 = +8% raw
       permanent_xp_multiplier: 0.05,
     });
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce(null);
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(undefined);
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
     ]);
 
     expect(insertEventSpy).toHaveBeenCalledTimes(1);
-    const payload = insertEventSpy.mock.calls[0][0];
+    const payload = insertEventSpy.mock.calls[0]?.[0];
 
     expect(payload).toEqual(
       expect.objectContaining({
@@ -369,21 +405,26 @@ describe("pipeline.processBatch", () => {
         permanent_mult: 1.05,
       })
     );
-    expect(typeof payload.diminish_factor).toBe("number");
-    expect(payload.diminish_factor).toBeGreaterThan(0);
+    expect(typeof payload?.diminish_factor).toBe("number");
+    expect(payload?.diminish_factor).toBeGreaterThan(0);
   });
 
   it("identity: raw_exp ≈ round(base × cooldown × group × blessing1)", async () => {
     loadSpy.mockResolvedValueOnce({ ...baseState, blessings: [1] });
-    findByUserDateSpy.mockResolvedValueOnce(null);
-    findByUserIdSpy.mockResolvedValueOnce(null);
+    findByUserDateSpy.mockResolvedValueOnce(undefined);
+    findByUserIdSpy.mockResolvedValueOnce(undefined);
 
     await pipeline.processBatch([
       { userId: "Ua", groupId: "Gx", ts: 1700000000000, timeSinceLastMsg: null, groupCount: 3 },
     ]);
 
-    const p = insertEventSpy.mock.calls[0][0];
-    const expectedRaw = Math.round(p.base_xp * p.cooldown_rate * p.group_bonus * p.blessing1_mult);
-    expect(p.raw_exp).toBe(expectedRaw);
+    const p = insertEventSpy.mock.calls[0]?.[0];
+    const expectedRaw = Math.round(
+      Number(p?.base_xp) *
+        Number(p?.cooldown_rate) *
+        Number(p?.group_bonus) *
+        Number(p?.blessing1_mult)
+    );
+    expect(p?.raw_exp).toBe(expectedRaw);
   });
 });

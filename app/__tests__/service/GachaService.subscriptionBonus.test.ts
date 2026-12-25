@@ -2,17 +2,17 @@
 // implementation now used by both GachaService.getRemainingDailyQuota and
 // controller/princess/gacha.js#detectCanDaily (see file for the merge rationale).
 // Covers: plain accumulation, Plus overriding month (paused → excluded), season stacking.
+import * as SubscriptionService from "../../src/service/SubscriptionService";
+import * as GachaService from "../../src/service/GachaService";
 
 // The query itself is covered against a real database in
-// src/service/__tests__/SubscriptionService.entitlements.test.js.
-
-const SubscriptionService = require("../../src/service/SubscriptionService");
-const GachaService = require("../../src/service/GachaService");
+// src/service/__tests__/SubscriptionService.entitlements.test.ts.
 
 describe("GachaService.getActiveGachaSubscriptions + sumGachaTimesBonus", () => {
   const now = new Date("2026-09-16T12:00:00Z");
   const day = 86400000;
-  const row = (key, effects, startOffset = -day, endOffset = day) => ({
+  const row = (key: string, effects: unknown, startOffset = -day, endOffset = day) => ({
+    key,
     subscribe_card_key: key,
     effects,
     start_at: new Date(+now + startOffset),
@@ -20,11 +20,13 @@ describe("GachaService.getActiveGachaSubscriptions + sumGachaTimesBonus", () => 
   });
 
   // What the database would hand back for the player; the active/paused rule stays real.
-  function mockJoinResult(rows) {
-    jest.spyOn(SubscriptionService, "listActive").mockImplementation(async (_userId, at) =>
-      SubscriptionService.resolveActive(
-        rows.map(r => ({ ...r, effects: SubscriptionService.parseEffects(r.effects) })),
-        at
+  function mockJoinResult(rows: readonly ReturnType<typeof row>[]) {
+    jest.spyOn(SubscriptionService, "listActive").mockImplementation((_userId, at = new Date()) =>
+      Promise.resolve(
+        SubscriptionService.resolveActive(
+          rows.map(r => ({ ...r, effects: SubscriptionService.parseEffects(r.effects) })),
+          at
+        )
       )
     );
   }
@@ -49,7 +51,7 @@ describe("GachaService.getActiveGachaSubscriptions + sumGachaTimesBonus", () => 
 
     const active = await GachaService.getActiveGachaSubscriptions("Uabc", now);
     const month = active.find(s => s.subscribe_card_key === "month");
-    expect(month.paused).toBe(true);
+    expect(month?.paused).toBe(true);
     // 只計 Plus 的 5，不計被覆蓋的 month 的 1。
     expect(GachaService.sumGachaTimesBonus(active)).toBe(5);
   });

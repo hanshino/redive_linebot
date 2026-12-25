@@ -1,8 +1,7 @@
 // SubscriptionService — the pure rules: which cards pause which, price conversion, effect values.
 // The queries (listActive, hasEffect, listUserIdsWithEffect) run against a real database in
-// src/service/__tests__/SubscriptionService.entitlements.test.js.
-
-const SubscriptionService = require("../../src/service/SubscriptionService");
+// src/service/__tests__/SubscriptionService.entitlements.test.ts.
+import * as SubscriptionService from "../../src/service/SubscriptionService";
 
 describe("SubscriptionService.effectValue / parseEffects", () => {
   const { effectValue, parseEffects } = SubscriptionService;
@@ -35,7 +34,7 @@ describe("SubscriptionService.effectValue / parseEffects", () => {
 describe("SubscriptionService.resolveActive", () => {
   const now = new Date("2026-09-16T12:00:00Z");
   const day = 86400000;
-  const row = (key, startOffsetMs, endOffsetMs) => ({
+  const row = (key: string, startOffsetMs: number, endOffsetMs: number) => ({
     subscribe_card_key: key,
     start_at: new Date(+now + startOffsetMs),
     end_at: new Date(+now + endOffsetMs),
@@ -58,18 +57,18 @@ describe("SubscriptionService.resolveActive", () => {
     const result = SubscriptionService.resolveActive(rows, now);
     const month = result.find(r => r.subscribe_card_key === "month");
     const plus = result.find(r => r.subscribe_card_key === "month_plus");
-    expect(month.paused).toBe(true);
-    expect(month.end_at).toEqual(new Date(+now + day)); // 倒數不受影響
-    expect(month.supersededByEndAt).toEqual(new Date(+now + day * 2));
-    expect(plus.paused).toBe(false);
+    expect(month?.paused).toBe(true);
+    expect(month?.end_at).toEqual(new Date(+now + day)); // 倒數不受影響
+    expect(month?.supersededByEndAt).toEqual(new Date(+now + day * 2));
+    expect(plus?.paused).toBe(false);
   });
 
   it("never pauses season — season stacks with Plus per existing promise", () => {
     const rows = [row("season", -day, day), row("month_plus", -1, day)];
     const result = SubscriptionService.resolveActive(rows, now);
     const season = result.find(r => r.subscribe_card_key === "season");
-    expect(season.paused).toBe(false);
-    expect(season.supersededByEndAt).toBeNull();
+    expect(season?.paused).toBe(false);
+    expect(season?.supersededByEndAt).toBeNull();
   });
 
   it("excludes rows outside the half-open [start_at, end_at) boundary", () => {
@@ -86,7 +85,7 @@ describe("SubscriptionService.resolveActive", () => {
     const rows = [row("month", -day, day), row("month_plus", -day * 2, -1)];
     const result = SubscriptionService.resolveActive(rows, now);
     const month = result.find(r => r.subscribe_card_key === "month");
-    expect(month.paused).toBe(false);
+    expect(month?.paused).toBe(false);
   });
 
   it("returns an empty array for an empty/nullish input", () => {

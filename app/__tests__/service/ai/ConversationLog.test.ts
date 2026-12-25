@@ -1,8 +1,10 @@
-const {
+import {
   createConversationLog,
   parseEvent,
   serializeEvent,
-} = require("../../../src/service/ai/ConversationLog");
+  type ConversationEvent,
+} from "../../../src/service/ai/ConversationLog";
+import { partial } from "../../helpers/partial";
 
 function makeRedis() {
   return {
@@ -46,19 +48,19 @@ describe("ConversationLog", () => {
     });
   });
 
-  it("builds prompt context by separating the target event from history", async () => {
-    const target = {
+  it("builds prompt context by separating the target event from history", () => {
+    const target = partial<ConversationEvent>({
       id: "target",
       role: "human",
       speakerName: "Alice",
       text: "布丁，今天在聊什麼",
-    };
-    const self = {
+    });
+    const self = partial<ConversationEvent>({
       id: "self",
       role: "self",
       speakerName: "布丁",
       text: "前一次回覆",
-    };
+    });
     const log = createConversationLog({ redisClient: makeRedis() });
 
     const promptContext = log.buildPromptContext([self, target], target);

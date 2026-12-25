@@ -1,15 +1,20 @@
-const mockBet = {
+import type { RaceRow } from "../../src/model/application/Race";
+import * as RaceBetModule from "../../src/model/application/RaceBet";
+import type { BetStats } from "../../src/model/application/RaceBet";
+import * as RaceService from "../../src/service/RaceService";
+import { partial, stub } from "../helpers/partial";
+
+jest.mock("../../src/model/application/RaceBet", () => ({
   getTotalPool: jest.fn(),
   getRunnerPool: jest.fn(),
   getBetStats: jest.fn(),
-};
-jest.mock("../../src/model/application/RaceBet", () => mockBet);
+}));
 jest.mock("../../src/util/mysql", () => ({ mysql: {} }));
 jest.mock("../../src/service/AchievementEngine", () => ({ evaluate: jest.fn() }));
 
-const RaceService = require("../../src/service/RaceService");
+const mockBet = jest.mocked(RaceBetModule);
 
-function mockQueries({ winnerPool, stats }) {
+function mockQueries({ winnerPool, stats }: { winnerPool: string | null; stats: BetStats }) {
   mockBet.getRunnerPool.mockResolvedValue(winnerPool);
   mockBet.getBetStats.mockResolvedValue(stats);
 }
@@ -18,7 +23,9 @@ describe("RaceService.getSettlement", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("returns an empty object for unfinished races", async () => {
-    expect(await RaceService.getSettlement({ id: 1, status: "running" })).toEqual({});
+    expect(await RaceService.getSettlement(partial<RaceRow>({ id: 1, status: "running" }))).toEqual(
+      {}
+    );
     expect(await RaceService.getSettlement(null)).toEqual({});
     expect(mockBet.getTotalPool).not.toHaveBeenCalled();
   });
@@ -46,7 +53,10 @@ describe("RaceService.getSettlement", () => {
 
   it("has no multiplier when nobody backed the winner", async () => {
     mockBet.getTotalPool.mockResolvedValue(500);
-    mockQueries({ winnerPool: null, stats: { totalBets: 2, totalBettors: 2, winnerBets: 0 } });
+    mockQueries({
+      winnerPool: null,
+      stats: { totalBets: 2, totalBettors: 2, winnerBets: stub(0) },
+    });
 
     const out = await RaceService.getSettlement({ id: 3, status: "finished", winner_runner_id: 4 });
 

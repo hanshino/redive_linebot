@@ -1,3 +1,9 @@
+import * as JankenRatingModule from "../../src/model/application/JankenRating";
+import type { JankenRatingRow } from "../../src/model/application/JankenRating";
+import * as JankenService from "../../src/service/JankenService";
+import { mysql } from "../../src/util/mysql";
+import { redis as redisClient } from "../../src/util/redis";
+
 jest.mock("../../src/service/StoneLedger", () => ({
   grant: jest.fn().mockResolvedValue(undefined),
   deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
@@ -8,7 +14,7 @@ jest.mock("../../src/service/StoneLedger", () => ({
 
 jest.mock("../../src/model/application/JankenRating", () => ({
   findOrCreate: jest.fn(),
-  lockByUserId: jest.fn(async userId => ratingRows[userId]),
+  lockByUserId: jest.fn((userId: string) => Promise.resolve(ratingRows[userId])),
   update: jest.fn().mockResolvedValue(undefined),
   getRankTier: jest.fn(),
   getMaxBet: jest.fn(),
@@ -18,16 +24,20 @@ jest.mock("../../src/model/application/JankenRating", () => ({
 
 // janken_rating 鎖讀現在依 user_id ASC 逐列進行（KTD3 鎖序 ⑤），不再是呼叫方的 p1/p2 順序，
 // 所以 lockByUserId 的回傳值用 user_id 查表，而不是靠呼叫順序。
-let ratingRows = {};
-const setRatings = (...rows) => {
+type RatingFixture = Partial<JankenRatingRow> & Pick<JankenRatingRow, "user_id">;
+let ratingRows: Record<string, RatingFixture> = {};
+const setRatings = (...rows: RatingFixture[]): void => {
   ratingRows = {};
   rows.forEach(row => {
     ratingRows[row.user_id] = row;
   });
 };
-const mockTrxQuery = { transaction: jest.fn(async cb => cb(mockTrxQuery)) };
-
-jest.mock("../../src/util/mysql", () => ({ mysql: mockTrxQuery }));
+jest.mock("../../src/util/mysql", () => {
+  const trx: { transaction: jest.Mock } = {
+    transaction: jest.fn((cb: (trx: unknown) => unknown) => Promise.resolve(cb(trx))),
+  };
+  return { mysql: trx };
+});
 jest.mock("../../src/model/application/JankenAutoFateLog", () => ({
   create: jest.fn().mockResolvedValue(1),
 }));
@@ -38,9 +48,9 @@ jest.mock("../../src/service/SubscriptionService", () => ({
   hasEffect: jest.fn().mockResolvedValue(false),
 }));
 
-const JankenService = require("../../src/service/JankenService");
-const { redis } = require("../../src/util/redis");
-const JankenRating = require("../../src/model/application/JankenRating");
+const redis = jest.mocked(redisClient);
+const JankenRating = jest.mocked(JankenRatingModule);
+const mockTrxQuery = jest.mocked(mysql);
 
 describe("JankenService", () => {
   beforeEach(() => {

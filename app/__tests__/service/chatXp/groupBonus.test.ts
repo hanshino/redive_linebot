@@ -1,4 +1,4 @@
-const { computeGroupBonus } = require("../../../src/service/chatXp/groupBonus");
+import { computeGroupBonus } from "../../../src/service/chatXp/groupBonus";
 
 const baseStatus = {
   blessings: [],

@@ -1,4 +1,4 @@
-const { applyTrialAndPermanent } = require("../../../src/service/chatXp/trialAndPermanent");
+import { applyTrialAndPermanent } from "../../../src/service/chatXp/trialAndPermanent";
 
 describe("applyTrialAndPermanent", () => {
   describe("return shape", () => {

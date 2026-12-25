@@ -1,3 +1,10 @@
+import type { AchievementWithCategory } from "../../src/model/application/Achievement";
+import * as AchievementEngineModule from "../../src/service/AchievementEngine";
+import type { EvaluationResult } from "../../src/service/AchievementEngine";
+import * as SigninService from "../../src/service/SigninService";
+import * as StoneLedger from "../../src/service/StoneLedger";
+import { partial, stub } from "../helpers/partial";
+
 // SigninService — 日期規則 / streak / 扣款 / 重複簽到。
 // 只 mock 到 knex 邊界（util/mysql 由全域 setup 提供 mock builder 的形狀概念），
 // 這裡用一個小型 in-memory 假資料庫，讓交易語意（回滾 = 不留任何列）可被驗證。
@@ -7,25 +14,27 @@ const TODAY = "2026-08-07"; // 星期五，8 月有 31 天
 jest.mock("../../src/util/date", () => ({
   todayUtc8: () => "2026-08-07",
   yesterdayUtc8: () => "2026-08-06",
-  toUtc8Date: d => d,
+  toUtc8Date: (d: string) => d,
   daysAgoUtc8: jest.fn(),
 }));
 
 // 帳本替身：只透過呼叫端給的 trx 讀寫假資料庫，回滾語意才驗得到。
 jest.mock("../../src/service/StoneLedger", () => {
-  const lockBalance = jest.fn(async (userId, trx) => {
+  const lockBalance = jest.fn(async (userId: string, trx: FakeTrx) => {
     const rows = await trx("inventory").where({ userId, itemId: 999 });
-    return rows.reduce((acc, row) => acc + row.itemAmount, 0);
+    return rows.reduce((acc, row) => acc + Number(row["itemAmount"]), 0);
   });
   return {
     lockBalance,
     getBalance: jest.fn().mockResolvedValue(0),
-    deduct: jest.fn(async ({ userId, amount, trx }) => {
-      const balance = await lockBalance(userId, trx);
-      if (balance < amount) throw new Error("INSUFFICIENT_STONE");
-      await trx("inventory").insert({ userId, itemId: 999, itemAmount: -amount });
-      return { balanceBefore: balance, balanceAfter: balance - amount };
-    }),
+    deduct: jest.fn(
+      async ({ userId, amount, trx }: { userId: string; amount: number; trx: FakeTrx }) => {
+        const balance = await lockBalance(userId, trx);
+        if (balance < amount) throw new Error("INSUFFICIENT_STONE");
+        await trx("inventory").insert({ userId, itemId: 999, itemAmount: -amount });
+        return { balanceBefore: balance, balanceAfter: balance - amount };
+      }
+    ),
   };
 });
 
@@ -36,30 +45,58 @@ jest.mock("../../src/service/AchievementEngine", () => ({
 // --- 極簡 in-memory knex 替身 ------------------------------------------------
 // 只支援本 service 用到的呼叫形狀。不是通用 knex 模擬器，壞掉會直接噴錯而不是
 // 靜默回錯答案，這正是我們要的。
-const db = { signin_ledger: [], inventory: [] };
+type Row = Record<string, unknown>;
+interface StoneRow extends Row {
+  userId: string;
+  itemId: number;
+  itemAmount: number;
+}
+interface LedgerRow extends Row {
+  user_id: string;
+  signin_date: string;
+}
+interface FakeDb {
+  signin_ledger: LedgerRow[];
+  inventory: StoneRow[];
+}
+interface Builder extends PromiseLike<Row[]> {
+  where: (arg: string | Row, op?: unknown, value?: unknown) => Builder;
+  andWhere: (arg: string | Row, op?: unknown, value?: unknown) => Builder;
+  orderBy: () => Builder;
+  forUpdate: () => Builder;
+  select: () => Builder;
+  first: () => Promise<Row | undefined>;
+  insert: (payload: Row | Row[]) => Promise<number[]>;
+}
+type FakeTrx = (table: keyof FakeDb) => Builder;
+
+const db: FakeDb = { signin_ledger: [], inventory: [] };
 let nextId = 1;
-let failNextLedgerInsert = null;
+let failNextLedgerInsert: Error | null = null;
 
-function makeBuilder(table, staged) {
-  const state = { table, wheres: [], raws: [] };
-  const rows = () => staged[table];
+const duplicateError = (message: string): Error =>
+  Object.assign(new Error(message), { code: "ER_DUP_ENTRY" });
 
-  const matches = row =>
-    state.wheres.every(w => {
+function makeBuilder(table: keyof FakeDb, staged: FakeDb): Builder {
+  const wheres: { col: string; op: unknown; value: unknown }[] = [];
+  const rows = (): Row[] => staged[table];
+
+  const matches = (row: Row): boolean =>
+    wheres.every(w => {
       if (w.op === "=") return String(row[w.col]) === String(w.value);
       if (w.op === ">=") return String(row[w.col]) >= String(w.value);
       if (w.op === "<=") return String(row[w.col]) <= String(w.value);
       return false;
     });
 
-  const builder = {
+  const builder: Builder = {
     where(arg, op, value) {
       if (typeof arg === "object") {
-        Object.entries(arg).forEach(([col, v]) => state.wheres.push({ col, op: "=", value: v }));
+        Object.entries(arg).forEach(([col, v]) => wheres.push({ col, op: "=", value: v }));
       } else if (value === undefined) {
-        state.wheres.push({ col: arg, op: "=", value: op });
+        wheres.push({ col: arg, op: "=", value: op });
       } else {
-        state.wheres.push({ col: arg, op, value });
+        wheres.push({ col: arg, op, value });
       }
       return builder;
     },
@@ -90,12 +127,10 @@ function makeBuilder(table, staged) {
         }
         for (const row of list) {
           const dup = rows().some(
-            r => r.user_id === row.user_id && r.signin_date === row.signin_date
+            r => r["user_id"] === row["user_id"] && r["signin_date"] === row["signin_date"]
           );
           if (dup) {
-            const err = new Error("Duplicate entry");
-            err.code = "ER_DUP_ENTRY";
-            return Promise.reject(err);
+            return Promise.reject(duplicateError("Duplicate entry"));
           }
         }
       }
@@ -115,49 +150,63 @@ function makeBuilder(table, staged) {
 
 // SigninLedger 是 Kysely model，查詢以 raw(sql, params) 抵達：把它的兩種句型（insert、
 // 以 AND 串接的 select）翻成同一個假資料庫的呼叫，其他句型直接噴錯。
-async function runRaw(sql, params, staged) {
-  const insert = sql.match(/^insert into `signin_ledger` \(([^)]*)\) values \([?, ]*\)$/);
-  if (insert) {
+async function runRaw(sql: string, params: unknown[], staged: FakeDb): Promise<unknown[]> {
+  const insert = /^insert into `signin_ledger` \(([^)]*)\) values \([?, ]*\)$/.exec(sql);
+  if (insert?.[1] !== undefined) {
     const columns = insert[1].split(", ").map(name => name.replace(/`/g, ""));
     const row = Object.fromEntries(columns.map((column, i) => [column, params[i]]));
     const [insertId] = await makeBuilder("signin_ledger", staged).insert(row);
     return [{ affectedRows: 1, insertId }];
   }
-  const select = sql.match(/^select .* from `signin_ledger` where (.*?)( order by .*| limit \?)$/);
-  if (!select) throw new Error(`unexpected SQL: ${sql}`);
+  const select = /^select .* from `signin_ledger` where (.*?)( order by .*| limit \?)$/.exec(sql);
+  if (select?.[1] === undefined) throw new Error(`unexpected SQL: ${sql}`);
   const builder = makeBuilder("signin_ledger", staged);
   select[1].split(" and ").forEach((condition, i) => {
-    const [, column, op] = condition.match(/^`(\w+)` (=|>=|<=) \?$/);
+    const [, column, op] = /^`(\w+)` (=|>=|<=) \?$/.exec(condition) ?? [];
+    if (column === undefined) throw new Error(`unexpected condition: ${condition}`);
     builder.where(column, op, params[i]);
   });
   return [await builder];
 }
 
 jest.mock("../../src/util/mysql", () => {
-  const knex = jest.fn(table => makeBuilder(table, knex._staged || db));
-  knex.raw = jest.fn((sql, params) => runRaw(sql, params, db));
-  knex.transaction = jest.fn(async cb => {
-    // 交易 = 對快照操作，成功才 merge 回主資料；失敗整批丟棄。
-    const staged = {
-      signin_ledger: db.signin_ledger.map(r => ({ ...r })),
-      inventory: db.inventory.map(r => ({ ...r })),
-    };
-    const trx = jest.fn(table => makeBuilder(table, staged));
-    trx.raw = jest.fn((sql, params) => runRaw(sql, params, staged));
-    // 成功才 merge 回主資料；失敗時 staged 直接丟棄 = 回滾。
-    const result = await cb(trx);
-    db.signin_ledger = staged.signin_ledger;
-    db.inventory = staged.inventory;
-    return result;
-  });
+  const knex = Object.assign(
+    jest.fn((table: keyof FakeDb) => makeBuilder(table, db)),
+    {
+      raw: jest.fn((sql: string, params: unknown[]) => runRaw(sql, params, db)),
+      transaction: jest.fn(async (cb: (trx: unknown) => unknown) => {
+        // 交易 = 對快照操作，成功才 merge 回主資料；失敗整批丟棄。
+        const staged: FakeDb = {
+          signin_ledger: db.signin_ledger.map(r => ({ ...r })),
+          inventory: db.inventory.map(r => ({ ...r })),
+        };
+        const trx = Object.assign(
+          jest.fn((table: keyof FakeDb) => makeBuilder(table, staged)),
+          { raw: jest.fn((sql: string, params: unknown[]) => runRaw(sql, params, staged)) }
+        );
+        // 成功才 merge 回主資料；失敗時 staged 直接丟棄 = 回滾。
+        const result = await cb(trx);
+        db.signin_ledger = staged.signin_ledger;
+        db.inventory = staged.inventory;
+        return result;
+      }),
+    }
+  );
   return { mysql: knex };
 });
 
-const SigninService = require("../../src/service/SigninService");
-const AchievementEngine = require("../../src/service/AchievementEngine");
-const StoneLedger = require("../../src/service/StoneLedger");
+const AchievementEngine = jest.mocked(AchievementEngineModule);
 
-function seedSignins(userId, dates, source = "normal") {
+/** A makeup result read without narrowing it first: which fields it carries is under test. */
+interface MakeupFields {
+  ok: boolean;
+  code?: string;
+  date?: string;
+  cost?: number;
+  unlocked?: object[];
+}
+
+function seedSignins(userId: string, dates: string[], source = "normal"): void {
   dates.forEach(date =>
     db.signin_ledger.push({
       id: nextId++,
@@ -169,12 +218,14 @@ function seedSignins(userId, dates, source = "normal") {
   );
 }
 
-function seedStones(userId, amount) {
+function seedStones(userId: string, amount: number): void {
   db.inventory.push({ id: nextId++, userId, itemId: 999, itemAmount: amount });
 }
 
-const stoneRows = userId => db.inventory.filter(r => r.userId === userId && r.itemId === 999);
-const balanceOf = userId => stoneRows(userId).reduce((a, r) => a + r.itemAmount, 0);
+const stoneRows = (userId: string): StoneRow[] =>
+  db.inventory.filter(r => r.userId === userId && r.itemId === 999);
+const balanceOf = (userId: string): number =>
+  stoneRows(userId).reduce((a, r) => a + r.itemAmount, 0);
 
 beforeEach(() => {
   db.signin_ledger = [];
@@ -185,7 +236,7 @@ beforeEach(() => {
 });
 
 describe("computeStreak", () => {
-  const streak = dates => SigninService._computeStreak(dates, TODAY);
+  const streak = (dates: string[]): number => SigninService._computeStreak(dates, TODAY);
 
   it("counts back from today when today is signed", () => {
     expect(streak(["2026-08-07", "2026-08-06", "2026-08-05"])).toBe(3);
@@ -231,16 +282,14 @@ describe("recordNormal", () => {
   });
 
   it("swallows a unique-key collision from a racing writer", async () => {
-    const err = new Error("dup");
-    err.code = "ER_DUP_ENTRY";
-    failNextLedgerInsert = err;
+    failNextLedgerInsert = duplicateError("dup");
     const res = await SigninService.recordNormal("Urace");
     expect(res.created).toBe(false);
   });
 
   it("accepts an explicit date", async () => {
     await SigninService.recordNormal("Ualice", { date: "2026-08-03" });
-    expect(db.signin_ledger[0].signin_date).toBe("2026-08-03");
+    expect(db.signin_ledger[0]?.signin_date).toBe("2026-08-03");
   });
 });
 
@@ -259,7 +308,7 @@ describe("makeup date rules", () => {
     ["2026-08-08", "DATE_NOT_PAST"],
   ])("rejects %s with %s", async (date, code) => {
     seedStones("Ualice", 999999);
-    const res = await SigninService.makeup("Ualice", date);
+    const res: MakeupFields = await SigninService.makeup("Ualice", date);
     expect(res).toMatchObject({ ok: false, code });
     expect(db.signin_ledger).toHaveLength(0);
     expect(balanceOf("Ualice")).toBe(999999);
@@ -267,7 +316,7 @@ describe("makeup date rules", () => {
 
   it("accepts yesterday", async () => {
     seedStones("Ualice", 50000);
-    const res = await SigninService.makeup("Ualice", "2026-08-06");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-06");
     expect(res).toMatchObject({ ok: true, date: "2026-08-06", cost: 20000 });
   });
 });
@@ -292,20 +341,20 @@ describe("makeup debit", () => {
     });
     const debits = stoneRows("Ualice").filter(r => r.itemAmount < 0);
     expect(debits).toHaveLength(1);
-    expect(debits[0].itemAmount).toBe(-20000);
+    expect(debits[0]?.itemAmount).toBe(-20000);
     expect(balanceOf("Ualice")).toBe(30000);
   });
 
   it("rejects when balance is below cost and debits nothing", async () => {
     seedStones("Ualice", 19999);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res).toMatchObject({ ok: false, code: "INSUFFICIENT_STONES", cost: 20000 });
     expect(db.signin_ledger).toHaveLength(0);
     expect(balanceOf("Ualice")).toBe(19999);
   });
 
   it("rejects when the user has no stone rows at all", async () => {
-    const res = await SigninService.makeup("Unew", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Unew", "2026-08-05");
     expect(res.code).toBe("INSUFFICIENT_STONES");
     expect(db.inventory).toHaveLength(0);
   });
@@ -313,7 +362,7 @@ describe("makeup debit", () => {
   it("sums a multi-row ledger balance rather than reading one row", async () => {
     seedStones("Ualice", 15000);
     seedStones("Ualice", 6000);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.ok).toBe(true);
     expect(balanceOf("Ualice")).toBe(1000);
   });
@@ -324,7 +373,7 @@ describe("makeup duplicates", () => {
     seedSignins("Ualice", ["2026-08-05"]);
     seedStones("Ualice", 50000);
 
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
 
     expect(res).toEqual({ ok: false, code: "ALREADY_SIGNED" });
     expect(db.signin_ledger).toHaveLength(1);
@@ -335,11 +384,9 @@ describe("makeup duplicates", () => {
     // 模擬另一條請求在餘額檢查之後、insert 之前先寫入：ledger insert 撞唯一鍵，
     // 整筆交易回滾，扣款那列不得留下。
     seedStones("Ualice", 50000);
-    const err = new Error("dup");
-    err.code = "ER_DUP_ENTRY";
-    failNextLedgerInsert = err;
+    failNextLedgerInsert = duplicateError("dup");
 
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
 
     expect(res).toEqual({ ok: false, code: "ALREADY_SIGNED" });
     expect(balanceOf("Ualice")).toBe(50000);
@@ -402,9 +449,9 @@ describe("achievement evaluation", () => {
     seedStones("Ualice", 50000);
     await SigninService.makeup("Ualice", "2026-08-01");
 
-    const [, , ctx] = AchievementEngine.evaluate.mock.calls[0];
-    expect(ctx.month).toBe("2026-08");
-    expect(ctx.date).toBe("2026-08-01");
+    const [, , ctx] = AchievementEngine.evaluate.mock.calls[0] ?? [];
+    expect(ctx?.["month"]).toBe("2026-08");
+    expect(ctx?.["date"]).toBe("2026-08-01");
   });
 
   it("fires with source=makeup after a successful makeup", async () => {
@@ -412,7 +459,7 @@ describe("achievement evaluation", () => {
     await SigninService.makeup("Ualice", "2026-08-05");
 
     expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(1);
-    const [, event, ctx] = AchievementEngine.evaluate.mock.calls[0];
+    const [, event, ctx] = AchievementEngine.evaluate.mock.calls[0] ?? [];
     expect(event).toBe("signin");
     expect(ctx).toMatchObject({ source: "makeup", date: "2026-08-05" });
   });
@@ -426,7 +473,7 @@ describe("achievement evaluation", () => {
   it("swallows achievement failures so signin still succeeds", async () => {
     AchievementEngine.evaluate.mockRejectedValueOnce(new Error("engine down"));
     seedStones("Ualice", 50000);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.ok).toBe(true);
     expect(res.unlocked).toEqual([]);
   });
@@ -434,7 +481,7 @@ describe("achievement evaluation", () => {
 
 describe("makeup returns newly unlocked achievements", () => {
   // 完整 DB row：makeup 回傳時必須被投影，內部欄位不得外流給前端
-  const FULL_ROW = {
+  const FULL_ROW = partial<AchievementWithCategory>({
     id: 900,
     key: "secret",
     name: "全勤",
@@ -446,16 +493,18 @@ describe("makeup returns newly unlocked achievements", () => {
     target_value: 31,
     category_id: 4,
     condition: { event: "signin", metric: "full_month", month: "2026-08" },
-    notify_on_unlock: true,
+    notify_on_unlock: stub(true),
     notify_message: "解鎖 {name}",
-    created_at: "2026-01-01",
-  };
+    created_at: new Date("2026-01-01"),
+  });
 
   it("surfaces the unlocked achievements projected to the notice shape", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce({ unlocked: [FULL_ROW] });
+    AchievementEngine.evaluate.mockResolvedValueOnce(
+      partial<EvaluationResult>({ unlocked: [FULL_ROW] })
+    );
     seedStones("Ualice", 50000);
 
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
 
     expect(res.ok).toBe(true);
     expect(res.unlocked).toEqual([
@@ -475,15 +524,17 @@ describe("makeup returns newly unlocked achievements", () => {
   });
 
   it("never leaks condition / notify_message through the makeup result", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce({ unlocked: [FULL_ROW] });
+    AchievementEngine.evaluate.mockResolvedValueOnce(
+      partial<EvaluationResult>({ unlocked: [FULL_ROW] })
+    );
     seedStones("Ualice", 50000);
 
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     const json = JSON.stringify(res);
 
-    ["condition", "notify_message", "notify_on_unlock", "category_id", "created_at"].forEach(k =>
-      expect(res.unlocked[0]).not.toHaveProperty(k)
-    );
+    ["condition", "notify_message", "notify_on_unlock", "category_id", "created_at"].forEach(k => {
+      expect(res.unlocked?.[0]).not.toHaveProperty(k);
+    });
     expect(json).not.toContain("full_month");
     expect(json).not.toContain("解鎖 {name}");
     expect(json).not.toContain("秘密條件");
@@ -491,27 +542,29 @@ describe("makeup returns newly unlocked achievements", () => {
 
   it("returns an empty array when nothing unlocked", async () => {
     seedStones("Ualice", 50000);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.unlocked).toEqual([]);
   });
 
   it("returns an empty array when the engine yields no unlocked key", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce({});
+    AchievementEngine.evaluate.mockResolvedValueOnce(partial<EvaluationResult>({}));
     seedStones("Ualice", 50000);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.unlocked).toEqual([]);
   });
 
   it("does not attach unlocked to a rejected makeup", async () => {
     seedStones("Ualice", 1);
-    const res = await SigninService.makeup("Ualice", "2026-08-05");
+    const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.ok).toBe(false);
     expect(res.unlocked).toBeUndefined();
   });
 
   it("still hands raw rows to internal callers via evaluateAchievements", async () => {
     // notifyUnlocks 需要 notify_message / notify_on_unlock，內部路徑不可被投影破壞
-    AchievementEngine.evaluate.mockResolvedValueOnce({ unlocked: [FULL_ROW] });
+    AchievementEngine.evaluate.mockResolvedValueOnce(
+      partial<EvaluationResult>({ unlocked: [FULL_ROW] })
+    );
 
     const res = await SigninService.evaluateAchievements("Ualice", {
       source: "normal",

@@ -1,4 +1,9 @@
-// jest.mock MUST precede requires (jest.config transform:{} = no hoist)
+import type { CouponRow } from "../../src/model/application/CouponCode";
+import * as CouponCodeModule from "../../src/model/application/CouponCode";
+import * as CouponUsedHistoryModule from "../../src/model/application/CouponUsedHistory";
+import * as CouponService from "../../src/service/CouponService";
+import { partial } from "../helpers/partial";
+
 jest.mock("../../src/model/application/CouponCode", () => ({
   findByCode: jest.fn(),
   find: jest.fn(),
@@ -14,9 +19,8 @@ jest.mock("../../src/model/application/CouponUsedHistory", () => ({
   dailyByCoupon: jest.fn(),
 }));
 
-const CouponCode = require("../../src/model/application/CouponCode");
-const CouponUsedHistory = require("../../src/model/application/CouponUsedHistory");
-const CouponService = require("../../src/service/CouponService");
+const CouponCode = jest.mocked(CouponCodeModule);
+const CouponUsedHistory = jest.mocked(CouponUsedHistoryModule);
 
 const valid = {
   code: "XMAS",
@@ -35,11 +39,11 @@ describe("CouponService.create", () => {
     const id = await CouponService.create(valid);
 
     expect(id).toBe(7);
-    const row = CouponCode.create.mock.calls[0][0];
-    expect(row.code).toBe("XMAS");
-    expect(row.reward).toBe(JSON.stringify({ type: "god_stone", value: 500 }));
-    expect(row.start_at).toBeInstanceOf(Date);
-    expect(row.end_at).toBeInstanceOf(Date);
+    const row = CouponCode.create.mock.calls[0]?.[0];
+    expect(row?.code).toBe("XMAS");
+    expect(row?.reward).toBe(JSON.stringify({ type: "god_stone", value: 500 }));
+    expect(row?.start_at).toBeInstanceOf(Date);
+    expect(row?.end_at).toBeInstanceOf(Date);
   });
 
   it("throws COUPON_INVALID on bad payload", async () => {
@@ -56,7 +60,7 @@ describe("CouponService.create", () => {
   });
 
   it("throws COUPON_DUPLICATED when code exists", async () => {
-    CouponCode.findByCode.mockResolvedValue({ id: 1, code: "XMAS" });
+    CouponCode.findByCode.mockResolvedValue(partial<CouponRow>({ id: 1, code: "XMAS" }));
     await expect(CouponService.create(valid)).rejects.toMatchObject({
       code: "COUPON_DUPLICATED",
     });
@@ -65,7 +69,10 @@ describe("CouponService.create", () => {
 
 describe("CouponService.list", () => {
   it("merges redeemedCount (0 when none)", async () => {
-    CouponCode.all.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    CouponCode.all.mockResolvedValue([
+      partial<CouponRow>({ id: 1 }),
+      partial<CouponRow>({ id: 2 }),
+    ]);
     CouponUsedHistory.countGroupedByCoupon.mockResolvedValue([{ coupon_code_id: 1, count: "3" }]);
 
     const rows = await CouponService.list();
@@ -84,18 +91,18 @@ describe("CouponService.find", () => {
   });
 
   it("returns coupon + stats", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1, code: "X" });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1, code: "X" }));
     CouponUsedHistory.countByCoupon.mockResolvedValue(2);
     CouponUsedHistory.recentByCoupon.mockResolvedValue([
-      { user_id: "U1", created_at: "2026-12-02T00:00:00Z" },
+      { user_id: "U1", created_at: new Date("2026-12-02T00:00:00Z") },
     ]);
     CouponUsedHistory.dailyByCoupon.mockResolvedValue([{ date: "2026-12-02", count: "2" }]);
 
     const out = await CouponService.find(1);
 
-    expect(out.redeemedCount).toBe(2);
-    expect(out.redemptions).toHaveLength(1);
-    expect(out.dailyRedemptions).toEqual([{ date: "2026-12-02", count: 2 }]);
+    expect(out?.redeemedCount).toBe(2);
+    expect(out?.redemptions).toHaveLength(1);
+    expect(out?.dailyRedemptions).toEqual([{ date: "2026-12-02", count: 2 }]);
   });
 });
 
@@ -108,7 +115,7 @@ describe("CouponService.update", () => {
   });
 
   it("locks code change when redeemed", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1, code: "OLD" });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1, code: "OLD" }));
     CouponUsedHistory.countByCoupon.mockResolvedValue(1);
     await expect(CouponService.update(1, valid)).rejects.toMatchObject({
       code: "COUPON_CODE_LOCKED",
@@ -116,16 +123,16 @@ describe("CouponService.update", () => {
   });
 
   it("rejects duplicate new code", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1, code: "OLD" });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1, code: "OLD" }));
     CouponUsedHistory.countByCoupon.mockResolvedValue(0);
-    CouponCode.findByCode.mockResolvedValue({ id: 2, code: "XMAS" });
+    CouponCode.findByCode.mockResolvedValue(partial<CouponRow>({ id: 2, code: "XMAS" }));
     await expect(CouponService.update(1, valid)).rejects.toMatchObject({
       code: "COUPON_DUPLICATED",
     });
   });
 
   it("updates dates/reward when code unchanged", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1, code: "XMAS" });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1, code: "XMAS" }));
     CouponCode.update.mockResolvedValue(1);
     await CouponService.update(1, valid);
     expect(CouponCode.update).toHaveBeenCalledWith(
@@ -145,7 +152,7 @@ describe("CouponService.destroy", () => {
   });
 
   it("throws COUPON_HAS_REDEMPTIONS when used", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1 });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1 }));
     CouponUsedHistory.countByCoupon.mockResolvedValue(1);
     await expect(CouponService.destroy(1)).rejects.toMatchObject({
       code: "COUPON_HAS_REDEMPTIONS",
@@ -153,7 +160,7 @@ describe("CouponService.destroy", () => {
   });
 
   it("deletes when unused", async () => {
-    CouponCode.find.mockResolvedValue({ id: 1 });
+    CouponCode.find.mockResolvedValue(partial<CouponRow>({ id: 1 }));
     CouponUsedHistory.countByCoupon.mockResolvedValue(0);
     CouponCode.delete.mockResolvedValue(1);
     await CouponService.destroy(1);

@@ -1,4 +1,4 @@
-const { selectCooldownRate } = require("../../../src/service/chatXp/cooldownTable");
+import { selectCooldownRate } from "../../../src/service/chatXp/cooldownTable";
 
 const baseStatus = {
   prestige_count: 0,

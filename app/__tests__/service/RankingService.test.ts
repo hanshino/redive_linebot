@@ -1,4 +1,5 @@
-const RankingService = require("../../src/service/RankingService");
+import * as RankingService from "../../src/service/RankingService";
+import { mysql } from "../../src/util/mysql";
 
 const U = "U" + "a".repeat(32);
 
@@ -32,12 +33,13 @@ describe("RankingService.getMyRanks", () => {
 });
 
 describe("RankingService.queries (rank = strictly-ahead count + 1)", () => {
-  const { mysql } = require("../../src/util/mysql");
   // Every query reaches the mock as mysql.raw(sql, params), in the order it is sent.
-  const answer = (...results) => results.forEach(rows => mysql.raw.mockResolvedValueOnce([rows]));
+  const answer = (...results: unknown[][]): void => {
+    for (const rows of results) jest.mocked(mysql.raw).mockResolvedValueOnce([rows]);
+  };
 
   afterEach(() => {
-    mysql.raw.mockReset().mockResolvedValue([]);
+    jest.mocked(mysql.raw).mockReset().mockResolvedValue([]);
   });
 
   it("level: null when the user has never earned chat exp", async () => {

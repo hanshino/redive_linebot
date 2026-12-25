@@ -1,6 +1,8 @@
-const pipeline = require("../../../src/service/chatXp/pipeline");
-const PrestigeService = require("../../../src/service/PrestigeService");
-const broadcastQueue = require("../../../src/util/broadcastQueue");
+import * as pipeline from "../../../src/service/chatXp/pipeline";
+import * as PrestigeService from "../../../src/service/PrestigeService";
+import type { PrestigeStatus } from "../../../src/service/PrestigeService";
+import * as broadcastQueue from "../../../src/util/broadcastQueue";
+import { partial } from "../../helpers/partial";
 
 describe("pipeline.__onBatchWritten", () => {
   beforeEach(() => {
@@ -10,7 +12,9 @@ describe("pipeline.__onBatchWritten", () => {
     // Default: user has an unconsumed passed trial → lv_100_cta path
     jest
       .spyOn(PrestigeService, "getPrestigeStatus")
-      .mockResolvedValue({ readyTrial: { id: 1, star: 1, displayName: "啟程" } });
+      .mockResolvedValue(
+        partial<PrestigeStatus>({ readyTrial: { id: 1, star: 1, displayName: "啟程" } })
+      );
   });
 
   it("does nothing when there was no active trial and no Lv.100 crossing", async () => {
@@ -81,9 +85,10 @@ describe("pipeline.__onBatchWritten", () => {
       expect.objectContaining({ type: "lv_100_cta" })
     );
     // A trial passed by this very batch must be settled before the card reads the status.
-    expect(PrestigeService.checkTrialCompletion.mock.invocationCallOrder[0]).toBeLessThan(
-      PrestigeService.getPrestigeStatus.mock.invocationCallOrder[0]
-    );
+    const [settledAt] = jest.mocked(PrestigeService.checkTrialCompletion).mock.invocationCallOrder;
+    const [readAt] = jest.mocked(PrestigeService.getPrestigeStatus).mock.invocationCallOrder;
+    // A read that never happened counts as 0, which no call precedes.
+    expect(settledAt).toBeLessThan(readAt ?? 0);
   });
 
   it("handles big jumps (e.g. 90 → 100 after cap) as a crossing", async () => {
@@ -99,7 +104,9 @@ describe("pipeline.__onBatchWritten", () => {
   });
 
   it("emits lv_100_no_trial_cta when user reaches Lv.100 without an unconsumed passed trial", async () => {
-    PrestigeService.getPrestigeStatus.mockResolvedValueOnce({ readyTrial: null });
+    jest
+      .mocked(PrestigeService.getPrestigeStatus)
+      .mockResolvedValueOnce(partial<PrestigeStatus>({ readyTrial: null }));
     await pipeline.__onBatchWritten(
       "Uabc",
       { prevLevel: 99, newLevel: 100, hadActiveTrial: false, prestigeCount: 0 },
@@ -116,9 +123,9 @@ describe("pipeline.__onBatchWritten", () => {
         }),
       })
     );
-    const lv100Calls = broadcastQueue.pushEvent.mock.calls.filter(
-      ([, ev]) => ev.type === "lv_100_cta"
-    );
+    const lv100Calls = jest
+      .mocked(broadcastQueue.pushEvent)
+      .mock.calls.filter(([, ev]) => ev.type === "lv_100_cta");
     expect(lv100Calls).toHaveLength(0);
   });
 
@@ -139,7 +146,7 @@ describe("pipeline.__onBatchWritten", () => {
   });
 
   it("falls back to lv_100_no_trial_cta when the prestige status cannot be read", async () => {
-    PrestigeService.getPrestigeStatus.mockRejectedValueOnce(new Error("db down"));
+    jest.mocked(PrestigeService.getPrestigeStatus).mockRejectedValueOnce(new Error("db down"));
     await pipeline.__onBatchWritten(
       "Uabc",
       { prevLevel: 99, newLevel: 100, hadActiveTrial: false, prestigeCount: 1 },
@@ -195,9 +202,9 @@ describe("pipeline.__onBatchWritten", () => {
       { prevLevel: 49, newLevel: 50, hadActiveTrial: true, prestigeCount: 0 },
       "Glast"
     );
-    const lv50Calls = broadcastQueue.pushEvent.mock.calls.filter(
-      ([, ev]) => ev.type === "lv_50_cta"
-    );
+    const lv50Calls = jest
+      .mocked(broadcastQueue.pushEvent)
+      .mock.calls.filter(([, ev]) => ev.type === "lv_50_cta");
     expect(lv50Calls).toHaveLength(0);
   });
 });

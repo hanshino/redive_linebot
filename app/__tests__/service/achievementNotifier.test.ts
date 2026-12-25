@@ -1,7 +1,13 @@
-const getUserProfileMock = jest.fn();
-jest.mock("../../src/lib/bot", () => ({
-  getClient: () => ({ getUserProfile: getUserProfileMock }),
-}));
+import { mysql } from "../../src/util/mysql";
+import * as lineUtil from "../../src/lib/line";
+import { renderTemplate, getDisplayName } from "../../src/service/achievementNotifier";
+import { notifyUnlocks } from "../../src/controller/application/unlockNotice";
+
+jest.mock("../../src/lib/bot", () => {
+  // One client for every call: the service takes it when it loads.
+  const client = { getUserProfile: jest.fn() };
+  return { getClient: () => client };
+});
 jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(),
 }));
@@ -9,10 +15,10 @@ jest.mock("../../src/util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../src/util/mysql");
-const { mysql } = require("../../src/util/mysql");
-const lineUtil = require("../../src/lib/line");
-const { renderTemplate, getDisplayName } = require("../../src/service/achievementNotifier");
-const { notifyUnlocks } = require("../../src/controller/application/unlockNotice");
+
+const { getUserProfile: getUserProfileMock } = jest
+  .requireMock<{ getClient: () => { getUserProfile: jest.Mock } }>("../../src/lib/bot")
+  .getClient();
 
 describe("achievementNotifier", () => {
   describe("renderTemplate", () => {
@@ -60,11 +66,11 @@ describe("achievementNotifier", () => {
   });
 
   describe("notifyUnlocks", () => {
-    let context;
+    let context: { replyText: jest.Mock };
 
     beforeEach(() => {
       context = { replyText: jest.fn() };
-      mysql.raw.mockResolvedValue([[{ display_name: "Eve" }]]);
+      jest.mocked(mysql.raw).mockResolvedValue([[{ display_name: "Eve" }]]);
     });
 
     it("does nothing when no achievement opts in", async () => {
@@ -113,8 +119,8 @@ describe("achievementNotifier", () => {
     });
 
     it("uses fallback display name 玩家 when all lookups fail", async () => {
-      mysql.raw.mockResolvedValue([[]]);
-      lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("no group"));
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
+      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("no group"));
       getUserProfileMock.mockRejectedValue(new Error("not friends"));
       await notifyUnlocks(context, "missing-user", [
         {
@@ -129,7 +135,7 @@ describe("achievementNotifier", () => {
     });
 
     it("falls back to getUserProfile when DB row is missing", async () => {
-      mysql.raw.mockResolvedValue([[]]);
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "直通阿明" });
       await notifyUnlocks(context, "U1", [
         {
@@ -144,10 +150,10 @@ describe("achievementNotifier", () => {
     });
 
     it("swallows internal errors so the middleware chain never breaks", async () => {
-      mysql.raw.mockImplementation(() => {
+      jest.mocked(mysql.raw).mockImplementation(() => {
         throw new Error("db down");
       });
-      lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("no group"));
+      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("no group"));
       getUserProfileMock.mockRejectedValue(new Error("nope"));
       await expect(
         notifyUnlocks(context, "user1", [
@@ -169,7 +175,7 @@ describe("achievementNotifier", () => {
     });
 
     it("DB hit short-circuits LINE API calls", async () => {
-      mysql.raw.mockResolvedValue([[{ display_name: "DB名" }]]);
+      jest.mocked(mysql.raw).mockResolvedValue([[{ display_name: "DB名" }]]);
       const name = await getDisplayName("U1", "G1");
       expect(name).toBe("DB名");
       expect(lineUtil.getGroupMemberProfile).not.toHaveBeenCalled();
@@ -177,8 +183,8 @@ describe("achievementNotifier", () => {
     });
 
     it("DB miss + groupId → getGroupMemberProfile", async () => {
-      mysql.raw.mockResolvedValue([[]]);
-      lineUtil.getGroupMemberProfile.mockResolvedValue({ displayName: "群組名" });
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
+      jest.mocked(lineUtil.getGroupMemberProfile).mockResolvedValue({ displayName: "群組名" });
       const name = await getDisplayName("U1", "G1");
       expect(name).toBe("群組名");
       expect(lineUtil.getGroupMemberProfile).toHaveBeenCalledWith("G1", "U1");
@@ -186,7 +192,7 @@ describe("achievementNotifier", () => {
     });
 
     it("DB miss + no groupId → getUserProfile", async () => {
-      mysql.raw.mockResolvedValue([[]]);
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "直通名" });
       const name = await getDisplayName("U1", undefined);
       expect(name).toBe("直通名");
@@ -195,23 +201,23 @@ describe("achievementNotifier", () => {
     });
 
     it("getGroupMemberProfile fails → getUserProfile", async () => {
-      mysql.raw.mockResolvedValue([[]]);
-      lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("403"));
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
+      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("403"));
       getUserProfileMock.mockResolvedValue({ displayName: "救援名" });
       const name = await getDisplayName("U1", "G1");
       expect(name).toBe("救援名");
     });
 
     it("all fail → 玩家", async () => {
-      mysql.raw.mockRejectedValue(new Error("db"));
-      lineUtil.getGroupMemberProfile.mockRejectedValue(new Error("403"));
+      jest.mocked(mysql.raw).mockRejectedValue(new Error("db"));
+      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("403"));
       getUserProfileMock.mockRejectedValue(new Error("404"));
       const name = await getDisplayName("U1", "G1");
       expect(name).toBe("玩家");
     });
 
     it("works without a group id argument", async () => {
-      mysql.raw.mockResolvedValue([[]]);
+      jest.mocked(mysql.raw).mockResolvedValue([[]]);
       getUserProfileMock.mockResolvedValue({ displayName: "無 ctx 名" });
       const name = await getDisplayName("U1");
       expect(name).toBe("無 ctx 名");
