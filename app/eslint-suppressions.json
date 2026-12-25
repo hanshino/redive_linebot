@@ -623,28 +623,6 @@
       "count": 4
     }
   },
-  "bin/TopicAnalysisUpdate.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 2
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "bin/TopicDailyPrune.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
   "bin/WeeklyMemberAudit.js": {
     "arch/no-javascript": {
       "count": 1
@@ -921,11 +899,6 @@
       "count": 1
     }
   },
-  "src/controller/application/OpenaiController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/application/RankingController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1069,11 +1042,6 @@
     }
   },
   "src/controller/application/__tests__/topic.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/controller/application/topic.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -1773,26 +1741,6 @@
       "count": 1
     }
   },
-  "src/service/ai/AiResponder.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/ai/ConversationLog.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/ai/GeminiClient.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/ai/GeminiPrompt.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/service/chatXp/__tests__/computeEventXp.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1825,24 +1773,6 @@
   },
   "src/service/topic/__tests__/query.integration.test.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/topic/analyzer.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/topic/dictionary.seed.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/topic/query.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -1937,11 +1867,6 @@
     }
   },
   "src/templates/application/Prestige/__tests__/Status.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/TopicCloud.js": {
     "arch/no-javascript": {
       "count": 1
     }

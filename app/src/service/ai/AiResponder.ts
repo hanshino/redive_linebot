@@ -1,17 +1,36 @@
-const { defaultConversationLog } = require("./ConversationLog");
-const { defaultGeminiClient } = require("./GeminiClient");
+import { defaultConversationLog, type ConversationLog } from "./ConversationLog";
+import { defaultGeminiClient, type GeminiClient } from "./GeminiClient";
 
-const EMPTY_MENTION_REPLY = "欸特我就為了這點B事?";
-const MAX_MENTION_TEXT_LENGTH = 200;
-const MAX_PASSIVE_TEXT_LENGTH = 100;
+/** A chat message on its way to the conversation log. */
+export interface ChatMessage {
+  /** The chat it was sent in: a group, room or user id. */
+  groupId: string | undefined;
+  speakerId: string | undefined;
+  speakerName: string | null | undefined;
+  text: string;
+}
 
-function createAiResponder({
+/** What to do about a mention: leave it to the next middleware, stay silent, or answer. */
+export type MentionResult =
+  { action: "next" } | { action: "silent" } | { action: "reply"; text: string };
+
+export interface AiResponder {
+  respondToMention: (message: ChatMessage) => Promise<MentionResult>;
+  recordPassiveMessage: (message: ChatMessage) => Promise<{ recorded: boolean }>;
+  resetConversation: (groupId: string | undefined) => Promise<void>;
+}
+
+export const EMPTY_MENTION_REPLY = "欸特我就為了這點B事?";
+export const MAX_MENTION_TEXT_LENGTH = 200;
+export const MAX_PASSIVE_TEXT_LENGTH = 100;
+
+export function createAiResponder({
   conversationLog = defaultConversationLog,
   geminiClient = defaultGeminiClient,
-} = {}) {
+}: { conversationLog?: ConversationLog; geminiClient?: GeminiClient } = {}): AiResponder {
   return {
     async respondToMention(message) {
-      if (!message || !message.text) return { action: "next" };
+      if (message.text === "") return { action: "next" };
       if (message.text.length > MAX_MENTION_TEXT_LENGTH) return { action: "next" };
 
       const text = message.text.trim();
@@ -27,7 +46,7 @@ function createAiResponder({
 
       try {
         const replyText = await geminiClient.generateReply(promptContext);
-        if (!replyText) return { action: "silent" };
+        if (replyText === "") return { action: "silent" };
 
         await conversationLog.recordSelfReply(message.groupId, {
           speakerName: "布丁",
@@ -40,7 +59,7 @@ function createAiResponder({
     },
 
     async recordPassiveMessage(message) {
-      if (!message || !message.text) return { recorded: false };
+      if (message.text === "") return { recorded: false };
       if (message.text.length > MAX_PASSIVE_TEXT_LENGTH) return { recorded: false };
 
       await conversationLog.recordHumanMessage(message.groupId, {
@@ -57,10 +76,4 @@ function createAiResponder({
   };
 }
 
-module.exports = {
-  EMPTY_MENTION_REPLY,
-  MAX_MENTION_TEXT_LENGTH,
-  MAX_PASSIVE_TEXT_LENGTH,
-  createAiResponder,
-  defaultAiResponder: createAiResponder(),
-};
+export const defaultAiResponder = createAiResponder();

@@ -6,7 +6,7 @@
 // replace this static seed — keep it small and only for bootstrap coverage.
 
 // canonical -> [surface, ...]; surfaces normalize to the canonical keyword.
-const aliases = {
+export const aliases: Readonly<Record<string, readonly string[]>> = {
   凱留: ["黑貓", "臭鼬"],
   可可蘿: ["可蘿", "媽媽"],
   世界王: ["世王"],
@@ -21,7 +21,7 @@ const aliases = {
 
 // Slang / colloquial / game terms jieba's standard dict doesn't know and would
 // otherwise shred into single chars (笑死 -> 笑/死). No normalization applied.
-const slang = [
+export const slang: readonly string[] = [
   "笑死",
   "爆死",
   "課金",
@@ -45,7 +45,7 @@ const slang = [
 // Kept whole so jieba doesn't shred transliterated names (拉比林斯達 -> 拉/比/林…).
 // ponytail: static snapshot, not a live DB read — re-extract when the game DB
 // refreshes (rare). A live read would couple this module to the DB + break CI.
-const characters = [
+export const characters: readonly string[] = [
   "七七香",
   "亞里莎",
   "伊緒",
@@ -148,5 +148,3 @@ const characters = [
   "香織",
   "鳳凰",
 ];
-
-module.exports = { aliases, slang, characters };
