@@ -6,7 +6,7 @@ import { requireAdmin, verifyPrivilege } from "../middleware/validation";
 import { admin as CouponRouter } from "./Coupon";
 import { admin as EquipmentRouter } from "./Equipment";
 import { admin as GodStoneShopRouter } from "./GodStoneShop";
-import { admin as WorldBossRouter } from "./WorldBoss";
+import { adminRouter as WorldBossRouter } from "./WorldBoss";
 
 /**
  * Every /api/admin endpoint lives under this router, and its first layer is the admin guard:

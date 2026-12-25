@@ -1329,7 +1329,9 @@ describe("World Boss router auth wiring", () => {
     await supertest(isolated.app).get("/api/admin/world-bosses").expect(200);
 
     const { api, validation, worldBossRouters, adminRouter } = isolated;
-    const publicIndex = api.stack.findIndex(layer => layer.handle === worldBossRouters.public);
+    const publicIndex = api.stack.findIndex(
+      layer => layer.handle === worldBossRouters.publicRouter
+    );
     const publicTokenIndex = api.stack
       .slice(0, publicIndex)
       .findLastIndex(layer => layer.handle === validation.verifyToken);
@@ -1337,11 +1339,11 @@ describe("World Boss router auth wiring", () => {
     expect(publicIndex).toBeGreaterThan(publicTokenIndex);
 
     expect(api.stack.some(layer => layer.handle === adminRouter)).toBe(true);
-    expect(api.stack.some(layer => layer.handle === worldBossRouters.admin)).toBe(false);
+    expect(api.stack.some(layer => layer.handle === worldBossRouters.adminRouter)).toBe(false);
     // The guard is the admin router's first layer; every router mounted in it comes after.
     const firstMounted = adminRouter.stack.findIndex(layer => layer.handle && layer.handle.stack);
     const worldBossIndex = adminRouter.stack.findIndex(
-      layer => layer.handle === worldBossRouters.admin
+      layer => layer.handle === worldBossRouters.adminRouter
     );
     expect(firstMounted).toBeGreaterThan(0);
     expect(worldBossIndex).toBeGreaterThanOrEqual(firstMounted);
@@ -1349,7 +1351,10 @@ describe("World Boss router auth wiring", () => {
   });
 
   it("registers the required public and admin route handlers", () => {
-    const { admin: AdminRouter, public: PublicRouter } = require("../../../router/WorldBoss");
+    const {
+      adminRouter: AdminRouter,
+      publicRouter: PublicRouter,
+    } = require("../../../router/WorldBoss");
     const adminRoutes = AdminRouter.stack
       .filter(layer => layer.route)
       .map(layer => ({
@@ -1393,7 +1398,9 @@ describe("World Boss router auth wiring", () => {
     });
 
     const { api, validation, worldBossRouters } = isolated;
-    const publicIndex = api.stack.findIndex(layer => layer.handle === worldBossRouters.public);
+    const publicIndex = api.stack.findIndex(
+      layer => layer.handle === worldBossRouters.publicRouter
+    );
     const tokenIndex = api.stack
       .slice(0, publicIndex)
       .findLastIndex(layer => layer.handle === validation.verifyToken);
@@ -1402,7 +1409,7 @@ describe("World Boss router auth wiring", () => {
     expect(publicIndex).toBeGreaterThan(tokenIndex);
     // Attack lives on that same guarded router, so it inherits the same gate.
     expect(
-      worldBossRouters.public.stack.some(
+      worldBossRouters.publicRouter.stack.some(
         layer => layer.route && layer.route.path === "/attack" && layer.route.methods.post
       )
     ).toBe(true);

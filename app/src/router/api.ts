@@ -47,7 +47,7 @@ import { router as PublicMarketRouter } from "./PublicMarket";
 import { router as RaceRouter } from "./race";
 import { router as SponsorshipRouter } from "./Sponsorship";
 import { router as TradeRouter } from "./Trade";
-import { public as PublicWorldBossRouter } from "./WorldBoss";
+import { publicRouter as PublicWorldBossRouter } from "./WorldBoss";
 
 export const router = Router();
 

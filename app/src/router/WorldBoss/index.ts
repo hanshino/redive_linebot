@@ -25,4 +25,6 @@ PublicRouter.post("/attack", publicHandler.attack);
 AdminRouter.use(translateErrors(toApiError));
 PublicRouter.use(translateErrors(toApiError));
 
-export { AdminRouter as admin, PublicRouter as public };
+// Not `public`: esbuild (tsx, the dev runner) emits the export names as shorthand properties, and a
+// reserved word there is a syntax error in strict mode.
+export { AdminRouter as adminRouter, PublicRouter as publicRouter };

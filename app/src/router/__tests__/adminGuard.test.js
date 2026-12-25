@@ -14,7 +14,7 @@ const { router: apiRouter } = require("../api");
 const { router: adminRouter } = require("../admin");
 const { admin: equipmentRouter } = require("../Equipment");
 const { admin: couponRouter } = require("../Coupon");
-const { admin: worldBossRouter } = require("../WorldBoss");
+const { adminRouter: worldBossRouter } = require("../WorldBoss");
 const { admin: godStoneShopRouter } = require("../GodStoneShop");
 const { apiErrorHandler } = require("../../middleware/apiError");
 
