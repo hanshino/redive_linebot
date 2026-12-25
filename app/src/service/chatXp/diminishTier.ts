@@ -1,21 +1,28 @@
-const TIER1_RATE = 1.0;
-const TIER2_RATE = 0.3;
-const TIER3_RATE = 0.03;
+export const TIER1_RATE = 1.0;
+export const TIER2_RATE = 0.3;
+export const TIER3_RATE = 0.03;
 
 const TIER1_BASE_UPPER = 400;
 const TIER1_BLESSING4_UPPER = 600;
 const TIER2_BASE_UPPER = 1000;
 const TIER2_BLESSING5_UPPER = 1200;
 
-function resolveTierUppers(blessingIds) {
-  const ids = Array.isArray(blessingIds) ? blessingIds : [];
+export function resolveTierUppers(blessingIds: readonly number[] | null | undefined): {
+  tier1Upper: number;
+  tier2Upper: number;
+} {
+  const ids = blessingIds ?? [];
   return {
     tier1Upper: ids.includes(4) ? TIER1_BLESSING4_UPPER : TIER1_BASE_UPPER,
     tier2Upper: ids.includes(5) ? TIER2_BLESSING5_UPPER : TIER2_BASE_UPPER,
   };
 }
 
-function applyDiminish(incoming, dailyBefore, status) {
+export function applyDiminish(
+  incoming: number,
+  dailyBefore: number,
+  status: { blessings?: readonly number[] | null }
+): { result: number; factor: number } {
   if (incoming <= 0) return { result: 0, factor: 0 };
 
   const { tier1Upper, tier2Upper } = resolveTierUppers(status.blessings);
@@ -41,11 +48,3 @@ function applyDiminish(incoming, dailyBefore, status) {
 
   return { result, factor: result / incoming };
 }
-
-module.exports = {
-  applyDiminish,
-  resolveTierUppers,
-  TIER1_RATE,
-  TIER2_RATE,
-  TIER3_RATE,
-};

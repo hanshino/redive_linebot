@@ -12,23 +12,42 @@
 //
 // mult = clamp(targetRate * ageDays / max(lifetime, floor), 1.0, maxBoost)
 
-function computeCatchupMult(status, cfg, nowMs) {
-  if (!cfg || cfg.enabled === false) return 1.0;
+export interface CatchupConfig {
+  enabled: boolean;
+  /** Lifetime XP a day of account age is expected to bring. */
+  targetRate: number;
+  maxBoost: number;
+  graceDays: number;
+  floor: number;
+  /** XP of one full prestige cycle. */
+  lvMaxExp: number;
+}
+
+export interface CatchupStatus {
+  created_at?: Date | string | null;
+  prestige_count: number;
+  current_exp: number;
+}
+
+export function computeCatchupMult(
+  status: CatchupStatus,
+  cfg: CatchupConfig | null,
+  nowMs: number
+): number {
+  if (cfg?.enabled !== true) return 1.0;
 
   // created_at may be absent on a stale cached state — treat unknown age as
   // on-track (no boost) rather than guessing.
-  const createdAt = status.created_at ? new Date(status.created_at).getTime() : NaN;
+  const createdAt = new Date(status.created_at ?? NaN).getTime();
   if (!Number.isFinite(createdAt)) return 1.0;
 
   const ageDays = (nowMs - createdAt) / 86400000;
   if (ageDays < cfg.graceDays) return 1.0; // newcomers ride the honeymoon instead
 
-  const lifetime = (status.prestige_count || 0) * cfg.lvMaxExp + (status.current_exp || 0);
+  const lifetime = status.prestige_count * cfg.lvMaxExp + status.current_exp;
   const expected = cfg.targetRate * ageDays;
   const ratio = expected / Math.max(lifetime, cfg.floor);
 
   if (!Number.isFinite(ratio) || ratio <= 1) return 1.0; // on-track or ahead
   return Math.min(cfg.maxBoost, ratio);
 }
-
-module.exports = { computeCatchupMult };

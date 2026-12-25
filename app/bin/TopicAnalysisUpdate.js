@@ -9,7 +9,7 @@
 // Why a separate cron and not inline in EventDequeue: jieba is CPU work and
 // EventDequeue's path also lands reply tokens / drains broadcasts — keeping the
 // heavy lifting behind its own queue + kill-switch isolates the reply-critical
-// path. Mirrors the ChatExpUpdate.js structure exactly.
+// path. Pops a batch the way src/service/chatXp/queue.ts does.
 
 const redis = require("../src/util/redis");
 const knex = require("../src/util/mysql");

@@ -154,7 +154,7 @@ async function handleUnsend(event) {
 // --- Chat exp handling ---
 
 // Emits a fat payload onto CHAT_EXP_RECORD with everything the pipeline (see
-// app/src/service/chatXp/pipeline.js) needs to compute XP in the 5-min batch.
+// app/src/service/chatXp/pipeline.ts) needs to compute XP in the 5-min batch.
 // XP, cooldown, and group bonus are NOT computed here — the pipeline owns
 // all of that. This function only captures raw inputs and updates the
 // CHAT_TOUCH_TIMESTAMP so the next event can see the delta.

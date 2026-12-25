@@ -1,18 +1,39 @@
-"use strict";
+import type { ChatUserState } from "../chatUserState";
+import { selectCooldownRate } from "./cooldownTable";
+import { applyDiminish } from "./diminishTier";
+import { computeGroupBonus } from "./groupBonus";
+import { computePerMsgXp } from "./perMsgXp";
+import { applyTrialAndPermanent } from "./trialAndPermanent";
+import { mult, silenceMult, type WeatherEffects } from "./weatherEffects";
 
-const { selectCooldownRate } = require("./cooldownTable");
-const { computeGroupBonus } = require("./groupBonus");
-const { computePerMsgXp } = require("./perMsgXp");
-const { applyDiminish } = require("./diminishTier");
-const { applyTrialAndPermanent } = require("./trialAndPermanent");
-const { mult, silenceMult } = require("./weatherEffects");
+export interface EventXpInput {
+  event: { timeSinceLastMsg: number | null; groupCount: number };
+  state: ChatUserState;
+  base: number;
+  effects: WeatherEffects;
+  dailyRawBefore: number;
+  rawDeltaSoFar: number;
+  catchupMult: number;
+}
+
+export interface EventXp {
+  raw: number;
+  effectiveInt: number;
+  cooldownRate: number;
+  groupBonus: number;
+  blessing1Mult: number;
+  honeymoonMult: number;
+  diminishFactor: number;
+  trialMult: number;
+  permanentMult: number;
+}
 
 /**
  * Pure per-message XP computation. `effects` is the effective weather effect map
  * ({} = neutral, reproduces pre-weather behaviour). `dailyRawBefore` + `rawDeltaSoFar`
  * feed the diminish-tier cursor; `catchupMult` is the per-batch catch-up scalar.
  */
-function computeEventXp({
+export function computeEventXp({
   event,
   state,
   base,
@@ -20,10 +41,9 @@ function computeEventXp({
   dailyRawBefore,
   rawDeltaSoFar,
   catchupMult,
-}) {
+}: EventXpInput): EventXp {
   const cdMult = mult(effects, "cooldown_required_mult");
-  const adjustedTime =
-    event.timeSinceLastMsg == null ? event.timeSinceLastMsg : event.timeSinceLastMsg / cdMult;
+  const adjustedTime = event.timeSinceLastMsg === null ? null : event.timeSinceLastMsg / cdMult;
   const cooldownRate = selectCooldownRate(adjustedTime, state);
 
   const groupBonus = computeGroupBonus(event.groupCount, state) * mult(effects, "group_bonus_mult");
@@ -65,5 +85,3 @@ function computeEventXp({
     permanentMult,
   };
 }
-
-module.exports = { computeEventXp };

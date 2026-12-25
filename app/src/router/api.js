@@ -32,8 +32,8 @@ const { webhook } = require("../util/discord");
 const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
 const ChatLevelController = require("../controller/application/ChatLevelController");
 const AnnounceController = require("../controller/application/AnnounceController");
-const WeatherController = require("../controller/application/WeatherController");
 const SigninHandler = require("../handler/Signin");
+const WeatherHandler = require("../handler/Weather");
 const YearRecapController = require("../controller/application/YearRecapController");
 const SupportRankingController = require("../controller/application/SupportRankingController");
 const { api: GodStoneShopApi } = require("../controller/princess/GodStoneShop");
@@ -129,8 +129,8 @@ router.get("/me/xp-daily", verifyToken, async (req, res) => {
   res.json(result);
 });
 
-router.get("/me/chat-weather/today", verifyToken, WeatherController.apiGetToday);
-router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherController.apiPurchase);
+router.get("/me/chat-weather/today", verifyToken, WeatherHandler.apiGetToday);
+router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherHandler.apiPurchase);
 
 router.get("/me/signins", verifyToken, SigninHandler.getCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninHandler.makeup);

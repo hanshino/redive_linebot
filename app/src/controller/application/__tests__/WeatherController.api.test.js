@@ -4,7 +4,7 @@ jest.mock("../../../service/ChatWeatherService", () => ({
 }));
 
 const WeatherService = require("../../../service/ChatWeatherService");
-const WeatherController = require("../WeatherController");
+const WeatherHandler = require("../../../handler/Weather");
 
 const makeRes = () => {
   const res = {};
@@ -26,7 +26,7 @@ describe("apiGetToday", () => {
       purchaseEnabled: false,
     });
     const res = makeRes();
-    await WeatherController.apiGetToday(req, res);
+    await WeatherHandler.apiGetToday(req, res);
     expect(res.json).toHaveBeenCalledWith({
       date: "2026-07-09",
       weather: { weather_key: "noisy_wind" },
@@ -41,7 +41,7 @@ describe("apiPurchase", () => {
   it("200 on success", async () => {
     WeatherService.purchaseTodayProtection.mockResolvedValue({ ok: true, protection: { id: 1 } });
     const res = makeRes();
-    await WeatherController.apiPurchase(req, res);
+    await WeatherHandler.apiPurchase(req, res);
     expect(res.json).toHaveBeenCalledWith({ ok: true, protection: { id: 1 } });
     expect(res.status).not.toHaveBeenCalled();
   });
@@ -51,7 +51,7 @@ describe("apiPurchase", () => {
     async code => {
       WeatherService.purchaseTodayProtection.mockResolvedValue({ ok: false, code });
       const res = makeRes();
-      await WeatherController.apiPurchase(req, res);
+      await WeatherHandler.apiPurchase(req, res);
       expect(res.status).toHaveBeenCalledWith(400);
       expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code }));
     }

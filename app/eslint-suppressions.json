@@ -583,28 +583,6 @@
       "count": 2
     }
   },
-  "bin/ChatExpEventsPrune.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "bin/ChatExpUpdate.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
   "bin/ConsumeCleanUpMembers.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1120,14 +1098,6 @@
       "count": 1
     }
   },
-  "src/controller/application/WeatherController.js": {
-    "arch/no-http-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/controller/application/YearRecapController.js": {
     "arch/no-http-handler": {
       "count": 1
@@ -1592,21 +1562,6 @@
       "count": 1
     }
   },
-  "src/model/application/ChatDailyWeather.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/ChatExpDaily.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/ChatExpEvent.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/CouponCode.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1789,11 +1744,6 @@
     }
   },
   "src/model/application/TradeHistory.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/UserWeatherProtection.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2075,7 +2025,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 24
+      "count": 23
     },
     "no-console": {
       "count": 1
@@ -2133,14 +2083,6 @@
       "count": 1
     },
     "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/service/ChatWeatherService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },
@@ -2268,11 +2210,6 @@
     }
   },
   "src/service/TodayService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/XpHistoryService.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2512,68 +2449,6 @@
       "count": 1
     }
   },
-  "src/service/chatXp/catchupMult.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/computeEventXp.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/cooldownTable.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/diminishTier.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/groupBonus.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/levelMilestones.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/perMsgXp.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/pipeline.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/trialAndPermanent.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/service/chatXp/weatherEffects.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "eqeqeq": {
-      "count": 2
-    }
-  },
   "src/service/gachaDrawUtil.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2738,14 +2613,6 @@
   },
   "src/templates/application/TopicCloud.js": {
     "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Weather.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
       "count": 1
     }
   },

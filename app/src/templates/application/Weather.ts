@@ -1,35 +1,46 @@
-const { SEMANTIC, SURFACE } = require("../common/theme");
-const { describeEffects } = require("../../service/chatXp/weatherEffects");
+import type { FlexBubble, FlexNode } from "../../util/flexNode";
+import { describeEffects, type WeatherEffects } from "../../util/weatherEffectText";
+import { SEMANTIC, SURFACE } from "../common/theme";
 
-const ACCENT = { debuff: SEMANTIC.warning, buff: SEMANTIC.success };
+export interface WeatherCard {
+  date: string;
+  weather: {
+    category: string;
+    name: string;
+    flavor_text: string;
+    effects: WeatherEffects;
+    protection_name: string | null;
+    protection_cost: number | null;
+  };
+  /** 使用者當日防護列或 null */
+  protection: { protection_name: string } | null;
+  godStoneBalance: number;
+  /** 由 controller 傳入的 LIFF 連結 */
+  liffUri: string;
+  /** 防護購買總開關；關閉時隱藏購買相關文案/CTA */
+  purchaseEnabled?: boolean;
+}
 
-function textNode(text, extra = {}) {
+function textNode(text: string, extra: Record<string, unknown> = {}): FlexNode {
   return { type: "text", text, wrap: true, size: "sm", color: SURFACE.text, ...extra };
 }
 
 const MUTED_NOTE = { margin: "md", size: "xs", color: SURFACE.textMuted };
 
-/**
- * @param {object} p
- * @param {string} p.date
- * @param {object} p.weather DB 原始欄位
- * @param {object|null} p.protection 使用者當日防護列或 null
- * @param {number} p.godStoneBalance
- * @param {string} p.liffUri 由 controller 傳入的 LIFF 連結
- * @param {boolean} [p.purchaseEnabled=true] 防護購買總開關；關閉時隱藏購買相關文案/CTA
- */
-function generateWeatherBubble({
+export function generateWeatherBubble({
   date,
   weather,
   protection,
   godStoneBalance,
   liffUri,
   purchaseEnabled = true,
-}) {
-  const accent = ACCENT[weather.category] || SEMANTIC.success;
+}: WeatherCard): FlexBubble {
   const isDebuff = weather.category === "debuff";
-  const isProtected = isDebuff && Boolean(protection);
-  const effectText = describeEffects(weather.effects).join("、") || "無";
+  const accent = isDebuff ? SEMANTIC.warning : SEMANTIC.success;
+  const activeProtection = isDebuff ? protection : null;
+  const isProtected = activeProtection !== null;
+  const effects = describeEffects(weather.effects);
+  const effectText = effects.length === 0 ? "無" : effects.join("、");
 
   const body = [
     textNode(weather.name, { weight: "bold", size: "lg" }),
@@ -43,9 +54,9 @@ function generateWeatherBubble({
   ];
 
   if (isDebuff) {
-    if (isProtected) {
+    if (activeProtection) {
       body.push(
-        textNode(`已防護 · ${protection.protection_name}（今日有效）`, {
+        textNode(`已防護 · ${activeProtection.protection_name}（今日有效）`, {
           margin: "md",
           size: "xs",
           color: SEMANTIC.info.main,
@@ -55,10 +66,10 @@ function generateWeatherBubble({
     } else if (purchaseEnabled) {
       body.push(
         textNode(
-          `防護：${weather.protection_name} · ${weather.protection_cost} 女神石`,
+          `防護：${String(weather.protection_name)} · ${String(weather.protection_cost)} 女神石`,
           MUTED_NOTE
         ),
-        textNode(`尚未防護（你有 ${godStoneBalance} 女神石）`, {
+        textNode(`尚未防護（你有 ${String(godStoneBalance)} 女神石）`, {
           size: "xs",
           color: accent.main,
           weight: "bold",
@@ -68,11 +79,9 @@ function generateWeatherBubble({
       body.push(textNode("今日為減益天氣。", MUTED_NOTE));
     }
   } else {
-    if (weather.effects?.silence_burst) {
-      body.push(textNode("越久沒發言，下一句的經驗越重。", MUTED_NOTE));
-    } else {
-      body.push(textNode("今日為增益天氣，無需防護。", MUTED_NOTE));
-    }
+    const rewardsSilence = Boolean(weather.effects.silence_burst);
+    const note = rewardsSilence ? "越久沒發言，下一句的經驗越重。" : "今日為增益天氣，無需防護。";
+    body.push(textNode(note, MUTED_NOTE));
   }
 
   const needsProtection = isDebuff && !isProtected && purchaseEnabled;
@@ -115,5 +124,3 @@ function generateWeatherBubble({
     },
   };
 }
-
-module.exports = { generateWeatherBubble };

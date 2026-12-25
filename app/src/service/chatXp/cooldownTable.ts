@@ -1,6 +1,17 @@
+import type { ChatUserState } from "../chatUserState";
+
+type CooldownStatus = Pick<ChatUserState, "active_trial_star" | "rhythm_mastery"> & {
+  blessings?: readonly number[] | null;
+};
+
+interface CooldownStep {
+  maxMs: number;
+  rate: number;
+}
+
 const BASELINE_RATES = { t0_1: 0, t1_2: 0.1, t2_4: 0.5, t4_6: 0.8, tFull: 1.0 };
 
-function buildTable(status) {
+export function buildTable(status: CooldownStatus): CooldownStep[] {
   let t0_1 = 1000;
   let t1_2 = 2000;
   let t2_4 = 4000;
@@ -20,11 +31,11 @@ function buildTable(status) {
     rates.t4_6 = 0.9;
   }
 
-  if (Array.isArray(status.blessings) && status.blessings.includes(2)) {
+  if (status.blessings?.includes(2) === true) {
     t4_6 -= 1000;
   }
 
-  if (Array.isArray(status.blessings) && status.blessings.includes(3)) {
+  if (status.blessings?.includes(3) === true) {
     rates.t0_1 = 0.1;
     rates.t1_2 = 0.3;
   }
@@ -38,7 +49,10 @@ function buildTable(status) {
   ];
 }
 
-function selectCooldownRate(timeDiffMs, status) {
+export function selectCooldownRate(
+  timeDiffMs: number | null | undefined,
+  status: CooldownStatus
+): number {
   if (timeDiffMs === null || timeDiffMs === undefined) return 1.0;
   const table = buildTable(status);
   for (const row of table) {
@@ -46,5 +60,3 @@ function selectCooldownRate(timeDiffMs, status) {
   }
   return 1.0;
 }
-
-module.exports = { selectCooldownRate, buildTable };
