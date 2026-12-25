@@ -1,4 +1,3 @@
-import * as AdminService from "../service/system/AdminService";
 import * as GroupConfigService from "../service/group/GroupConfigService";
 
 /** What this middleware uses of the bot context. */
@@ -8,7 +7,6 @@ interface BotContext {
     source:
       { type: "user"; userId: string } | { type: "group"; groupId: string } | { type: "room" };
   };
-  state: { isAdmin?: boolean };
   setState: (patch: object) => void;
 }
 
@@ -19,10 +17,6 @@ export async function config(context: BotContext, props: { next?: unknown }): Pr
   if (context.platform !== "line") return props.next;
 
   const { source } = context.event;
-
-  if (source.type === "user" && context.state.isAdmin === undefined) {
-    context.setState({ isAdmin: await AdminService.isAdmin(source.userId) });
-  }
 
   if (source.type !== "group") return props.next;
 

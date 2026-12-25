@@ -6,7 +6,6 @@ import * as AdminModelModule from "../../src/model/system/Admin";
 jest.mock("../../src/model/system/Admin", () => ({
   find: jest.fn(),
   getList: jest.fn().mockResolvedValue([]),
-  isAdmin: jest.fn().mockResolvedValue(false),
   isAdminFromCache: jest.fn().mockResolvedValue(false),
 }));
 

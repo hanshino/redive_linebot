@@ -1,12 +1,7 @@
 import * as AdminModel from "../../model/system/Admin";
 import type { AdminRow } from "../../model/system/Admin";
 
-/** 驗證是否為管理員 */
-export async function isAdmin(userId: string): Promise<boolean> {
-  return await AdminModel.isAdmin(userId);
-}
-
-/** The same check for every message: the list of admins is cached for an hour. */
+/** 驗證是否為管理員. Runs for every message, so the list of admins is cached for an hour. */
 export async function isAdminFromCache(userId: string): Promise<boolean> {
   return await AdminModel.isAdminFromCache(userId);
 }
