@@ -1,10 +1,5 @@
+import type { FlexNode } from "../common";
 import { HERO_SURFACE, PALETTE } from "../common/theme";
-
-/** A node of a LINE Flex message: its fields depend on `type`. */
-interface FlexNode {
-  type: string;
-  [field: string]: unknown;
-}
 
 /** The boss as the season snapshot holds it. */
 interface BossCard {

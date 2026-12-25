@@ -1,7 +1,7 @@
 const { router, route, line } = require("../lib/bot");
 const CustomerOrderModel = require("../model/application/CustomerOrder");
 const GuildConfigModel = require("../model/application/GuildConfig");
-const welcome = require("../templates/common/welcome");
+const { showHelp } = require("./application/HelpController");
 const lineAPI = require("../lib/line");
 const { assemble } = require("../templates/common");
 const { getClient } = require("../lib/bot");
@@ -45,14 +45,14 @@ function HandleMemberLeft() {
   // nothing to do
 }
 
-function HandleFollow(context) {
+async function HandleFollow(context) {
   context.replyText(`感謝加我好友，先為您提供以下功能`);
-  welcome(context);
+  await showHelp(context);
 }
 
 async function HandleJoin(context) {
   if (context.event.source.type === "room") {
-    welcome(context);
+    await showHelp(context);
     return;
   }
 

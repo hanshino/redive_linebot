@@ -904,7 +904,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 7
+      "count": 4
     },
     "no-console": {
       "count": 2
@@ -2969,14 +2969,6 @@
       "count": 1
     }
   },
-  "src/templates/application/Admin.js": {
-    "arch/no-bot-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/templates/application/CustomerOrder/console.js": {
     "arch/no-bot-handler": {
       "count": 3
@@ -3008,17 +3000,6 @@
     },
     "prefer-const": {
       "count": 11
-    }
-  },
-  "src/templates/application/Group/line.js": {
-    "arch/no-bot-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 5
     }
   },
   "src/templates/application/Janken.js": {
@@ -3176,30 +3157,6 @@
     }
   },
   "src/templates/application/__tests__/WorldBoss.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/common/index.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 3
-    },
-    "prefer-const": {
-      "count": 3
-    }
-  },
-  "src/templates/common/theme.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/common/welcome.js": {
-    "arch/no-bot-handler": {
-      "count": 1
-    },
     "arch/no-javascript": {
       "count": 1
     }

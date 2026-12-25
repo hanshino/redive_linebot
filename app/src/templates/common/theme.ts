@@ -9,7 +9,7 @@
  * Import the named exports (SEMANTIC / RARITY / SURFACE / HERO_SURFACE /
  * FEATURE) instead of hard-coding hex values inside individual templates:
  *
- *   const { SURFACE, FEATURE, RARITY } = require("../common/theme");
+ *   import { FEATURE, RARITY, SURFACE } from "../common/theme";
  *   backgroundColor: FEATURE.gacha.main
  *   color: RARITY.legendary.main
  *
@@ -21,7 +21,7 @@
  * - Use RARITY for loot / achievements / gacha results.
  */
 
-const PALETTE = {
+export const PALETTE = {
   // neutrals (text/divider palette; aligned with frontend light theme)
   gray50: "#F5F7FA",
   gray100: "#E0E0E0",
@@ -76,7 +76,7 @@ const PALETTE = {
   heroTextMuted: "#B0BEC5",
 };
 
-const SEMANTIC = {
+export const SEMANTIC = {
   // main = readable as text and under white button text (4.5:1); light = decoration only
   primary: {
     main: PALETTE.cyan800,
@@ -122,14 +122,14 @@ const SEMANTIC = {
   },
 };
 
-const RARITY = {
+export const RARITY = {
   common: { main: PALETTE.rarityCommon, bg: "#F5F5F5", text: PALETTE.gray700 },
   rare: { main: PALETTE.rarityRare, bg: "#E3F2FD", text: "#0D47A1" },
   epic: { main: PALETTE.rarityEpic, bg: "#F3E5F5", text: "#4A148C" },
   legendary: { main: PALETTE.rarityLegendary, bg: "#FFF3E0", text: "#E65100" },
 };
 
-const SURFACE = {
+export const SURFACE = {
   bg: PALETTE.white,
   bgAlt: PALETTE.gray50,
   bgMuted: PALETTE.gray100,
@@ -149,7 +149,7 @@ const SURFACE = {
  * (janken duel, horse race, guild battle). Matches the frontend darkTheme
  * so LIFF pages feel continuous with the flex messages that launched them.
  */
-const HERO_SURFACE = {
+export const HERO_SURFACE = {
   bg: PALETTE.hero900,
   bgAlt: PALETTE.hero800,
   bgRaised: PALETTE.hero700,
@@ -165,7 +165,7 @@ const HERO_SURFACE = {
 /**
  * Medal ordering (rank 1 / 2 / 3) for leaderboards and race podiums.
  */
-const MEDAL = {
+export const MEDAL = {
   gold: "#FFD700",
   silver: "#C0C0C0",
   bronze: "#CD7F32",
@@ -176,7 +176,7 @@ const MEDAL = {
  * for text on top of it. `main` is the saturated accent used for stars / icons.
  * Replaces the per-template forks (Me/_shared, XpHistory, Prestige, Market).
  */
-const TINT = {
+export const TINT = {
   cyan: {
     main: PALETTE.cyan600,
     bg: "#E0F7FA",
@@ -226,7 +226,7 @@ const TINT = {
 /**
  * Prestige (轉生) accent: the purple hero + gold star used by every prestige card.
  */
-const PRESTIGE = {
+export const PRESTIGE = {
   purple: "#3B2A6B",
   deep: "#2A1F4D",
   gold: "#F5C84B",
@@ -241,7 +241,7 @@ const PRESTIGE = {
  * Text/overlay helpers shared by image-backed bubbles (gacha, group, market).
  * `onColor*` sit on saturated fills; `scrim*` darken photos for legibility.
  */
-const OVERLAY = {
+export const OVERLAY = {
   onColor: PALETTE.white,
   onColorMuted: "#FFFFFFCC",
   onColorSoft: "#FFFFFF44",
@@ -258,7 +258,7 @@ const OVERLAY = {
  * an accent here so shared controls rendered inside them pick a color from
  * the same palette.
  */
-const FEATURE = {
+export const FEATURE = {
   gacha: SEMANTIC.primary,
   achievement: SEMANTIC.primary,
   janken: SEMANTIC.primary,
@@ -272,17 +272,4 @@ const FEATURE = {
   dailyQuest: SEMANTIC.success,
   announce: SEMANTIC.neutral,
   godStone: SEMANTIC.secondary,
-};
-
-module.exports = {
-  PALETTE,
-  SEMANTIC,
-  RARITY,
-  SURFACE,
-  HERO_SURFACE,
-  FEATURE,
-  MEDAL,
-  TINT,
-  PRESTIGE,
-  OVERLAY,
 };

@@ -1,8 +1,8 @@
-const { PALETTE, OVERLAY } = require("../common/theme");
-const liffUri = `https://liff.line.me/${process.env.LINE_LIFF_ID}`;
+import type { FlexBubble } from "../common";
+import { OVERLAY, PALETTE } from "../common/theme";
 
-exports.showManagePlace = context => {
-  context.replyFlex("管理員頁面", {
+export function generateManagePlaceBubble(liffUri: string): FlexBubble {
+  return {
     type: "bubble",
     body: {
       type: "box",
@@ -71,5 +71,5 @@ exports.showManagePlace = context => {
       ],
       paddingAll: "0px",
     },
-  });
-};
+  };
+}

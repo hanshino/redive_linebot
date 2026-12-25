@@ -1,12 +1,32 @@
-const { getLiffUri } = require(".");
-const config = require("config");
-const { PALETTE, SEMANTIC, SURFACE } = require("./theme");
+import type { FlexBubble, FlexNode } from ".";
+import { PALETTE, SEMANTIC, SURFACE } from "./theme";
 
-function genPuddingStatus() {
-  const availableFunds = config.get("app.funds.available") || 0;
-  const serverFunds = config.get("app.funds.server") || 0;
+interface BrandLink {
+  color: string;
+  uri: string;
+}
+
+export interface WelcomeCard {
+  availableFunds: number;
+  serverFunds: number;
+  homeUri: string;
+  manualUri: string;
+  github: BrandLink;
+  bahamut: BrandLink;
+}
+
+export function generateWelcomeBubble({
+  availableFunds,
+  serverFunds,
+  homeUri,
+  manualUri,
+  github,
+  bahamut,
+}: WelcomeCard): FlexBubble {
   const progress =
-    availableFunds && serverFunds ? Math.round((availableFunds / serverFunds) * 100) : 0;
+    availableFunds !== 0 && serverFunds !== 0
+      ? Math.round((availableFunds / serverFunds) * 100)
+      : 0;
   return {
     type: "bubble",
     hero: {
@@ -44,7 +64,7 @@ function genPuddingStatus() {
                       contents: [],
                       backgroundColor: SEMANTIC.success.main,
                       height: "100%",
-                      width: `${progress}%`,
+                      width: `${String(progress)}%`,
                     },
                   ],
                   backgroundColor: SURFACE.bgMuted,
@@ -61,7 +81,7 @@ function genPuddingStatus() {
               contents: [
                 {
                   type: "span",
-                  text: `${availableFunds}`,
+                  text: String(availableFunds),
                 },
                 {
                   type: "span",
@@ -69,7 +89,7 @@ function genPuddingStatus() {
                 },
                 {
                   type: "span",
-                  text: `${serverFunds}`,
+                  text: String(serverFunds),
                 },
               ],
               size: "xs",
@@ -78,12 +98,12 @@ function genPuddingStatus() {
           ],
         },
         genRowButtons([
-          genLinkButton("首頁", SEMANTIC.primary.main, `${getLiffUri("full")}`),
-          genLinkButton("使用手冊", SEMANTIC.primary.main, `${getLiffUri("tall")}/panel/manual`),
+          genLinkButton("首頁", SEMANTIC.primary.main, homeUri),
+          genLinkButton("使用手冊", SEMANTIC.primary.main, manualUri),
         ]),
         genRowButtons([
-          genLinkButton("GitHub", config.get("color.github"), config.get("links.github")),
-          genLinkButton("巴哈姆特", config.get("color.bahamut"), config.get("links.bahamut")),
+          genLinkButton("GitHub", github.color, github.uri),
+          genLinkButton("巴哈姆特", bahamut.color, bahamut.uri),
         ]),
       ],
       spacing: "sm",
@@ -91,7 +111,7 @@ function genPuddingStatus() {
   };
 }
 
-function genRowButtons(buttons) {
+function genRowButtons(buttons: FlexNode[]): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -101,14 +121,14 @@ function genRowButtons(buttons) {
   };
 }
 
-function genLinkButton(text, color, link) {
+function genLinkButton(text: string, color: string, link: string): FlexNode {
   return {
     type: "box",
     layout: "vertical",
     contents: [
       {
         type: "text",
-        text: text,
+        text,
         align: "center",
         weight: "bold",
         color: PALETTE.white,
@@ -125,7 +145,3 @@ function genLinkButton(text, color, link) {
     },
   };
 }
-
-module.exports = context => {
-  context.replyFlex("布丁機器人使用說明", genPuddingStatus());
-};

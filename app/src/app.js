@@ -11,10 +11,10 @@ const alias = require("./middleware/alias");
 const umamiTrack = require("./middleware/umamiTrack");
 const rateLimit = require("./middleware/rateLimit");
 const lineEvent = require("./controller/lineEvent");
-const welcome = require("./templates/common/welcome");
+const HelpController = require("./controller/application/HelpController");
 const commonTemplate = require("./templates/common");
 const config = require("./middleware/config");
-const groupTemplate = require("./templates/application/Group/line");
+const GroupStatusController = require("./controller/application/GroupStatusController");
 const { GlobalOrderBase } = require("./controller/application/GlobalOrders");
 const { showOrderManager } = require("./templates/application/CustomerOrder/line");
 const ChatLevelController = require("./controller/application/ChatLevelController");
@@ -43,7 +43,7 @@ const redis = require("./util/redis");
 const i18n = require("./util/i18n");
 const traffic = require("./util/traffic");
 const { DefaultLogger } = require("./util/Logger");
-const { showManagePlace } = require("./templates/application/Admin");
+const AdminController = require("./controller/application/AdminController");
 const AdminModel = require("./model/application/Admin");
 const axios = require("axios");
 const pConfig = require("config");
@@ -181,7 +181,7 @@ async function OrderBased(context, { next }) {
     ...CharacterController.router,
     ...(type === "user" ? JobController.router : []),
     ...(type === "user" ? SubscribeController.privateRouter : []),
-    text(/^[/#.](使用說明|help)$/, welcome),
+    text(/^[/#.](使用說明|help)$/, HelpController.showHelp),
     text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
     text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, (context, props) =>
       gacha.play(context, { ...props, pickup: true })
@@ -281,7 +281,7 @@ async function OrderBased(context, { next }) {
 
 function AdminOrder() {
   return [
-    text(/^[.#/](後台管理|system(call)?)/i, showManagePlace),
+    text(/^[.#/](後台管理|system(call)?)/i, AdminController.showManagePlace),
     ...AchievementController.adminRouter,
     ...AliasController.adminRouter,
     ...CouponController.adminRouter,
@@ -293,8 +293,8 @@ function GroupOrder(context) {
   if (context.event.source.type !== "group") return [];
 
   return [
-    text(/^[#.]?(群組(設定|狀態|管理)|groupconfig)$/, groupTemplate.showGroupStatus),
-    text(/^[#./]group$/, groupTemplate.showGroupConfig),
+    text(/^[#.]?(群組(設定|狀態|管理)|groupconfig)$/, GroupStatusController.showGroupStatus),
+    text(/^[#./]group$/, GroupStatusController.showGroupConfig),
   ];
 }
 
