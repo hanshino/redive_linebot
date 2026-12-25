@@ -67,3 +67,22 @@ export async function listTopRanked(
     .limit(limit)
     .execute();
 }
+
+/** How many players with chat exp have more prestige, or the same prestige and more exp. */
+export async function countAheadOf(
+  { prestige_count, current_exp }: Pick<ChatUserDataRow, "prestige_count" | "current_exp">,
+  trx?: Executor | null
+): Promise<number> {
+  const row = await queryBuilder(trx)
+    .selectFrom(TABLE)
+    .select(eb => eb.fn.countAll<number>().as("n"))
+    .where("current_exp", ">", 0)
+    .where(eb =>
+      eb.or([
+        eb("prestige_count", ">", prestige_count),
+        eb.and([eb("prestige_count", "=", prestige_count), eb("current_exp", ">", current_exp)]),
+      ])
+    )
+    .executeTakeFirstOrThrow();
+  return row.n;
+}

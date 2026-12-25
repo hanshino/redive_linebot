@@ -634,17 +634,6 @@
       "count": 1
     }
   },
-  "bin/YearRecapBuild.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 3
-    }
-  },
   "bin/__tests__/AutoJankenMatchmaking.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -740,97 +729,6 @@
     },
     "prefer-const": {
       "count": 5
-    }
-  },
-  "src/controller/application/AdvertisementController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/controller/application/AnnounceController.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/controller/application/ImageController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/controller/application/ManualController.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/controller/application/RankingController.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/controller/application/Statistics.js": {
-    "arch/no-http-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    },
-    "no-var": {
-      "count": 5
-    },
-    "prefer-const": {
-      "count": 2
-    }
-  },
-  "src/controller/application/StatusController.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/controller/application/YearRecapController.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
     }
   },
   "src/controller/application/__tests__/AutoPreferenceController.matchPrefs.test.js": {
@@ -1113,24 +1011,6 @@
       "count": 1
     }
   },
-  "src/model/application/Advertisement.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/AnnounceModel.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/Statistics.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 10
-    }
-  },
   "src/model/application/Task.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1220,14 +1100,6 @@
       "count": 1
     }
   },
-  "src/router/Imgur/index.js": {
-    "arch/no-http-handler": {
-      "count": 1
-    },
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/router/__tests__/PublicMarket.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -1281,7 +1153,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 10
+      "count": 5
     }
   },
   "src/router/apiError.js": {
@@ -1314,19 +1186,6 @@
       "count": 3
     },
     "no-var": {
-      "count": 1
-    }
-  },
-  "src/service/RankingService.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "src/service/TodayService.js": {
-    "arch/no-javascript": {
       "count": 1
     }
   },

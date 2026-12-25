@@ -28,16 +28,16 @@ const quietErrors = eventName =>
     return new ApiError(500, INTERNAL_ERROR_BODY);
   });
 const GachaHandler = require("../handler/Gacha");
-const { showStatistics, showUserStatistics } = require("../controller/application/Statistics");
+const StatisticsHandler = require("../handler/Statistics");
 const ChatLevelHandler = require("../handler/ChatLevel");
-const AnnounceController = require("../controller/application/AnnounceController");
+const AnnouncementHandler = require("../handler/Announcement");
 const SigninHandler = require("../handler/Signin");
 const WeatherHandler = require("../handler/Weather");
-const YearRecapController = require("../controller/application/YearRecapController");
+const YearRecapHandler = require("../handler/YearRecap");
 const SupportRankingHandler = require("../handler/SupportRanking");
 const { shop: GodStoneShopRouter } = require("./GodStoneShop");
 const AdminModel = require("../model/application/Admin");
-const ImgurRouter = require("./Imgur");
+const { router: ImgurRouter } = require("./Imgur");
 const { player: PlayerEquipmentRouter } = require("./Equipment");
 const { public: PublicWorldBossRouter } = require("./WorldBoss");
 const AdminRouter = require("./admin");
@@ -138,7 +138,7 @@ router.get("/me/today", verifyToken, async (req, res) => {
   res.json(await TodayService.build(req.profile.userId));
 });
 
-router.get("/me/recap", verifyToken, YearRecapController.apiGetLatest);
+router.get("/me/recap", verifyToken, YearRecapHandler.apiGetLatest);
 
 router.get("/liff-ids", (req, res) => {
   const { size } = req.query || "full";
@@ -304,12 +304,12 @@ router.get("/god-stone/rankings", GachaHandler.showGodStoneRank);
 /**
  * 取得布丁使用數據
  */
-router.get("/statistics", showStatistics);
+router.get("/statistics", StatisticsHandler.showStatistics);
 
 /**
  * 取得個人用戶使用數據
  */
-router.get("/users/me/statistics", verifyToken, showUserStatistics);
+router.get("/users/me/statistics", verifyToken, StatisticsHandler.showUserStatistics);
 
 /**
  * 取得個人群組資料
@@ -368,13 +368,13 @@ router.get("/support-rankings", SupportRankingHandler.getRankings);
 router.get("/support-rankings/me", verifyToken, SupportRankingHandler.getMe);
 router.put("/support-rankings/me", verifyToken, SupportRankingHandler.putMe);
 
-const RankingController = require("../controller/application/RankingController");
-router.get("/rankings/me", verifyToken, RankingController.getMe);
+const RankingHandler = require("../handler/Ranking");
+router.get("/rankings/me", verifyToken, RankingHandler.getMe);
 
-router.get("/announcements/:page", AnnounceController.api.queryData);
+router.get("/announcements/:page", AnnouncementHandler.queryData);
 
-const ManualController = require("../controller/application/ManualController");
-router.get("/manual", ManualController.api.show);
+const ManualHandler = require("../handler/Manual");
+router.get("/manual", ManualHandler.show);
 
 const JankenHandler = require("../handler/Janken");
 const JankenAutoMatchHandler = require("../handler/JankenAutoMatch");

@@ -143,3 +143,22 @@ export async function deleteUnlocksOf(
     .executeTakeFirstOrThrow();
   return Number(result.numDeletedRows);
 }
+
+/** How many players unlocked more than `count` achievements. */
+export async function countUsersWithMoreThan(
+  count: number,
+  trx?: Executor | null
+): Promise<number> {
+  const row = await queryBuilder(trx)
+    .selectFrom(eb =>
+      eb
+        .selectFrom("user_achievements")
+        .select("user_id")
+        .groupBy("user_id")
+        .having(having => having(having.fn.count("id"), ">", count))
+        .as("t")
+    )
+    .select(eb => eb.fn.countAll<number>().as("n"))
+    .executeTakeFirstOrThrow();
+  return row.n;
+}

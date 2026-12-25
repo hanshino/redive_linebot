@@ -5,7 +5,7 @@ jest.mock("../../../util/redis", () => ({
 
 const redis = require("../../../util/redis");
 const { throughApi } = require("../../../../__tests__/helpers/throughApi");
-const ManualController = { api: throughApi(require("../ManualController").api) };
+const ManualHandler = throughApi(require("../../../handler/Manual"));
 
 function mockRes() {
   const res = {};
@@ -15,7 +15,7 @@ function mockRes() {
   return res;
 }
 
-describe("ManualController.api.show", () => {
+describe("ManualHandler.show", () => {
   beforeEach(() => jest.clearAllMocks());
 
   it("returns aliases from redis with the prefix stripped, plus gacha costs", async () => {
@@ -24,7 +24,7 @@ describe("ManualController.api.show", () => {
     redis.get.mockImplementation(async key => store[key]);
     const res = mockRes();
 
-    await ManualController.api.show({}, res);
+    await ManualHandler.show({}, res);
 
     expect(redis.keys).toHaveBeenCalledWith("alias:*");
     const body = res.json.mock.calls[0][0];
@@ -43,7 +43,7 @@ describe("ManualController.api.show", () => {
     redis.keys.mockResolvedValue([]);
     const res = mockRes();
 
-    await ManualController.api.show({}, res);
+    await ManualHandler.show({}, res);
 
     expect(res.json.mock.calls[0][0].aliases).toEqual([]);
   });
@@ -52,7 +52,7 @@ describe("ManualController.api.show", () => {
     redis.keys.mockRejectedValue(new Error("down"));
     const res = mockRes();
 
-    await ManualController.api.show({}, res);
+    await ManualHandler.show({}, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json.mock.calls[0][0]).not.toHaveProperty("aliases");

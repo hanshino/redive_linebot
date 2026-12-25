@@ -1,7 +1,7 @@
 const request = require("supertest");
 const createApp = require("../helpers/createApp");
 
-jest.mock("../../src/controller/application/Statistics", () => ({
+jest.mock("../../src/handler/Statistics", () => ({
   showStatistics: jest.fn((req, res) => res.json({ totalUsers: 100 })),
   showUserStatistics: jest.fn((req, res) =>
     res.json({ userId: req.profile.userId, gachaCount: 50 })

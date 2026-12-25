@@ -240,3 +240,34 @@ export async function deleteByNote(note: string, trx?: Executor | null): Promise
     .executeTakeFirstOrThrow();
   return Number(result.numDeletedRows);
 }
+
+/** How many items the player has, 女神石 aside. */
+export async function countItemsOf(userId: string, trx?: Executor | null): Promise<number> {
+  const row = await queryBuilder(trx)
+    .selectFrom("inventory")
+    .select(eb => eb.fn.count<number>("itemId").as("n"))
+    .where("userId", "=", userId)
+    .where("itemId", "!=", STONE_ITEM_ID)
+    .executeTakeFirstOrThrow();
+  return row.n;
+}
+
+/** How many players have more than `count` items, 女神石 aside. */
+export async function countUsersWithMoreItemsThan(
+  count: number,
+  trx?: Executor | null
+): Promise<number> {
+  const row = await queryBuilder(trx)
+    .selectFrom(eb =>
+      eb
+        .selectFrom("inventory")
+        .select("userId")
+        .where("itemId", "!=", STONE_ITEM_ID)
+        .groupBy("userId")
+        .having(having => having(having.fn.count("itemId"), ">", count))
+        .as("t")
+    )
+    .select(eb => eb.fn.countAll<number>().as("n"))
+    .executeTakeFirstOrThrow();
+  return row.n;
+}
