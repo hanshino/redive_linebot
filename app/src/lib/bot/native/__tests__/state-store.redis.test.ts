@@ -1,44 +1,54 @@
-const { createClient } = jest.requireActual("redis");
-const { createStateStore } = require("../state-store");
+import { createClient } from "redis";
+import { envText } from "../../../../util/env";
+import type { BotState } from "../context";
+import { createStateStore, type StateStore } from "../state-store";
 
-const describeRedis = process.env.REDIS_INTEGRATION === "1" ? describe : describe.skip;
+interface ChatState {
+  userDatas: Record<string, boolean>;
+}
 
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => {
+const describeRedis = process.env["REDIS_INTEGRATION"] === "1" ? describe : describe.skip;
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>(done => {
     resolve = done;
   });
   return { promise, resolve };
 }
 
+function createRedis() {
+  const password = envText("REDIS_PASSWORD", "");
+  return createClient({
+    socket: {
+      host: envText("REDIS_HOST", "localhost"),
+      port: Number(envText("REDIS_PORT", "6379")),
+      connectTimeout: 3000,
+      reconnectStrategy: false,
+    },
+    ...(password === "" ? {} : { password }),
+  });
+}
+
 describeRedis("native state store with real Redis", () => {
-  const prefix = `test:bot-native:${process.pid}:${Date.now()}:`;
+  const prefix = `test:bot-native:${String(process.pid)}:${String(Date.now())}:`;
   const user = { type: "user", userId: "U1" };
   const group = { type: "group", groupId: "C1", userId: "U1" };
   const otherMember = { ...group, userId: "U2" };
   const logger = { error: jest.fn(), debug: jest.fn() };
-  const connectionErrors = [];
-  let redis;
-  let store;
+  const connectionErrors: unknown[] = [];
+  const redis = createRedis();
+  let store: StateStore;
   let testId = 0;
 
   beforeAll(async () => {
-    redis = createClient({
-      socket: {
-        host: process.env.REDIS_HOST || "localhost",
-        port: Number(process.env.REDIS_PORT || 6379),
-        connectTimeout: 3000,
-        reconnectStrategy: false,
-      },
-      password: process.env.REDIS_PASSWORD || undefined,
-    });
-    redis.on("error", error => connectionErrors.push(error));
+    redis.on("error", (error: unknown) => connectionErrors.push(error));
     await redis.connect();
     expect(await redis.ping()).toBe("PONG");
   });
 
   beforeEach(() => {
-    store = createStateStore({ redis, logger, prefix: `${prefix}${++testId}` });
+    store = createStateStore({ redis, logger, prefix: `${prefix}${String(++testId)}` });
   });
 
   afterEach(async () => {
@@ -48,15 +58,15 @@ describeRedis("native state store with real Redis", () => {
   });
 
   afterAll(async () => {
-    if (!redis?.isOpen) return;
+    if (!redis.isOpen) return;
     try {
-      const keys = [];
+      const keys: string[] = [];
       // node-redis v5 yields batches; only delete this suite's unique namespace.
       for await (const batch of redis.scanIterator({ MATCH: `${prefix}*`, COUNT: 100 })) {
         keys.push(...batch);
       }
-      if (keys.length) await redis.del(keys);
-      const remaining = [];
+      if (keys.length > 0) await redis.del(keys);
+      const remaining: string[] = [];
       for await (const batch of redis.scanIterator({ MATCH: `${prefix}*`, COUNT: 100 })) {
         remaining.push(...batch);
       }
@@ -75,7 +85,7 @@ describeRedis("native state store with real Redis", () => {
     expect(await store.read(group)).toBeNull();
     await store.write(group, state);
     expect(await store.read(otherMember)).toEqual(state);
-    expect(JSON.parse(await redis.get(store.sourceKey(group)))).toEqual({
+    expect(JSON.parse(String(await redis.get(store.sourceKey(group))))).toEqual({
       version: 1,
       state,
       lastActivity: expect.any(Number),
@@ -137,14 +147,14 @@ describeRedis("native state store with real Redis", () => {
     await store.write(group, { userDatas: {} });
     const entered = deferred();
     const release = deferred();
-    const tasks = [];
+    const tasks: Promise<unknown>[] = [];
     let secondStarted = false;
     tasks.push(
       store.runSerial(group, async () => {
-        const state = await store.read(group);
+        const state = (await store.read(group)) as BotState & ChatState;
         entered.resolve();
         await release.promise;
-        state.userDatas.U1 = true;
+        state.userDatas["U1"] = true;
         await store.write(group, state);
       })
     );
@@ -153,8 +163,8 @@ describeRedis("native state store with real Redis", () => {
       tasks.push(
         store.runSerial(otherMember, async () => {
           secondStarted = true;
-          const state = await store.read(otherMember);
-          state.userDatas.U2 = true;
+          const state = (await store.read(otherMember)) as BotState & ChatState;
+          state.userDatas["U2"] = true;
           await store.write(otherMember, state);
         })
       );
@@ -173,7 +183,7 @@ describeRedis("native state store with real Redis", () => {
   test("queued clearLineSession-style destroy cannot be resurrected by an earlier write", async () => {
     const entered = deferred();
     const release = deferred();
-    const tasks = [];
+    const tasks: Promise<unknown>[] = [];
     tasks.push(
       store.runSerial(group, async () => {
         entered.resolve();

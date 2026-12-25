@@ -1,7 +1,7 @@
-const tpl = require("../Janken");
+import * as tpl from "../Janken";
 
 test("generateRankCard renders season block when seasonId provided", () => {
-  const card = tpl.generateRankCard({
+  const input = {
     rankLabel: "見習者 5",
     rankImageKey: "rank_beginner",
     elo: 1000,
@@ -20,7 +20,8 @@ test("generateRankCard renders season block when seasonId provided", () => {
     seasonStartedAt: new Date(),
     lifetime: { win: 100, lose: 50, draw: 5 },
     todayReward: { type: "top1", amount: 500 },
-  });
+  };
+  const card = tpl.generateRankCard(input);
   const rendered = JSON.stringify(card);
   expect(rendered).toContain("第 2 賽季");
   expect(rendered).toContain("100 勝 / 50 敗");

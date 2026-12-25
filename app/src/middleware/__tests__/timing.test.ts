@@ -1,9 +1,18 @@
-// Use the real bot chain (setup.js stubs it for other suites).
-const { chain } = jest.requireActual("../../lib/bot");
-const { withTiming, wrapChain } = require("../../util/timing");
-const { DefaultLogger } = require("../../util/Logger");
+import type * as Bot from "../../lib/bot";
+import { DefaultLogger } from "../../util/Logger";
+import { withTiming, wrapChain } from "../../util/timing";
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Use the real bot chain (setup.ts stubs it for other suites).
+const { chain } = jest.requireActual<typeof Bot>("../../lib/bot");
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
+interface Props {
+  next?: unknown;
+}
 
 function makeContext() {
   return { event: { isText: true, text: "test" }, client: null };
@@ -12,7 +21,10 @@ function makeContext() {
 // Faithful copy of the bot dialog driver loop. The bot's
 // `chain()` is a builder, not a runner: it returns the first bound action,
 // and run() unwraps the dialog chain. Tests must do the same.
-async function runDialog(action, context) {
+async function runDialog(
+  action: (context: ReturnType<typeof makeContext>, props: Props) => unknown,
+  context: ReturnType<typeof makeContext>
+): Promise<unknown> {
   let next = await action(context, {});
   while (typeof next === "function") {
     next = await next(context, {});
@@ -20,13 +32,13 @@ async function runDialog(action, context) {
   return next;
 }
 
-function getInfoLogs() {
-  return DefaultLogger.info.mock.calls.map(args => args[0]);
+function getInfoLogs(): string[] {
+  return jest.mocked(DefaultLogger.info).mock.calls.map(args => String(args[0]));
 }
 
 describe("timing middleware", () => {
   beforeEach(() => {
-    DefaultLogger.info.mockClear();
+    jest.mocked(DefaultLogger.info).mockClear();
   });
 
   describe("wrapChain", () => {
@@ -34,11 +46,11 @@ describe("timing middleware", () => {
       const ctx = makeContext();
       const wrapped = wrapChain(
         chain([
-          withTiming("m1", async (_c, p) => {
+          withTiming("m1", async (_c: object, p: Props) => {
             await sleep(80);
             return p.next;
           }),
-          withTiming("m2", async (_c, p) => {
+          withTiming("m2", async (_c: object, p: Props) => {
             await sleep(60);
             return p.next;
           }),
@@ -51,7 +63,7 @@ describe("timing middleware", () => {
       const totalLog = getInfoLogs().find(l => l.startsWith("[timing] total="));
       expect(totalLog).toBeDefined();
 
-      const total = Number(totalLog.match(/total=(\d+)ms/)[1]);
+      const total = Number(totalLog?.match(/total=(\d+)ms/)?.[1]);
       expect(total).toBeGreaterThanOrEqual(120);
 
       expect(totalLog).toMatch(/m1=\d+/);
@@ -62,7 +74,7 @@ describe("timing middleware", () => {
       const ctx = makeContext();
       const sentinel = { done: true };
       const wrapped = wrapChain(
-        chain([withTiming("only", async (_c, p) => p.next), () => sentinel])
+        chain([withTiming("only", (_c: object, p: Props) => p.next), () => sentinel])
       );
 
       const result = await runDialog(wrapped, ctx);

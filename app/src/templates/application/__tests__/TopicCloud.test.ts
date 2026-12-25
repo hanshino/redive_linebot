@@ -1,6 +1,6 @@
-// mysql + bot mocks live in __tests__/setup.js (global setupFile).
-const TopicCloud = require("../TopicCloud");
-const { SURFACE, SEMANTIC, PALETTE } = require("../../common/theme");
+// mysql + bot mocks live in __tests__/setup.ts (global setupFile).
+import { PALETTE, SEMANTIC, SURFACE } from "../../common/theme";
+import * as TopicCloud from "../TopicCloud";
 
 const sampleRows = [
   { keyword: "凱留", count: 120 },
@@ -11,10 +11,10 @@ const sampleRows = [
 ];
 
 // Recursively collect every string value under a given key.
-function collectByKey(node, key, acc = []) {
+function collectByKey(node: unknown, key: string, acc: string[] = []): string[] {
   if (Array.isArray(node)) {
     node.forEach(n => collectByKey(n, key, acc));
-  } else if (node && typeof node === "object") {
+  } else if (typeof node === "object" && node !== null) {
     for (const [k, v] of Object.entries(node)) {
       if (k === key && typeof v === "string") acc.push(v);
       collectByKey(v, key, acc);
@@ -31,7 +31,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       period: "近 30 天",
     });
     expect(bubble.type).toBe("bubble");
-    expect(bubble.size).toBe("giga");
+    expect(bubble["size"]).toBe("giga");
   });
 
   it("renders exactly one row per input keyword", () => {
@@ -41,7 +41,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       period: "近 30 天",
     });
     // Each keyword text appears exactly once in the body.
-    const texts = collectByKey(bubble.body, "text");
+    const texts = collectByKey(bubble["body"], "text");
     sampleRows.forEach(r => {
       expect(texts.filter(t => t === r.keyword)).toHaveLength(1);
     });
@@ -53,9 +53,9 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       title: "📊 我的文字雲",
       period: "近 30 天",
     });
-    const texts = collectByKey(bubble.body, "text");
+    const texts = collectByKey(bubble["body"], "text");
     sampleRows.forEach(r => {
-      expect(texts).toContain(`${r.count}`);
+      expect(texts).toContain(String(r.count));
     });
   });
 
@@ -65,7 +65,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       title: "📊 我的文字雲",
       period: "近 30 天",
     });
-    const widths = collectByKey(bubble.body, "width");
+    const widths = collectByKey(bubble["body"], "width");
     expect(widths.length).toBeGreaterThan(0);
     widths.forEach(w => {
       const pct = Number(w.replace("%", ""));
@@ -80,7 +80,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       title: "📊 我的文字雲",
       period: "近 30 天",
     });
-    const widths = collectByKey(bubble.body, "width").map(w => Number(w.replace("%", "")));
+    const widths = collectByKey(bubble["body"], "width").map(w => Number(w.replace("%", "")));
     expect(Math.max(...widths)).toBe(100);
   });
 
@@ -90,7 +90,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       title: "📊 我的文字雲",
       period: "近 30 天",
     });
-    const allowed = new Set([
+    const allowed = new Set<string>([
       ...Object.values(PALETTE),
       SURFACE.text,
       SURFACE.textMuted,
@@ -122,13 +122,13 @@ describe("TopicCloud.generateWordCloudFlex", () => {
     expect(uris).toContain(liffUri);
     // No other liff.line.me literal sneaks in.
     const stringified = JSON.stringify(bubble);
-    const matches = stringified.match(/liff\.line\.me/g) || [];
+    const matches = stringified.match(/liff\.line\.me/g) ?? [];
     expect(matches).toHaveLength(1);
   });
 
   it("stays under 10240 bytes for 12 rows (single giga bubble budget)", () => {
     const rows = Array.from({ length: 12 }, (_, i) => ({
-      keyword: `關鍵字${i + 1}`,
+      keyword: `關鍵字${String(i + 1)}`,
       count: 1000 - i * 70,
     }));
     const bubble = TopicCloud.generateWordCloudFlex({

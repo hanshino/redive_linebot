@@ -1,14 +1,18 @@
-const express = require("express");
-const request = require("supertest");
-const { createHmac } = require("node:crypto");
-const http = require("node:http");
-const { createWebhookReceiver, mountWebhook } = require("../server");
-const { createWebhookHandler } = require("../../../../middleware/lineWebhook");
-const { createStateStore } = require("../state-store");
+import { createHmac } from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import request from "supertest";
+import { partial, stub } from "../../../../../__tests__/helpers/partial";
+import { createWebhookHandler } from "../../../../middleware/lineWebhook";
+import type { LineClient } from "../client";
+import type { LineContext } from "../context";
+import { createWebhookReceiver, mountWebhook, type WebhookOptions } from "../server";
+import { createStateStore } from "../state-store";
 
 const channelSecret = "test-only-channel-secret";
 const source = { type: "group", groupId: "C1", userId: "U1" };
-function event(id = "one", from = source) {
+function event(id = "one", from: object = source) {
   return {
     type: "message",
     source: from,
@@ -17,20 +21,20 @@ function event(id = "one", from = source) {
   };
 }
 
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => {
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>(done => {
     resolve = done;
   });
   return { promise, resolve };
 }
 
-function harness(options = {}) {
-  const data = new Map();
+function harness(options: Partial<WebhookOptions> = {}) {
+  const data = new Map<string, string>();
   const redis = {
-    get: jest.fn(async key => data.get(key) ?? null),
-    set: jest.fn(async (key, value) => data.set(key, value)),
-    del: jest.fn(async key => Number(data.delete(key))),
+    get: jest.fn((key: string) => Promise.resolve(data.get(key) ?? null)),
+    set: jest.fn((key: string, value: string) => Promise.resolve(data.set(key, value))),
+    del: jest.fn((key: string) => Promise.resolve(Number(data.delete(key)))),
   };
   const logger = { error: jest.fn(), warn: jest.fn(), debug: jest.fn() };
   const store = createStateStore({ redis, logger });
@@ -38,11 +42,11 @@ function harness(options = {}) {
   const entry = jest.fn();
   const errorHandler = jest.fn();
   const app = express();
-  const config = {
+  const config: WebhookOptions = {
     http: createWebhookHandler,
     app: entry,
     errorHandler,
-    client,
+    client: partial<LineClient>(client),
     store,
     logger,
     channelSecret,
@@ -51,12 +55,16 @@ function harness(options = {}) {
   const handler = mountWebhook(app, { ...config, ...options });
   app.use(express.json());
   app.post("/api/echo", (req, res) => res.json(req.body));
-  app.use((req, res) => res.sendStatus(404));
-  function post(events = [event()], signature, destination = "bot-id") {
+  app.use((_req, res) => res.sendStatus(404));
+  function post(
+    events: unknown = [event()],
+    signature?: string | null,
+    destination = "bot-id"
+  ): request.Test {
     const body = typeof events === "string" ? events : JSON.stringify({ destination, events });
     const signed = createHmac("sha256", channelSecret).update(body).digest("base64");
     const req = request(app).post("/webhooks/line").set("Content-Type", "application/json");
-    if (signature !== null) req.set("x-line-signature", signature ?? signed);
+    if (signature !== null) void req.set("x-line-signature", signature ?? signed);
     return req.send(body);
   }
   return { app, handler, entry, errorHandler, client, store, redis, data, logger, post };
@@ -104,10 +112,10 @@ test("oversize Content-Length is rejected without waiting for body bytes", async
   const h = harness();
   const server = h.app.listen(0);
   try {
-    const status = await new Promise((resolve, reject) => {
+    const status = await new Promise<number | undefined>((resolve, reject) => {
       const req = http.request(
         {
-          port: server.address().port,
+          port: (server.address() as AddressInfo).port,
           path: "/webhooks/line",
           method: "POST",
           headers: { "Content-Length": 3 * 1024 * 1024 + 1, "Content-Type": "application/json" },
@@ -128,7 +136,9 @@ test("oversize Content-Length is rejected without waiting for body bytes", async
     expect(h.entry).not.toHaveBeenCalled();
     expect(h.redis.get).not.toHaveBeenCalled();
   } finally {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise(resolve => {
+      server.close(resolve);
+    });
   }
 });
 
@@ -136,10 +146,10 @@ test("chunked body without Content-Length is limited by actual bytes", async () 
   const h = harness();
   const server = h.app.listen(0);
   try {
-    const status = await new Promise((resolve, reject) => {
+    const status = await new Promise<number | undefined>((resolve, reject) => {
       const req = http.request(
         {
-          port: server.address().port,
+          port: (server.address() as AddressInfo).port,
           path: "/webhooks/line",
           method: "POST",
           // No Content-Type either: it must not bypass the bounded reader.
@@ -147,7 +157,9 @@ test("chunked body without Content-Length is limited by actual bytes", async () 
         },
         res => {
           res.resume();
-          res.on("end", () => resolve(res.statusCode));
+          res.on("end", () => {
+            resolve(res.statusCode);
+          });
         }
       );
       req.on("error", reject);
@@ -161,7 +173,9 @@ test("chunked body without Content-Length is limited by actual bytes", async () 
     expect(h.redis.get).not.toHaveBeenCalled();
     expect(h.redis.set).not.toHaveBeenCalled();
   } finally {
-    await new Promise(resolve => server.close(resolve));
+    await new Promise(resolve => {
+      server.close(resolve);
+    });
   }
 });
 
@@ -248,7 +262,7 @@ test.each([false, true])(
     const h = harness({ initialState: { seen: [] } });
     const entered = deferred();
     const release = deferred();
-    const snapshots = [];
+    const snapshots: string[][] = [];
     h.entry.mockImplementation(async ctx => {
       snapshots.push([...ctx.state.seen]);
       if (ctx.event.text === "one") {
@@ -293,7 +307,7 @@ test("handler failure skips flush, drives errorHandler with {error}, and saves r
     ctx.replyText("must not flush");
     throw error;
   });
-  const continuation = jest.fn((ctx, props) => {
+  const continuation = jest.fn((ctx: LineContext, props: unknown) => {
     expect(props).toEqual({});
     ctx.setState({ recovered: true });
   });
@@ -375,8 +389,10 @@ test("write failure is logged without replaying handler or reply", async () => {
 
 test("drain includes ACKed callbacks not yet enqueued in the store", async () => {
   const h = harness();
-  const scheduled = [];
-  const immediate = jest.spyOn(global, "setImmediate").mockImplementation(fn => scheduled.push(fn));
+  const scheduled: (() => void)[] = [];
+  const immediate = jest
+    .spyOn(global, "setImmediate")
+    .mockImplementation(stub((fn: () => void) => scheduled.push(fn)));
   try {
     await h.post().expect(200);
     expect(h.store.activeSourceCount()).toBe(0);
@@ -387,7 +403,9 @@ test("drain includes ACKed callbacks not yet enqueued in the store", async () =>
     });
     await Promise.resolve();
     expect(done).toBe(false);
-    scheduled.forEach(fn => fn());
+    scheduled.forEach(fn => {
+      fn();
+    });
     await draining;
     expect(h.entry).toHaveBeenCalledTimes(1);
     expect(h.redis.set).toHaveBeenCalledTimes(1);
@@ -397,5 +415,7 @@ test("drain includes ACKed callbacks not yet enqueued in the store", async () =>
 });
 
 test("missing entry fails at startup", () => {
-  expect(() => createWebhookReceiver({ channelSecret })).toThrow("Missing native bot entry action");
+  expect(() => createWebhookReceiver(stub({ channelSecret }))).toThrow(
+    "Missing native bot entry action"
+  );
 });

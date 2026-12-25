@@ -1,6 +1,15 @@
+import express, { type IRoute, type Router } from "express";
+import request from "supertest";
+import { partial, stub } from "../../../__tests__/helpers/partial";
+import * as routerModule from "../../router/PublicMarket";
+import * as PublicMarketServiceModule from "../../service/PublicMarketService";
+import { generateMarketBubble } from "../../templates/application/PublicMarket";
+
 // 一次性接線檢查：router 有掛上預期路徑、回應欄位白名單、template 產出的動態欄位正確。
 jest.mock("../../service/PublicMarketService", () => {
-  const actual = jest.requireActual("../../service/PublicMarketService");
+  const actual = jest.requireActual<typeof PublicMarketServiceModule>(
+    "../../service/PublicMarketService"
+  );
   return {
     ...actual,
     purchase: jest.fn(),
@@ -13,11 +22,31 @@ jest.mock("../../service/PublicMarketService", () => {
   };
 });
 
-const request = require("supertest");
-const express = require("express");
-const routerModule = require("../../router/PublicMarket");
-const PublicMarketService = require("../../service/PublicMarketService");
-const { generateMarketBubble } = require("../../templates/application/PublicMarket");
+const PublicMarketService = jest.mocked(PublicMarketServiceModule);
+
+/** What Express keeps on a route; its published type leaves `methods` out. */
+type DeclaredRoute = IRoute & { methods: Record<string, boolean> };
+
+function routesOf(router: Router): DeclaredRoute[] {
+  return router.stack.flatMap(layer => (layer.route ? [layer.route as DeclaredRoute] : []));
+}
+
+/** The parts of a Flex node these tests read, whatever component it is. */
+interface FlexNode {
+  text?: string;
+  width?: string;
+  background?: unknown;
+  action?: { uri?: string };
+  contents?: FlexNode[];
+}
+
+function marketBubble(summary: Parameters<typeof generateMarketBubble>[0]): {
+  header: FlexNode;
+  body: FlexNode;
+  footer: FlexNode;
+} {
+  return stub(generateMarketBubble(summary));
+}
 
 function createApp() {
   const app = express();
@@ -37,9 +66,9 @@ beforeEach(() => {
 
 describe("PublicMarket 接線", () => {
   it("router 掛上全部 10 條路徑", () => {
-    const routes = routerModule.router.stack
-      .filter(l => l.route)
-      .map(l => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`);
+    const routes = routesOf(routerModule.router).map(
+      route => `${String(Object.keys(route.methods)[0]).toUpperCase()} ${route.path}`
+    );
 
     expect(routes).toEqual([
       "GET /public-market/summary",
@@ -56,7 +85,7 @@ describe("PublicMarket 接線", () => {
   });
 
   it("/my-listings 排在 /listings/:id 之前，才不會被當成 id", () => {
-    const paths = routerModule.router.stack.filter(l => l.route).map(l => l.route.path);
+    const paths = routesOf(routerModule.router).map(route => route.path);
     expect(paths.indexOf("/public-market/my-listings")).toBeLessThan(
       paths.indexOf("/public-market/listings/:id")
     );
@@ -68,23 +97,23 @@ describe("PublicMarket 接線", () => {
     [10, "100%"],
     [12, "100%"],
   ])("myOpenCount %i -> 配額條寬 %s", (myOpenCount, expected) => {
-    const bubble = generateMarketBubble({
+    const bubble = marketBubble({
       myOpenCount,
       maxOpen: 10,
       totalOpenCount: 128,
       feePercent: 5,
     });
-    expect(bubble.body.contents[1].contents[0].width).toBe(expected);
+    expect(bubble.body.contents?.[1]?.contents?.[0]?.width).toBe(expected);
   });
 
   it("footer 三顆按鈕都是 LIFF 連結，含發布收購單入口", () => {
-    const bubble = generateMarketBubble({
+    const bubble = marketBubble({
       myOpenCount: 3,
       maxOpen: 10,
       totalOpenCount: 128,
       feePercent: 5,
     });
-    const uris = bubble.footer.contents.map(b => b.action.uri);
+    const uris = bubble.footer.contents?.map(b => b.action?.uri) ?? [];
 
     expect(uris).toHaveLength(3);
     uris.forEach(uri => {
@@ -97,19 +126,19 @@ describe("PublicMarket 接線", () => {
   });
 
   it("配額文案講明是買賣合計，玩家才不會以為兩種各 10 筆", () => {
-    const bubble = generateMarketBubble({
+    const bubble = marketBubble({
       myOpenCount: 3,
       maxOpen: 10,
       totalOpenCount: 128,
       feePercent: 5,
     });
 
-    expect(bubble.body.contents[0].contents[0].text).toBe("我的開放委託");
-    expect(bubble.body.contents[2].text).toBe("賣單 + 收購單合計");
+    expect(bubble.body.contents?.[0]?.contents?.[0]?.text).toBe("我的開放委託");
+    expect(bubble.body.contents?.[2]?.text).toBe("賣單 + 收購單合計");
   });
 
   it("header 漸層與文案與設計稿一致", () => {
-    const bubble = generateMarketBubble({
+    const bubble = marketBubble({
       myOpenCount: 3,
       maxOpen: 10,
       totalOpenCount: 128,
@@ -122,10 +151,10 @@ describe("PublicMarket 接線", () => {
       startColor: "#00838F",
       endColor: "#00ACC1",
     });
-    expect(bubble.header.contents[0].contents[0].text).toBe("公開市場");
-    expect(bubble.header.contents[0].contents[1].text).toBe("手續費 5%");
-    expect(bubble.body.contents[0].contents[1].text).toBe("3 / 10");
-    expect(bubble.body.contents[4].contents[1].text).toBe("128 筆");
+    expect(bubble.header.contents?.[0]?.contents?.[0]?.text).toBe("公開市場");
+    expect(bubble.header.contents?.[0]?.contents?.[1]?.text).toBe("手續費 5%");
+    expect(bubble.body.contents?.[0]?.contents?.[1]?.text).toBe("3 / 10");
+    expect(bubble.body.contents?.[4]?.contents?.[1]?.text).toBe("128 筆");
   });
 });
 
@@ -178,7 +207,9 @@ describe("讀取端 orderType", () => {
 
 describe("POST /listings 方向分派", () => {
   it("缺省 orderType 走賣單", async () => {
-    PublicMarketService.createListing.mockResolvedValue({ ok: true, listing: { id: 1 } });
+    PublicMarketService.createListing.mockResolvedValue(
+      partial<PublicMarketServiceModule.CreateResult>({ ok: true, listing: { id: 1 } })
+    );
 
     const res = await request(createApp())
       .post("/api/public-market/listings")
@@ -192,10 +223,12 @@ describe("POST /listings 方向分派", () => {
   });
 
   it("orderType=buy 帶到 service", async () => {
-    PublicMarketService.createListing.mockResolvedValue({
-      ok: true,
-      listing: { id: 2, orderType: "buy" },
-    });
+    PublicMarketService.createListing.mockResolvedValue(
+      partial<PublicMarketServiceModule.CreateResult>({
+        ok: true,
+        listing: { id: 2, orderType: "buy" },
+      })
+    );
 
     const res = await request(createApp())
       .post("/api/public-market/listings")
@@ -240,7 +273,7 @@ describe("POST /listings 方向分派", () => {
     });
   });
 
-  it.each(["ALREADY_REQUESTED", "ALREADY_OWNED", "ALREADY_LISTED"])(
+  it.each(["ALREADY_REQUESTED", "ALREADY_OWNED", "ALREADY_LISTED"] as const)(
     "%s 回 409 且訊息不是 undefined",
     async code => {
       PublicMarketService.createListing.mockResolvedValue({ ok: false, code });
@@ -403,7 +436,7 @@ describe("購買 / 履約回應欄位白名單", () => {
   it.each([
     ["purchase", "purchase"],
     ["fulfill", "fulfill"],
-  ])("%s 的 WRONG_ORDER_TYPE 回 409 且有可讀訊息", async (path, method) => {
+  ] as const)("%s 的 WRONG_ORDER_TYPE 回 409 且有可讀訊息", async (path, method) => {
     PublicMarketService[method].mockResolvedValue({ ok: false, code: "WRONG_ORDER_TYPE" });
 
     const res = await request(createApp()).post(`/api/public-market/listings/55/${path}`);
@@ -424,7 +457,9 @@ describe("購買 / 履約回應欄位白名單", () => {
 
 describe("GET /recent-trades", () => {
   it("帶 itemId 只看該角色", async () => {
-    PublicMarketService.getRecentTrades.mockResolvedValue([{ id: 1, itemId: 7, price: 300 }]);
+    PublicMarketService.getRecentTrades.mockResolvedValue([
+      partial<PublicMarketServiceModule.RecentTrade>({ id: 1, itemId: 7, price: 300 }),
+    ]);
     const res = await request(createApp()).get("/api/public-market/recent-trades?itemId=7");
     expect(res.status).toBe(200);
     expect(res.body).toEqual([{ id: 1, itemId: 7, price: 300 }]);

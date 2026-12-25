@@ -1,23 +1,29 @@
-const { createStateStore } = require("../state-store");
+import { stub } from "../../../../../__tests__/helpers/partial";
+import type { BotState } from "../context";
+import { createStateStore, type StateStore } from "../state-store";
 
-function deferred() {
-  let resolve;
-  const promise = new Promise(done => {
+interface ChatState {
+  userDatas: Record<string, unknown>;
+}
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>(done => {
     resolve = done;
   });
   return { promise, resolve };
 }
 
 function fakeRedis() {
-  const values = new Map();
+  const values = new Map<string, string>();
   return {
     values,
-    get: jest.fn(async key => values.get(key) ?? null),
-    set: jest.fn(async (key, value) => {
+    get: jest.fn((key: string) => Promise.resolve(values.get(key) ?? null)),
+    set: jest.fn((key: string, value: string) => {
       values.set(key, value);
-      return "OK";
+      return Promise.resolve("OK");
     }),
-    del: jest.fn(async key => Number(values.delete(key))),
+    del: jest.fn((key: string) => Promise.resolve(Number(values.delete(key)))),
     expire: jest.fn(),
   };
 }
@@ -27,9 +33,9 @@ const group = { type: "group", groupId: "C1", userId: "U1" };
 const otherMember = { ...group, userId: "U2" };
 
 describe("native state store", () => {
-  let redis;
-  let logger;
-  let store;
+  let redis: ReturnType<typeof fakeRedis>;
+  let logger: { error: jest.Mock; debug: jest.Mock };
+  let store: StateStore;
 
   beforeEach(() => {
     redis = fakeRedis();
@@ -73,7 +79,7 @@ describe("native state store", () => {
     };
     const before = Date.now();
     await store.write(group, state);
-    const payload = JSON.parse(redis.values.get(store.sourceKey(group)));
+    const payload = JSON.parse(redis.values.get(store.sourceKey(group)) ?? "");
     expect(payload).toEqual({
       version: 1,
       state: JSON.parse(JSON.stringify(state)),
@@ -81,10 +87,13 @@ describe("native state store", () => {
     });
     expect(payload.lastActivity).toBeGreaterThanOrEqual(before);
     expect(payload.lastActivity).toBeLessThanOrEqual(Date.now());
-    const loaded = await store.read(otherMember);
+    interface Loaded {
+      userDatas: { U1: { name: string } };
+    }
+    const loaded = (await store.read(otherMember)) as unknown as Loaded;
     expect(loaded).toEqual(payload.state);
     loaded.userDatas.U1.name = "changed";
-    expect((await store.read(group)).userDatas.U1.name).toBe("member");
+    expect(((await store.read(group)) as unknown as Loaded).userDatas.U1.name).toBe("member");
     expect(await store.read(user)).toBeNull();
   });
 
@@ -148,10 +157,10 @@ describe("native state store", () => {
 
   test("invalid or unserializable state never reaches SET", async () => {
     for (const state of [null, undefined, [], "text", 1, false]) {
-      await expect(store.write(user, state)).rejects.toThrow(TypeError);
+      await expect(store.write(user, stub(state))).rejects.toThrow(TypeError);
     }
-    const circular = {};
-    circular.self = circular;
+    const circular: BotState = {};
+    circular["self"] = circular;
     await expect(store.write(user, circular)).rejects.toThrow(TypeError);
     expect(redis.set).not.toHaveBeenCalled();
   });
@@ -161,7 +170,7 @@ describe("native state store", () => {
     const release = deferred();
     const enteredSecond = deferred();
     const releaseSecond = deferred();
-    const order = [];
+    const order: number[] = [];
     const first = store.runSerial(group, async () => {
       order.push(1);
       expect(await store.read(group)).toBeNull();
@@ -174,8 +183,8 @@ describe("native state store", () => {
       order.push(2);
       enteredSecond.resolve();
       await releaseSecond.promise;
-      const state = await store.read(otherMember);
-      state.userDatas.U2 = true;
+      const state = (await store.read(otherMember)) as BotState & ChatState;
+      state.userDatas["U2"] = true;
       await store.write(otherMember, state);
       return "second";
     });
@@ -324,7 +333,7 @@ describe("native state store", () => {
   test("different-source nesting works but cannot reenter an active ancestor", async () => {
     await store.runSerial(group, () =>
       store.runSerial(user, async () => {
-        await expect(store.runSerial(group, () => {})).rejects.toMatchObject({
+        await expect(store.runSerial(group, () => undefined)).rejects.toMatchObject({
           code: "STATE_REENTRANT",
         });
         expect(store.activeSourceCount()).toBe(2);
@@ -336,7 +345,7 @@ describe("native state store", () => {
 
   test("async descendants of a completed task can enqueue normally", async () => {
     const release = deferred();
-    let later;
+    let later: Promise<string> | undefined;
     await store.runSerial(group, () => {
       later = release.promise.then(() => store.runSerial(group, () => "allowed"));
     });

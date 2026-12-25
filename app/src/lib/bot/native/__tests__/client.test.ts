@@ -1,8 +1,21 @@
-const { HTTPFetchError } = require("@line/bot-sdk");
-const { createLineClient } = require("../client");
-const { createStateStore } = require("../state-store");
+import { HTTPFetchError } from "@line/bot-sdk";
+import type * as LineSdk from "@line/bot-sdk";
+import { stub } from "../../../../../__tests__/helpers/partial";
+import { createLineClient, getClient as getSharedClient, type LineClient } from "../client";
+import type * as ClientModule from "../client";
+import { createStateStore } from "../state-store";
 
-function httpError(status) {
+const createApi = () => ({
+  getProfile: jest.fn(),
+  getGroupMemberProfile: jest.fn(),
+  getRoomMemberProfile: jest.fn(),
+  getGroupSummary: jest.fn(),
+  getGroupMemberCount: jest.fn(),
+  replyMessage: jest.fn(),
+});
+type Api = ReturnType<typeof createApi>;
+
+function httpError(status: number): HTTPFetchError {
   return new HTTPFetchError("LINE request failed", {
     status,
     statusText: "Test error",
@@ -12,24 +25,20 @@ function httpError(status) {
 }
 
 describe("native LINE client adapter", () => {
-  let api;
-  let fetchContent;
-  let client;
+  let api: Api;
+  let fetchContent: jest.Mock;
+  let client: LineClient;
+
+  const call = (method: keyof LineClient, args: readonly unknown[]): Promise<unknown> =>
+    Reflect.apply(client[method], client, args);
 
   beforeEach(() => {
-    api = {
-      getProfile: jest.fn(),
-      getGroupMemberProfile: jest.fn(),
-      getRoomMemberProfile: jest.fn(),
-      getGroupSummary: jest.fn(),
-      getGroupMemberCount: jest.fn(),
-      replyMessage: jest.fn(),
-    };
+    api = createApi();
     fetchContent = jest.fn();
     client = createLineClient({ api, fetch: fetchContent, channelAccessToken: "test-token" });
   });
 
-  test.each([
+  test.each<[method: keyof LineClient, sdkMethod: keyof Api, args: string[], body: object]>([
     ["getUserProfile", "getProfile", ["U1"], { userId: "U1", displayName: "User" }],
     ["getProfile", "getProfile", ["U1"], { userId: "U1", displayName: "User" }],
     ["getGroupMemberProfile", "getGroupMemberProfile", ["C1", "U1"], { displayName: "Member" }],
@@ -46,7 +55,7 @@ describe("native LINE client adapter", () => {
     "%s forwards arguments and returns the decoded body",
     async (method, sdkMethod, args, body) => {
       api[sdkMethod].mockResolvedValue(body);
-      await expect(client[method](...args)).resolves.toBe(body);
+      await expect(call(method, args)).resolves.toBe(body);
       expect(api[sdkMethod]).toHaveBeenCalledWith(...args);
     }
   );
@@ -61,26 +70,26 @@ describe("native LINE client adapter", () => {
     expect(api.getGroupMemberCount).toHaveBeenCalledWith("C1");
   });
 
-  describe.each(["getUserProfile", "getProfile"])("%s error adaptation", method => {
+  describe.each(["getUserProfile", "getProfile"] as const)("%s error adaptation", method => {
     test("only SDK HTTP 404 resolves to null", async () => {
       api.getProfile.mockRejectedValue(httpError(404));
-      await expect(client[method]("U1")).resolves.toBeNull();
+      await expect(call(method, ["U1"])).resolves.toBeNull();
     });
 
     test.each([401, 429, 500])("HTTP %i rejects unchanged", async status => {
       const error = httpError(status);
       api.getProfile.mockRejectedValue(error);
-      await expect(client[method]("U1")).rejects.toBe(error);
+      await expect(call(method, ["U1"])).rejects.toBe(error);
     });
 
     test("non-HTTP errors reject unchanged", async () => {
       const error = new Error("Network failure");
       api.getProfile.mockRejectedValue(error);
-      await expect(client[method]("U1")).rejects.toBe(error);
+      await expect(call(method, ["U1"])).rejects.toBe(error);
     });
   });
 
-  test.each([
+  test.each<[method: keyof LineClient, sdkMethod: keyof Api, args: string[]]>([
     ["getGroupMemberProfile", "getGroupMemberProfile", ["C1", "U1"]],
     ["getRoomMemberProfile", "getRoomMemberProfile", ["R1", "U1"]],
     ["getGroupSummary", "getGroupSummary", ["C1"]],
@@ -89,7 +98,7 @@ describe("native LINE client adapter", () => {
   ])("%s does not swallow HTTP 404", async (method, sdkMethod, args) => {
     const error = httpError(404);
     api[sdkMethod].mockRejectedValue(error);
-    await expect(client[method](...args)).rejects.toBe(error);
+    await expect(call(method, args)).rejects.toBe(error);
   });
 
   test("getMessageContent collects multiple binary chunks into a Buffer", async () => {
@@ -98,7 +107,9 @@ describe("native LINE client adapter", () => {
       new Response(
         new ReadableStream({
           start(controller) {
-            chunks.forEach(chunk => controller.enqueue(chunk));
+            chunks.forEach(chunk => {
+              controller.enqueue(chunk);
+            });
             controller.close();
           },
         })
@@ -135,7 +146,7 @@ describe("native LINE client adapter", () => {
         })
       )
     );
-    const store = createStateStore({ redis: {}, logger: { debug: jest.fn() } });
+    const store = createStateStore({ redis: stub({}), logger: { debug: jest.fn() } });
     const source = { type: "group", groupId: "C1" };
     const first = store.runSerial(source, () => client.getMessageContent("M1"));
     const rejection = expect(first).rejects.toBe(error);
@@ -158,11 +169,16 @@ describe("native LINE client adapter", () => {
     "content HTTP %i has status but no token, headers or response body",
     async status => {
       fetchContent.mockResolvedValue(new Response("sensitive remote body", { status }));
-      const error = await client.getMessageContent("M1").catch(error => error);
+      const error = (await client
+        .getMessageContent("M1")
+        .catch((caught: unknown) => caught)) as Error & {
+        status?: unknown;
+        headers?: unknown;
+      };
       expect(error).toBeInstanceOf(Error);
       expect(error.status).toBe(status);
       expect(error.headers).toBeUndefined();
-      expect(error.message).toBe(`LINE message content request failed (${status})`);
+      expect(error.message).toBe(`LINE message content request failed (${String(status)})`);
       expect(JSON.stringify(error)).not.toMatch(/test-token|Authorization|sensitive/);
     }
   );
@@ -170,15 +186,22 @@ describe("native LINE client adapter", () => {
   test("content timeout covers body consumption and message ID is URL-encoded", async () => {
     const controller = new AbortController();
     const timeout = jest.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
-    fetchContent.mockImplementation(
-      async (_url, { signal }) =>
+    fetchContent.mockImplementation((_url: string, { signal }: { signal: AbortSignal }) =>
+      Promise.resolve(
         new Response(
           new ReadableStream({
             start(body) {
-              signal.addEventListener("abort", () => body.error(signal.reason), { once: true });
+              signal.addEventListener(
+                "abort",
+                () => {
+                  body.error(signal.reason);
+                },
+                { once: true }
+              );
             },
           })
         )
+      )
     );
     try {
       const result = client.getMessageContent("M/1?query");
@@ -206,7 +229,7 @@ describe("native LINE client adapter", () => {
   });
 
   test("reply preserves arrays and does not truncate or split more than five messages", async () => {
-    const messages = Array.from({ length: 6 }, (_, i) => ({ type: "text", text: `${i}` }));
+    const messages = Array.from({ length: 6 }, (_, i) => ({ type: "text", text: String(i) }));
     await client.reply("reply-token", messages);
     expect(api.replyMessage).toHaveBeenCalledTimes(1);
     expect(api.replyMessage.mock.calls[0][0].messages).toBe(messages);
@@ -226,18 +249,18 @@ describe("native LINE client adapter", () => {
     expect(api.replyMessage.mock.calls[0][0]).toBe(request);
   });
 
-  test.each(["reply", "replyMessage"])(
+  test.each(["reply", "replyMessage"] as const)(
     "%s rejects without retry or push fallback",
     async method => {
       const error = httpError(400);
       api.replyMessage.mockRejectedValue(error);
       const args =
         method === "reply" ? ["reply-token", []] : [{ replyToken: "reply-token", messages: [] }];
-      await expect(client[method](...args)).rejects.toBe(error);
+      await expect(call(method, args)).rejects.toBe(error);
       expect(api.replyMessage).toHaveBeenCalledTimes(1);
-      expect(client.pushMessage).toBeUndefined();
-      expect(client.multicast).toBeUndefined();
-      expect(client.broadcast).toBeUndefined();
+      expect(Reflect.get(client, "pushMessage")).toBeUndefined();
+      expect(Reflect.get(client, "multicast")).toBeUndefined();
+      expect(Reflect.get(client, "broadcast")).toBeUndefined();
     }
   );
 });
@@ -248,7 +271,7 @@ describe("getClient", () => {
   test("constructs official clients lazily from the env and reuses a process-local singleton", () => {
     jest.replaceProperty(process, "env", { ...process.env, LINE_ACCESS_TOKEN: "test-token" });
     jest.isolateModules(() => {
-      const { messagingApi } = require("@line/bot-sdk");
+      const { messagingApi } = jest.requireActual<typeof LineSdk>("@line/bot-sdk");
       const { MessagingApiClient, MessagingApiBlobClient } = messagingApi;
       const apiConstructor = jest
         .spyOn(messagingApi, "MessagingApiClient")
@@ -256,7 +279,7 @@ describe("getClient", () => {
       const blobConstructor = jest
         .spyOn(messagingApi, "MessagingApiBlobClient")
         .mockImplementation(config => new MessagingApiBlobClient(config));
-      const { getClient } = require("../client");
+      const { getClient } = jest.requireActual<typeof ClientModule>("../client");
       expect(apiConstructor).not.toHaveBeenCalled();
       expect(blobConstructor).not.toHaveBeenCalled();
       expect(() => getClient("unknown")).toThrow("Unknown bot client: unknown");
@@ -271,7 +294,6 @@ describe("getClient", () => {
   });
 
   test.each([undefined, null, "LINE", "telegram"])("rejects unknown client name %s", name => {
-    const { getClient } = require("../client");
-    expect(() => getClient(name)).toThrow("Unknown bot client:");
+    expect(() => getSharedClient(stub(name))).toThrow("Unknown bot client:");
   });
 });

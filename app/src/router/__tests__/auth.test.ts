@@ -1,8 +1,14 @@
-const request = require("supertest");
-const express = require("express");
+import express, { type Express } from "express";
+import request, { type Response } from "supertest";
+import { stub } from "../../../__tests__/helpers/partial";
+import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import type { SessionProfile } from "../../util/sessionProfile";
+import type * as AuthRouterModule from "../auth";
 
 jest.mock("../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../service/AuthSessionService"
+  );
   return {
     ...actual,
     verifyIdToken: jest.fn(),
@@ -11,30 +17,33 @@ jest.mock("../../service/AuthSessionService", () => {
   };
 });
 
-const AuthSessionService = require("../../service/AuthSessionService");
+const AuthSessionService = jest.mocked(AuthSessionServiceModule);
 
 const USER_ID = "U" + "a".repeat(32);
-const PROFILE = { userId: USER_ID, displayName: "Alice", pictureUrl: null };
+const PROFILE: SessionProfile = { userId: USER_ID, displayName: "Alice", pictureUrl: null };
 const OLD_ENV = process.env;
+
+/** `set-cookie` is the one header Node keeps as a list; supertest types it as text. */
+const cookiesOf = (res: Response): string[] => stub(res.headers["set-cookie"]);
 
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../auth").router);
+  app.use("/api", jest.requireActual<typeof AuthRouterModule>("../auth").router);
   return app;
 }
 
-let app;
+let app: Express;
 
 beforeEach(() => {
   jest.clearAllMocks();
   process.env = { ...OLD_ENV, NODE_ENV: "production", APP_DOMAIN: "pudding.example" };
-  jest.spyOn(console, "error").mockImplementation(() => {});
+  jest.spyOn(console, "error").mockReturnValue(undefined);
   app = createApp();
 });
 
 afterEach(() => {
-  console.error.mockRestore();
+  jest.mocked(console.error).mockRestore();
 });
 
 afterAll(() => {
@@ -56,7 +65,7 @@ describe("POST /api/auth/session", () => {
     expect(AuthSessionService.verifyIdToken).toHaveBeenCalledWith("id-token");
     expect(AuthSessionService.createSession).toHaveBeenCalledWith(PROFILE);
 
-    const cookie = res.headers["set-cookie"][0];
+    const cookie = cookiesOf(res)[0];
     expect(cookie).toContain("redive_session=session-token");
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=Lax");
@@ -65,11 +74,11 @@ describe("POST /api/auth/session", () => {
     expect(cookie).not.toContain("Domain=");
     expect(cookie).toContain("Max-Age=2592000");
     // the LIFF ID token must never come back to the browser
-    expect(res.headers["set-cookie"].join()).not.toContain("id-token");
+    expect(cookiesOf(res).join()).not.toContain("id-token");
   });
 
   it("omits Secure outside production so http://localhost works", async () => {
-    process.env.NODE_ENV = "development";
+    process.env["NODE_ENV"] = "development";
     AuthSessionService.verifyIdToken.mockResolvedValue(PROFILE);
     AuthSessionService.createSession.mockResolvedValue("session-token");
 
@@ -79,7 +88,7 @@ describe("POST /api/auth/session", () => {
       .send({ idToken: "id-token" });
 
     expect(res.status).toBe(200);
-    expect(res.headers["set-cookie"][0]).not.toContain("Secure");
+    expect(cookiesOf(res)[0]).not.toContain("Secure");
   });
 
   it("rotates: new session is minted before the old one is dropped", async () => {
@@ -95,7 +104,7 @@ describe("POST /api/auth/session", () => {
     expect(res.status).toBe(200);
     expect(AuthSessionService.destroySession).toHaveBeenCalledWith("old-token");
     expect(AuthSessionService.createSession.mock.invocationCallOrder[0]).toBeLessThan(
-      AuthSessionService.destroySession.mock.invocationCallOrder[0]
+      AuthSessionService.destroySession.mock.invocationCallOrder[0] ?? 0
     );
   });
 
@@ -118,7 +127,9 @@ describe("POST /api/auth/session", () => {
   // reporting a LINE outage or a config gap that way would make it discard a
   // working login and, in the outage case, hammer login on every retry.
   describe("verify failure classification", () => {
-    const { AuthError } = jest.requireActual("../../service/AuthSessionService");
+    const { AuthError } = jest.requireActual<typeof AuthSessionServiceModule>(
+      "../../service/AuthSessionService"
+    );
 
     it("401s when LINE explicitly rejects the token", async () => {
       AuthSessionService.verifyIdToken.mockRejectedValue(
@@ -187,7 +198,9 @@ describe("POST /api/auth/session", () => {
   });
 
   it("400s an oversized idToken without spending an outbound call on it", async () => {
-    const { MAX_ID_TOKEN_LENGTH } = jest.requireActual("../../service/AuthSessionService");
+    const { MAX_ID_TOKEN_LENGTH } = jest.requireActual<typeof AuthSessionServiceModule>(
+      "../../service/AuthSessionService"
+    );
 
     const res = await request(app)
       .post("/api/auth/session")
@@ -199,7 +212,9 @@ describe("POST /api/auth/session", () => {
   });
 
   it("still accepts a token right at the length limit", async () => {
-    const { MAX_ID_TOKEN_LENGTH } = jest.requireActual("../../service/AuthSessionService");
+    const { MAX_ID_TOKEN_LENGTH } = jest.requireActual<typeof AuthSessionServiceModule>(
+      "../../service/AuthSessionService"
+    );
     AuthSessionService.verifyIdToken.mockResolvedValue(PROFILE);
     AuthSessionService.createSession.mockResolvedValue("session-token");
 
@@ -233,7 +248,7 @@ describe("POST /api/auth/logout", () => {
 
     expect(res.status).toBe(200);
     expect(AuthSessionService.destroySession).toHaveBeenCalledWith("tok");
-    const cookie = res.headers["set-cookie"][0];
+    const cookie = cookiesOf(res)[0];
     expect(cookie).toContain("redive_session=;");
     expect(cookie).toContain("HttpOnly");
   });
@@ -243,7 +258,7 @@ describe("POST /api/auth/logout", () => {
 
     expect(res.status).toBe(200);
     expect(AuthSessionService.destroySession).not.toHaveBeenCalled();
-    expect(res.headers["set-cookie"][0]).toContain("redive_session=;");
+    expect(cookiesOf(res)[0]).toContain("redive_session=;");
   });
 
   it("503s and keeps the cookie when Redis cannot be reached", async () => {

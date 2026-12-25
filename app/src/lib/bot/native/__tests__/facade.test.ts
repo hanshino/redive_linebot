@@ -1,20 +1,43 @@
-const express = require("express");
-const request = require("supertest");
-const { createHmac } = require("node:crypto");
-const { execFileSync } = require("node:child_process");
+import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
+import path from "node:path";
+import type { AxiosStatic } from "axios";
+import express from "express";
+import request from "supertest";
+import { partial } from "../../../../../__tests__/helpers/partial";
+import type * as LineWebhookModule from "../../../../middleware/lineWebhook";
+import type * as GuildSessionServiceModule from "../../../../service/GuildSessionService";
+import type * as RedisModule from "../../../../util/redis";
+import type * as LineModule from "../../../line";
+import type * as FacadeModule from "../../index";
+import type { LineClient } from "../client";
+import type { LineContext } from "../context";
+import type * as NativeModule from "../index";
 
-const originalEngine = process.env.BOT_ENGINE;
+/** The mocked Redis client of the module registry in use. */
+const mockedRedis = () =>
+  jest.mocked(jest.requireMock<typeof RedisModule>("../../../../util/redis").redis);
+
+function deferred(): { promise: Promise<void>; resolve: () => void } {
+  let resolve = (): void => undefined;
+  const promise = new Promise<void>(done => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const originalEngine = process.env["BOT_ENGINE"];
 afterEach(() => {
-  if (originalEngine === undefined) delete process.env.BOT_ENGINE;
-  else process.env.BOT_ENGINE = originalEngine;
+  if (originalEngine === undefined) delete process.env["BOT_ENGINE"];
+  else process.env["BOT_ENGINE"] = originalEngine;
 });
 
 test.each(["invalid", "", "Native", "bottender"])(
   "invalid BOT_ENGINE %p throws on load",
   engine => {
-    process.env.BOT_ENGINE = engine;
+    process.env["BOT_ENGINE"] = engine;
     jest.isolateModules(() => {
-      expect(() => jest.requireActual("../../index")).toThrow(
+      expect(() => jest.requireActual<typeof FacadeModule>("../../index")).toThrow(
         `Unsupported BOT_ENGINE: ${engine}. Only native is supported`
       );
     });
@@ -24,11 +47,11 @@ test.each(["invalid", "", "Native", "bottender"])(
 test.each([undefined, "native"])(
   "engine %p exports native symbols and invalidates only native state",
   async engine => {
-    if (engine === undefined) delete process.env.BOT_ENGINE;
-    else process.env.BOT_ENGINE = engine;
+    if (engine === undefined) delete process.env["BOT_ENGINE"];
+    else process.env["BOT_ENGINE"] = engine;
     await jest.isolateModulesAsync(async () => {
-      const facade = jest.requireActual("../../index");
-      const native = require("../index");
+      const facade = jest.requireActual<typeof FacadeModule>("../../index");
+      const native = jest.requireActual<typeof NativeModule>("../index");
       expect(facade.engine).toBe("native");
       for (const name of [
         "chain",
@@ -43,9 +66,9 @@ test.each([undefined, "native"])(
         "clearLineSession",
         "mountWebhook",
       ]) {
-        expect(facade[name]).toBe(native[name]);
+        expect(Reflect.get(facade, name)).toBe(Reflect.get(native, name));
       }
-      const { redis } = require("../../../../util/redis");
+      const redis = mockedRedis();
       redis.del.mockResolvedValueOnce(7);
       expect(await facade.clearLineSession("C1")).toBe(7);
       expect(redis.del).toHaveBeenLastCalledWith("bot:native:v1:line:group:C1");
@@ -54,16 +77,16 @@ test.each([undefined, "native"])(
 );
 
 test("native selects once and does not load the removed engine, server, or Redis on import", () => {
-  process.env.BOT_ENGINE = "native";
+  process.env["BOT_ENGINE"] = "native";
   jest.isolateModules(() => {
     const before = new Set(Object.keys(require.cache));
-    const facade = jest.requireActual("../../index");
+    const facade = jest.requireActual<typeof FacadeModule>("../../index");
     expect(facade.engine).toBe("native");
-    expect(facade.bottender).toBeUndefined();
-    process.env.BOT_ENGINE = "invalid";
-    expect(jest.requireActual("../../index")).toBe(facade);
-    const added = Object.keys(require.cache).filter(path => !before.has(path));
-    expect(added.some(path => /node_modules\/bottender\//.test(path))).toBe(false);
+    expect(Reflect.get(facade, "bottender")).toBeUndefined();
+    process.env["BOT_ENGINE"] = "invalid";
+    expect(jest.requireActual<typeof FacadeModule>("../../index")).toBe(facade);
+    const added = Object.keys(require.cache).filter(file => !before.has(file));
+    expect(added.some(file => file.includes("node_modules/bottender/"))).toBe(false);
   });
   // Jest's isolated registry does not expose every module through require.cache.
   // Verify the real Node loader too, including the worker's getClient-only path.
@@ -86,7 +109,7 @@ test("native selects once and does not load the removed engine, server, or Redis
   `,
     ],
     {
-      cwd: require("node:path").resolve(__dirname, "../../../../.."),
+      cwd: path.resolve(__dirname, "../../../../.."),
       env: { ...process.env, BOT_ENGINE: "native", LINE_ACCESS_TOKEN: "test-only-token" },
       encoding: "utf8",
     }
@@ -95,33 +118,32 @@ test("native selects once and does not load the removed engine, server, or Redis
 });
 
 test("native invalidation shares webhook queue and cannot resurrect an in-flight session", async () => {
-  process.env.BOT_ENGINE = "native";
+  process.env["BOT_ENGINE"] = "native";
   await jest.isolateModulesAsync(async () => {
-    const facade = jest.requireActual("../../index");
-    const { redis } = require("../../../../util/redis");
+    const facade = jest.requireActual<typeof FacadeModule>("../../index");
+    const redis = mockedRedis();
     const data = new Map([["line:C1", "legacy untouched"]]);
-    redis.get.mockImplementation(async key => data.get(key) ?? null);
-    redis.set.mockImplementation(async (key, value) => data.set(key, value));
-    redis.del.mockImplementation(async key => Number(data.delete(key)));
-    let release;
-    let started;
-    const entered = new Promise(resolve => {
-      started = resolve;
+    redis.get.mockImplementation(key => Promise.resolve(data.get(String(key)) ?? null));
+    redis.set.mockImplementation((key, value) => {
+      data.set(String(key), String(value));
+      return Promise.resolve("OK");
     });
-    const barrier = new Promise(resolve => {
-      release = resolve;
-    });
+    redis.del.mockImplementation(key => Promise.resolve(Number(data.delete(String(key)))));
+    const { promise: entered, resolve: started } = deferred();
+    const { promise: barrier, resolve: release } = deferred();
     const server = express();
     const channelSecret = "test-only-secret";
-    const { createWebhookHandler } = require("../../../../middleware/lineWebhook");
+    const { createWebhookHandler } = jest.requireActual<typeof LineWebhookModule>(
+      "../../../../middleware/lineWebhook"
+    );
     const handler = facade.mountWebhook(server, {
       http: createWebhookHandler,
-      app: async ctx => {
+      app: async (ctx: LineContext) => {
         started();
         await barrier;
         ctx.setState({ shouldDisappear: true });
       },
-      client: { reply: jest.fn() },
+      client: partial<LineClient>({ reply: jest.fn() }),
       channelSecret,
       initialState: {},
     });
@@ -147,29 +169,38 @@ test("native invalidation shares webhook queue and cannot resurrect an in-flight
 
 test("GuildSessionService delegates and preserves the facade return value", () => {
   jest.isolateModules(() => {
-    const facade = require("../../index");
+    const facade = jest.mocked(jest.requireMock<typeof FacadeModule>("../../index"));
     const promise = Promise.resolve(4);
     facade.clearLineSession.mockReturnValueOnce(promise);
-    const GuildSessionService = require("../../../../service/GuildSessionService");
+    const GuildSessionService = jest.requireActual<typeof GuildSessionServiceModule>(
+      "../../../../service/GuildSessionService"
+    );
     expect(GuildSessionService.clearLineSession("C1")).toBe(promise);
     expect(facade.clearLineSession).toHaveBeenCalledWith("C1");
   });
 });
 
-test("group cache uses axios with the shared timeout, preserving keys, shapes and EX 60", async () => {
-  let line;
-  let axios;
-  let redis;
+/** What `load` returns from a module registry of its own. */
+function isolated<T>(load: () => T): T {
+  const loaded: T[] = [];
   jest.isolateModules(() => {
-    axios = jest.requireActual("axios").default;
-    axios.defaults.timeout = 5000;
-    jest
-      .spyOn(axios, "get")
+    loaded.push(load());
+  });
+  return loaded[0] as T;
+}
+
+test("group cache uses axios with the shared timeout, preserving keys, shapes and EX 60", async () => {
+  const { line, axios, axiosGet, redis } = isolated(() => {
+    const http = jest.requireActual<{ default: AxiosStatic }>("axios").default;
+    http.defaults.timeout = 5000;
+    const get = jest
+      .spyOn(http, "get")
       .mockResolvedValueOnce({ data: { groupId: "C1", groupName: "name" } })
       .mockResolvedValueOnce({ data: { count: 3 } });
-    redis = require("../../../../util/redis").redis;
-    redis.get.mockResolvedValue(null);
-    line = require("../../../line");
+    const client = mockedRedis();
+    client.get.mockResolvedValue(null);
+    const lib = jest.requireActual<typeof LineModule>("../../../line");
+    return { line: lib, axios: http, axiosGet: get, redis: client };
   });
   expect(await line.getGroupSummary("C1")).toEqual({ groupId: "C1", groupName: "name" });
   expect(await line.getGroupCount("C1")).toEqual({ count: 3 });
@@ -196,5 +227,5 @@ test("group cache uses axios with the shared timeout, preserving keys, shapes an
     }
   );
   expect(axios.defaults.timeout).toBe(5000);
-  axios.get.mockRestore();
+  axiosGet.mockRestore();
 });

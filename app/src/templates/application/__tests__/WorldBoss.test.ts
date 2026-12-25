@@ -1,50 +1,101 @@
-const WorldBoss = require("../WorldBoss");
+import type { FlexNode } from "../../common";
+import { partial } from "../../../../__tests__/helpers/partial";
+import * as WorldBoss from "../WorldBoss";
 
-function text(node) {
-  if (Array.isArray(node)) return node.flatMap(text);
-  if (!node || typeof node !== "object") return [];
+/** A node of the rendered Flex tree, with the fields these tests read. */
+interface FlexView {
+  type?: string;
+  text?: string;
+  data: string;
+  uri: string;
+  url: string;
+  size?: string;
+  color?: string;
+  width?: string;
+  height?: string;
+  position?: string;
+  opacity?: number;
+  layout?: string;
+  style?: string;
+  angle?: string;
+  startColor?: string;
+  endColor?: string;
+  backgroundColor?: string;
+  contents: FlexView[];
+  action: FlexView;
+  hero: FlexView;
+  body: FlexView;
+  footer: FlexView;
+  styles: { body: FlexView; footer: FlexView };
+}
+
+function view(node: FlexNode): FlexView {
+  return node as unknown as FlexView;
+}
+
+function isNode(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
+/** Every node under `node`, itself included, that `matches`, in document order. */
+function collect(node: unknown, matches: (candidate: FlexView) => boolean): FlexView[] {
+  if (Array.isArray(node)) return node.flatMap(child => collect(child, matches));
+  if (!isNode(node)) return [];
+  const candidate = node as FlexView;
   return [
-    ...(typeof node.text === "string" ? [node.text] : []),
-    ...Object.values(node).flatMap(text),
+    ...(matches(candidate) ? [candidate] : []),
+    ...Object.values(node).flatMap(child => collect(child, matches)),
   ];
 }
 
-function actions(node) {
-  if (Array.isArray(node)) return node.flatMap(actions);
-  if (!node || typeof node !== "object") return [];
-  return [...(node.type === "postback" ? [node] : []), ...Object.values(node).flatMap(actions)];
+function nodesOfType(node: unknown, type: string): FlexView[] {
+  return collect(node, candidate => candidate.type === type);
 }
 
-function uriActions(node) {
-  if (Array.isArray(node)) return node.flatMap(uriActions);
-  if (!node || typeof node !== "object") return [];
-  return [...(node.type === "uri" ? [node] : []), ...Object.values(node).flatMap(uriActions)];
+function text(node: unknown): string[] {
+  return collect(node, candidate => typeof candidate.text === "string").map(
+    candidate => candidate.text ?? ""
+  );
 }
 
-function images(node) {
-  if (Array.isArray(node)) return node.flatMap(images);
-  if (!node || typeof node !== "object") return [];
-  return [...(node.type === "image" ? [node] : []), ...Object.values(node).flatMap(images)];
+function actions(node: unknown): FlexView[] {
+  return nodesOfType(node, "postback");
 }
 
-function nodesOfType(node, type) {
-  if (Array.isArray(node)) return node.flatMap(child => nodesOfType(child, type));
-  if (!node || typeof node !== "object") return [];
-  return [
-    ...(node.type === type ? [node] : []),
-    ...Object.values(node).flatMap(child => nodesOfType(child, type)),
-  ];
+function uriActions(node: unknown): FlexView[] {
+  return nodesOfType(node, "uri");
 }
 
-function gradients(node) {
+function images(node: unknown): FlexView[] {
+  return nodesOfType(node, "image");
+}
+
+function gradients(node: unknown): FlexView[] {
   return nodesOfType(node, "linearGradient");
 }
 
 /** The single text node that carries the big HP percentage, built from two spans. */
-function percentNode(node) {
+function percentNode(node: unknown): FlexView | undefined {
   return nodesOfType(node, "text").find(
     item => Array.isArray(item.contents) && item.contents.some(span => span.text === "%")
   );
+}
+
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("Expected a value, got undefined");
+  return value;
+}
+
+type RoundCard = WorldBoss.BattleStatusCard["round"] & WorldBoss.BattleStatusCard["boss"];
+type NoSeasonCard = Parameters<typeof WorldBoss.generateNoActiveSeasonBubble>[0];
+type ImageOf = (position: number) => unknown;
+
+function worldBossReply(card: WorldBoss.WorldBossReply): FlexView {
+  return view(WorldBoss.generateWorldBossReply(card));
+}
+
+function noSeasonBubble(card: NoSeasonCard): FlexView {
+  return view(WorldBoss.generateNoActiveSeasonBubble(card));
 }
 
 const LIFF = "https://liff.line.me/world-boss-liff?source=line";
@@ -59,7 +110,10 @@ const latestReward = {
   paidAt: "2026-07-20T12:34:56.000Z",
 };
 
-function makeStatus({ cleared = [], image = () => null } = {}) {
+function makeStatus({
+  cleared = [],
+  image = () => null,
+}: { cleared?: number[]; image?: ImageOf } = {}) {
   return {
     season: { id: 9, name: "盛夏世界王", announcement: "全服討伐中" },
     cycleNo: 3,
@@ -70,9 +124,9 @@ function makeStatus({ cleared = [], image = () => null } = {}) {
       cycle_no: 3,
       position,
       world_boss_id: 40 + position,
-      name: `王${position}`,
+      name: `王${String(position)}`,
       image: image(position),
-      description: `描述${position}`,
+      description: `描述${String(position)}`,
       hp_weight: "1.00",
       max_hp: "12000",
       current_hp: cleared.includes(position) ? "0" : String(12000 - position * 1000),
@@ -82,9 +136,10 @@ function makeStatus({ cleared = [], image = () => null } = {}) {
   };
 }
 
-const httpsImage = position => `https://cdn.example.com/boss/${position}.png`;
+const httpsImage = (position: number): string =>
+  `https://cdn.example.com/boss/${String(position)}.png`;
 
-function makeRound(overrides = {}) {
+function makeRound(overrides: Partial<RoundCard> = {}): RoundCard {
   return {
     id: 21,
     cycle_no: 3,
@@ -99,20 +154,25 @@ function makeRound(overrides = {}) {
   };
 }
 
-function bubbleFor(overrides = {}, options = {}) {
+function bubbleFor(
+  overrides: Partial<RoundCard> = {},
+  options: Partial<WorldBoss.BattleStatusCard> = {}
+): FlexView {
   const round = makeRound(overrides);
-  return WorldBoss.generateBattleStatusBubble({
-    season: { id: 9, name: "盛夏世界王" },
-    round,
-    boss: round,
-    liffUri: LIFF,
-    ...options,
-  });
+  return view(
+    WorldBoss.generateBattleStatusBubble({
+      season: { id: 9, name: "盛夏世界王" },
+      round,
+      boss: round,
+      liffUri: LIFF,
+      ...options,
+    })
+  );
 }
 
 describe("WorldBoss Flex production contract", () => {
   it("renders exactly five public bubbles in position order with only the shared LIFF uri", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus(),
       liffUri: LIFF,
     });
@@ -138,11 +198,11 @@ describe("WorldBoss Flex production contract", () => {
     const uris = uriActions(reply);
     expect(uris).toHaveLength(5);
     expect(new Set(uris.map(action => action.uri)).size).toBe(1);
-    expect(new URL(uris[0].uri).pathname.endsWith("/worldboss")).toBe(true);
+    expect(new URL(must(uris[0]).uri).pathname.endsWith("/worldboss")).toBe(true);
   });
 
   it("renders a single attack postback only when enabled, without personal identity data", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ cleared: [2] }),
       liffUri: LIFF,
       attackEnabled: true,
@@ -196,14 +256,14 @@ describe("WorldBoss Flex production contract", () => {
       color: "#DC2626",
       height: "sm",
     });
-    expect(JSON.parse(attackButton.action.data)).toMatchObject({ attackType: "skill" });
+    expect(JSON.parse(must(attackButton).action.data)).toMatchObject({ attackType: "skill" });
     // 戰況板是第二層級：純文字連結，不與攻擊鈕搶視覺權重。
     expect(board).toMatchObject({ type: "button", style: "link", color: "#8CC6FF" });
   });
 
   it("excludes every personal field from the public board", () => {
     const values = text(
-      WorldBoss.generateWorldBossReply({
+      worldBossReply({
         status: makeStatus(),
         liffUri: LIFF,
         attackEnabled: true,
@@ -226,23 +286,20 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("ignores a settled reward and never renders a reward bubble in the group reply", () => {
-    const reply = WorldBoss.generateWorldBossReply({
-      status: makeStatus(),
-      latestReward,
-      liffUri: LIFF,
-    });
+    const card = { status: makeStatus(), latestReward, liffUri: LIFF };
+    const reply = worldBossReply(card);
 
     expect(reply.contents).toHaveLength(5);
     expect(text(reply).join("|")).not.toContain("春季世界王");
   });
 
   it("shows cleared bosses with the board link but never an attack action", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ cleared: [2, 5] }),
       liffUri: LIFF,
       attackEnabled: true,
     });
-    const cleared = reply.contents[1];
+    const cleared = must(reply.contents[1]);
 
     expect(cleared).toMatchObject({ type: "bubble" });
     expect(text(cleared)).toContain("✓ 討伐完成");
@@ -266,21 +323,22 @@ describe("WorldBoss Flex production contract", () => {
       borderColor: "#FFFFFF29",
       cornerRadius: "6px",
     });
-    expect(footer.contents[0].contents[0]).toMatchObject({ type: "button", style: "link" });
+    expect(must(footer.contents[0]).contents[0]).toMatchObject({ type: "button", style: "link" });
   });
 
   it("falls back to the no-season bubble instead of a reward bubble", () => {
-    const reply = WorldBoss.generateWorldBossReply({ latestReward, liffUri: LIFF });
+    const card = { latestReward, liffUri: LIFF };
+    const reply = worldBossReply(partial<WorldBoss.WorldBossReply>(card));
     expect(reply.type).toBe("bubble");
     expect(text(reply).join()).toContain("目前沒有進行中的世界王賽季");
     expect(text(reply).join()).not.toContain("春季世界王");
-    expect(
-      text(WorldBoss.generateNoActiveSeasonBubble({ ended: true, liffUri: LIFF })).join()
-    ).toContain("世界王賽季已結束");
+    expect(text(noSeasonBubble({ ended: true, liffUri: LIFF })).join()).toContain(
+      "世界王賽季已結束"
+    );
   });
 
   it("gives the no-season bubble a gradient rule and an outlined board link", () => {
-    const bubble = WorldBoss.generateNoActiveSeasonBubble({ ended: false, liffUri: LIFF });
+    const bubble = noSeasonBubble({ ended: false, liffUri: LIFF });
 
     expect(bubble).not.toHaveProperty("hero");
     expect(bubble.body.contents[0]).toMatchObject({ height: "4px" });
@@ -295,13 +353,13 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("paints every surface dark so no bubble falls back to a white block", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ image: httpsImage }),
       liffUri: LIFF,
       attackEnabled: true,
     });
 
-    [...reply.contents, WorldBoss.generateNoActiveSeasonBubble({ liffUri: LIFF })].forEach(
+    [...reply.contents, noSeasonBubble(partial<NoSeasonCard>({ liffUri: LIFF }))].forEach(
       bubble => {
         expect(bubble.styles.body.backgroundColor).toBe("#0A1A2A");
         expect(bubble.styles.footer.backgroundColor).toBe("#0A1A2A");
@@ -312,13 +370,13 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("gives each bubble the hero image from its own snapshot url", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ image: httpsImage }),
       liffUri: LIFF,
     });
 
     expect(reply.contents).toHaveLength(5);
-    expect(reply.contents.map(bubble => images(bubble.hero)[0].url)).toEqual(
+    expect(reply.contents.map(bubble => images(bubble.hero)[0]?.url)).toEqual(
       [1, 2, 3, 4, 5].map(httpsImage)
     );
     reply.contents.forEach(bubble => {
@@ -343,7 +401,7 @@ describe("WorldBoss Flex production contract", () => {
     const hero = bubbleFor().hero;
     const overlays = hero.contents.slice(1);
 
-    expect(hero.contents[0].type).toBe("image");
+    expect(hero.contents[0]?.type).toBe("image");
     expect(overlays.every(node => node.position === "absolute")).toBe(true);
     expect(gradients(hero)[0]).toMatchObject({
       angle: "0deg",
@@ -362,11 +420,11 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("keeps a cleared boss's art while dimming it, and leaves live bosses undimmed", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ cleared: [2], image: httpsImage }),
       liffUri: LIFF,
     });
-    const clearedHero = reply.contents[1].hero;
+    const clearedHero = must(reply.contents[1]).hero;
 
     expect(images(clearedHero).map(image => image.url)).toEqual([httpsImage(2)]);
     expect(clearedHero.contents.some(node => node.backgroundColor === "#0A1A2AD9")).toBe(true);
@@ -375,7 +433,7 @@ describe("WorldBoss Flex production contract", () => {
     expect(text(clearedHero)).toContain("已擊破");
     expect(actions(reply.contents[1])).toHaveLength(0);
 
-    const liveHero = reply.contents[0].hero;
+    const liveHero = must(reply.contents[0]).hero;
     expect(liveHero.contents.some(node => node.backgroundColor === "#0A1A2AD9")).toBe(false);
     expect(text(liveHero)).not.toContain("已擊破");
   });
@@ -389,7 +447,7 @@ describe("WorldBoss Flex production contract", () => {
     [1, "#FB7185", "#9F1239"],
   ])("colors the %s%% hp bar by tier", (percent, textColor, gradientFrom) => {
     const bubble = bubbleFor({ max_hp: "100", current_hp: String(percent) });
-    const spans = percentNode(bubble).contents;
+    const spans = must(percentNode(bubble)).contents;
 
     expect(spans.map(span => span.text)).toEqual([String(percent), "%"]);
     expect(spans.map(span => [span.size, span.color])).toEqual([
@@ -403,8 +461,8 @@ describe("WorldBoss Flex production contract", () => {
     const bubble = bubbleFor({ max_hp: "100000", current_hp: "1" });
     const [track] = nodesOfType(bubble.body, "box").filter(node => node.height === "14px");
 
-    expect(percentNode(bubble).contents[0].text).toBe("0");
-    expect(track.contents[0].width).toBe("2%");
+    expect(must(percentNode(bubble)).contents[0]?.text).toBe("0");
+    expect(must(track).contents[0]?.width).toBe("2%");
     // 還活著就不能顯示已討伐完成。
     expect(text(bubble)).not.toContain("✓ 討伐完成");
     expect(nodesOfType(bubble.body, "box").find(node => node.width === "50%")).toBeUndefined();
@@ -416,19 +474,20 @@ describe("WorldBoss Flex production contract", () => {
       current_hp: "2500000000000000000",
     });
 
-    expect(percentNode(bubble).contents[0].text).toBe("25");
+    expect(must(percentNode(bubble)).contents[0]?.text).toBe("25");
     expect(text(bubble)).toContain("2,500,000,000,000,000,000\n/ 10,000,000,000,000,000,001");
   });
 
   it("truncates an oversized boss description and drops an empty one", () => {
     const long = "描".repeat(1000);
     const bubble = bubbleFor({ description: long });
-    const description = nodesOfType(bubble.body, "text").find(node =>
-      node.text?.startsWith("描描")
+    const description = must(
+      nodesOfType(bubble.body, "text").find(node => node.text?.startsWith("描描") === true)
     );
+    const shown = must(description.text);
 
-    expect(Buffer.byteLength(description.text, "utf8")).toBeLessThanOrEqual(2048);
-    expect(description.text.endsWith("…")).toBe(true);
+    expect(Buffer.byteLength(shown, "utf8")).toBeLessThanOrEqual(2048);
+    expect(shown.endsWith("…")).toBe(true);
     expect(description).toMatchObject({ wrap: true, maxLines: 2, size: "xs", color: "#B0BEC5" });
 
     // 沒有描述時整個 text node 不能存在，否則會多出一塊空白。
@@ -449,15 +508,15 @@ describe("WorldBoss Flex production contract", () => {
     ["undefined", () => undefined],
     ["empty string", () => ""],
     ["whitespace", () => "   "],
-    ["plain http", position => `http://cdn.example.com/boss/${position}.png`],
-    ["protocol-relative", position => `//cdn.example.com/boss/${position}.png`],
-    ["a bare path", position => `/boss/${position}.png`],
+    ["plain http", (position: number) => `http://cdn.example.com/boss/${String(position)}.png`],
+    ["protocol-relative", (position: number) => `//cdn.example.com/boss/${String(position)}.png`],
+    ["a bare path", (position: number) => `/boss/${String(position)}.png`],
     ["a non-url string", () => "not a url"],
     ["a javascript url", () => "javascript:alert(1)"],
     ["a data url", () => "data:image/png;base64,iVBORw0KGgo="],
     ["a non-string", () => 12345],
   ])("omits the hero entirely when the snapshot image is %s", (_label, image) => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ cleared: [4], image }),
       liffUri: LIFF,
     });
@@ -472,7 +531,7 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("renders a mixed roster where only some bosses have usable art", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({
         image: position => (position % 2 === 1 ? httpsImage(position) : "http://insecure/x.png"),
       }),
@@ -497,7 +556,7 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("stays a valid five-bubble carousel within LINE's payload limit when every boss has art", () => {
-    const reply = WorldBoss.generateWorldBossReply({
+    const reply = worldBossReply({
       status: makeStatus({ image: position => `${httpsImage(position)}?${"v".repeat(200)}` }),
       liffUri: LIFF,
       attackEnabled: true,
@@ -515,19 +574,21 @@ describe("WorldBoss Flex production contract", () => {
 
   it("uses only components and layouts that LINE Flex actually supports", () => {
     const payloads = [
-      WorldBoss.generateWorldBossReply({
+      worldBossReply({
         status: makeStatus({ cleared: [3], image: httpsImage }),
         liffUri: LIFF,
         attackEnabled: true,
       }),
-      WorldBoss.generateNoActiveSeasonBubble({ ended: true, liffUri: LIFF }),
+      noSeasonBubble({ ended: true, liffUri: LIFF }),
     ];
     const allowed = ["box", "text", "image", "button", "separator", "filler", "span", "icon"];
 
     nodesOfType(payloads, "box").forEach(box => {
       expect(["vertical", "horizontal", "baseline"]).toContain(box.layout);
       expect(Array.isArray(box.contents)).toBe(true);
-      box.contents.forEach(child => expect(allowed).toContain(child.type));
+      box.contents.forEach(child => {
+        expect(allowed).toContain(child.type);
+      });
       if (box.position === "absolute") expect(box.width).not.toBe("");
     });
     nodesOfType(payloads, "button").forEach(button => {
@@ -537,9 +598,11 @@ describe("WorldBoss Flex production contract", () => {
     });
     // span 只能掛在 text.contents 底下，而且 text 不能同時給 text 與 contents。
     nodesOfType(payloads, "text").forEach(node => {
-      if (node.contents) {
+      if ("contents" in node) {
         expect(node.text).toBeUndefined();
-        node.contents.forEach(span => expect(span.type).toBe("span"));
+        node.contents.forEach(span => {
+          expect(span.type).toBe("span");
+        });
       }
     });
     gradients(payloads).forEach(gradient => {

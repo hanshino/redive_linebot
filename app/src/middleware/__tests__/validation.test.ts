@@ -1,13 +1,30 @@
+import { stub } from "../../../__tests__/helpers/partial";
+import * as AdminModel from "../../model/application/Admin";
+import * as validation from "../validation";
+
 jest.unmock("../validation");
 
-const AdminModel = require("../../model/application/Admin");
-const { verifyAdmin, verifyPrivilege } = require("../validation");
+interface FakeResponse {
+  status: jest.Mock;
+  json: jest.Mock;
+}
 
-function response() {
-  const res = {};
-  res.status = jest.fn().mockReturnValue(res);
-  res.json = jest.fn().mockReturnValue(res);
+function response(): FakeResponse {
+  const res = { status: jest.fn(), json: jest.fn() };
+  res.status.mockReturnValue(res);
+  res.json.mockReturnValue(res);
   return res;
+}
+
+// The real guards, on the few fields they use of an Express request and response.
+async function verifyAdmin(req: object, res: FakeResponse, next: jest.Mock): Promise<void> {
+  await validation.verifyAdmin(stub(req), stub(res), next);
+}
+
+function verifyPrivilege(allow: number) {
+  return (req: object, res: FakeResponse, next: jest.Mock): void => {
+    validation.verifyPrivilege(allow)(stub(req), stub(res), next);
+  };
 }
 
 describe("verifyAdmin", () => {

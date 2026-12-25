@@ -1,8 +1,16 @@
-// The global setup.js mocks this module to bypass auth everywhere else;
+import { partial, stub } from "../../../__tests__/helpers/partial";
+import * as AdminModelModule from "../../model/application/Admin";
+import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import type { SessionProfile } from "../../util/sessionProfile";
+import type * as Validation from "../validation";
+
+// The global setup.ts mocks this module to bypass auth everywhere else;
 // these tests are about the real thing.
 jest.unmock("../validation");
 jest.mock("../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../service/AuthSessionService"
+  );
   return {
     ...actual,
     getSession: jest.fn(),
@@ -12,33 +20,64 @@ jest.mock("../../model/application/Admin", () => ({
   getList: jest.fn().mockResolvedValue([]),
 }));
 
-const AuthSessionService = require("../../service/AuthSessionService");
-const AdminModel = require("../../model/application/Admin");
-const { verifyToken, socketSetProfile, socketVerifyAdmin } = jest.requireActual("../validation");
+const AuthSessionService = jest.mocked(AuthSessionServiceModule);
+const AdminModel = jest.mocked(AdminModelModule);
+const validation = jest.requireActual<typeof Validation>("../validation");
+const { socketSetProfile, socketVerifyAdmin } = validation;
+
+type GuardedSocket = Parameters<typeof socketSetProfile>[0];
 
 const USER_ID = "U" + "a".repeat(32);
-const PROFILE = { userId: USER_ID, displayName: "Alice", pictureUrl: null };
+const PROFILE: SessionProfile = { userId: USER_ID, displayName: "Alice", pictureUrl: null };
 const OLD_ENV = process.env;
 
-function makeRes() {
-  return {
+interface FakeResponse {
+  statusCode: number | null;
+  body: unknown;
+  status: (code: number) => FakeResponse;
+  json: (payload: unknown) => FakeResponse;
+}
+
+function makeRes(): FakeResponse {
+  const res: FakeResponse = {
     statusCode: null,
     body: null,
     status(code) {
-      this.statusCode = code;
-      return this;
+      res.statusCode = code;
+      return res;
     },
     json(payload) {
-      this.body = payload;
-      return this;
+      res.body = payload;
+      return res;
     },
   };
+  return res;
 }
 
-function makeReq({ method = "GET", cookie, origin } = {}) {
-  const headers = {};
-  if (cookie !== undefined) headers.cookie = cookie;
-  if (origin !== undefined) headers.origin = origin;
+interface FakeRequest {
+  method: string;
+  headers: Record<string, string>;
+  get: (name: string) => string | undefined;
+  profile?: SessionProfile;
+}
+
+/** The real guard, on the few fields it uses of an Express request and response. */
+async function verifyToken(req: FakeRequest, res: FakeResponse, next: jest.Mock): Promise<void> {
+  await validation.verifyToken(stub(req), stub(res), next);
+}
+
+function makeHeaders({ cookie, origin }: { cookie?: string; origin?: string }) {
+  const headers: Record<string, string> = {};
+  if (cookie !== undefined) headers["cookie"] = cookie;
+  if (origin !== undefined) headers["origin"] = origin;
+  return headers;
+}
+
+function makeReq({
+  method = "GET",
+  ...sent
+}: { method?: string; cookie?: string; origin?: string } = {}): FakeRequest {
+  const headers = makeHeaders(sent);
   return {
     method,
     headers,
@@ -51,11 +90,11 @@ function makeReq({ method = "GET", cookie, origin } = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   process.env = { ...OLD_ENV, NODE_ENV: "production", APP_DOMAIN: "pudding.example" };
-  jest.spyOn(console, "error").mockImplementation(() => {});
+  jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
 
 afterEach(() => {
-  console.error.mockRestore();
+  jest.mocked(console.error).mockRestore();
 });
 
 afterAll(() => {
@@ -114,7 +153,7 @@ describe("verifyToken (cookie session)", () => {
   it("ignores an Authorization bearer header — no fallback path remains", async () => {
     AuthSessionService.getSession.mockResolvedValue(PROFILE);
     const req = makeReq();
-    req.headers.authorization = "Bearer liff-access-token";
+    req.headers["authorization"] = "Bearer liff-access-token";
     const res = makeRes();
     const next = jest.fn();
 
@@ -170,11 +209,8 @@ describe("verifyToken (cookie session)", () => {
 });
 
 describe("socketSetProfile", () => {
-  function makeSocket({ cookie, origin } = {}) {
-    const headers = {};
-    if (cookie !== undefined) headers.cookie = cookie;
-    if (origin !== undefined) headers.origin = origin;
-    return { handshake: { headers }, data: {} };
+  function makeSocket(sent: { cookie?: string; origin?: string } = {}): GuardedSocket {
+    return { handshake: { headers: makeHeaders(sent) }, data: {} };
   }
 
   it("puts the profile on socket.data and calls next once", async () => {
@@ -224,7 +260,7 @@ describe("socketSetProfile", () => {
   it("does not ignore a token supplied via handshake.query", async () => {
     AuthSessionService.getSession.mockResolvedValue(PROFILE);
     const socket = makeSocket();
-    socket.handshake.query = { token: "liff-access-token" };
+    Object.assign(socket.handshake, { query: { token: "liff-access-token" } });
     const next = jest.fn();
 
     await socketSetProfile(socket, next);
@@ -238,29 +274,29 @@ describe("socketVerifyAdmin", () => {
     AdminModel.getList.mockResolvedValue([]);
     const next = jest.fn();
 
-    await socketVerifyAdmin({ data: { profile: PROFILE } }, next);
+    await socketVerifyAdmin(partial<GuardedSocket>({ data: { profile: PROFILE } }), next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
   });
 
   it("merges admin data and passes when the user is an admin", async () => {
-    AdminModel.getList.mockResolvedValue([{ userId: USER_ID, privilege: 9 }]);
-    const socket = { data: { profile: PROFILE } };
+    AdminModel.getList.mockResolvedValue([stub({ userId: USER_ID, privilege: 9 })]);
+    const socket = partial<GuardedSocket>({ data: { profile: PROFILE } });
     const next = jest.fn();
 
     await socketVerifyAdmin(socket, next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next).toHaveBeenCalledWith();
-    expect(socket.data.profile.privilege).toBe(9);
+    expect(socket.data.profile?.privilege).toBe(9);
   });
 
   it("rejects when the admin lookup blows up", async () => {
     AdminModel.getList.mockRejectedValue(new Error("db down"));
     const next = jest.fn();
 
-    await socketVerifyAdmin({ data: { profile: PROFILE } }, next);
+    await socketVerifyAdmin(partial<GuardedSocket>({ data: { profile: PROFILE } }), next);
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);

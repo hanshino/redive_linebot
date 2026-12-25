@@ -1,10 +1,26 @@
+import express, { type Express, type Response } from "express";
+import request from "supertest";
+import { partial } from "../../../__tests__/helpers/partial";
+import * as AchievementModule from "../../model/application/Achievement";
+import * as AchievementCategoryModule from "../../model/application/AchievementCategory";
+import * as UserAchievementModule from "../../model/application/UserAchievement";
+import * as UserAchievementProgressModule from "../../model/application/UserAchievementProgress";
+import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import type { SessionProfile } from "../../util/sessionProfile";
+import * as GroupAccessServiceModule from "../../service/GroupAccessService";
+import * as GroupConfigServiceModule from "../../service/GroupConfigService";
+import * as TopicQuery from "../../service/topic/query";
+import type * as ApiModule from "../api";
+
 // Group API authorization regression test. Runs the real verifyToken (the
-// global auth mock in __tests__/setup.js lets everything through) and mocks
+// global auth mock in __tests__/setup.ts lets everything through) and mocks
 // GroupAccessService so each case pins the exact {member, admin} flags.
-// jest.mock is NOT hoisted (transform: {}), so every mock sits before require.
+// ts-jest hoists every mock above the imports; the router loads later, in createApp.
 jest.unmock("../../middleware/validation");
 jest.mock("../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../service/AuthSessionService"
+  );
   return { ...actual, getSession: jest.fn() };
 });
 jest.mock("../../model/application/Admin", () => ({
@@ -13,7 +29,7 @@ jest.mock("../../model/application/Admin", () => ({
 }));
 jest.mock("../../service/GroupAccessService", () => ({ resolve: jest.fn() }));
 
-const ok = (_req, res) => res.json({ ok: true });
+const ok = (_req: unknown, res: Response) => res.json({ ok: true });
 jest.mock("../../handler/GroupRecord", () => ({ getRankDatas: jest.fn(ok) }));
 jest.mock("../../handler/CustomerOrder", () => ({
   fetchCustomerOrders: jest.fn(ok),
@@ -57,16 +73,13 @@ jest.mock("../../model/application/UserAchievementProgress", () => ({
   findByUser: jest.fn(),
 }));
 
-const request = require("supertest");
-const express = require("express");
-const AuthSessionService = require("../../service/AuthSessionService");
-const GroupAccessService = require("../../service/GroupAccessService");
-const GroupConfigService = require("../../service/GroupConfigService");
-const TopicQuery = require("../../service/topic/query");
-const AchievementModel = require("../../model/application/Achievement");
-const CategoryModel = require("../../model/application/AchievementCategory");
-const UserAchievementModel = require("../../model/application/UserAchievement");
-const UserProgressModel = require("../../model/application/UserAchievementProgress");
+const AuthSessionService = jest.mocked(AuthSessionServiceModule);
+const GroupAccessService = jest.mocked(GroupAccessServiceModule);
+const GroupConfigService = jest.mocked(GroupConfigServiceModule);
+const AchievementModel = jest.mocked(AchievementModule);
+const CategoryModel = jest.mocked(AchievementCategoryModule);
+const UserAchievementModel = jest.mocked(UserAchievementModule);
+const UserProgressModel = jest.mocked(UserAchievementProgressModule);
 
 const USER_ID = "U" + "a".repeat(32);
 const OTHER_USER_ID = "U" + "b".repeat(32);
@@ -83,13 +96,24 @@ const SITE_ADMIN = { member: false, admin: true };
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../api").router);
+  app.use("/api", jest.requireActual<typeof ApiModule>("../api").router);
   return app;
 }
 
-let app;
+type Method = "get" | "post" | "put" | "delete";
+interface Endpoint {
+  method: Method;
+  path: string;
+  body?: object;
+}
 
-function call(method, path, { auth = true, body } = {}) {
+let app: Express;
+
+function call(
+  method: Method,
+  path: string,
+  { auth = true, body }: { auth?: boolean; body?: object | undefined } = {}
+) {
   let req = request(app)[method](path).set("Origin", ORIGIN);
   if (auth) req = req.set("Cookie", "redive_session=tok");
   if (body) req = req.send(body);
@@ -99,13 +123,15 @@ function call(method, path, { auth = true, body } = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   process.env = { ...OLD_ENV, NODE_ENV: "production", APP_DOMAIN: "pudding.example" };
-  jest.spyOn(console, "error").mockImplementation(() => {});
-  AuthSessionService.getSession.mockResolvedValue({ userId: USER_ID, displayName: "me" });
+  jest.spyOn(console, "error").mockReturnValue(undefined);
+  AuthSessionService.getSession.mockResolvedValue(
+    partial<SessionProfile>({ userId: USER_ID, displayName: "me" })
+  );
   app = createApp();
 });
 
 afterEach(() => {
-  console.error.mockRestore();
+  jest.mocked(console.error).mockRestore();
 });
 
 afterAll(() => {
@@ -113,7 +139,7 @@ afterAll(() => {
 });
 
 const G = `/api/groups/${GROUP_ID}`;
-const MEMBER_ENDPOINTS = [
+const MEMBER_ENDPOINTS: Endpoint[] = [
   { method: "get", path: `${G}/speak-rank` },
   { method: "get", path: `${G}/config` },
   { method: "get", path: `/api/topic/group/${GROUP_ID}` },
@@ -122,7 +148,7 @@ const MEMBER_ENDPOINTS = [
   { method: "get", path: `/api/guilds/${GROUP_ID}/battle-config` },
   { method: "get", path: `/api/sources/${GROUP_ID}/custom-orders` },
 ];
-const ADMIN_ENDPOINTS = [
+const ADMIN_ENDPOINTS: Endpoint[] = [
   { method: "put", path: `${G}/sender`, body: { name: "bot", iconUrl: "" } },
   { method: "put", path: `${G}/features/Battle/1` },
   {
@@ -137,7 +163,11 @@ const ADMIN_ENDPOINTS = [
   { method: "put", path: `/api/sources/${GROUP_ID}/custom-orders`, body: {} },
   { method: "put", path: `/api/sources/${GROUP_ID}/custom-orders/abc/status`, body: {} },
 ];
-const ALL_GUARDED = [...MEMBER_ENDPOINTS, ...ADMIN_ENDPOINTS, { method: "get", path: `${G}/me` }];
+const ALL_GUARDED: Endpoint[] = [
+  ...MEMBER_ENDPOINTS,
+  ...ADMIN_ENDPOINTS,
+  { method: "get", path: `${G}/me` },
+];
 
 describe("not logged in -> 401", () => {
   it.each(ALL_GUARDED)("$method $path", async ({ method, path, body }) => {
@@ -209,7 +239,7 @@ describe("admin-level endpoints", () => {
 });
 
 describe("malformed group id -> 400 before any lookup", () => {
-  it.each([
+  it.each<[Method, string]>([
     ["get", "/api/groups/nope/me"],
     ["get", "/api/groups/nope/config"],
     ["get", "/api/groups/nope/speak-rank"],
@@ -275,18 +305,18 @@ describe("topic/group passes the verified group through", () => {
 });
 
 describe("custom orders on non-group sources", () => {
-  it.each(["get", "post", "put"])("%s own user source -> 200", async method => {
+  it.each(["get", "post", "put"] as const)("%s own user source -> 200", async method => {
     const res = await call(method, `/api/sources/${USER_ID}/custom-orders`, { body: {} });
     expect(res.status).toBe(200);
     expect(GroupAccessService.resolve).not.toHaveBeenCalled();
   });
 
-  it.each(["get", "post", "put"])("%s another user's source -> 403", async method => {
+  it.each(["get", "post", "put"] as const)("%s another user's source -> 403", async method => {
     const res = await call(method, `/api/sources/${OTHER_USER_ID}/custom-orders`, { body: {} });
     expect(res.status).toBe(403);
   });
 
-  it.each(["get", "post", "put"])("%s room source -> 403", async method => {
+  it.each(["get", "post", "put"] as const)("%s room source -> 403", async method => {
     const res = await call(method, `/api/sources/${ROOM_ID}/custom-orders`, { body: {} });
     expect(res.status).toBe(403);
   });
@@ -294,7 +324,9 @@ describe("custom orders on non-group sources", () => {
 
 describe("GET /api/achievements/user/:userId stays public but projected", () => {
   beforeEach(() => {
-    CategoryModel.all.mockResolvedValue([{ key: "chat", name: "Chat" }]);
+    CategoryModel.all.mockResolvedValue([
+      partial<AchievementCategoryModule.AchievementCategoryRow>({ key: "chat", name: "Chat" }),
+    ]);
     UserAchievementModel.findByUser.mockResolvedValue([]);
     UserAchievementModel.getRecentByUser.mockResolvedValue([]);
     UserProgressModel.getNearCompletion.mockResolvedValue([]);
@@ -303,7 +335,7 @@ describe("GET /api/achievements/user/:userId stays public but projected", () => 
 
   it("works without login and leaks no private achievement fields", async () => {
     AchievementModel.allWithCategories.mockResolvedValue([
-      {
+      partial<AchievementModule.AchievementWithCategory>({
         id: 1,
         key: "chat_100",
         name: "Chatter",
@@ -313,7 +345,7 @@ describe("GET /api/achievements/user/:userId stays public but projected", () => 
         condition: { threshold: 100 },
         notify_message: "spoiler",
         notify_on_unlock: 1,
-      },
+      }),
     ]);
     const res = await call("get", `/api/achievements/user/${OTHER_USER_ID}`, { auth: false });
     expect(res.status).toBe(200);

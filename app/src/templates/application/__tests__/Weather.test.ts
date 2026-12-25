@@ -1,8 +1,9 @@
-const { generateWeatherBubble } = require("../Weather");
+import { partial } from "../../../../__tests__/helpers/partial";
+import { generateWeatherBubble, type WeatherCard } from "../Weather";
 
-function collect(node, key, acc = []) {
+function collect(node: unknown, key: string, acc: string[] = []): string[] {
   if (Array.isArray(node)) node.forEach(n => collect(n, key, acc));
-  else if (node && typeof node === "object")
+  else if (typeof node === "object" && node !== null)
     for (const [k, v] of Object.entries(node)) {
       if (k === key && typeof v === "string") acc.push(v);
       collect(v, key, acc);
@@ -13,7 +14,7 @@ function collect(node, key, acc = []) {
 // CTA copy ("前往購買防護" / "查看經驗歷程") lives on the footer button's
 // `action.label`, not a body `text` node — so it must be checked via both
 // `text` and `label` collectors, not `text` alone.
-function collectVisibleStrings(node) {
+function collectVisibleStrings(node: unknown): string {
   return collect(node, "text").concat(collect(node, "label")).join("");
 }
 
@@ -63,18 +64,19 @@ describe("generateWeatherBubble", () => {
   });
 
   it("renders alchemy mist through the normal debuff path, with no bogus percentage", () => {
+    const weather = {
+      weather_key: "alchemy_mist",
+      category: "debuff",
+      name: "鍊金之霧",
+      flavor_text: "霧裡的話語不再化作成長，而是凝成石粒落下。",
+      effects: { exp_to_stone_rate: 50 },
+      protection_type: "growth_ward",
+      protection_name: "成長護符",
+      protection_cost: 30,
+    };
     const b = generateWeatherBubble({
       ...debuff,
-      weather: {
-        weather_key: "alchemy_mist",
-        category: "debuff",
-        name: "鍊金之霧",
-        flavor_text: "霧裡的話語不再化作成長，而是凝成石粒落下。",
-        effects: { exp_to_stone_rate: 50 },
-        protection_type: "growth_ward",
-        protection_name: "成長護符",
-        protection_cost: 30,
-      },
+      weather: partial<WeatherCard["weather"]>(weather),
     });
     const texts = collect(b, "text").join("");
     expect(texts).toContain("鍊金之霧");
@@ -85,15 +87,16 @@ describe("generateWeatherBubble", () => {
   });
 
   it("shows no protection section on a buff day", () => {
+    const weather = {
+      weather_key: "mana_tailwind",
+      category: "buff",
+      name: "魔力順風",
+      flavor_text: "順風。",
+      effects: { effective_xp_mult: 1.1 },
+    };
     const b = generateWeatherBubble({
       ...debuff,
-      weather: {
-        weather_key: "mana_tailwind",
-        category: "buff",
-        name: "魔力順風",
-        flavor_text: "順風。",
-        effects: { effective_xp_mult: 1.1 },
-      },
+      weather: partial<WeatherCard["weather"]>(weather),
       protection: null,
     });
     const texts = collect(b, "text").join("");

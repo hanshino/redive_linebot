@@ -1,20 +1,34 @@
+import { execFileSync } from "node:child_process";
+import express, { type Express } from "express";
+import request from "supertest";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
+import { partial, stub } from "../../../__tests__/helpers/partial";
+import * as BotModule from "../../lib/bot";
+import type * as ParticipantModule from "../../model/application/JankenAutoMatchParticipant";
+import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import type { SessionProfile } from "../../util/sessionProfile";
+import type * as ResultServiceModule from "../../service/JankenAutoMatchResultService";
+import { todayUtc8, daysAgoUtc8 } from "../../util/date";
+import { envText } from "../../util/env";
+import { DefaultLogger } from "../../util/Logger";
+import type * as ApiModule from "../api";
+
 // U10 / KTD13：本人今日結果與歷史、真 verifyToken、privacy allowlist 與 public feed。
 // DB 只使用隨機 Princess_wbtest_auto_result_*；Redis session 是 Jest mock。
-const { execFileSync } = require("child_process");
 
-process.env.DOTENV_CONFIG_QUIET = "true";
-process.env.SUPPRESS_NO_CONFIG_WARNING = "true";
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-const {
-  SETUP_TIMEOUT_MS,
-  createWorldBossTestDatabase,
-} = require("../../__tests__/helpers/worldBossFixture");
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../__tests__/helpers/worldBossFixture");
 
 function assertIsolatedLocalMysql() {
-  if (!["localhost", "127.0.0.1"].includes(process.env.DB_HOST)) {
-    throw new Error(`refuse: DB_HOST is not local (${process.env.DB_HOST})`);
+  const dbHost = process.env["DB_HOST"] ?? "";
+  if (!["localhost", "127.0.0.1"].includes(dbHost)) {
+    throw new Error(`refuse: DB_HOST is not local (${dbHost})`);
   }
-  const port = process.env.DB_PORT || "3306";
+  const port = envText("DB_PORT", "3306");
   const names = execFileSync(
     "docker",
     ["ps", "--filter", `publish=${port}`, "--format", "{{.Names}}"],
@@ -25,30 +39,32 @@ function assertIsolatedLocalMysql() {
 assertIsolatedLocalMysql();
 
 const testDatabase = createWorldBossTestDatabase("auto_result");
-if (!/^Princess_wbtest_auto_result_/.test(testDatabase.databaseName)) {
+if (!testDatabase.databaseName.startsWith("Princess_wbtest_auto_result_")) {
   throw new Error(`refuse: unsafe test database name (${testDatabase.databaseName})`);
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../util/mysql", () => ({ mysql }));
 jest.unmock("../../middleware/validation");
 jest.mock("../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../service/AuthSessionService"
+  );
   return { ...actual, getSession: jest.fn() };
 });
 
 // Runtime router/controller load only after guard and isolated mysql mock.
-const express = require("express");
-const request = require("supertest");
-const { getClient } = require("../../lib/bot");
-const AuthSessionService = require("../../service/AuthSessionService");
-const { todayUtc8, daysAgoUtc8 } = require("../../util/date");
-const JankenAutoMatchResultService = require("../../service/JankenAutoMatchResultService");
-const JankenAutoMatchParticipant = require("../../model/application/JankenAutoMatchParticipant");
-const { DefaultLogger } = require("../../util/Logger");
+const getClient = jest.mocked(BotModule.getClient);
+const AuthSessionService = jest.mocked(AuthSessionServiceModule);
+const JankenAutoMatchResultService = jest.requireActual<typeof ResultServiceModule>(
+  "../../service/JankenAutoMatchResultService"
+);
+const JankenAutoMatchParticipant = jest.requireActual<typeof ParticipantModule>(
+  "../../model/application/JankenAutoMatchParticipant"
+);
 
 jest.setTimeout(90000);
 
-const U = ch => "U" + ch.repeat(32);
+const U = (ch: string) => "U" + ch.repeat(32);
 const G = "C" + "f".repeat(32);
 const TODAY = todayUtc8();
 const A = U("a");
@@ -58,34 +74,36 @@ const D = U("d");
 const OPPONENT = U("e");
 const MISSING_PROFILE = U("f");
 const OLD_ENV = process.env;
-let app;
+let app: Express;
 
 function createApp() {
   const server = express();
   server.use(express.json());
-  server.use("/api", require("../api").router);
+  server.use("/api", jest.requireActual<typeof ApiModule>("../api").router);
   return server;
 }
 
-function auth(userId) {
-  AuthSessionService.getSession.mockResolvedValue({ userId, displayName: "self" });
+function auth(userId: string) {
+  AuthSessionService.getSession.mockResolvedValue(
+    partial<SessionProfile>({ userId, displayName: "self" })
+  );
 }
 
-function privateGet(userId, suffix = "") {
+function privateGet(userId: string, suffix = "") {
   auth(userId);
   return request(app)
     .get(`/api/janken/auto-match/today${suffix}`)
     .set("Cookie", "redive_session=fixture-token");
 }
 
-function historyGet(userId, suffix = "") {
+function historyGet(userId: string, suffix = "") {
   auth(userId);
   return request(app)
     .get(`/api/janken/auto-match/history${suffix}`)
     .set("Cookie", "redive_session=fixture-token");
 }
 
-async function seedUser(userId, displayName, pictureUrl = null) {
+async function seedUser(userId: string, displayName: string, pictureUrl: string | null = null) {
   await mysql("user").insert({
     platform: "line",
     platform_id: userId,
@@ -98,7 +116,7 @@ async function seedRun(runDate = TODAY) {
   await mysql("janken_auto_match_run").insert({ run_date: runDate });
 }
 
-function participant(userId, status, overrides = {}) {
+function participant(userId: string, status: string, overrides: Record<string, unknown> = {}) {
   return {
     run_date: TODAY,
     user_id: userId,
@@ -164,8 +182,8 @@ async function seedCompleted({ userId = A, opponentId = OPPONENT, missingProfile
   return matchId;
 }
 
-function collectKeys(value, keys = []) {
-  if (!value || typeof value !== "object") return keys;
+function collectKeys(value: unknown, keys: string[] = []): string[] {
+  if (typeof value !== "object" || value === null) return keys;
   for (const [key, child] of Object.entries(value)) {
     keys.push(key);
     collectKeys(child, keys);
@@ -173,14 +191,14 @@ function collectKeys(value, keys = []) {
   return keys;
 }
 
-function collectStrings(value, strings = []) {
+function collectStrings(value: unknown, strings: string[] = []): string[] {
   if (typeof value === "string") strings.push(value);
-  if (!value || typeof value !== "object") return strings;
+  if (typeof value !== "object" || value === null) return strings;
   for (const child of Object.values(value)) collectStrings(child, strings);
   return strings;
 }
 
-async function seedCurrentPreference(userId, enabled) {
+async function seedCurrentPreference(userId: string, enabled: boolean) {
   await mysql("user_auto_preference").insert({
     user_id: userId,
     auto_match_enabled: enabled ? 1 : 0,
@@ -195,7 +213,7 @@ async function seedCurrentPreference(userId, enabled) {
   }
 }
 
-async function seedPublicMatch(id, source, p1, p2) {
+async function seedPublicMatch(id: string, source: string, p1: string, p2: string) {
   await mysql("janken_records").insert({
     id,
     user_id: p1,
@@ -256,7 +274,9 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     expect(anonymous.headers["cache-control"]).toBe("no-store");
     expect(AuthSessionService.getSession).not.toHaveBeenCalled();
 
-    AuthSessionService.getSession.mockResolvedValue({ displayName: "no userId" });
+    AuthSessionService.getSession.mockResolvedValue(
+      partial<SessionProfile>({ displayName: "no userId" })
+    );
     const incomplete = await request(app)
       .get("/api/janken/auto-match/history")
       .set("Cookie", "redive_session=fixture-token");
@@ -275,10 +295,12 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
       participant(A, "bye", { run_date: dates[1] }),
       participant(B, "bye"),
     ]);
-    const queries = [];
-    const capture = query => queries.push(query.sql);
+    const queries: string[] = [];
+    const capture = (query: { sql: string }) => {
+      queries.push(query.sql);
+    };
     mysql.on("query", capture);
-    let response;
+    let response: Awaited<ReturnType<typeof historyGet>>;
     try {
       response = await historyGet(A, `?userId=${B}`);
     } finally {
@@ -288,7 +310,7 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe("no-store");
     expect(Object.keys(response.body)).toEqual(["items"]);
-    expect(response.body.items.map(item => item.run_date)).toEqual(dates);
+    expect(response.body.items.map((item: { run_date: string }) => item.run_date)).toEqual(dates);
     expect(response.body.items[0]).toEqual((await privateGet(A)).body);
     expect(response.body.items.slice(1)).toEqual([
       { run_date: dates[1], status: "bye", reason: "no_opponent", match: null },
@@ -318,8 +340,8 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     await seedRun();
     await mysql("janken_auto_match_participant").insert(participant(A, "bye"));
     const row = await JankenAutoMatchParticipant.findByUserAndDate(A, TODAY);
-    expect(row.run_date).toBeInstanceOf(Date);
-    expect(row.run_date.toISOString()).toBe(new Date(`${TODAY}T00:00:00+08:00`).toISOString());
+    expect(row?.run_date).toBeInstanceOf(Date);
+    expect(row?.run_date.toISOString()).toBe(new Date(`${TODAY}T00:00:00+08:00`).toISOString());
     expect((await historyGet(A)).body.items).toEqual([
       { run_date: TODAY, status: "bye", reason: "no_opponent", match: null },
     ]);
@@ -328,7 +350,7 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
   test("history 同樣接受 DATE string；未知 manifest 狀態依共用映射回 failed", async () => {
     jest
       .spyOn(JankenAutoMatchParticipant, "findRecentByUser")
-      .mockResolvedValue([participant(A, "invalid", { run_date: "2030-01-01" })]);
+      .mockResolvedValue([stub(participant(A, "invalid", { run_date: "2030-01-01" }))]);
     const response = await historyGet(A);
     expect(response.status).toBe(200);
     expect(response.body.items).toEqual([
@@ -360,10 +382,12 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
       ["?limit=2.9", 2],
       ["?limit=60", 60],
       ["?limit=999", 60],
-    ]) {
+    ] as const) {
       const response = await historyGet(A, suffix);
       expect(response.status).toBe(200);
-      expect(response.body.items.map(item => item.run_date)).toEqual(dates.slice(0, limit));
+      expect(response.body.items.map((item: { run_date: string }) => item.run_date)).toEqual(
+        dates.slice(0, limit)
+      );
     }
     expect((await historyGet(B)).body).toEqual({ items: [] });
   });
@@ -397,11 +421,13 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     await seedCompleted();
     await mysql("janken_auto_match_participant").insert(participant(B, "bye"));
     const lineCallsBefore = getClient.mock.calls.length;
-    const queries = [];
-    const capture = query => query.__knexQueryUid && queries.push(query.sql);
+    const queries: string[] = [];
+    const capture = (query: { sql: string; __knexQueryUid?: string }) => {
+      if (query.__knexQueryUid !== undefined) queries.push(query.sql);
+    };
     mysql.on("query", capture);
 
-    let response;
+    let response: Awaited<ReturnType<typeof historyGet>>;
     try {
       response = await privateGet(A, `?userId=${B}`);
     } finally {
@@ -575,11 +601,11 @@ describe("Janken auto-match private result + public allowlist (isolated DB)", ()
     const response = await request(app).get("/api/janken/recent-matches");
 
     expect(response.status).toBe(200);
-    expect(response.body.map(row => row.id)).toEqual(
+    expect(response.body.map((row: { id: string }) => row.id)).toEqual(
       expect.arrayContaining(["public-manual", "public-arena"])
     );
-    expect(response.body.map(row => row.id)).not.toContain("private-auto");
-    expect(response.body.find(row => row.id === "public-manual")).toMatchObject({
+    expect(response.body.map((row: { id: string }) => row.id)).not.toContain("private-auto");
+    expect(response.body.find((row: { id: string }) => row.id === "public-manual")).toMatchObject({
       player1: { displayName: "公開甲", choice: "布", result: "win" },
       player2: { displayName: "公開乙", choice: "石頭", result: "lose" },
       betAmount: 0,

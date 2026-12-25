@@ -1,6 +1,8 @@
-const Profile = require("../Profile");
+import * as Profile from "../Profile";
+import { stub } from "../../../../../__tests__/helpers/partial";
+import type { FlexNode } from "../../../common";
 
-const baseInput = {
+const baseInput: Profile.ProfileCard = {
   displayName: "Tester",
   pictureUrl: "https://example.com/avatar.png",
   level: 42,
@@ -15,29 +17,37 @@ const baseInput = {
   xpHistoryUri: "https://liff.line.me/test-liff-id/xp-history",
 };
 
-function findNode(node, predicate) {
-  if (!node) return null;
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = findNode(child, predicate);
-      if (found) return found;
-    }
-    return null;
+interface UriAction {
+  type: string;
+  label: string;
+  uri: string;
+}
+
+function findNode<T>(node: unknown, predicate: (node: FlexNode) => T | null): T | null {
+  if (typeof node !== "object" || node === null) return null;
+  if (!Array.isArray(node)) {
+    const hit = predicate(node as FlexNode);
+    if (hit !== null) return hit;
   }
-  if (typeof node !== "object") return null;
-  const hit = predicate(node);
-  if (hit) return hit;
-  for (const value of Object.values(node)) {
-    const found = findNode(value, predicate);
-    if (found) return found;
+  for (const child of Object.values(node)) {
+    const found = findNode(child, predicate);
+    if (found !== null) return found;
   }
   return null;
 }
 
-const findText = (root, pred) =>
-  findNode(root, n =>
-    n.type === "text" && typeof n.text === "string" && pred(n.text) ? n.text : null
-  );
+const findText = (root: unknown, pred: (text: string) => boolean): string | null =>
+  findNode(root, n => {
+    const { text } = n;
+    return n.type === "text" && typeof text === "string" && pred(text) ? text : null;
+  });
+
+/** The first action with this label. */
+const findAction = (root: unknown, label: string): UriAction | null =>
+  findNode(root, n => {
+    const action = n["action"] as UriAction | undefined;
+    return action?.label === label ? action : null;
+  });
 
 describe("Me/Profile.build", () => {
   it("renders Lv pill without legacy range/rank text", () => {
@@ -87,9 +97,7 @@ describe("Me/Profile.build", () => {
 
   it("renders 經驗歷程 CTA as a uri action pointing at the LIFF URL", () => {
     const bubble = Profile.build(baseInput);
-    const action = findNode(bubble, n =>
-      n.action && n.action.label === "查看經驗歷程" ? n.action : null
-    );
+    const action = findAction(bubble, "查看經驗歷程");
     expect(action).toEqual({
       type: "uri",
       label: "查看經驗歷程",
@@ -100,12 +108,13 @@ describe("Me/Profile.build", () => {
   describe("signin panel", () => {
     it("renders the streak from SigninService summary", () => {
       const bubble = Profile.build(baseInput);
-      const spans = findNode(bubble, n =>
-        n.type === "text" && Array.isArray(n.contents) && n.contents.some(s => s.text === " 天")
-          ? n.contents
-          : null
-      );
-      expect(spans[0].text).toBe("7");
+      const spans = findNode(bubble, n => {
+        const contents = n["contents"] as FlexNode[] | undefined;
+        return n.type === "text" && contents?.some(s => s["text"] === " 天") === true
+          ? contents
+          : null;
+      });
+      expect(spans?.[0]?.["text"]).toBe("7");
     });
 
     it("renders month progress and lifetime total", () => {
@@ -115,16 +124,14 @@ describe("Me/Profile.build", () => {
     });
 
     it("falls back to zeros when the summary is missing", () => {
-      const bubble = Profile.build({ ...baseInput, signin: undefined });
+      const bubble = Profile.build(stub({ ...baseInput, signin: undefined }));
       expect(findText(bubble, t => t.startsWith("本月"))).toBe("本月 0/0 天");
       expect(findText(bubble, t => t.startsWith("累積"))).toBe("累積 0 天");
     });
 
     it("renders 簽到月曆 CTA as a uri action pointing at the LIFF URL", () => {
       const bubble = Profile.build(baseInput);
-      const action = findNode(bubble, n =>
-        n.action && n.action.label === "查看簽到月曆" ? n.action : null
-      );
+      const action = findAction(bubble, "查看簽到月曆");
       expect(action).toEqual({
         type: "uri",
         label: "查看簽到月曆",
@@ -134,10 +141,8 @@ describe("Me/Profile.build", () => {
 
     it("keeps the XP history CTA alongside the new signin CTA", () => {
       const bubble = Profile.build(baseInput);
-      const xp = findNode(bubble, n =>
-        n.action && n.action.label === "查看經驗歷程" ? n.action : null
-      );
-      expect(xp.uri).toBe(baseInput.xpHistoryUri);
+      const xp = findAction(bubble, "查看經驗歷程");
+      expect(xp?.uri).toBe(baseInput.xpHistoryUri);
     });
   });
 

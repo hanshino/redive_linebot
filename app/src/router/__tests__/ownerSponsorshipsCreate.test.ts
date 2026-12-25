@@ -1,6 +1,20 @@
+import express, { type Express } from "express";
+import request from "supertest";
+import { partial, stub } from "../../../__tests__/helpers/partial";
+import * as SponsorshipModule from "../../model/application/Sponsorship";
+import type { SponsorshipRow } from "../../model/application/Sponsorship";
+import * as SponsorshipAuditModule from "../../model/application/SponsorshipAudit";
+import * as SubscribeCardCouponModule from "../../model/application/SubscribeCardCoupon";
+import * as UserModule from "../../model/application/UserModel";
+import * as AuthSessionServiceModule from "../../service/AuthSessionService";
+import type { SessionProfile } from "../../util/sessionProfile";
+import * as SponsorshipService from "../../service/SponsorshipService";
+import { DefaultLogger } from "../../util/Logger";
+import type * as ApiModule from "../api";
+
 // POST /api/owner/sponsorships 的「真實」regression test。
 //
-// app/src/router/__tests__/ownerSponsorships.test.js 把整個 SponsorshipService mock 掉，
+// app/src/router/__tests__/ownerSponsorships.test.ts 把整個 SponsorshipService mock 掉，
 // 只測授權層——這掩蓋了一個真實 bug：router 曾經把整個 req.body（含最外層的
 // requestId）原封不動丟給 SponsorshipService.create()，而 service 的
 // normalizeCreateInput() 用固定欄位白名單拒絕未知欄位，於是每一筆合法的真實 POST
@@ -11,7 +25,9 @@
 // SubscribeCardCoupon model 供 SubscribeCardCouponService 使用）。
 jest.unmock("../../middleware/validation");
 jest.mock("../../service/AuthSessionService", () => {
-  const actual = jest.requireActual("../../service/AuthSessionService");
+  const actual = jest.requireActual<typeof AuthSessionServiceModule>(
+    "../../service/AuthSessionService"
+  );
   return { ...actual, getSession: jest.fn() };
 });
 jest.mock("../../model/application/Admin", () => ({ getList: jest.fn().mockResolvedValue([]) }));
@@ -33,13 +49,11 @@ jest.mock("../../model/application/SubscribeCardCoupon", () => ({
   insert: jest.fn(),
 }));
 
-const request = require("supertest");
-const express = require("express");
-const AuthSessionService = require("../../service/AuthSessionService");
-const Sponsorship = require("../../model/application/Sponsorship");
-const SponsorshipAudit = require("../../model/application/SponsorshipAudit");
-const UserModel = require("../../model/application/UserModel");
-const SubscribeCardCoupon = require("../../model/application/SubscribeCardCoupon");
+const AuthSessionService = jest.mocked(AuthSessionServiceModule);
+const Sponsorship = jest.mocked(SponsorshipModule);
+const SponsorshipAudit = jest.mocked(SponsorshipAuditModule);
+const UserModel = jest.mocked(UserModule);
+const SubscribeCardCoupon = jest.mocked(SubscribeCardCouponModule);
 
 const OWNER_ID = "U" + "a".repeat(32);
 const PLAYER_LINE_ID = "U" + "9".repeat(32);
@@ -48,13 +62,13 @@ const OLD_ENV = process.env;
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../api").router);
+  app.use("/api", jest.requireActual<typeof ApiModule>("../api").router);
   return app;
 }
 
-let app;
+let app: Express;
 
-const NOW_ROW = () => ({
+const NOW_ROW = (): SponsorshipRow => ({
   id: 1,
   request_id: "req-real-1",
   fingerprint: "deadbeef",
@@ -62,7 +76,8 @@ const NOW_ROW = () => ({
   user_id: 42,
   currency: "TWD",
   amount: "1500.00",
-  received_at: "2026-09-09T02:00:00Z",
+  // The column reads back as a Date; the text form is what the assertion below expects.
+  received_at: stub("2026-09-09T02:00:00Z"),
   payment_method: "bank_transfer",
   external_ref: null,
   note: null,
@@ -95,18 +110,20 @@ beforeEach(() => {
     APP_DOMAIN: "pudding.example",
     SPONSORSHIP_OWNER_LINE_USER_ID: OWNER_ID,
   };
-  jest.spyOn(console, "error").mockImplementation(() => {});
-  AuthSessionService.getSession.mockResolvedValue({ userId: OWNER_ID });
-  UserModel.findById.mockResolvedValue({ id: 42, platform_id: PLAYER_LINE_ID });
+  jest.spyOn(console, "error").mockReturnValue(undefined);
+  AuthSessionService.getSession.mockResolvedValue(partial<SessionProfile>({ userId: OWNER_ID }));
+  UserModel.findById.mockResolvedValue(
+    partial<UserModule.UserRow>({ id: 42, platform_id: PLAYER_LINE_ID })
+  );
   Sponsorship.create.mockResolvedValue(1);
   Sponsorship.find.mockResolvedValue(NOW_ROW());
   SponsorshipAudit.create.mockResolvedValue(1);
-  SubscribeCardCoupon.insert.mockResolvedValue([0]);
+  SubscribeCardCoupon.insert.mockResolvedValue(undefined);
   app = createApp();
 });
 
 afterEach(() => {
-  console.error.mockRestore();
+  jest.mocked(console.error).mockRestore();
 });
 
 afterAll(() => {
@@ -179,8 +196,8 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
       request_id: "req-real-3",
       // fingerprint 必須與這次請求 normalize 後計算出的值相同，這裡直接呼叫真實 service
       // 的 computeFingerprint 來產生，避免這條測試因為指紋演算法改變而脆弱失敗。
-      fingerprint: require("../../service/SponsorshipService").computeFingerprint(
-        require("../../service/SponsorshipService").normalizeCreateInput(VALID_BODY)
+      fingerprint: SponsorshipService.computeFingerprint(
+        SponsorshipService.normalizeCreateInput(VALID_BODY)
       ),
     });
 
@@ -197,7 +214,7 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
   });
 
   it("received_at 缺省 -> 400 INVALID_RECEIVED_AT（不得默默吃成『現在時間』）", async () => {
-    const withoutReceivedAt = { ...VALID_BODY };
+    const withoutReceivedAt: Partial<typeof VALID_BODY> = { ...VALID_BODY };
     delete withoutReceivedAt.received_at;
     const res = await request(app)
       .post("/api/owner/sponsorships")
@@ -255,7 +272,6 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
   //   2. no-store header 仍然存在。
   //   3. DefaultLogger.error 記錄的內容不含 sentinel 假金額/序號字串。
   it("sentinel：error.code 是不在 allowlist 的字串，且 message/sqlMessage 帶假金額/序號 -> 仍 500 + no-store，logger 不外流原值", async () => {
-    const { DefaultLogger } = require("../../util/Logger");
     const SENTINEL_AMOUNT = "6543210.99";
     const SENTINEL_SERIAL = "12121212-3434-5656-7878-909090909090";
     Sponsorship.create.mockRejectedValue(
@@ -281,8 +297,9 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
     expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
     expect(res.headers["cache-control"]).toBe("no-store");
 
-    const loggedText = DefaultLogger.error.mock.calls
-      .map(args => args.map(a => JSON.stringify(a)).join(" "))
+    const loggedText = jest
+      .mocked(DefaultLogger.error)
+      .mock.calls.map((args: unknown[]) => args.map(a => JSON.stringify(a)).join(" "))
       .join("\n");
     expect(loggedText).not.toContain(SENTINEL_AMOUNT);
     expect(loggedText).not.toContain(SENTINEL_SERIAL);
@@ -291,7 +308,6 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
   });
 
   it("sentinel：error.code 是物件（非字串），logger 不得原樣記錄該物件或洩漏其內容", async () => {
-    const { DefaultLogger } = require("../../util/Logger");
     const SENTINEL_AMOUNT = "1357913.57";
     const SENTINEL_SERIAL = "abcdefab-cdef-abcd-efab-cdefabcdefab";
     Sponsorship.create.mockRejectedValue(
@@ -311,8 +327,9 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
     expect(res.body).toEqual({ error: "internal_error", message: "系統忙碌中，請稍後再試" });
     expect(res.headers["cache-control"]).toBe("no-store");
 
-    const loggedText = DefaultLogger.error.mock.calls
-      .map(args => args.map(a => JSON.stringify(a)).join(" "))
+    const loggedText = jest
+      .mocked(DefaultLogger.error)
+      .mock.calls.map((args: unknown[]) => args.map(a => JSON.stringify(a)).join(" "))
       .join("\n");
     expect(loggedText).not.toContain(SENTINEL_AMOUNT);
     expect(loggedText).not.toContain(SENTINEL_SERIAL);
@@ -331,13 +348,15 @@ describe("POST /api/owner/sponsorships/:id/bind：真實 service，僅 mock 資�
 
     // bind 走的是同一個真實 service，這裡改用直接對真實 Sponsorship model mock 補上
     // lockById（上面模組層級 mock 沒有這個方法，因為 create 測試不需要它）。
-    const SponsorshipModel = require("../../model/application/Sponsorship");
-    SponsorshipModel.lockById = jest.fn().mockResolvedValue({
-      id: 10,
-      type: "history",
-      user_id: null,
+    const SponsorshipModel = jest.requireMock<typeof SponsorshipModule>(
+      "../../model/application/Sponsorship"
+    );
+    Object.assign(SponsorshipModel, {
+      lockById: jest.fn().mockResolvedValue({ id: 10, type: "history", user_id: null }),
     });
-    UserModel.findById.mockResolvedValue({ id: 42, platform_id: PLAYER_LINE_ID });
+    UserModel.findById.mockResolvedValue(
+      partial<UserModule.UserRow>({ id: 42, platform_id: PLAYER_LINE_ID })
+    );
 
     const res = await request(app)
       .post("/api/owner/sponsorships/10/bind")

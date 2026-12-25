@@ -1,3 +1,7 @@
+import { partial } from "../../../__tests__/helpers/partial";
+import { redis as redisClient } from "../../util/redis";
+import * as profileMiddleware from "../profile";
+
 jest.mock("../../util/redis", () => ({
   redis: {
     get: jest.fn(),
@@ -13,23 +17,33 @@ jest.mock("../../lib/line", () => ({
 }));
 jest.mock("../../model/application/UserModel", () => ({
   ensureUser: jest.fn().mockResolvedValue(1),
-  updateProfile: jest.fn().mockResolvedValue(),
+  updateProfile: jest.fn().mockResolvedValue(undefined),
 }));
 
-const { redis } = require("../../util/redis");
-const profileMiddleware = require("../profile");
+const redis = jest.mocked(redisClient);
 const { setLineProfile } = profileMiddleware._internal;
 
-function makeContext({ userId = "Ualice", cachedDatas = {}, getUserProfile } = {}) {
-  return {
+type BotContext = Parameters<typeof setLineProfile>[0];
+
+function makeContext({
+  userId = "Ualice",
+  cachedDatas = {},
+  getUserProfile = jest.fn().mockResolvedValue({ userId, displayName: "Alice" }),
+}: {
+  userId?: string;
+  cachedDatas?: Record<string, object>;
+  getUserProfile?: BotContext["getUserProfile"];
+} = {}): BotContext {
+  const context = partial<BotContext>({
     platform: "line",
     event: { source: { userId, type: "user" } },
     state: { userDatas: cachedDatas, groupDatas: {} },
-    setState: jest.fn(function (patch) {
-      this.state = { ...this.state, ...patch };
+    setState: jest.fn((patch: object) => {
+      context.state = { ...context.state, ...patch };
     }),
-    getUserProfile: getUserProfile || jest.fn().mockResolvedValue({ userId, displayName: "Alice" }),
-  };
+    getUserProfile,
+  });
+  return context;
 }
 
 describe("middleware/profile setLineProfile", () => {
@@ -77,12 +91,14 @@ describe("middleware/profile setLineProfile", () => {
 
   it("times out the LINE API call and skips state update when fetch hangs past 200ms", async () => {
     redis.get.mockResolvedValueOnce(null);
-    let pendingTimer;
+    let pendingTimer: NodeJS.Timeout | undefined;
     const ctx = makeContext({
       getUserProfile: jest.fn(
         () =>
-          new Promise(resolve => {
-            pendingTimer = setTimeout(() => resolve({ displayName: "Slow" }), 1000);
+          new Promise<object>(resolve => {
+            pendingTimer = setTimeout(() => {
+              resolve({ displayName: "Slow" });
+            }, 1000);
           })
       ),
     });
@@ -93,7 +109,7 @@ describe("middleware/profile setLineProfile", () => {
       expect(ctx.setState).not.toHaveBeenCalled();
       expect(redis.set).not.toHaveBeenCalled();
     } finally {
-      if (pendingTimer) clearTimeout(pendingTimer);
+      clearTimeout(pendingTimer);
     }
   });
 

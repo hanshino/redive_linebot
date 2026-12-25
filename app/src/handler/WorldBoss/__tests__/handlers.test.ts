@@ -1,3 +1,27 @@
+import * as CatalogServiceModule from "../../../service/WorldBossCatalogService";
+import * as SeasonServiceModule from "../../../service/WorldBossSeasonService";
+import * as BattleServiceModule from "../../../service/WorldBossBattleService";
+import * as AttackServiceModule from "../../../service/WorldBossAttackService";
+import * as WorldBossRoundEffectModule from "../../../model/application/WorldBossRoundEffect";
+import * as UserModelModule from "../../../model/application/UserModel";
+import express, { type IRoute, type Router } from "express";
+import supertest from "supertest";
+import { throughApi } from "../../../../__tests__/helpers/throughApi";
+import { DefaultLogger } from "../../../util/Logger";
+import { toApiError } from "..";
+import * as adminHandlers from "../admin";
+import * as publicHandlers from "../public";
+import type * as Validation from "../../../middleware/validation";
+import type { SettledReward } from "../../../model/application/WorldBossSeasonReward";
+import type { Boss } from "../../../model/application/WorldBoss";
+import type { SourceHistoryRow } from "../../../model/application/WorldBossRoundEffect";
+import type * as AdminRouterModule from "../../../router/admin";
+import type * as ApiRouterModule from "../../../router/api";
+import type * as WorldBossRouters from "../../../router/WorldBoss";
+import type { AttackOutcome } from "../../../service/WorldBossAttackService";
+import type { BattleStatus, OpenedSeason } from "../../../service/WorldBossSeasonService";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
+
 jest.mock("../../../service/WorldBossCatalogService", () => ({
   listBosses: jest.fn(),
   createBoss: jest.fn(),
@@ -29,21 +53,19 @@ jest.mock("../../../model/application/WorldBossRoundEffect", () => ({
   listSeasonHistoryByConsumer: jest.fn(),
 }));
 jest.mock("../../../model/application/UserModel", () => ({ getDisplayNames: jest.fn() }));
-const CatalogService = require("../../../service/WorldBossCatalogService");
-const ActualCatalogService = jest.requireActual("../../../service/WorldBossCatalogService");
-const SeasonService = require("../../../service/WorldBossSeasonService");
-const BattleService = require("../../../service/WorldBossBattleService");
-const AttackService = require("../../../service/WorldBossAttackService");
-const WorldBossRoundEffect = require("../../../model/application/WorldBossRoundEffect");
-const UserModel = require("../../../model/application/UserModel");
-const express = require("express");
-const supertest = require("supertest");
-const { throughApi } = require("../../../../__tests__/helpers/throughApi");
-const { DefaultLogger } = require("../../../util/Logger");
-const { toApiError } = require("..");
+
+const CatalogService = jest.mocked(CatalogServiceModule);
+const SeasonService = jest.mocked(SeasonServiceModule);
+const BattleService = jest.mocked(BattleServiceModule);
+const AttackService = jest.mocked(AttackServiceModule);
+const WorldBossRoundEffect = jest.mocked(WorldBossRoundEffectModule);
+const UserModel = jest.mocked(UserModelModule);
+const ActualCatalogService = jest.requireActual<typeof CatalogServiceModule>(
+  "../../../service/WorldBossCatalogService"
+);
 // The handlers throw; the router's translation and the API error handler answer.
-const admin = throughApi(require("../admin"), toApiError);
-const publicHandler = throughApi(require("../public"), toApiError);
+const admin = throughApi(adminHandlers, toApiError);
+const publicHandler = throughApi(publicHandlers, toApiError);
 
 function response() {
   const res = {
@@ -54,13 +76,34 @@ function response() {
   return res;
 }
 
-function request({ body = {}, params = {}, query = {}, userId = "Uworldboss", displayName } = {}) {
+function request({
+  body = {},
+  params = {},
+  query = {},
+  userId = "Uworldboss",
+  displayName,
+}: {
+  body?: unknown;
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  userId?: string;
+  displayName?: string;
+} = {}) {
   return { body, params, query, profile: { userId, displayName } };
 }
 
-function error(code) {
+function error(code: string) {
   return Object.assign(new Error(code), { code });
 }
+
+/** Stands in for a catalog write: runs the real validation, which rejects a bad input. */
+const rejectInvalid = (input: unknown): Promise<number> =>
+  new Promise(resolve => {
+    ActualCatalogService.normalizeBossInput(input);
+    resolve(1);
+  });
+
+type SeasonRows = Awaited<ReturnType<typeof SeasonServiceModule.listSeasons>>;
 
 const bossRows = [
   {
@@ -76,14 +119,14 @@ const seasonRows = [
   {
     id: 8,
     name: "S2",
-    status: "active",
+    status: "active" as const,
     start_time: new Date("2026-07-20T01:00:00.000Z"),
     end_time: new Date("2026-07-21T01:00:00.000Z"),
     settled_at: null,
     created_at: new Date("2026-07-19T00:00:00.000Z"),
     updated_at: new Date("2026-07-20T01:00:00.000Z"),
   },
-  { id: 7, name: "S1", status: "settled" },
+  { id: 7, name: "S1", status: "settled" as const },
 ];
 const status = {
   season: {
@@ -101,7 +144,7 @@ const status = {
     max_hp: position === 1 ? "9007199254740994" : "200",
     created_at: new Date("2026-07-20T01:00:00.000Z"),
     world_boss_id: position,
-    name: `王${position}`,
+    name: `王${String(position)}`,
   })),
   ended: false,
 };
@@ -179,44 +222,45 @@ const rewardTiers = [
 ];
 const costs = { standardCost: 8, skillCost: 6, skillName: "奮力揮擊", skillDescription: "說明" };
 
-const displayNames = { Utaker: "接棒者", Usource: "留效果的人" };
+const displayNames = new Map(Object.entries({ Utaker: "接棒者", Usource: "留效果的人" }));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  CatalogService.listBosses.mockResolvedValue(bossRows);
+  CatalogService.listBosses.mockResolvedValue(partial<Boss[]>(bossRows));
   CatalogService.createBoss.mockResolvedValue(3);
   CatalogService.updateBoss.mockResolvedValue(1);
   CatalogService.deleteBoss.mockResolvedValue(1);
-  SeasonService.listSeasons.mockResolvedValue(seasonRows);
+  SeasonService.listSeasons.mockResolvedValue(partial<SeasonRows>(seasonRows));
   SeasonService.createSeason.mockResolvedValue(9);
   SeasonService.updateSeason.mockResolvedValue(8);
   SeasonService.deleteSeason.mockResolvedValue(8);
-  SeasonService.openSeason.mockResolvedValue({ seasonId: 8, cycleNo: 3, rounds: status.rounds });
-  SeasonService.getBattleStatus.mockResolvedValue(status);
+  SeasonService.openSeason.mockResolvedValue(
+    partial<OpenedSeason>({ seasonId: 8, cycleNo: 3, rounds: status.rounds })
+  );
+  SeasonService.getBattleStatus.mockResolvedValue(partial<BattleStatus>(status));
   SeasonService.getRanking.mockResolvedValue([
     { user_id: "Uone", display_name: "玩家甲", total_score: "500", ranking: 1 },
   ]);
-  SeasonService.getLatestSettledResult.mockResolvedValue(latestReward);
+  SeasonService.getLatestSettledResult.mockResolvedValue(stub(latestReward));
   BattleService.getRemainingDailyCost.mockResolvedValue({ limit: 100, used: 20, remaining: 80 });
   SeasonService.getUserSeasonStats.mockResolvedValue(seasonStats);
   SeasonService.getUserRank.mockResolvedValue(4);
   SeasonService.getRewardTiers.mockResolvedValue(rewardTiers);
   AttackService.getLoadout.mockResolvedValue({ jobKey: "adventurer", level: 42, costs });
-  WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(effectHistoryRows);
-  WorldBossRoundEffect.listSeasonHistoryByConsumer.mockResolvedValue([]);
-  UserModel.getDisplayNames.mockImplementation(
-    async ids =>
-      new Map(
-        [...new Set(ids)]
-          .filter(id => Object.hasOwn(displayNames, id))
-          .map(id => [id, displayNames[id]])
-      )
+  WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(
+    partial<SourceHistoryRow[]>(effectHistoryRows)
   );
-  AttackService.attack.mockResolvedValue({
-    result: attackResult,
-    announcementQueued: true,
-    latestReward: null,
-  });
+  WorldBossRoundEffect.listSeasonHistoryByConsumer.mockResolvedValue([]);
+  UserModel.getDisplayNames.mockImplementation(ids =>
+    Promise.resolve(new Map([...displayNames].filter(([id]) => ids.includes(id))))
+  );
+  AttackService.attack.mockResolvedValue(
+    partial<AttackOutcome>({
+      result: attackResult,
+      announcementQueued: true,
+      latestReward: null,
+    })
+  );
 });
 
 describe("World Boss admin boss handlers", () => {
@@ -226,7 +270,7 @@ describe("World Boss admin boss handlers", () => {
     await admin.listBosses(request(), res);
 
     expect(CatalogService.listBosses).toHaveBeenCalledWith();
-    expect(res.json.mock.calls[0][0].map(row => row.id)).toEqual([1, 2]);
+    expect(res.json.mock.calls[0][0].map((row: { id: number }) => row.id)).toEqual([1, 2]);
     expect(res.json.mock.calls[0][0][0]).toMatchObject({
       created_at: "2026-07-19T01:02:03.000Z",
       updated_at: "2026-07-19T04:05:06.000Z",
@@ -240,11 +284,9 @@ describe("World Boss admin boss handlers", () => {
     [{ name: "炎龍", hp_weight: "NaN" }, "INVALID_HP_WEIGHT"],
     [{ name: "炎龍", hp_weight: "Infinity" }, "INVALID_HP_WEIGHT"],
   ])("answers 400 when the catalog rejects create payload %#", async (body, code) => {
-    // What a valid boss is lives in the catalog (WorldBossCatalogService.test.js); the
+    // What a valid boss is lives in the catalog (WorldBossCatalogService.test.ts); the
     // handler only hands the body over and reports the catalog's verdict.
-    CatalogService.createBoss.mockImplementation(async input =>
-      ActualCatalogService.normalizeBossInput(input)
-    );
+    CatalogService.createBoss.mockImplementation(rejectInvalid);
     const res = response();
 
     await admin.createBoss(request({ body }), res);
@@ -291,9 +333,7 @@ describe("World Boss admin boss handlers", () => {
 
   it("validates update and maps referenced deletes to conflict", async () => {
     const invalidRes = response();
-    CatalogService.updateBoss.mockImplementationOnce(async (_id, input) =>
-      ActualCatalogService.normalizeBossInput(input)
-    );
+    CatalogService.updateBoss.mockImplementationOnce((_id, input) => rejectInvalid(input));
     await admin.updateBoss(
       request({ params: { id: "2" }, body: { name: "炎龍", hp_weight: -1 } }),
       invalidRes
@@ -317,7 +357,7 @@ describe("World Boss admin season handlers", () => {
     await admin.listSeasons(request(), res);
 
     expect(SeasonService.listSeasons).toHaveBeenCalledWith();
-    expect(res.json.mock.calls[0][0].map(row => row.id)).toEqual([8, 7]);
+    expect(res.json.mock.calls[0][0].map((row: { id: number }) => row.id)).toEqual([8, 7]);
     expect(res.json.mock.calls[0][0][0]).toMatchObject({
       start_time: "2026-07-20T01:00:00.000Z",
       end_time: "2026-07-21T01:00:00.000Z",
@@ -446,19 +486,23 @@ describe("World Boss admin season handlers", () => {
     ["updateSeason", "01", "updateSeason"],
     ["deleteSeason", "NaN", "deleteSeason"],
     ["openSeason", "-1", "openSeason"],
-  ])("rejects invalid path ids for %s before service", async (handler, id, serviceMethod) => {
-    const res = response();
-    const body = handler === "updateBoss" ? { name: "炎龍", hp_weight: 1 } : {};
+  ] as const)(
+    "rejects invalid path ids for %s before service",
+    async (handler, id, serviceMethod) => {
+      const res = response();
+      const body = handler === "updateBoss" ? { name: "炎龍", hp_weight: 1 } : {};
 
-    await admin[handler](request({ params: { id }, body }), res);
+      await admin[handler](request({ params: { id }, body }), res);
 
-    const service = ["updateBoss", "deleteBoss"].includes(serviceMethod)
-      ? CatalogService
-      : SeasonService;
-    expect(service[serviceMethod]).not.toHaveBeenCalled();
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith({ error: "INVALID_ID" });
-  });
+      const called =
+        serviceMethod === "updateBoss" || serviceMethod === "deleteBoss"
+          ? CatalogService[serviceMethod]
+          : SeasonService[serviceMethod];
+      expect(called).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({ error: "INVALID_ID" });
+    }
+  );
 
   it("opens immediately without passing any client time", async () => {
     const res = response();
@@ -535,15 +579,17 @@ describe("World Boss public handlers", () => {
     // Guards the exact false-green Lane D found: the service stopped producing
     // `total_damage`, but the handler forwarded rows verbatim, so the test stayed green
     // while the board rendered blanks. A stray damage column must not survive the DTO.
-    SeasonService.getRanking.mockResolvedValue([
-      {
-        user_id: "Uone",
-        display_name: "玩家甲",
-        total_score: "900",
-        ranking: 1,
-        total_damage: "7",
-      },
-    ]);
+    SeasonService.getRanking.mockResolvedValue(
+      stub([
+        {
+          user_id: "Uone",
+          display_name: "玩家甲",
+          total_score: "900",
+          ranking: 1,
+          total_damage: "7",
+        },
+      ])
+    );
     const res = response();
 
     await publicHandler.leaderboard(request(), res);
@@ -614,7 +660,9 @@ describe("World Boss public handlers", () => {
   });
 
   it("keeps an ended-but-unsettled active season available to leaderboard and me", async () => {
-    SeasonService.getBattleStatus.mockResolvedValue({ ...status, ended: true });
+    SeasonService.getBattleStatus.mockResolvedValue(
+      partial<BattleStatus>({ ...status, ended: true })
+    );
     const leaderboardRes = response();
     await publicHandler.leaderboard(request(), leaderboardRes);
     expect(SeasonService.getRanking).toHaveBeenCalledWith("8", 50);
@@ -743,7 +791,9 @@ describe("World Boss public handlers", () => {
   });
 
   it("tolerates a v1 latestReward whose totalScore is null", async () => {
-    SeasonService.getLatestSettledResult.mockResolvedValue({ ...latestReward, totalScore: null });
+    SeasonService.getLatestSettledResult.mockResolvedValue(
+      stub({ ...latestReward, totalScore: null })
+    );
     const res = response();
 
     await publicHandler.me(request({ userId: "Ume" }), res);
@@ -766,7 +816,9 @@ describe("World Boss public handlers", () => {
       consumed_by_user_id: index % 2 ? "Utaker" : null,
       consumed_at: index % 2 ? new Date("2026-07-20T02:05:00.000Z") : null,
     }));
-    WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(rows);
+    WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(
+      partial<SourceHistoryRow[]>(rows)
+    );
     const res = response();
 
     await publicHandler.me(request({ userId: "Ume" }), res);
@@ -782,7 +834,9 @@ describe("World Boss public handlers", () => {
     expect(UserModel.getDisplayNames).toHaveBeenCalledWith(new Array(25).fill("Utaker"));
     const { effects } = res.json.mock.calls[0][0].current;
     expect(effects.left).toHaveLength(50);
-    expect(effects.left.map(row => row.effectId)).toEqual(rows.map(row => String(row.id)));
+    expect(effects.left.map((row: { effectId: string }) => row.effectId)).toEqual(
+      rows.map(row => row.id)
+    );
     expect(effects.left[0].effectId).toBe("500");
     expect(effects.left.at(-1).effectId).toBe("451");
   });
@@ -799,17 +853,19 @@ describe("World Boss public handlers", () => {
   });
 
   it("keeps consumedBy.displayName null when the consumer has no stored profile", async () => {
-    WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue([
-      {
-        id: "31",
-        round_id: "21",
-        effect_type: "banner",
-        value: "25",
-        created_at: new Date("2026-07-20T02:00:00.000Z"),
-        consumed_by_user_id: "Unameless",
-        consumed_at: new Date("2026-07-20T02:05:00.000Z"),
-      },
-    ]);
+    WorldBossRoundEffect.listSeasonHistoryBySource.mockResolvedValue(
+      partial<SourceHistoryRow[]>([
+        {
+          id: "31",
+          round_id: "21",
+          effect_type: "banner",
+          value: "25",
+          created_at: new Date("2026-07-20T02:00:00.000Z"),
+          consumed_by_user_id: "Unameless",
+          consumed_at: new Date("2026-07-20T02:05:00.000Z"),
+        },
+      ])
+    );
     const res = response();
 
     await publicHandler.me(request({ userId: "Ume" }), res);
@@ -872,10 +928,12 @@ describe("World Boss public handlers", () => {
 
   it("preserves an exact active season ID through leaderboard and me", async () => {
     const exactSeasonId = "9007199254740993";
-    SeasonService.getBattleStatus.mockResolvedValue({
-      ...status,
-      season: { ...status.season, id: exactSeasonId },
-    });
+    SeasonService.getBattleStatus.mockResolvedValue(
+      partial<BattleStatus>({
+        ...status,
+        season: { ...status.season, id: exactSeasonId },
+      })
+    );
     SeasonService.getUserSeasonStats.mockResolvedValue({
       ...seasonStats,
       seasonId: exactSeasonId,
@@ -898,10 +956,12 @@ describe("World Boss public handlers", () => {
 
   it("serializes exact ids, scores and damage as strings without JSON BigInt", async () => {
     const seasonId = "9007199254740993";
-    SeasonService.getBattleStatus.mockResolvedValue({
-      ...status,
-      season: { ...status.season, id: seasonId },
-    });
+    SeasonService.getBattleStatus.mockResolvedValue(
+      partial<BattleStatus>({
+        ...status,
+        season: { ...status.season, id: seasonId },
+      })
+    );
     SeasonService.getRanking.mockResolvedValue([
       { user_id: "Uexact", display_name: null, total_score: "9007199254740993", ranking: 1 },
       { user_id: "Ulower", display_name: null, total_score: "9007199254740992", ranking: 2 },
@@ -917,12 +977,14 @@ describe("World Boss public handlers", () => {
         overkill: "9007199254740992",
       },
     });
-    SeasonService.getLatestSettledResult.mockResolvedValue({
-      ...latestReward,
-      seasonId,
-      totalScore: "9007199254740993",
-      totalDamage: "9007199254740991",
-    });
+    SeasonService.getLatestSettledResult.mockResolvedValue(
+      stub({
+        ...latestReward,
+        seasonId,
+        totalScore: "9007199254740993",
+        totalDamage: "9007199254740991",
+      })
+    );
 
     const leaderboardRes = response();
     await publicHandler.leaderboard(request(), leaderboardRes);
@@ -954,7 +1016,9 @@ describe("World Boss public handlers", () => {
       ...Object.values(payload.current.damage),
       payload.latestReward.totalScore,
       payload.latestReward.totalDamage,
-      ...leaderboardRes.json.mock.calls[0][0].rows.map(row => row.total_score),
+      ...leaderboardRes.json.mock.calls[0][0].rows.map(
+        (row: { total_score: string }) => row.total_score
+      ),
     ]) {
       expect(typeof value).toBe("string");
     }
@@ -968,7 +1032,7 @@ describe("World Boss public handlers", () => {
     expect(badRes.status).toHaveBeenCalledWith(400);
 
     const databaseError = new Error("database unavailable");
-    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     SeasonService.getBattleStatus.mockRejectedValueOnce(databaseError);
     const failedRes = response();
     await publicHandler.status(request(), failedRes);
@@ -1008,7 +1072,7 @@ describe("World Boss attack handler", () => {
   });
 
   // The round id and attack type are validated once, by the attack service (see
-  // WorldBossAttackService.test.js "input validation"); the handler forwards them as sent.
+  // WorldBossAttackService.test.ts "input validation"); the handler forwards them as sent.
   it.each([
     [undefined, { roundId: undefined, attackType: undefined }],
     [{}, { roundId: undefined, attackType: undefined }],
@@ -1080,7 +1144,9 @@ describe("World Boss attack handler", () => {
   );
 
   it.each([21, "21"])("answers the round id %p as a canonical string", async roundId => {
-    AttackService.attack.mockResolvedValue({ result: attackResult, announcementQueued: false });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({ result: attackResult, announcementQueued: false })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body: { ...body, roundId } }), res);
@@ -1089,12 +1155,17 @@ describe("World Boss attack handler", () => {
   });
 
   it("returns the private success DTO with exact big integers and the announcement flag", async () => {
-    const reward = { rewardId: 42, paidAt: new Date("2026-07-19T12:00:00.000Z") };
-    AttackService.attack.mockResolvedValue({
-      result: attackResult,
-      announcementQueued: true,
-      latestReward: reward,
+    const reward: SettledReward = stub({
+      rewardId: 42,
+      paidAt: new Date("2026-07-19T12:00:00.000Z"),
     });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({
+        result: attackResult,
+        announcementQueued: true,
+        latestReward: reward,
+      })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body: { ...body, roundId: "21" } }), res);
@@ -1139,19 +1210,21 @@ describe("World Boss attack handler", () => {
 
   it("keeps the three damage layers consistent and BIGINT-exact as strings", async () => {
     // raw + effect - effective === overkill, at magnitudes a JS number would round.
-    AttackService.attack.mockResolvedValue({
-      result: {
-        ...attackResult,
-        rawDamage: "9007199254740993",
-        effectDamage: "9007199254740993",
-        effectiveDamage: "9007199254740991",
-        overkillDamage: "9007199254740995",
-        seasonTotalScore: "18014398509481986",
-        seasonTotalDamage: "9007199254740991",
-      },
-      announcementQueued: false,
-      latestReward: null,
-    });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({
+        result: {
+          ...attackResult,
+          rawDamage: "9007199254740993",
+          effectDamage: "9007199254740993",
+          effectiveDamage: "9007199254740991",
+          overkillDamage: "9007199254740995",
+          seasonTotalScore: "18014398509481986",
+          seasonTotalDamage: "9007199254740991",
+        },
+        announcementQueued: false,
+        latestReward: null,
+      })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body }), res);
@@ -1174,16 +1247,18 @@ describe("World Boss attack handler", () => {
   });
 
   it("forwards each scoreGained kind and each effect slot verbatim when null", async () => {
-    AttackService.attack.mockResolvedValue({
-      result: {
-        ...attackResult,
-        scoreGained: { direct: "300", assist: "0", relay: "0" },
-        consumedEffect: null,
-        createdEffect: null,
-      },
-      announcementQueued: false,
-      latestReward: null,
-    });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({
+        result: {
+          ...attackResult,
+          scoreGained: { direct: "300", assist: "0", relay: "0" },
+          consumedEffect: null,
+          createdEffect: null,
+        },
+        announcementQueued: false,
+        latestReward: null,
+      })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body }), res);
@@ -1197,15 +1272,17 @@ describe("World Boss attack handler", () => {
   });
 
   it("resolves a banner relay's assist and consumed effect source name in one lookup", async () => {
-    AttackService.attack.mockResolvedValue({
-      result: {
-        ...attackResult,
-        scoreGained: { direct: "200", assist: "7", relay: "7" },
-        consumedEffect: { id: "9", type: "banner", value: "7", sourceUserId: "Usource" },
-      },
-      announcementQueued: false,
-      latestReward: null,
-    });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({
+        result: {
+          ...attackResult,
+          scoreGained: { direct: "200", assist: "7", relay: "7" },
+          consumedEffect: { id: "9", type: "banner", value: "7", sourceUserId: "Usource" },
+        },
+        announcementQueued: false,
+        latestReward: null,
+      })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body }), res);
@@ -1247,11 +1324,13 @@ describe("World Boss attack handler", () => {
   });
 
   it("still returns 200 with announcementQueued false when nothing was enqueued", async () => {
-    AttackService.attack.mockResolvedValue({
-      result: attackResult,
-      announcementQueued: false,
-      latestReward: null,
-    });
+    AttackService.attack.mockResolvedValue(
+      partial<AttackOutcome>({
+        result: attackResult,
+        announcementQueued: false,
+        latestReward: null,
+      })
+    );
     const res = response();
 
     await publicHandler.attack(request({ body }), res);
@@ -1294,7 +1373,7 @@ describe("World Boss attack handler", () => {
   });
 
   it("maps an unexpected failure to 500 without leaking the message", async () => {
-    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => {});
+    const loggedError = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
     AttackService.attack.mockRejectedValue(new Error("secret cookie=abc"));
     const res = response();
 
@@ -1309,26 +1388,54 @@ describe("World Boss attack handler", () => {
   });
 });
 
+/** What `load` returns when every module it loads is a fresh copy. */
+function isolated<T>(load: () => T): T {
+  const loaded: T[] = [];
+  jest.isolateModules(() => {
+    loaded.push(load());
+  });
+  const [result] = loaded;
+  if (result === undefined) throw new Error("the isolated modules did not load");
+  return result;
+}
+
+/** `methods` is on every express route but missing from its types. */
+const methodsOf = (route: IRoute) =>
+  (route as IRoute & { methods: Record<string, boolean> }).methods;
+
+function loadRouters() {
+  return {
+    validation: jest.requireMock<typeof Validation>("../../../middleware/validation"),
+    worldBossRouters: jest.requireActual<typeof WorldBossRouters>("../../../router/WorldBoss"),
+    api: jest.requireActual<typeof ApiRouterModule>("../../../router/api").router,
+  };
+}
+
+/** The paths and methods a router answers, in the order they were registered. */
+const routesOf = (router: Router) =>
+  router.stack.flatMap(({ route }) =>
+    route ? [{ path: route.path, methods: Object.keys(methodsOf(route)) }] : []
+  );
+
 describe("World Boss router auth wiring", () => {
   // What the admin guard rejects is covered with the real middleware in
-  // router/__tests__/adminGuard.test.js; this checks where the two routers are mounted.
+  // router/__tests__/adminGuard.test.ts; this checks where the two routers are mounted.
   it("mounts the public router behind a session and the admin router inside the guarded admin router", async () => {
-    let isolated;
-    jest.isolateModules(() => {
-      const validation = require("../../../middleware/validation");
-      const worldBossRouters = require("../../../router/WorldBoss");
-      const { router: adminRouter } = require("../../../router/admin");
-      const { router: api } = require("../../../router/api");
-      const app = express();
-      app.use(express.json());
-      app.use("/api", api);
-      isolated = { api, app, validation, worldBossRouters, adminRouter };
+    const { api, app, validation, worldBossRouters, adminRouter } = isolated(() => {
+      const routers = loadRouters();
+      const server = express();
+      server.use(express.json());
+      server.use("/api", routers.api);
+      return {
+        ...routers,
+        app: server,
+        adminRouter: jest.requireActual<typeof AdminRouterModule>("../../../router/admin").router,
+      };
     });
 
-    await supertest(isolated.app).get("/api/world-boss/status").expect(200);
-    await supertest(isolated.app).get("/api/admin/world-bosses").expect(200);
+    await supertest(app).get("/api/world-boss/status").expect(200);
+    await supertest(app).get("/api/admin/world-bosses").expect(200);
 
-    const { api, validation, worldBossRouters, adminRouter } = isolated;
     const publicIndex = api.stack.findIndex(
       layer => layer.handle === worldBossRouters.publicRouter
     );
@@ -1341,7 +1448,7 @@ describe("World Boss router auth wiring", () => {
     expect(api.stack.some(layer => layer.handle === adminRouter)).toBe(true);
     expect(api.stack.some(layer => layer.handle === worldBossRouters.adminRouter)).toBe(false);
     // The guard is the admin router's first layer; every router mounted in it comes after.
-    const firstMounted = adminRouter.stack.findIndex(layer => layer.handle && layer.handle.stack);
+    const firstMounted = adminRouter.stack.findIndex(layer => "stack" in layer.handle);
     const worldBossIndex = adminRouter.stack.findIndex(
       layer => layer.handle === worldBossRouters.adminRouter
     );
@@ -1351,22 +1458,11 @@ describe("World Boss router auth wiring", () => {
   });
 
   it("registers the required public and admin route handlers", () => {
-    const {
-      adminRouter: AdminRouter,
-      publicRouter: PublicRouter,
-    } = require("../../../router/WorldBoss");
-    const adminRoutes = AdminRouter.stack
-      .filter(layer => layer.route)
-      .map(layer => ({
-        path: layer.route.path,
-        methods: Object.keys(layer.route.methods),
-      }));
-    const publicRoutes = PublicRouter.stack
-      .filter(layer => layer.route)
-      .map(layer => ({
-        path: layer.route.path,
-        methods: Object.keys(layer.route.methods),
-      }));
+    const { adminRouter: AdminRouter, publicRouter: PublicRouter } = jest.requireActual<
+      typeof WorldBossRouters
+    >("../../../router/WorldBoss");
+    const adminRoutes = routesOf(AdminRouter);
+    const publicRoutes = routesOf(PublicRouter);
 
     expect(adminRoutes).toEqual([
       { path: "/world-bosses", methods: ["get"] },
@@ -1387,17 +1483,15 @@ describe("World Boss router auth wiring", () => {
     ]);
   });
 
-  it("puts the attack route behind verifyToken like the rest of the public router", async () => {
-    let isolated;
-    jest.isolateModules(() => {
-      const validation = require("../../../middleware/validation");
-      validation.verifyPrivilege = jest.fn(() => (req, res, next) => next());
-      const worldBossRouters = require("../../../router/WorldBoss");
-      const { router: api } = require("../../../router/api");
-      isolated = { api, validation, worldBossRouters };
+  it("puts the attack route behind verifyToken like the rest of the public router", () => {
+    const { api, validation, worldBossRouters } = isolated(() => {
+      Object.assign(jest.requireMock<typeof Validation>("../../../middleware/validation"), {
+        verifyPrivilege: jest.fn(() => (_req: unknown, _res: unknown, next: () => void) => {
+          next();
+        }),
+      });
+      return loadRouters();
     });
-
-    const { api, validation, worldBossRouters } = isolated;
     const publicIndex = api.stack.findIndex(
       layer => layer.handle === worldBossRouters.publicRouter
     );
@@ -1410,7 +1504,7 @@ describe("World Boss router auth wiring", () => {
     // Attack lives on that same guarded router, so it inherits the same gate.
     expect(
       worldBossRouters.publicRouter.stack.some(
-        layer => layer.route && layer.route.path === "/attack" && layer.route.methods.post
+        layer => layer.route?.path === "/attack" && methodsOf(layer.route)["post"] === true
       )
     ).toBe(true);
   });

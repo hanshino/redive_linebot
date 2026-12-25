@@ -1,7 +1,19 @@
-const { Context, LineContext, LineEvent } = require("../context");
-const { chain, router, text, run } = require("../router");
+import { partial, stub } from "../../../../../__tests__/helpers/partial";
+import {
+  Context,
+  LineContext,
+  LineEvent,
+  type BotState,
+  type ContextOptions,
+  type LineMessage,
+  type LineSource,
+  type RawLineEvent,
+} from "../context";
+import { chain, router, run, text } from "../router";
 
-function raw(source = { type: "user", userId: "U1" }) {
+function raw(
+  source: LineSource = { type: "user", userId: "U1" }
+): RawLineEvent & { message: LineMessage } {
   return {
     type: "message",
     timestamp: 123,
@@ -11,8 +23,35 @@ function raw(source = { type: "user", userId: "U1" }) {
   };
 }
 
-function make(options = {}) {
-  const client = {
+interface MockClient {
+  reply: jest.Mock;
+  getUserProfile: jest.Mock;
+  getGroupMemberProfile: jest.Mock;
+  getRoomMemberProfile: jest.Mock;
+  push?: unknown;
+}
+
+/** A LineContext on mocks, with the internals these tests pin down and `S` as its state. */
+interface TestContext<S> extends Omit<
+  LineContext,
+  "client" | "state" | "session" | "setState" | "resetState"
+> {
+  client: MockClient;
+  state: S;
+  session: { id: string; _state: S };
+  /** `unknown`, so that a test can check that nothing comes back. */
+  setState: (patch: object) => unknown;
+  resetState: () => unknown;
+  push?: unknown;
+  _logger: { warn: jest.Mock; error: jest.Mock };
+  _isReplied: boolean;
+  _replyMessages: object[];
+}
+
+function make<S extends object = BotState>(
+  options: { rawEvent?: RawLineEvent; initialState?: S; state?: S | null | undefined } = {}
+): TestContext<S> {
+  const client: MockClient = {
     reply: jest.fn().mockResolvedValue({ sent: true }),
     getUserProfile: jest.fn().mockResolvedValue({ name: "user" }),
     getGroupMemberProfile: jest.fn().mockResolvedValue({ name: "group" }),
@@ -20,7 +59,7 @@ function make(options = {}) {
   };
   const logger = { warn: jest.fn(), error: jest.fn() };
   const args = { rawEvent: raw(), initialState: {}, client, logger, ...options };
-  return new LineContext(args);
+  return stub(new LineContext(stub(args)));
 }
 
 // Fixed expectations characterized against the former engine.
@@ -42,12 +81,12 @@ describe("LineEvent contract", () => {
     expect(event.isMessage).toBe(true);
     expect(event.isText).toBe(true);
     expect(event.text).toBe("alias");
-    event._rawEvent.message.text = "command";
+    Object.assign(event._rawEvent.message ?? {}, { text: "command" });
     event._rawEvent.source = { type: "group", groupId: "C1", userId: "U1", id: 10 };
     event._rawEvent.timestamp = 456;
     expect(event.text).toBe("command");
     expect(event.source).toBe(input.source);
-    expect(event.source.id).toBe(10);
+    expect(event.source?.id).toBe(10);
     expect(event.timestamp).toBe(456);
     event._rawEvent = { type: "follow" };
     expect(event.rawEvent).not.toBe(input);
@@ -61,7 +100,7 @@ describe("LineEvent contract", () => {
   test("missing token differs from a present undefined token; getters preserve raw nullability", () => {
     const event = new Event({ type: "unknown" });
     expect(event.destination).toBeNull();
-    expect(new Event({}, { destination: "" }).destination).toBeNull();
+    expect(new Event(stub({}), { destination: "" }).destination).toBeNull();
     expect(event.timestamp).toBeUndefined();
     expect(event.replyToken).toBeNull();
     event._rawEvent.replyToken = undefined;
@@ -80,10 +119,10 @@ describe("LineEvent contract", () => {
     expect(event.isPayload).toBe(true);
     expect(event.payload).toBe('{"action":"run"}');
     expect(event.postback).toBe(event.rawEvent.postback);
-    event._rawEvent.postback.data = "not JSON";
+    Object.assign(event._rawEvent.postback ?? {}, { data: "not JSON" });
     expect(event.payload).toBe("not JSON");
     event._rawEvent.type = "other";
-    expect(event.postback.data).toBe("not JSON");
+    expect(event.postback?.data).toBe("not JSON");
     expect(event.isPostback).toBe(false);
     expect(event.isPayload).toBe(false);
     expect(event.payload).toBeNull();
@@ -92,18 +131,18 @@ describe("LineEvent contract", () => {
   test.each(["follow", "unfollow", "join", "leave", "memberJoined", "memberLeft"])(
     "%s getters use exact type and live source/member references",
     type => {
-      const source = { type: "group", groupId: "C1" };
+      const source: LineSource = { type: "group", groupId: "C1" };
       const joined = { members: [{ type: "user", userId: "U1" }] };
       const left = { members: [{ type: "user", userId: "U2" }] };
       const event = new Event({ type, source, joined, left });
-      const flag = `is${type[0].toUpperCase()}${type.slice(1)}`;
+      const flag = `is${type.charAt(0).toUpperCase()}${type.slice(1)}`;
       const members = type === "memberJoined" ? joined : left;
       const isMember = type.startsWith("member");
-      expect(event[flag]).toBe(true);
-      expect(event[type]).toBe(isMember ? members : source);
+      expect(Reflect.get(event, flag)).toBe(true);
+      expect(Reflect.get(event, type)).toBe(isMember ? members : source);
       event._rawEvent.type = type.toUpperCase();
-      expect(event[flag]).toBe(false);
-      expect(event[type]).toBe(isMember ? members : null);
+      expect(Reflect.get(event, flag)).toBe(false);
+      expect(Reflect.get(event, type)).toBe(isMember ? members : null);
     }
   );
 
@@ -122,8 +161,8 @@ describe("Context contract", () => {
     "falsy persisted state %p gets isolated deep defaults",
     state => {
       const initialState = { nested: { list: [1] }, keep: true };
-      const first = make({ initialState, state });
-      const second = make({ initialState, state });
+      const first = make({ initialState, state: stub(state) });
+      const second = make({ initialState, state: stub(state) });
       expect(first.state).toEqual(initialState);
       expect(first.state).toBe(first.session._state);
       expect(first.state).not.toBe(initialState);
@@ -135,8 +174,13 @@ describe("Context contract", () => {
   );
 
   test("persisted state is reused without defaults; setState shallow-replaces; reset deep-clones", () => {
-    const initialState = { nested: { default: true }, newDefault: true };
-    const persisted = { nested: { a: 1, b: 2 }, keep: 3 };
+    interface State {
+      nested?: { default?: boolean; a?: number; b?: number };
+      newDefault?: boolean;
+      keep?: number;
+    }
+    const initialState: State = { nested: { default: true }, newDefault: true };
+    const persisted: State = { nested: { a: 1, b: 2 }, keep: 3 };
     const ctx = make({ initialState, state: persisted });
     expect(ctx.state).toBe(persisted);
     expect(ctx.state.newDefault).toBeUndefined();
@@ -163,7 +207,7 @@ describe("Context contract", () => {
       expect(ctx.isReplied).toBe(false);
       for (let i = 0; i < count; i++) expect(ctx.replyText(String(i))).toBeUndefined();
       expect(ctx.client.reply).not.toHaveBeenCalled();
-      expect(await ctx.handlerDidEnd()).toBeUndefined();
+      await expect(ctx.handlerDidEnd()).resolves.toBeUndefined();
       expect(ctx.client.reply).toHaveBeenCalledTimes(1);
       expect(ctx.client.reply).toHaveBeenCalledWith(
         "reply-token",
@@ -180,14 +224,14 @@ describe("Context contract", () => {
     const options = { sender: { name: "bot" }, quoteToken: "q", quickReply: { items: [] } };
     const contents = { type: "bubble", body: { type: "box", layout: "vertical", contents: [] } };
     const custom = { type: "textV2", text: "{name}", substitution: { name: { type: "mention" } } };
-    ctx.replyText("text", { ...options, text: "override" });
-    ctx.replyFlex("alt", contents, options);
-    ctx.replyImage({ originalContentUrl: "original", previewImageUrl: "" }, options);
-    ctx.replyImage(
+    void ctx.replyText("text", { ...options, text: "override" });
+    void ctx.replyFlex("alt", contents, options);
+    void ctx.replyImage({ originalContentUrl: "original", previewImageUrl: "" }, options);
+    void ctx.replyImage(
       { originalContentUrl: "original", previewImageUrl: "preview" },
       { type: "custom" }
     );
-    ctx.reply([custom]);
+    void ctx.reply([custom]);
     await ctx.handlerDidEnd();
     const messages = ctx.client.reply.mock.calls[0][1];
     expect(messages).toEqual([
@@ -205,7 +249,7 @@ describe("Context contract", () => {
     "late reply uses immediate path even after batch flush=%p",
     async queued => {
       const ctx = make();
-      if (queued) ctx.replyText("queued");
+      if (queued) void ctx.replyText("queued");
       await ctx.handlerDidEnd();
       const response = { late: true };
       ctx.client.reply.mockImplementation(() => {
@@ -225,7 +269,7 @@ describe("Context contract", () => {
     const input = raw();
     delete input.replyToken;
     const ctx = make({ rawEvent: input });
-    ctx.replyText("queued");
+    void ctx.replyText("queued");
     await ctx.handlerDidEnd();
     expect(ctx.client.reply).not.toHaveBeenCalled();
     expect(ctx.isReplied).toBe(false);
@@ -238,7 +282,7 @@ describe("Context contract", () => {
     const ctx = make();
     const error = new Error("LINE rejection");
     ctx.client.reply.mockRejectedValue(error);
-    ctx.replyText("queued");
+    void ctx.replyText("queued");
     await expect(ctx.handlerDidEnd()).rejects.toBe(error);
     expect(ctx.isReplied).toBe(false);
     await ctx.handlerDidEnd();
@@ -250,18 +294,18 @@ describe("Context contract", () => {
   });
 
   test.each(["user", "group", "room"])("getUserProfile dispatches %s source", async type => {
-    const source = { type, userId: "U1", [`${type}Id`]: `${type}-id` };
-    const ctx = make({ rawEvent: raw(source) });
-    expect(ctx.session.id).toBe(`line:${source[`${type}Id`]}`);
+    const source: Record<string, string> = { type, userId: "U1", [`${type}Id`]: `${type}-id` };
+    const ctx = make({ rawEvent: raw(stub(source)) });
+    expect(ctx.session.id).toBe(`line:${String(source[`${type}Id`])}`);
     expect(await ctx.getUserProfile()).toEqual({ name: type });
     for (const [sourceType, method] of [
       ["user", "getUserProfile"],
       ["group", "getGroupMemberProfile"],
       ["room", "getRoomMemberProfile"],
-    ]) {
+    ] as const) {
       if (sourceType !== type) expect(ctx.client[method]).not.toHaveBeenCalled();
       else {
-        const args = type === "user" ? [source.userId] : [source[`${type}Id`], source.userId];
+        const args = type === "user" ? [source["userId"]] : [source[`${type}Id`], source["userId"]];
         expect(ctx.client[method]).toHaveBeenCalledWith(...args);
         const error = new Error("profile unavailable");
         ctx.client[method].mockRejectedValue(error);
@@ -274,7 +318,7 @@ describe("Context contract", () => {
 describe("native-specific context contract", () => {
   test("six-message batch preserves the sixth message instead of legacy truncation", async () => {
     const ctx = make();
-    for (let i = 0; i < 6; i++) ctx.replyText(String(i));
+    for (let i = 0; i < 6; i++) void ctx.replyText(String(i));
     await ctx.handlerDidEnd();
     expect(ctx.client.reply).toHaveBeenCalledTimes(1);
     expect(ctx.client.reply.mock.calls[0][1]).toEqual([
@@ -303,7 +347,7 @@ describe("native-specific context contract", () => {
   });
 
   test("state writes after persistence warn but still change memory", () => {
-    const ctx = make({ initialState: { nested: {} } });
+    const ctx = make<{ nested?: object; late?: boolean }>({ initialState: { nested: {} } });
     expect(ctx.isSessionWritten).toBe(false);
     ctx.setState({ before: true });
     expect(ctx._logger.warn).not.toHaveBeenCalled();
@@ -321,7 +365,7 @@ describe("native-specific context contract", () => {
 
   test("base context without a session warns and never writes", () => {
     const logger = { warn: jest.fn() };
-    const ctx = new Context({ logger });
+    const ctx = new Context(partial<ContextOptions>({ logger }));
     expect(ctx.session).toBeNull();
     expect(ctx.state).toEqual({});
     ctx.setState({ lost: true });
@@ -337,8 +381,8 @@ describe("native-specific context contract", () => {
       const error = new Error("too many messages");
       if (reject) ctx.client.reply.mockRejectedValue(error);
       const messages = Array.from({ length: 6 }, (_, i) => ({ type: "text", text: String(i) }));
-      ctx.reply(messages.slice(0, 3));
-      ctx.reply(messages.slice(3));
+      void ctx.reply(messages.slice(0, 3));
+      void ctx.reply(messages.slice(3));
       if (reject) await expect(ctx.handlerDidEnd()).rejects.toBe(error);
       else await ctx.handlerDidEnd();
       expect(ctx.client.reply).toHaveBeenCalledTimes(1);
@@ -389,17 +433,19 @@ describe("native-specific context contract", () => {
 
   test("profile/alias-style raw mutations are visible to subsequent routing", async () => {
     const ctx = make({ initialState: { userDatas: {} } });
-    const action = jest.fn(context => context.event.source.id);
+    const action = jest.fn((context: LineContext) => context.event.source?.id);
     const entry = chain([
-      (context, { next }) => {
-        context.event._rawEvent.source = { ...context.event.source, id: 123, displayName: "name" };
-        context.event._rawEvent.message.text = "command";
+      (context: LineContext, { next }: { next: unknown }) => {
+        Object.assign(context.event._rawEvent, {
+          source: { ...context.event.source, id: 123, displayName: "name" },
+        });
+        Object.assign(context.event._rawEvent.message ?? {}, { text: "command" });
         return next;
       },
       router([text("command", action)]),
     ]);
     expect(await run(entry, ctx)).toBe(123);
     expect(action).toHaveBeenCalledTimes(1);
-    expect(ctx.event.source.displayName).toBe("name");
+    expect(ctx.event.source?.displayName).toBe("name");
   });
 });

@@ -1,4 +1,8 @@
-const Status = require("../Status");
+import * as Status from "../Status";
+import { partial } from "../../../../../__tests__/helpers/partial";
+
+type ScenarioInput = Parameters<typeof Status._internal.resolveScenario>[0];
+type FlagInput = Parameters<typeof Status._internal.buildFlag>[0];
 
 const baseInput = {
   displayName: "測試者",
@@ -19,43 +23,34 @@ const baseInput = {
   liffUriSummary: "https://liff.line.me/test/prestige?view=summary",
 };
 
-function findText(node, predicate) {
-  if (!node) return null;
-  if (Array.isArray(node)) {
-    for (const c of node) {
-      const f = findText(c, predicate);
-      if (f) return f;
-    }
-    return null;
-  }
-  if (typeof node !== "object") return null;
+function findText(node: unknown, predicate: (text: string) => boolean): string | null {
+  if (typeof node !== "object" || node === null) return null;
   if (
+    "type" in node &&
     (node.type === "text" || node.type === "span") &&
+    "text" in node &&
     typeof node.text === "string" &&
     predicate(node.text)
   )
     return node.text;
   for (const v of Object.values(node)) {
     const f = findText(v, predicate);
-    if (f) return f;
+    if (f !== null) return f;
   }
   return null;
 }
 
-function findActionUri(node) {
-  if (!node) return null;
-  if (Array.isArray(node)) {
-    for (const c of node) {
-      const f = findActionUri(c);
-      if (f) return f;
+function findActionUri(node: unknown): unknown {
+  if (typeof node !== "object" || node === null) return null;
+  if ("action" in node) {
+    const { action } = node;
+    if (typeof action === "object" && action !== null && "type" in action && "uri" in action) {
+      if (action.type === "uri") return action.uri;
     }
-    return null;
   }
-  if (typeof node !== "object") return null;
-  if (node.action && node.action.type === "uri") return node.action.uri;
   for (const v of Object.values(node)) {
     const f = findActionUri(v);
-    if (f) return f;
+    if (f !== null) return f;
   }
   return null;
 }
@@ -64,30 +59,40 @@ describe("Prestige/Status._internal", () => {
   const { resolveScenario, buildFlag, formatTrialRestriction } = Status._internal;
 
   it("classifies honeymoon when prestigeCount=0 and no trial", () => {
-    expect(resolveScenario({ awakened: false, prestigeCount: 0 })).toBe("honeymoon");
+    expect(resolveScenario(partial<ScenarioInput>({ awakened: false, prestigeCount: 0 }))).toBe(
+      "honeymoon"
+    );
   });
   it("classifies active when activeTrial present", () => {
-    expect(resolveScenario({ awakened: false, prestigeCount: 1, activeTrial: { id: 1 } })).toBe(
-      "active"
-    );
+    expect(
+      resolveScenario(
+        partial<ScenarioInput>({ awakened: false, prestigeCount: 1, activeTrial: { id: 1 } })
+      )
+    ).toBe("active");
   });
   it("classifies ready when readyTrial present", () => {
-    expect(resolveScenario({ awakened: false, prestigeCount: 2, readyTrial: { star: 3 } })).toBe(
-      "ready"
-    );
+    expect(
+      resolveScenario(
+        partial<ScenarioInput>({ awakened: false, prestigeCount: 2, readyTrial: { star: 3 } })
+      )
+    ).toBe("ready");
   });
   it("classifies awakened over everything else", () => {
     expect(
-      resolveScenario({
-        awakened: true,
-        prestigeCount: 5,
-        activeTrial: { id: 1 },
-        readyTrial: { star: 5 },
-      })
+      resolveScenario(
+        partial<ScenarioInput>({
+          awakened: true,
+          prestigeCount: 5,
+          activeTrial: { id: 1 },
+          readyTrial: { star: 5 },
+        })
+      )
     ).toBe("awakened");
   });
   it("classifies between-cycles when prestige > 0 with no trial", () => {
-    expect(resolveScenario({ awakened: false, prestigeCount: 2 })).toBe("between");
+    expect(resolveScenario(partial<ScenarioInput>({ awakened: false, prestigeCount: 2 }))).toBe(
+      "between"
+    );
   });
 
   it("formats xp_multiplier restriction", () => {
@@ -113,20 +118,24 @@ describe("Prestige/Status._internal", () => {
   });
 
   it("builds honeymoon flag", () => {
-    expect(buildFlag({ scenario: "honeymoon", prestigeCount: 0 })).toBe("🌱 蜜月期");
+    expect(buildFlag(partial<FlagInput>({ scenario: "honeymoon", prestigeCount: 0 }))).toBe(
+      "🌱 蜜月期"
+    );
   });
   it("builds awakened flag", () => {
-    expect(buildFlag({ scenario: "awakened", prestigeCount: 5 })).toBe(
+    expect(buildFlag(partial<FlagInput>({ scenario: "awakened", prestigeCount: 5 }))).toBe(
       "★★★★★ 轉生 5 次 · 試煉旅程已完成"
     );
   });
   it("builds active trial flag with star + count", () => {
     expect(
-      buildFlag({
-        scenario: "active",
-        prestigeCount: 1,
-        activeTrial: { star: 3 },
-      })
+      buildFlag(
+        partial<FlagInput>({
+          scenario: "active",
+          prestigeCount: 1,
+          activeTrial: { star: 3 },
+        })
+      )
     ).toBe("⚔️ ★3 試煉中  ·  ★ 轉生 1 次");
   });
 });
@@ -146,7 +155,7 @@ describe("Prestige/Status.build", () => {
     });
     it("shows 0 / 7 blessing counter", () => {
       expect(findText(flex.contents, t => t === "0")).toBe("0");
-      expect(findText(flex.contents, t => /\/ 7/.test(t))).toBe(" / 7");
+      expect(findText(flex.contents, t => t.includes("/ 7"))).toBe(" / 7");
     });
     it("renders disabled footer (no action)", () => {
       expect(findText(flex.contents, t => t.includes("解鎖試煉"))).toBe("達 Lv.100 解鎖試煉");
@@ -253,7 +262,7 @@ describe("Prestige/Status.build", () => {
 
     it("shows the real level pill, not Lv.100 MAX", () => {
       expect(findText(flex.contents, t => t === "Lv.57")).toBe("Lv.57");
-      expect(findText(flex.contents, t => /MAX/.test(t))).toBeNull();
+      expect(findText(flex.contents, t => t.includes("MAX"))).toBeNull();
     });
     it("hero flag defers prestige to Lv.100", () => {
       expect(findText(flex.contents, t => t.includes("試煉通過"))).toBe(
@@ -262,7 +271,7 @@ describe("Prestige/Status.build", () => {
     });
     it("renders real EXP progress instead of MAX", () => {
       expect(findText(flex.contents, t => t === "EXP")).toBe("EXP");
-      expect(findText(flex.contents, t => /\//.test(t) && !t.includes("7"))).toBeTruthy();
+      expect(findText(flex.contents, t => t.includes("/") && !t.includes("7"))).toBeTruthy();
     });
     it("shows 達 Lv.100 即可轉生 footer with no action", () => {
       expect(findText(flex.contents, t => t === "達 Lv.100 即可轉生")).toBe("達 Lv.100 即可轉生");
