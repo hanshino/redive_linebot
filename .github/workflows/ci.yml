@@ -30,6 +30,14 @@ jobs:
       - run: yarn lint
       - run: yarn typecheck
       - run: yarn build
+      # Nothing else runs the compiled output: jest and the dev runner load the .ts source. This
+      # lays the tree out as the Dockerfile does and loads the entry points' modules and every
+      # cron bin. Keep it last: it drops the devDependencies.
+      - name: Load the compiled tree
+        run: |
+          yarn install --production=true --frozen-lockfile
+          cp -r dist/. .
+          NODE_ENV=production node scripts/smoke-compiled.js
 
   lint-frontend:
     name: Lint (frontend)
