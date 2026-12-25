@@ -1,27 +1,38 @@
-import path from "node:path";
-import dotenv from "dotenv";
-import type * as MysqlModule from "../../../util/mysql";
-import type * as ChatDailyWeatherModule from "../ChatDailyWeather";
-import type * as UserWeatherProtectionModule from "../UserWeatherProtection";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import * as ChatDailyWeather from "../ChatDailyWeather";
+import * as UserWeatherProtection from "../UserWeatherProtection";
 
-dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
-jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
 
-const ChatDailyWeather = jest.requireActual<typeof ChatDailyWeatherModule>("../ChatDailyWeather");
-const UserWeatherProtection = jest.requireActual<typeof UserWeatherProtectionModule>(
-  "../UserWeatherProtection"
-);
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("weather_models");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 
 const DATE = "2099-01-01";
 const USER = "U" + "9".repeat(32);
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_weather_models_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("weather models", () => {
   beforeEach(async () => {
     await mysql("user_weather_protections").where({ weather_date: DATE }).delete();
     await mysql("chat_daily_weather").where({ date: DATE }).delete();
   });
-  afterAll(() => mysql.destroy());
 
   it("insertIfAbsent writes once and is idempotent for the same date", async () => {
     const payload = {

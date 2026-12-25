@@ -1,15 +1,25 @@
-import path from "node:path";
-import { config as loadEnv } from "dotenv";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
 import type configModule from "config";
 import { stones as stonesOf } from "../../__tests__/helpers/stones";
 import { todayUtc8 } from "../../util/date";
-import type * as MysqlModule from "../../util/mysql";
-import type * as ChatWeatherServiceModule from "../ChatWeatherService";
-import type * as StoneLedgerModule from "../StoneLedger";
+import * as Service from "../ChatWeatherService";
+import * as StoneLedger from "../StoneLedger";
 
-loadEnv({ path: path.resolve(__dirname, "../../../../.env") });
-jest.unmock("../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../util/mysql");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("chat_weather");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 
 const POOL = {
   noisy_wind: {
@@ -49,11 +59,16 @@ jest.mock("config", () => {
 });
 
 const stones = stonesOf(mysql);
-const Service = jest.requireActual<typeof ChatWeatherServiceModule>("../ChatWeatherService");
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../StoneLedger");
 
 const TODAY = todayUtc8();
 const USER = "U" + "7".repeat(32);
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_chat_weather_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("ChatWeatherService", () => {
   beforeEach(async () => {
@@ -62,7 +77,6 @@ describe("ChatWeatherService", () => {
     await mysql("chat_daily_weather").where({ date: TODAY }).delete();
     await stones.clear([USER]);
   });
-  afterAll(() => mysql.destroy());
 
   it("getWeatherForDate returns null when disabled", async () => {
     mockWeatherConfig.enabled = false;

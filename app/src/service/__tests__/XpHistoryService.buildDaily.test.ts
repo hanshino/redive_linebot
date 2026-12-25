@@ -1,22 +1,37 @@
-import path from "node:path";
-import { config as loadEnv } from "dotenv";
-import type * as MysqlModule from "../../util/mysql";
-import type * as XpHistoryServiceModule from "../XpHistoryService";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
+import { buildDaily } from "../XpHistoryService";
 
-loadEnv({ path: path.resolve(__dirname, "../../../../.env") });
-jest.unmock("../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../util/mysql");
-const { buildDaily } = jest.requireActual<typeof XpHistoryServiceModule>("../XpHistoryService");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("xp_build_daily");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 
 const USER = "U" + "9".repeat(32);
-const DATE = "2001-02-03"; // 固定過去日期，避免與真實資料衝突
+const DATE = "2001-02-03"; // 固定過去日期
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_xp_build_daily_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("buildDaily weather + protection coverage (real DB)", () => {
   beforeEach(async () => {
     await mysql("chat_exp_daily").where({ user_id: USER }).delete();
     await mysql("chat_daily_weather").where({ date: DATE }).delete();
   });
-  afterAll(() => mysql.destroy());
 
   async function seedDay(protectedCount: number, extra: object = {}): Promise<void> {
     await mysql("chat_exp_daily").where({ user_id: USER }).delete();

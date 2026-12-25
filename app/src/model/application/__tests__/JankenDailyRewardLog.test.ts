@@ -1,20 +1,34 @@
-import path from "node:path";
-import dotenv from "dotenv";
-import type * as MysqlModule from "../../../util/mysql";
-import type * as JankenDailyRewardLogModule from "../JankenDailyRewardLog";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import * as JankenDailyRewardLog from "../JankenDailyRewardLog";
 import type { NewDailyReward } from "../JankenDailyRewardLog";
 
-dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
-jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
-const JankenDailyRewardLog =
-  jest.requireActual<typeof JankenDailyRewardLogModule>("../JankenDailyRewardLog");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("janken_reward_log");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_janken_reward_log_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("JankenDailyRewardLog", () => {
   beforeEach(async () => {
     await mysql("janken_daily_reward_log").delete();
   });
-  afterAll(() => mysql.destroy());
 
   test("tryInsert returns true on first insert, false on duplicate same-day", async () => {
     const args: NewDailyReward = {

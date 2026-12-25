@@ -1,16 +1,32 @@
-import path from "node:path";
-import { config as loadEnv } from "dotenv";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
 import type configModule from "config";
 import { stones as stonesOf } from "../../__tests__/helpers/stones";
-import type * as MysqlModule from "../../util/mysql";
 import type * as JankenRewardServiceModule from "../JankenRewardService";
+import * as JankenRewardService from "../JankenRewardService";
 
-loadEnv({ path: path.resolve(__dirname, "../../../../.env") });
-jest.unmock("../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../util/mysql");
-const JankenRewardService =
-  jest.requireActual<typeof JankenRewardServiceModule>("../JankenRewardService");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("janken_reward_svc");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 const stoneDb = stonesOf(mysql);
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_janken_reward_svc_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("JankenRewardService.payoutDaily", () => {
   beforeEach(async () => {
@@ -23,7 +39,6 @@ describe("JankenRewardService.payoutDaily", () => {
     ]);
     await mysql("janken_seasons").insert({ id: 1, started_at: new Date(), status: "active" });
   });
-  afterAll(() => mysql.destroy());
   afterEach(() => {
     jest.dontMock("config");
     jest.resetModules();
@@ -39,7 +54,7 @@ describe("JankenRewardService.payoutDaily", () => {
       bet_amount: 100,
       created_at: yesterdayLocal(),
     });
-    // The local DB may hold real history of this kind, so compare instead of expecting none.
+    // Compares with the count before: the run must add none.
     const before = await stoneDb.entriesOfKind("janken_daily_rank_reward");
     const result = await JankenRewardService.payoutDaily(yesterdayDateString());
     expect(result.dryRun).toBe(true);

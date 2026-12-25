@@ -62,6 +62,7 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 - Plain `node` cannot load the source tree any more. Locally, `yarn dev` / `yarn dev:worker` run through `tsx`, and a test that spawns `node` passes `--import tsx`. `yarn start` / `yarn worker` are for the image, where `yarn build` (`tsc -p tsconfig.build.json`) has compiled each `.ts` to a `.js` beside it; existing `.js` ships untouched.
 - Jest runs tests through ts-jest (transpile only; `yarn typecheck` checks the types). `jest.mock` is hoisted above the imports, so a module that must load after some setup is loaded with `jest.requireActual<typeof Mod>(path)` and `import type * as Mod`.
 - Tests: the global mocks are in `app/__tests__/setup.ts`. A mocked module is used through `jest.mocked(Module)`. A fixture carries its real type; `partial<T>()` and `stub()` from `app/__tests__/helpers/partial.ts` are for a double with only some fields, and for a shape that is wrong on purpose. The `no-unsafe-*` lint rules are off in test files; everything else applies.
+- A test that needs MySQL builds its own throwaway database with `createWorldBossTestDatabase(label)` from `app/src/__tests__/helpers/worldBossFixture.ts` (all migrations, dropped afterwards) and mocks `util/mysql` with it. No test writes to the shared local `Princess` database.
 
 ### Architecture rules
 

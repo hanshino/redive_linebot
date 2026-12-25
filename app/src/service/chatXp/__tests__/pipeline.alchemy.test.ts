@@ -1,12 +1,8 @@
-import path from "node:path";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
 import type config from "config";
-import { config as loadEnv } from "dotenv";
 import type * as DateUtil from "../../../util/date";
-import type * as Mysql from "../../../util/mysql";
 import { stones as stonesOn } from "../../../__tests__/helpers/stones";
-import type * as Pipeline from "../pipeline";
-
-jest.unmock("../../../util/mysql");
+import { processBatch } from "../pipeline";
 
 // Rate lives on the DB weather row (pipeline reads ctx.weather.effects), so each
 // test pre-inserts the row it wants. The config pool only matters for the
@@ -42,23 +38,30 @@ jest.mock("../../../util/redis", () => ({
 jest.mock("../../../util/broadcastQueue", () => ({
   pushEvent: jest.fn().mockResolvedValue(undefined),
 }));
-// chat_daily_weather's PK is `date` alone, so a suite that regenerates "today"
-// fights pipeline.weather.test.js when jest runs them in parallel workers. Pin
-// this suite to a sentinel date so the two never touch the same row.
+// Pinned, so the weather row the pipeline reads is the one a test inserted.
 const TODAY = "2099-01-01";
 jest.mock("../../../util/date", () => ({
   ...jest.requireActual<typeof DateUtil>("../../../util/date"),
   todayUtc8: () => "2099-01-01",
 }));
 
-// util/mysql reads process.env when it loads, so the .env comes first.
-loadEnv({ path: path.resolve(__dirname, "../../../../../.env") });
-const { mysql } = jest.requireActual<typeof Mysql>("../../../util/mysql");
-const { processBatch } = jest.requireActual<typeof Pipeline>("../pipeline");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("pipeline_alchemy");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 const stones = stonesOn(mysql);
 
-// U4…/C4… is unused by every other DB-backed suite; ChatWeatherService.test.js
-// owns U7… and shares the 女神石 tables, so reusing it corrupts both balances.
 const USER = "U" + "4".repeat(32);
 const GROUP = "C" + "4".repeat(32);
 
@@ -100,6 +103,13 @@ const stoneBalance = () => stones.balance(USER);
 const dailyRow = () => mysql("chat_exp_daily").where({ user_id: USER }).first();
 const userRow = () => mysql("chat_user_data").where({ user_id: USER }).first();
 
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_pipeline_alchemy_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
+
 describe("pipeline alchemy mist", () => {
   beforeEach(async () => {
     await Promise.all([
@@ -111,7 +121,6 @@ describe("pipeline alchemy mist", () => {
       stones.clear([USER]),
     ]);
   });
-  afterAll(() => mysql.destroy());
 
   it("diverts exp to god stones: level/exp frozen, stones credited, alchemy_exp accrues", async () => {
     // no pre-inserted row → also covers weather auto-generation from the config pool
