@@ -17,6 +17,7 @@ import { transaction, type Transaction } from "../../model/queryBuilder";
 import { todayUtc8 } from "../../util/date";
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import * as chatUserState from "../chatUserState";
 import type { ChatUserState } from "../chatUserState";
 import * as ChatWeatherService from "../ChatWeatherService";
@@ -99,7 +100,7 @@ function readCatchupConfig(): CatchupConfig | null {
 const CATCHUP_CFG = readCatchupConfig();
 
 async function getBaseXp(): Promise<number> {
-  const redisRate = await redis.get("CHAT_GLOBAL_RATE");
+  const redisRate = await redis.get(redisKeys.chatExpRate);
   if (redisRate !== null) {
     const n = Number(redisRate);
     if (Number.isFinite(n) && n > 0) return n;

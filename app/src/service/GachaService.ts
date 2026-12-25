@@ -15,6 +15,7 @@ import { errorInfo } from "../util/errorInfo";
 import * as i18n from "../util/i18n";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { time } from "../util/timing";
 import * as AchievementEngine from "./AchievementEngine";
 import type { EvaluationResult } from "./AchievementEngine";
@@ -98,8 +99,8 @@ function setting(name: string): number {
 export async function startCooldown(userId: string, groupId?: string): Promise<boolean> {
   const [key, seconds] =
     groupId === undefined
-      ? [`GachaCoolDown_${userId}`, setting("user_cooldown")]
-      : [`GachaCoolDown_${userId}_${groupId}`, setting("group_cooldown")];
+      ? [redisKeys.gachaCooldown(userId), setting("user_cooldown")]
+      : [redisKeys.gachaCooldown(userId, groupId), setting("group_cooldown")];
   const started = await redis.set(key, 1, {
     expiration: { type: "EX", value: seconds },
     condition: "NX",
@@ -110,7 +111,7 @@ export async function startCooldown(userId: string, groupId?: string): Promise<b
 // Negative cache only: "this player has used today's quota". The gacha_record count read under
 // the player lock inside the draw transaction is the authority; losing this key costs a query.
 const quotaCacheKey = (userId: string, now: Moment = moment()): string =>
-  `daily_gacha_${userId}_${now.format("MMDD")}`;
+  redisKeys.gachaQuotaUsed(userId, now.format("MMDD"));
 
 /** @param day the day the quota was counted for */
 async function rememberQuotaExhausted(userId: string, day: Moment): Promise<void> {

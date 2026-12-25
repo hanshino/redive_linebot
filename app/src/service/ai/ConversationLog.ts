@@ -1,8 +1,6 @@
-import { format } from "node:util";
-import config from "config";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 
-const groupSessionKeyTemplate = config.get<string>("redis.keys.groupSession");
 export const SESSION_TTL = 3600;
 export const MAX_SESSION_MESSAGES = 20;
 export const EVENT_SCHEMA = "ai.conversation_event.v1";
@@ -71,12 +69,16 @@ export function createConversationLog({
     },
 
     async getRecentMessages(groupId) {
-      const rawMessages = await redisClient.lRange(sessionKey(groupId), 0, MAX_SESSION_MESSAGES);
+      const rawMessages = await redisClient.lRange(
+        redisKeys.conversation(groupId),
+        0,
+        MAX_SESSION_MESSAGES
+      );
       return rawMessages.map(parseEvent).filter(event => event !== null);
     },
 
     async reset(groupId) {
-      return await redisClient.del(sessionKey(groupId));
+      return await redisClient.del(redisKeys.conversation(groupId));
     },
 
     buildPromptContext(messages, targetMessage) {
@@ -111,7 +113,7 @@ async function recordEvent(
   groupId: ChatId,
   event: ConversationEvent
 ): Promise<ConversationEvent> {
-  const key = sessionKey(groupId);
+  const key = redisKeys.conversation(groupId);
   await redisClient.rPush(key, [serializeEvent(event)]);
   await redisClient.lTrim(key, -MAX_SESSION_MESSAGES, -1);
   await redisClient.expire(key, SESSION_TTL);
@@ -159,10 +161,6 @@ export function parseEvent(raw: string): ConversationEvent | null {
     text: raw,
     source: "legacy",
   };
-}
-
-function sessionKey(groupId: ChatId): string {
-  return format(groupSessionKeyTemplate, groupId);
 }
 
 export const defaultConversationLog = createConversationLog();

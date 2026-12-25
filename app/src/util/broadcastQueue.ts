@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { errorInfo } from "./errorInfo";
 import { redis } from "./redis";
+import { redisKeys } from "./redisKeys";
 
 /** What a caller queues. `flex` wins over `text`; the other fields are kept for debugging. */
 export interface BroadcastEvent {
@@ -32,8 +33,6 @@ export interface DrainDeps {
 
 type GroupId = string | null | undefined;
 
-export const BROADCAST_QUEUE_KEY = (groupId: string): string => `BROADCAST_QUEUE_${groupId}`;
-export const DRAIN_LOCK_KEY = (groupId: string): string => `BROADCAST_DRAIN_LOCK_${groupId}`;
 export const TTL_SECONDS = 86400;
 // LINE `reply` accepts up to 5 messages per call.
 export const MAX_BATCH = 5;
@@ -64,7 +63,7 @@ const RENEW_LOCK_LUA =
 export async function pushEvent(groupId: GroupId, event: BroadcastEvent): Promise<boolean> {
   if (groupId === undefined || groupId === null || groupId === "") return false;
   const payload = { createdAt: Date.now(), ...event };
-  const key = BROADCAST_QUEUE_KEY(groupId);
+  const key = redisKeys.broadcastQueue(groupId);
   await redis.lPush(key, JSON.stringify(payload));
   await redis.expire(key, TTL_SECONDS);
   return true;
@@ -172,8 +171,8 @@ async function releaseLock(
 export async function drain(groupId: GroupId, deps: DrainDeps): Promise<DrainResult> {
   if (groupId === undefined || groupId === null || groupId === "") return { drained: 0 };
   const { lineClient, replyTokenQueue, logger } = deps;
-  const key = BROADCAST_QUEUE_KEY(groupId);
-  const lockKey = DRAIN_LOCK_KEY(groupId);
+  const key = redisKeys.broadcastQueue(groupId);
+  const lockKey = redisKeys.broadcastDrainLock(groupId);
   const lockToken = randomUUID();
 
   let lockAcquired: unknown;

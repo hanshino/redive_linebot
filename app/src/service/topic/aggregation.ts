@@ -8,10 +8,10 @@ import * as TopicDaily from "../../model/application/TopicDaily";
 import type { TopicCount } from "../../model/application/TopicDaily";
 import { toUtc8Date } from "../../util/date";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import { createAnalyzer, loadStopwords, type Analyzer } from "./analyzer";
 import * as seed from "./dictionary.seed";
 
-const QUEUE_KEY = "TOPIC_ANALYSIS_RECORD";
 const MAX_BATCH = 1000;
 const INSERT_CHUNK = 500;
 
@@ -52,7 +52,7 @@ function toTopicEvent(event: unknown): TopicEvent | null {
 export async function popQueue(max = MAX_BATCH): Promise<unknown[]> {
   const events: unknown[] = [];
   for (let i = 0; i < max; i++) {
-    const raw = await redis.rPop(QUEUE_KEY);
+    const raw = await redis.rPop(redisKeys.topicQueue);
     if (raw === null) break;
     try {
       events.push(JSON.parse(raw));

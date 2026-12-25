@@ -12,6 +12,7 @@ import * as UserPrestigeTrial from "../model/application/UserPrestigeTrial";
 import { transaction, type Transaction } from "../model/queryBuilder";
 import * as broadcastQueue from "../util/broadcastQueue";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import * as AchievementEngine from "./AchievementEngine";
 import * as chatUserState from "./chatUserState";
 import * as TrialEnter from "./prestigeAnnouncement/TrialEnter";
@@ -146,7 +147,7 @@ export function evaluateBuildAchievementKeys(blessingIds: readonly number[]): st
 }
 
 async function resolveLastGroup(userId: string): Promise<string | null> {
-  const groupId = await redis.get(`CHAT_USER_LAST_GROUP_${userId}`);
+  const groupId = await redis.get(redisKeys.chatLastGroup(userId));
   return groupId === "" ? null : groupId;
 }
 

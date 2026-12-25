@@ -5,6 +5,7 @@ import type { MessageCounter } from "../../model/application/MessageRecord";
 import * as UserModel from "../../model/application/UserModel";
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import { fieldsOf } from "../../util/requestBody";
 import { hasId, type BotEvent } from "./event";
 
@@ -122,10 +123,8 @@ function isTrackedUser(value: unknown): value is TrackedUser {
   );
 }
 
-const userCacheKey = (userId: string): string => `JOB_USERDATA_${userId}`;
-
 async function getTrackedUser(userId: string): Promise<TrackedUser> {
-  const cached = await redis.get(userCacheKey(userId));
+  const cached = await redis.get(redisKeys.eventUser(userId));
   if (cached !== null) {
     const hit: unknown = JSON.parse(cached);
     if (isTrackedUser(hit)) return hit;
@@ -137,14 +136,14 @@ async function getTrackedUser(userId: string): Promise<TrackedUser> {
       ? { userId, status: -1, groupList: [] }
       : { userId, status, groupList: await Guild.listMemberships(userId) };
 
-  await redis.set(userCacheKey(userId), JSON.stringify(user), {
+  await redis.set(redisKeys.eventUser(userId), JSON.stringify(user), {
     expiration: { type: "EX", value: USER_CACHE_SECONDS },
   });
   return user;
 }
 
 function clearUserCache(userId: string): void {
-  void redis.del(userCacheKey(userId));
+  void redis.del(redisKeys.eventUser(userId));
 }
 
 async function recordUser(userId: string): Promise<void> {

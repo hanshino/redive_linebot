@@ -4,6 +4,7 @@ import * as PlayerEquipment from "../model/application/PlayerEquipment";
 import type { InventoryRow } from "../model/application/PlayerEquipment";
 import type { Id } from "../model/queryBuilder";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 
 const VALID_SLOTS = ["weapon", "armor", "accessory"] as const satisfies readonly Slot[];
 const BONUS_KEYS = [
@@ -56,13 +57,11 @@ export async function create(fields: EquipmentFields): Promise<number> {
 
 /** @returns how many items were updated */
 export async function update(id: Id, fields: EquipmentFields): Promise<number> {
-  await redis.del(`equipment:${String(id)}`);
   return await Equipment.update(id, fields);
 }
 
 /** @returns how many items were deleted */
 export async function destroy(id: Id): Promise<number> {
-  await redis.del(`equipment:${String(id)}`);
   return await Equipment.destroy(id);
 }
 
@@ -85,7 +84,7 @@ function isEquippedItems(value: unknown): value is EquippedItems {
 
 /** Everything a player wears, with caching. */
 export async function getPlayerEquipment(userId: string): Promise<EquippedItems> {
-  const cacheKey = `playerEquipment:${userId}`;
+  const cacheKey = redisKeys.playerEquipment(userId);
   const cached = await redis.get(cacheKey);
   if (cached !== null && cached !== "") {
     const items: unknown = JSON.parse(cached);
@@ -131,7 +130,7 @@ export async function equip(
   await PlayerEquipment.unequipSlot(userId, slot);
 
   await PlayerEquipment.equipItem(userId, id, slot);
-  await redis.del(`playerEquipment:${userId}`);
+  await redis.del(redisKeys.playerEquipment(userId));
 
   return { slot, equipment };
 }
@@ -141,7 +140,7 @@ export async function unequip(userId: string, slot: unknown): Promise<void> {
   if (!isSlot(slot)) throw new Error("無效的裝備欄位");
 
   await PlayerEquipment.unequipSlot(userId, slot);
-  await redis.del(`playerEquipment:${userId}`);
+  await redis.del(redisKeys.playerEquipment(userId));
 }
 
 /** Get player's unequipped inventory items. */

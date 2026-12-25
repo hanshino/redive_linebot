@@ -1,6 +1,7 @@
 // `gacha_pool`: every character that can be drawn.
 import { sql, type RawBuilder, type Selectable } from "kysely";
 import { redis } from "../../../util/redis";
+import { redisKeys } from "../../../util/redisKeys";
 import { bound, queryBuilder, type Executor, type Id } from "../../queryBuilder";
 import type { GachaPool } from "../../schema.generated";
 
@@ -34,7 +35,6 @@ export interface PrincessCharacter {
  */
 export type CharacterFields = Readonly<Record<string, unknown>>;
 
-const PRINCESS_COUNT_KEY = "PrincessCharacterCount";
 const PRINCESS_COUNT_TTL_SEC = 60;
 
 export async function find(id: Id, trx?: Executor | null): Promise<GachaPoolRow | undefined> {
@@ -130,11 +130,11 @@ export async function getPrincessCharacter(trx?: Executor | null): Promise<Princ
 
 /** Cached for a minute. A cached count comes back as its text. */
 export async function getPrincessCharacterCount(): Promise<number | string> {
-  const cached = await redis.get(PRINCESS_COUNT_KEY);
+  const cached = await redis.get(redisKeys.gachaPrincessCount);
   if (cached !== null) return cached;
 
   const { length } = await getPrincessCharacter();
-  void redis.set(PRINCESS_COUNT_KEY, length, {
+  void redis.set(redisKeys.gachaPrincessCount, length, {
     expiration: { type: "EX", value: PRINCESS_COUNT_TTL_SEC },
   });
   return length;

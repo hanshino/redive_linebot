@@ -1,5 +1,6 @@
 import axios from "axios";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { getClient } from "./bot";
 
 interface MemberProfileClient {
@@ -32,13 +33,13 @@ async function cached(
 }
 
 export const getGroupSummary = (groupId: string): Promise<unknown> =>
-  cached(`${groupId}_summary`, 60, () => doGet(`/bot/group/${groupId}/summary`));
+  cached(redisKeys.lineGroupSummary(groupId), 60, () => doGet(`/bot/group/${groupId}/summary`));
 
 export const getGroupCount = (groupId: string): Promise<unknown> =>
-  cached(`${groupId}_count`, 60, () => doGet(`/bot/group/${groupId}/members/count`));
+  cached(redisKeys.lineGroupCount(groupId), 60, () => doGet(`/bot/group/${groupId}/members/count`));
 
 export const getGroupMemberProfile = (groupId: string, userId: string): Promise<unknown> =>
-  cached(`GroupMemberProfile_${groupId}_${userId}`, 60 * 60, async () => {
+  cached(redisKeys.lineMemberProfile(groupId, userId), 60 * 60, async () => {
     if (!canLookUpMembers(lineClient)) throw new TypeError("The LINE client has no member lookup");
     return await lineClient.getGroupMemberProfile(groupId, userId);
   });

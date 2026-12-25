@@ -6,18 +6,6 @@
       "available": 550
     }
   },
-  "redis": {
-    "keys": {
-      "jankenDecide": "jankenDecide",
-      "jankenChallenge": "jankenChallenge",
-      "adminList": "adminList",
-      "groupSession": "group:session:%s"
-    },
-    "prefix": {
-      "alias": "alias",
-      "atm": "atm"
-    }
-  },
   "worldboss": {
     "daily_cost_limit": 100,
     "attack_cooldown_seconds": 5,

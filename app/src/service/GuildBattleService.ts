@@ -7,6 +7,7 @@ import type { BattleConfig } from "../model/princess/guild/config";
 import { transaction } from "../model/queryBuilder";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { fieldsOf } from "../util/requestBody";
 import * as GuildSessionService from "./GuildSessionService";
 
@@ -28,8 +29,6 @@ export type MemberMonth = Readonly<Record<string, unknown>> & {
   /** Days of the month the member reported on. */
   signDates: number[];
 };
-
-const configKey = (groupId: string): string => `BattleConfig_${groupId}`;
 
 const dayText = (date: Date): string =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].join("-");
@@ -73,7 +72,7 @@ export async function getFinishList(groupId: string, time: Date): Promise<Member
 
 /** Whether the group may list its reports now: at most once every 30 seconds. */
 export async function claimFinishList(groupId: string): Promise<boolean> {
-  const key = `FinishList_${groupId}`;
+  const key = redisKeys.guildBattleListCooldown(groupId);
   if ((await redis.get(key)) !== null) return false;
   void redis.set(key, "1", { expiration: { type: "EX", value: LIST_COOLDOWN_SECONDS } });
   return true;
@@ -139,7 +138,7 @@ function isBattleConfig(value: unknown): value is BattleConfig {
 
 /** 取設定檔，無資料就新增 */
 export async function getConfig(groupId: string): Promise<BattleConfig> {
-  const cached = await redis.get(configKey(groupId));
+  const cached = await redis.get(redisKeys.guildBattleConfig(groupId));
   if (cached !== null) {
     const hit: unknown = JSON.parse(cached);
     if (isBattleConfig(hit)) return hit;
@@ -156,7 +155,7 @@ export async function getConfig(groupId: string): Promise<BattleConfig> {
     });
   }
 
-  await redis.set(configKey(groupId), JSON.stringify(config), {
+  await redis.set(redisKeys.guildBattleConfig(groupId), JSON.stringify(config), {
     expiration: { type: "EX", value: CONFIG_SECONDS },
   });
   return config;

@@ -2,6 +2,7 @@
 // once a second, to track members, record XP and topics, and keep the reply tokens.
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";
+import { redisKeys } from "../../util/redisKeys";
 import * as replyTokenQueue from "../../util/replyTokenQueue";
 import { drainSource } from "../BroadcastDrainService";
 import { handleChatExp } from "../chatXp/ingest";
@@ -9,7 +10,6 @@ import { handleTopicAnalysis } from "../topic/ingest";
 import { sourceIdOf, toBotEvent, type BotEvent } from "./event";
 import * as membership from "./membership";
 
-const QUEUE_KEY = "ChatBotEvent";
 const MAX_EVENTS = 1000;
 
 const ROUTES: ReadonlyMap<string | undefined, (event: BotEvent) => Promise<void>> = new Map([
@@ -26,7 +26,7 @@ const ROUTES: ReadonlyMap<string | undefined, (event: BotEvent) => Promise<void>
 /** Handles up to MAX_EVENTS queued events, oldest first. */
 export async function processQueued(): Promise<void> {
   for (let i = 0; i < MAX_EVENTS; i++) {
-    const data = await redis.rPop(QUEUE_KEY);
+    const data = await redis.rPop(redisKeys.eventQueue);
     if (data === null || data === "") break;
     const event = toBotEvent(JSON.parse(data));
     await Promise.all([handleEvent(event), handleChatExp(event), handleTopicAnalysis(event)]);

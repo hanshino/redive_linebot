@@ -1,6 +1,6 @@
 # Redis key 命名統一：規則與搬移計畫
 
-狀態：提案（2026-12-26）。命名規則已確認；實際改名等 `app/` 測試檔轉成 TypeScript 後再分批進行。
+狀態：第 1 批已完成（2026-12-26），所有 key 集中在 `app/src/util/redisKeys.ts`，名稱還沒改。
 
 盤點來源是 `app/src`、`app/bin`、`app/scripts` 的程式碼，沒有比對 production 實際存在的 key。
 
@@ -16,7 +16,7 @@
 6. 每個 key 都要有 TTL；刻意不設的，在 key 的定義旁註明原因。
 7. 所有 key 由 `app/src/util/redisKeys.ts` 產生，其他檔案不寫 key 字串。`config/default.json` 的 `redis.keys`、`redis.prefix` 移除。
 
-落實方式：`redisKeys.ts` 附一個測試，檢查每個產生器的輸出都符合格式；另加一條 lint 規則，禁止把字串或樣板字串直接當作 `redis.*` 的 key。
+落實方式：`__tests__/util/redisKeys.test.ts` 固定每個 key 的現名並檢查格式，尚未改名的列在 `BEFORE_THE_RULE`，改一個就移掉一個。lint 規則 `arch/no-inline-redis-key` 禁止在其他檔案拼 key。`scripts/seed-local.js` 不受 lint 檢查，改到它用的 key（`AchievementRanking_v2`、`GachaRank_*`、`<gid>_summary`、`<gid>_count`）時要一起改。
 
 ## 對照表
 
@@ -24,16 +24,16 @@
 
 ### 不改名
 
-| key                                 | TTL                    | 說明                                           |
-| ----------------------------------- | ---------------------- | ---------------------------------------------- |
-| `auth:session:<hash>`               | 30 天                  | 登入狀態                                       |
-| `profile:<userId>`                  | 30 分（備援名稱 1 分） |                                                |
-| `user:<userId>`                     | 無                     | user 表的 id，不會變                           |
-| `alias:<別名>`                      | 7 天                   | 管理員設定的資料，不是快取                     |
-| `rate-limit:<userId>`               | 0.5 秒                 |                                                |
-| `achievement:tracked:<userId>:<id>` | 舊資料                 | 只讀，供搬進資料庫用                           |
-| `bot:native:v1:line:<type>:<id>`    | 1 小時                 | 對話狀態                                       |
-| `group:session:<id>`                | 1 小時                 | AI 對話紀錄；樣板從 config 移到 `redisKeys.ts` |
+| key                                 | TTL                    | 說明                       |
+| ----------------------------------- | ---------------------- | -------------------------- |
+| `auth:session:<hash>`               | 30 天                  | 登入狀態                   |
+| `profile:<userId>`                  | 30 分（備援名稱 1 分） |                            |
+| `user:<userId>`                     | 無                     | user 表的 id，不會變       |
+| `alias:<別名>`                      | 7 天                   | 管理員設定的資料，不是快取 |
+| `rate-limit:<userId>`               | 0.5 秒                 |                            |
+| `achievement:tracked:<userId>:<id>` | 舊資料                 | 只讀，供搬進資料庫用       |
+| `bot:native:v1:line:<type>:<id>`    | 1 小時                 | 對話狀態                   |
+| `group:session:<id>`                | 1 小時                 | AI 對話紀錄                |
 
 ### 群組、LINE、指令
 
@@ -55,24 +55,23 @@
 
 ### 遊戲
 
-| 現在                                    | 之後                                     | TTL                        | 換法                       |
-| --------------------------------------- | ---------------------------------------- | -------------------------- | -------------------------- |
-| `GachaRank_<type>_<limit>_<named\|ids>` | `gacha:rank:<type>:<limit>:<named\|ids>` | 1 小時                     | A                          |
-| `PrincessCharacterCount`                | `gacha:princess-count`                   | 1 分                       | A                          |
-| `daily_gacha_<uid>_<MMDD>`              | `gacha:quota-used:<uid>:<MMDD>`          | 到當天結束                 | A，次數以資料庫為準        |
-| `GachaCoolDown_<uid>[_<gid>]`           | `gacha:cooldown:<uid>[:<gid>]`           | 冷卻秒數                   | B                          |
-| `AchievementRanking_v2`                 | `achievement:ranking:v2`                 | 1 小時                     | A                          |
-| `playerEquipment:<uid>`                 | `equipment:player:<uid>`                 | 1 小時                     | A                          |
-| `equipment:<id>`                        | 刪除                                     |                            | 只有刪除，沒有任何地方寫入 |
-| `BattleConfig_<gid>`                    | `guild-battle:config:<gid>`              | 15 分                      | A                          |
-| `FinishList_<gid>`                      | `guild-battle:list-cooldown:<gid>`       | 30 秒                      | B                          |
-| `worldboss-v2:<uid>`                    | `world-boss:cooldown:<uid>`              | 5 秒                       | B                          |
-| `atm:<transferId>`                      | `stone:transfer:<transferId>`            | `trade.transfer_countdown` | B                          |
-| `jankenDecide:<matchId>:<uid>`          | `janken:choice:<matchId>:<uid>`          | 1 小時                     | C                          |
-| `jankenDecide:escrow:<matchId>:<uid>`   | `janken:escrow-lock:<matchId>:<uid>`     | 1 小時                     | C                          |
-| `jankenDecide:escrow:pending`           | `janken:escrow-pending`                  | 無，待退款清單             | C                          |
-| `jankenDecide:resolve:<matchId>`        | `janken:resolve-lock:<matchId>`          | 1 分                       | C                          |
-| `jankenChallenge:<gid>:<holder>`        | `janken:challenge:<gid>:<holder>`        | 10 分                      | B                          |
+| 現在                                    | 之後                                     | TTL                        | 換法                |
+| --------------------------------------- | ---------------------------------------- | -------------------------- | ------------------- |
+| `GachaRank_<type>_<limit>_<named\|ids>` | `gacha:rank:<type>:<limit>:<named\|ids>` | 1 小時                     | A                   |
+| `PrincessCharacterCount`                | `gacha:princess-count`                   | 1 分                       | A                   |
+| `daily_gacha_<uid>_<MMDD>`              | `gacha:quota-used:<uid>:<MMDD>`          | 到當天結束                 | A，次數以資料庫為準 |
+| `GachaCoolDown_<uid>[_<gid>]`           | `gacha:cooldown:<uid>[:<gid>]`           | 冷卻秒數                   | B                   |
+| `AchievementRanking_v2`                 | `achievement:ranking:v2`                 | 1 小時                     | A                   |
+| `playerEquipment:<uid>`                 | `equipment:player:<uid>`                 | 1 小時                     | A                   |
+| `BattleConfig_<gid>`                    | `guild-battle:config:<gid>`              | 15 分                      | A                   |
+| `FinishList_<gid>`                      | `guild-battle:list-cooldown:<gid>`       | 30 秒                      | B                   |
+| `worldboss-v2:<uid>`                    | `world-boss:cooldown:<uid>`              | 5 秒                       | B                   |
+| `atm:<transferId>`                      | `stone:transfer:<transferId>`            | `trade.transfer_countdown` | B                   |
+| `jankenDecide:<matchId>:<uid>`          | `janken:choice:<matchId>:<uid>`          | 1 小時                     | C                   |
+| `jankenDecide:escrow:<matchId>:<uid>`   | `janken:escrow-lock:<matchId>:<uid>`     | 1 小時                     | C                   |
+| `jankenDecide:escrow:pending`           | `janken:escrow-pending`                  | 無，待退款清單             | C                   |
+| `jankenDecide:resolve:<matchId>`        | `janken:resolve-lock:<matchId>`          | 1 分                       | C                   |
+| `jankenChallenge:<gid>:<holder>`        | `janken:challenge:<gid>:<holder>`        | 10 分                      | B                   |
 
 ### 聊天經驗、廣播、佇列
 
@@ -109,13 +108,11 @@
 
 ## 分批
 
-1. **基礎**：新增 `redisKeys.ts`、格式測試與 lint 規則。key 字串先原樣搬進去，不改名。
+1. **基礎**（已完成）：新增 `redisKeys.ts`、格式測試與 lint 規則。key 字串原樣搬進去，不改名。
 2. **A 與 B 類**：改名。
 3. **佇列與聊天經驗**：加過渡讀取。
 4. **猜拳**：獨立 PR，因為牽涉女神石。
 5. **收尾**：移除過渡程式，清掉 production 上沒有 TTL 的舊 key。
-
-第 1 批完成後，key 都集中在一個檔案，後面每批的改動範圍會小很多。
 
 任何對 production Redis 的寫入或刪除（設定新開關、`RENAME`、清除舊 key）都要先逐項取得核可。
 

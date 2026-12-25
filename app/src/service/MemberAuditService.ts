@@ -4,9 +4,9 @@ import * as line from "../lib/line";
 import * as Guild from "../model/application/Guild";
 import { CustomLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { fieldsOf } from "../util/requestBody";
 
-const QUEUE_KEY = "CleanUpMembers";
 const MAX_LOOKUPS = 1001;
 
 export async function queueAudit(): Promise<void> {
@@ -15,7 +15,7 @@ export async function queueAudit(): Promise<void> {
   CustomLogger.info(`七天固定盤點會員資料，此次處理筆數 ${String(members.length)}`);
 
   for (const member of members) {
-    await redis.lPush(QUEUE_KEY, JSON.stringify(member));
+    await redis.lPush(redisKeys.memberAuditQueue, JSON.stringify(member));
   }
 }
 
@@ -31,7 +31,7 @@ export async function consumeAuditQueue(): Promise<void> {
   for (let count = 1; count <= MAX_LOOKUPS; count++) {
     if (count > 1) await delay(Math.random());
 
-    const raw = await redis.rPop(QUEUE_KEY);
+    const raw = await redis.rPop(redisKeys.memberAuditQueue);
     if (raw === null) break;
     const member: unknown = JSON.parse(raw);
     if (!isQueuedMember(member)) continue;

@@ -4,6 +4,7 @@ import type { LineProfileFields } from "../model/application/UserModel";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 
 /** What `profile:<userId>` holds: at least a name and a picture, or a whole LINE profile. */
 export type CachedProfile = Readonly<Record<string, unknown>>;
@@ -12,7 +13,6 @@ interface UserProfileClient {
   getUserProfile: (userId: string) => Promise<unknown>;
 }
 
-export const REDIS_KEY = (userId: string): string => `profile:${userId}`;
 export const PROFILE_CACHE_TTL_SEC = 30 * 60;
 // Short TTL so a transient LINE outage doesn't pin a synthesised name for 30 min.
 export const FALLBACK_CACHE_TTL_SEC = 60;
@@ -35,7 +35,7 @@ function isCachedProfile(value: unknown): value is CachedProfile {
 
 export async function readProfileFromRedis(userId: string): Promise<CachedProfile | null> {
   try {
-    const cached = await redis.get(REDIS_KEY(userId));
+    const cached = await redis.get(redisKeys.lineProfile(userId));
     if (cached === null || cached === "") return null;
     const profile: unknown = JSON.parse(cached);
     return isCachedProfile(profile) ? profile : null;
@@ -52,7 +52,7 @@ export async function writeProfileToRedis(
   ttlSec = PROFILE_CACHE_TTL_SEC
 ): Promise<void> {
   try {
-    await redis.set(REDIS_KEY(userId), JSON.stringify(profile), {
+    await redis.set(redisKeys.lineProfile(userId), JSON.stringify(profile), {
       expiration: { type: "EX", value: ttlSec },
     });
   } catch (e) {
@@ -141,7 +141,7 @@ export async function rememberProfile(userId: string, profile: object): Promise<
 
 /** The id of the player's user row, which is created for a new player. Redis answers it as text. */
 export async function resolveUserRowId(platformId: string): Promise<number | string> {
-  const key = `user:${platformId}`;
+  const key = redisKeys.userRowId(platformId);
   const cached = await redis.get(key);
   if (cached !== null && cached !== "") return cached;
 

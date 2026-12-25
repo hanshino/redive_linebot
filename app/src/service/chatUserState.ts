@@ -4,13 +4,13 @@ import * as PrestigeTrial from "../model/application/PrestigeTrial";
 import * as UserBlessing from "../model/application/UserBlessing";
 import * as UserPrestigeTrial from "../model/application/UserPrestigeTrial";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 // This module itself: load() calls hydrate() through it, so jest.spyOn(chatUserState, "hydrate")
 // takes effect.
 import * as chatUserState from "./chatUserState";
 import { readTrialReward } from "./trialReward";
 
 export const TTL_SECONDS = 600;
-export const STATE_KEY = (userId: string): string => `CHAT_USER_STATE_${userId}`;
 
 interface PassedTrialRewards {
   permanent_xp_multiplier: number;
@@ -108,7 +108,7 @@ function isCachedState(parsed: unknown): parsed is ChatUserState {
 }
 
 export async function load(userId: string): Promise<ChatUserState> {
-  const cached = await redis.get(STATE_KEY(userId));
+  const cached = await redis.get(redisKeys.chatUserState(userId));
   if (cached !== null && cached !== "") {
     try {
       const parsed: unknown = JSON.parse(cached);
@@ -118,7 +118,7 @@ export async function load(userId: string): Promise<ChatUserState> {
     }
   }
   const state = await chatUserState.hydrate(userId);
-  await redis.set(STATE_KEY(userId), JSON.stringify(state), {
+  await redis.set(redisKeys.chatUserState(userId), JSON.stringify(state), {
     expiration: { type: "EX", value: TTL_SECONDS },
   });
   return state;
@@ -126,5 +126,5 @@ export async function load(userId: string): Promise<ChatUserState> {
 
 /** Drops the cached state. Call it after every write to what hydrate() reads. */
 export async function invalidate(userId: string): Promise<number> {
-  return await redis.del(STATE_KEY(userId));
+  return await redis.del(redisKeys.chatUserState(userId));
 }

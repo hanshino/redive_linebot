@@ -22,8 +22,6 @@ jest.mock("config", () => {
     "minigame.janken.bet.minAmount": 10,
     "minigame.janken.streak.bountyMinBet": 1000,
     "minigame.janken.streak.bountyClaimMultiplier": 5,
-    "redis.keys.jankenDecide": "jankenDecide",
-    "redis.keys.jankenChallenge": "jankenChallenge",
   };
   return { get: jest.fn((key: string) => data[key]) };
 });

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { redisKeys } from "../../../util/redisKeys";
 import { fieldsOf } from "../../../util/requestBody";
 import type { BotState } from "./context";
 
@@ -44,7 +45,7 @@ function isState(state: unknown): state is BotState {
 export function createStateStore({
   redis,
   ttlSeconds = 3600,
-  prefix = "bot:native:v1:line",
+  prefix,
   logger = console,
 }: StateStoreOptions): StateStore {
   // ponytail: single webhook process; horizontal replicas require a Redis-backed per-source queue/lock
@@ -71,7 +72,7 @@ export function createStateStore({
     if (typeof id !== "string" || id === "") {
       throw new TypeError(`Missing LINE ${type} ID`);
     }
-    return `${prefix}:${type}:${id}`;
+    return redisKeys.botState(type, id, prefix);
   }
 
   async function read(source: unknown): Promise<BotState | null> {

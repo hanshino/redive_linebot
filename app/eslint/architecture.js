@@ -183,6 +183,7 @@ module.exports = [
     rules: {
       // src/util/Logger is the log; console output has no level and no category.
       "no-console": "error",
+      "arch/no-inline-redis-key": "error",
       eqeqeq: ["error", "always"],
       "no-var": "error",
       "prefer-const": "error",

@@ -4,11 +4,11 @@ import { envText } from "../util/env";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import type { SessionProfile } from "../util/sessionProfile";
 
 export const SESSION_COOKIE_NAME = "redive_session";
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // fixed absolute TTL, no sliding expiration
-const SESSION_KEY_PREFIX = "auth:session:";
 const VERIFY_URL = "https://api.line.me/oauth2/v2.1/verify";
 const VERIFY_TIMEOUT_MS = 5000;
 const LINE_ISSUER = "https://access.line.me";
@@ -103,7 +103,7 @@ export function readSessionToken(cookieHeader: unknown): string | null {
 }
 
 function sessionKey(token: string): string {
-  return SESSION_KEY_PREFIX + createHash("sha256").update(token).digest("hex");
+  return redisKeys.authSession(createHash("sha256").update(token).digest("hex"));
 }
 
 function isSecureCookie(): boolean {

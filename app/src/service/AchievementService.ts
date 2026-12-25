@@ -5,9 +5,9 @@ import * as UserModel from "../model/application/UserModel";
 import * as UserTitleModel from "../model/application/UserTitle";
 import type { OwnedTitle } from "../model/application/UserTitle";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 import { toPublicList, type PublicView } from "./achievementPublicView";
 
-const RANKING_CACHE_KEY = "AchievementRanking_v2";
 const RANKING_CACHE_TTL = 60 * 60;
 
 /** 公開列表：condition / notify_* 等內部欄位不得外流（玩家會挖 API） */
@@ -17,7 +17,7 @@ export async function listPublic(): Promise<PublicView<AchievementWithCategory>[
 
 /** The ten players with the most unlocks: { cnt, displayName, pictureUrl }, cached for an hour. */
 export async function getRanking(): Promise<unknown> {
-  const cached = await redis.get(RANKING_CACHE_KEY);
+  const cached = await redis.get(redisKeys.achievementRanking);
   if (cached !== null && cached !== "") {
     const ranking: unknown = JSON.parse(cached);
     return ranking;
@@ -35,7 +35,7 @@ export async function getRanking(): Promise<unknown> {
       pictureUrl: profile?.pictureUrl ?? null,
     };
   });
-  void redis.set(RANKING_CACHE_KEY, JSON.stringify(result), {
+  void redis.set(redisKeys.achievementRanking, JSON.stringify(result), {
     expiration: { type: "EX", value: RANKING_CACHE_TTL },
   });
   return result;

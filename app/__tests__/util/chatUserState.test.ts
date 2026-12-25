@@ -25,12 +25,6 @@ describe("chatUserState", () => {
     jest.clearAllMocks();
   });
 
-  describe("STATE_KEY", () => {
-    it("formats key with userId prefix", () => {
-      expect(chatUserState.STATE_KEY("Uabc")).toBe("CHAT_USER_STATE_Uabc");
-    });
-  });
-
   describe("hydrate", () => {
     it("returns all-zero default state for unknown user", async () => {
       jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(undefined);

@@ -8,8 +8,9 @@ import * as LegacySnapshot from "../model/application/ChatUserDataLegacySnapshot
 import * as Inventory from "../model/application/Inventory";
 import * as UserAchievement from "../model/application/UserAchievement";
 import { redis } from "../util/redis";
+import { redisKeys } from "../util/redisKeys";
 
-const PAUSE_FLAG = "CHAT_XP_PAUSED";
+const PAUSE_FLAG = redisKeys.chatExpPaused;
 const TIER_KEYS = LEGACY_TIERS.map(t => t.key);
 
 /** A precondition is not met; nothing was changed. */

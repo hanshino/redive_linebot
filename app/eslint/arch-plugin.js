@@ -10,6 +10,60 @@ const isNamed = (param, name) => {
   return false;
 };
 
+// Commands of the Redis client whose first argument is not one key.
+const KEYLESS_REDIS_CALLS = new Set(["on", "keys", "eval", "scanIterator"]);
+
+const findVariable = (scope, name) => {
+  for (let current = scope; current; current = current.upper) {
+    const variable = current.set.get(name);
+    if (variable) return variable;
+  }
+  return undefined;
+};
+
+/** What a function in this file returns, when that is all it takes to know. */
+const returned = fn => {
+  if (fn.type === "ArrowFunctionExpression" && fn.body.type !== "BlockStatement") return [fn.body];
+  if (!fn.body || fn.body.type !== "BlockStatement") return [];
+  return fn.body.body.filter(s => s.type === "ReturnStatement" && s.argument).map(s => s.argument);
+};
+
+/** Whether a string is put together here, directly or through a constant or function of the file. */
+const isSpelledOut = (node, scope, seen = new Set()) => {
+  if (!node || seen.has(node)) return false;
+  seen.add(node);
+  const inner = child => isSpelledOut(child, scope, seen);
+  switch (node.type) {
+    case "Literal":
+      return typeof node.value === "string";
+    case "TemplateLiteral":
+      return true;
+    case "BinaryExpression":
+      return node.operator === "+";
+    case "LogicalExpression":
+      return inner(node.left) || inner(node.right);
+    case "ArrayExpression":
+      return node.elements.some(inner);
+    case "TSAsExpression":
+      return inner(node.expression);
+    case "ConditionalExpression":
+      return inner(node.consequent) || inner(node.alternate);
+    case "Identifier": {
+      const def = findVariable(scope, node.name)?.defs[0];
+      if (!def || def.type !== "Variable" || def.node.id.type !== "Identifier") return false;
+      return inner(def.node.init);
+    }
+    case "CallExpression": {
+      if (node.callee.type !== "Identifier") return false;
+      const def = findVariable(scope, node.callee.name)?.defs[0];
+      const fn = def?.type === "FunctionName" ? def.node : def?.node.init;
+      return Boolean(fn && /Function/.test(fn.type)) && returned(fn).some(inner);
+    }
+    default:
+      return false;
+  }
+};
+
 const FUNCTIONS = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression";
 
 module.exports = {
@@ -52,6 +106,30 @@ module.exports = {
           "AssignmentExpression > MemberExpression.left[object.name='module'][property.name='exports']":
             report,
           "AssignmentExpression > MemberExpression.left[object.name='exports']": report,
+        };
+      },
+    },
+
+    // Every Redis key is built in src/util/redisKeys, so that the names stay alike and a rename has
+    // one place to change.
+    "no-inline-redis-key": {
+      meta: {
+        type: "problem",
+        docs: { description: "Redis keys are built in src/util/redisKeys." },
+        schema: [],
+        messages: { inline: "Build this key in src/util/redisKeys and use it from there." },
+      },
+      create(context) {
+        return {
+          "CallExpression[callee.type='MemberExpression'][callee.object.name=/^redis(Client)?$/]"(
+            node
+          ) {
+            if (KEYLESS_REDIS_CALLS.has(node.callee.property.name)) return;
+            const [key] = node.arguments;
+            if (isSpelledOut(key, context.sourceCode.getScope(node))) {
+              context.report({ node: key, messageId: "inline" });
+            }
+          },
         };
       },
     },
