@@ -1,6 +1,6 @@
 # Redis key 命名統一：規則與搬移計畫
 
-狀態：第 1 批已完成（2026-12-26），所有 key 集中在 `app/src/util/redisKeys.ts`，名稱還沒改。
+狀態：已完成（2026-12-26）。所有 key 都照規則命名，集中在 `app/src/util/redisKeys.ts`。
 
 盤點來源是 `app/src`、`app/bin`、`app/scripts` 的程式碼，沒有比對 production 實際存在的 key。
 
@@ -16,11 +16,9 @@
 6. 每個 key 都要有 TTL；刻意不設的，在 key 的定義旁註明原因。
 7. 所有 key 由 `app/src/util/redisKeys.ts` 產生，其他檔案不寫 key 字串。`config/default.json` 的 `redis.keys`、`redis.prefix` 移除。
 
-落實方式：`__tests__/util/redisKeys.test.ts` 固定每個 key 的現名並檢查格式，尚未改名的列在 `BEFORE_THE_RULE`，改一個就移掉一個。lint 規則 `arch/no-inline-redis-key` 禁止在其他檔案拼 key。`scripts/seed-local.js` 不受 lint 檢查，改到它用的 key（`AchievementRanking_v2`、`GachaRank_*`、`<gid>_summary`、`<gid>_count`）時要一起改。
+落實方式：`__tests__/util/redisKeys.test.ts` 固定每個 key 的名稱並檢查格式；lint 規則 `arch/no-inline-redis-key` 禁止在其他檔案拼 key。`scripts/seed-local.js` 不受 lint 檢查，改到它用的 key（成就與轉蛋排行、`line:*`）時要一起改。
 
 ## 對照表
-
-「換法」的 A、B、C 見下一節。
 
 ### 不改名
 
@@ -37,87 +35,76 @@
 
 ### 群組、LINE、指令
 
-| 現在                                | 之後                                                          | TTL                    | 換法 |
-| ----------------------------------- | ------------------------------------------------------------- | ---------------------- | ---- |
-| `GuildConfig_<gid>`                 | `group:config:<gid>`                                          | 1 小時                 | A    |
-| `DiscordWebhook_<gid>`              | `group:discord-webhook:<gid>`                                 | 1 小時                 | A    |
-| `Sender_<gid>`                      | `group:sender:<gid>`                                          | 1 分                   | A    |
-| `latestGroupUser:<gid>`             | `group:speakers:<gid>`                                        | 無，只留 30 分內的成員 | A    |
-| `LINE_GROUP_MEMBER_COUNT_<gid>`     | `group:member-count:<gid>`                                    | 10 分                  | A    |
-| `<gid>_summary`                     | `line:group-summary:<gid>`                                    | 1 分                   | A    |
-| `<gid>_count`                       | `line:group-count:<gid>`                                      | 1 分                   | A    |
-| `GroupMemberProfile_<gid>_<uid>`    | `line:member-profile:<gid>:<uid>`                             | 1 小時                 | A    |
-| `JOB_USERDATA_<uid>`                | `event:user:<uid>`                                            | 10 分                  | A    |
-| `CustomerOrder_<sourceId>_<status>` | `custom-command:list:<sourceId>:<status>`，不分狀態時為 `all` | 1 小時                 | A    |
-| `GlobalOrders`                      | `global-command:list`                                         | 1 小時                 | A    |
-| `adminList`                         | `admin:list`                                                  | 1 小時                 | A    |
-| `Postback_<uid>_<action>`           | `postback:cooldown:<uid>:<action>`                            | 冷卻秒數               | B    |
+| 之前                                | 之後                                                          | TTL                    |
+| ----------------------------------- | ------------------------------------------------------------- | ---------------------- |
+| `GuildConfig_<gid>`                 | `group:config:<gid>`                                          | 1 小時                 |
+| `DiscordWebhook_<gid>`              | `group:discord-webhook:<gid>`                                 | 1 小時                 |
+| `Sender_<gid>`                      | `group:sender:<gid>`                                          | 1 分                   |
+| `latestGroupUser:<gid>`             | `group:speakers:<gid>`                                        | 無，只留 30 分內的成員 |
+| `LINE_GROUP_MEMBER_COUNT_<gid>`     | `group:member-count:<gid>`                                    | 10 分                  |
+| `<gid>_summary`                     | `line:group-summary:<gid>`                                    | 1 分                   |
+| `<gid>_count`                       | `line:group-count:<gid>`                                      | 1 分                   |
+| `GroupMemberProfile_<gid>_<uid>`    | `line:member-profile:<gid>:<uid>`                             | 1 小時                 |
+| `JOB_USERDATA_<uid>`                | `event:user:<uid>`                                            | 10 分                  |
+| `CustomerOrder_<sourceId>_<status>` | `custom-command:list:<sourceId>:<status>`，不分狀態時為 `all` | 1 小時                 |
+| `GlobalOrders`                      | `global-command:list`                                         | 1 小時                 |
+| `adminList`                         | `admin:list`                                                  | 1 小時                 |
+| `Postback_<uid>_<action>`           | `postback:cooldown:<uid>:<action>`                            | 冷卻秒數               |
 
 ### 遊戲
 
-| 現在                                    | 之後                                     | TTL                        | 換法                |
-| --------------------------------------- | ---------------------------------------- | -------------------------- | ------------------- |
-| `GachaRank_<type>_<limit>_<named\|ids>` | `gacha:rank:<type>:<limit>:<named\|ids>` | 1 小時                     | A                   |
-| `PrincessCharacterCount`                | `gacha:princess-count`                   | 1 分                       | A                   |
-| `daily_gacha_<uid>_<MMDD>`              | `gacha:quota-used:<uid>:<MMDD>`          | 到當天結束                 | A，次數以資料庫為準 |
-| `GachaCoolDown_<uid>[_<gid>]`           | `gacha:cooldown:<uid>[:<gid>]`           | 冷卻秒數                   | B                   |
-| `AchievementRanking_v2`                 | `achievement:ranking:v2`                 | 1 小時                     | A                   |
-| `playerEquipment:<uid>`                 | `equipment:player:<uid>`                 | 1 小時                     | A                   |
-| `BattleConfig_<gid>`                    | `guild-battle:config:<gid>`              | 15 分                      | A                   |
-| `FinishList_<gid>`                      | `guild-battle:list-cooldown:<gid>`       | 30 秒                      | B                   |
-| `worldboss-v2:<uid>`                    | `world-boss:cooldown:<uid>`              | 5 秒                       | B                   |
-| `atm:<transferId>`                      | `stone:transfer:<transferId>`            | `trade.transfer_countdown` | B                   |
-| `jankenDecide:<matchId>:<uid>`          | `janken:choice:<matchId>:<uid>`          | 1 小時                     | C                   |
-| `jankenDecide:escrow:<matchId>:<uid>`   | `janken:escrow-lock:<matchId>:<uid>`     | 1 小時                     | C                   |
-| `jankenDecide:escrow:pending`           | `janken:escrow-pending`                  | 無，待退款清單             | C                   |
-| `jankenDecide:resolve:<matchId>`        | `janken:resolve-lock:<matchId>`          | 1 分                       | C                   |
-| `jankenChallenge:<gid>:<holder>`        | `janken:challenge:<gid>:<holder>`        | 10 分                      | B                   |
+| 之前                                  | 之後                                 | TTL                        |
+| ------------------------------------- | ------------------------------------ | -------------------------- |
+| `GachaRank_<type>_10_named`           | `gacha:rank:<type>`                  | 1 小時                     |
+| `PrincessCharacterCount`              | `gacha:princess-count`               | 1 分                       |
+| `daily_gacha_<uid>_<MMDD>`            | `gacha:quota-used:<uid>:<MMDD>`      | 到當天結束                 |
+| `GachaCoolDown_<uid>[_<gid>]`         | `gacha:cooldown:<uid>[:<gid>]`       | 冷卻秒數                   |
+| `AchievementRanking_v2`               | `achievement:ranking:v2`             | 1 小時                     |
+| `playerEquipment:<uid>`               | `equipment:player:<uid>`             | 1 小時                     |
+| `BattleConfig_<gid>`                  | `guild-battle:config:<gid>`          | 15 分                      |
+| `FinishList_<gid>`                    | `guild-battle:list-cooldown:<gid>`   | 30 秒                      |
+| `worldboss-v2:<uid>`                  | `world-boss:cooldown:<uid>`          | 5 秒                       |
+| `atm:<transferId>`                    | `stone:transfer:<transferId>`        | `trade.transfer_countdown` |
+| `jankenDecide:<matchId>:<uid>`        | `janken:choice:<matchId>:<uid>`      | 1 小時                     |
+| `jankenDecide:escrow:<matchId>:<uid>` | `janken:escrow-lock:<matchId>:<uid>` | 1 小時                     |
+| `jankenDecide:escrow:pending`         | `janken:escrow-pending`              | 無，待退款清單             |
+| `jankenDecide:resolve:<matchId>`      | `janken:resolve-lock:<matchId>`      | 1 分                       |
+| `jankenChallenge:<gid>:<holder>`      | `janken:challenge:<gid>:<holder>`    | 10 分                      |
 
 ### 聊天經驗、廣播、佇列
 
-| 現在                         | 之後                        | TTL          | 換法        |
-| ---------------------------- | --------------------------- | ------------ | ----------- |
-| `CHAT_USER_STATE_<uid>`      | `chat:user-state:<uid>`     | 10 分        | A           |
-| `CHAT_USER_LAST_GROUP_<uid>` | `chat:last-group:<uid>`     | 1 天         | C           |
-| `CHAT_TOUCH_TIMESTAMP_<uid>` | `chat:last-message:<uid>`   | 2 天         | C           |
-| `CHAT_EXP_RECORD`            | `chat:exp-queue`            | 無，佇列     | C           |
-| `CHAT_XP_PAUSED`             | `chat:exp-paused`           | 無，手動開關 | C           |
-| `CHAT_GLOBAL_RATE`           | `chat:exp-rate`             | 無，手動設定 | C           |
-| `TOPIC_ANALYSIS_RECORD`      | `topic:message-queue`       | 無，佇列     | C           |
-| `TOPIC_ANALYSIS_PAUSED`      | `topic:paused`              | 無，手動開關 | C           |
-| `ChatBotEvent`               | `event:queue`               | 無，佇列     | C           |
-| `CleanUpMembers`             | `group:member-audit-queue`  | 無，佇列     | C           |
-| `BROADCAST_QUEUE_<id>`       | `broadcast:queue:<id>`      | 1 天         | C           |
-| `BROADCAST_DRAIN_LOCK_<id>`  | `broadcast:drain-lock:<id>` | 10 秒        | C，跟著佇列 |
-| `REPLY_TOKEN_QUEUE_<id>`     | `reply-token:queue:<id>`    | 55 秒        | B           |
+| 之前                         | 之後                        | TTL          |
+| ---------------------------- | --------------------------- | ------------ |
+| `CHAT_USER_STATE_<uid>`      | `chat:user-state:<uid>`     | 10 分        |
+| `CHAT_USER_LAST_GROUP_<uid>` | `chat:last-group:<uid>`     | 1 天         |
+| `CHAT_TOUCH_TIMESTAMP_<uid>` | `chat:last-message:<uid>`   | 2 天         |
+| `CHAT_EXP_RECORD`            | `chat:exp-queue`            | 無，佇列     |
+| `CHAT_XP_PAUSED`             | `chat:exp-paused`           | 無，手動開關 |
+| `CHAT_GLOBAL_RATE`           | `chat:exp-rate`             | 無，手動設定 |
+| `TOPIC_ANALYSIS_RECORD`      | `topic:message-queue`       | 無，佇列     |
+| `TOPIC_ANALYSIS_PAUSED`      | `topic:paused`              | 無，手動開關 |
+| `ChatBotEvent`               | `event:queue`               | 無，佇列     |
+| `CleanUpMembers`             | `group:member-audit-queue`  | 無，佇列     |
+| `BROADCAST_QUEUE_<id>`       | `broadcast:queue:<id>`      | 1 天         |
+| `BROADCAST_DRAIN_LOCK_<id>`  | `broadcast:drain-lock:<id>` | 10 秒        |
+| `REPLY_TOKEN_QUEUE_<id>`     | `reply-token:queue:<id>`    | 55 秒        |
 
-## 換法
+## 改名時怎麼搬資料
 
-合併到 main 會自動部署，而且 bot 與 worker 不會同時換版。短時間內新舊版本會並存，所以部署前搬一次還不夠：舊版可能在搬完後又寫入舊 key。
+合併到 main 會自動部署，bot 與 worker 不會同時換版，短時間內新舊版本並存。所以由程式自己搬，不靠部署前手動改 production：
 
-**A. 直接換。** 新 key 沒有值就重新計算，舊 key 到期自己消失。`latestGroupUser:*` 沒有 TTL，換完後要刪除。
+- bot 與 worker 啟動時各跑一次 `moveOldKeys`（`app/src/service/RedisKeyMove.ts`），跑完才開始接請求、跑排程。最後啟動的那個，一定在兩個舊程式都停止之後才跑，所以舊版寫的資料不會漏掉。
+- 快取直接刪掉舊名稱，用到時再從資料庫重建。搬快取的話，剛失效的舊內容可能又跑回來。
+- 猜拳的 key 只由 bot 搬。worker 啟動時舊的 bot 可能還在服務，同一場的兩把賭金鎖若一把搬了、一把沒搬，玩家可能被重複扣注。
+- 其他資料：新名稱還不存在就用 `RENAME`，內容與 TTL 都保留。
+- 新名稱已經存在時，字串以新的為準；佇列與 sorted set 會併入舊的內容。每個 key 的搬移都是一個 Lua 腳本，不會搬到一半。
+- production 確認沒有舊名稱後，移除 `RedisKeyMove.ts`。以後再改名，可以從 git 歷史拿回來用。
 
-**B. 直接換，接受一次性失效。** 部署當下的冷卻會重置、尚未確認的轉帳與擂台挑戰要重來。
-
-**C. 需要過渡。**
-
-- **佇列**：寫入端只寫新 key；讀取端先清空舊 key 再讀新 key。確認舊佇列為空後，下一個 PR 移除舊 key。廣播佇列要過渡滿 1 天，因為它靠群組下次有人說話才送出。
-- **猜拳**：不做雙讀，在離峰時段部署。部署當下進行中的對戰作廢，押注約 2 小時後退還。退款排程仍要同時處理新舊兩份待退款清單，否則舊清單裡的押注不會退還；已結算的場次會先查 `janken_records`，所以不會重複退款。
-- **最後發言時間、最後所在群組**：新 key 沒有值時讀舊 key，分別過渡 2 天與 1 天。最後發言時間漏讀，會被當成沉默超過 2 天，在有沉默加成的天氣下給到最高倍率。
-- **手動開關與倍率**：部署前先查 production 有沒有設定。有的話先寫好新 key 再部署；沒有就直接換。
-
-## 分批
-
-1. **基礎**（已完成）：新增 `redisKeys.ts`、格式測試與 lint 規則。key 字串原樣搬進去，不改名。
-2. **A 與 B 類**：改名。
-3. **佇列與聊天經驗**：加過渡讀取。
-4. **猜拳**：獨立 PR，因為牽涉女神石。
-5. **收尾**：移除過渡程式，清掉 production 上沒有 TTL 的舊 key。
-
-任何對 production Redis 的寫入或刪除（設定新開關、`RENAME`、清除舊 key）都要先逐項取得核可。
+注意：改名之後不能直接 revert，舊版程式讀不到新名稱下的資料。
 
 ## 已決定（2026-12-26）
 
 - `SignRecord_*` 不再需要，連同讀寫端移除。
 - 統計功能沒有人使用，整組移除，所以 `stats:*`、`GuildData_*`、`SpeakTimes_*`、`OnlinePeople_*`、`PersonTraffic_*` 不用改名。
-- 猜拳改名不保留部署當下進行中的對戰。
+- 原本打算雙讀新舊 key 過渡兩天、猜拳放棄進行中的對戰，後來改成啟動時搬移，兩者都不需要了。
+- `getCollectedRank` 只剩公開排行在用，選項移除，key 只留榜別。

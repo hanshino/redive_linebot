@@ -85,7 +85,7 @@ describe("broadcastQueue.drain", () => {
 
     await broadcastQueue.drain("Gabc", { lineClient, replyTokenQueue });
 
-    expect(redis.set).toHaveBeenCalledWith("BROADCAST_DRAIN_LOCK_Gabc", expect.any(String), {
+    expect(redis.set).toHaveBeenCalledWith("broadcast:drain-lock:Gabc", expect.any(String), {
       expiration: { type: "EX", value: 10 },
       condition: "NX",
     });
@@ -163,7 +163,7 @@ describe("broadcastQueue.drain", () => {
       { type: "text", text: "2" },
       { type: "text", text: "3" },
     ]);
-    expect(redis.lTrim).toHaveBeenCalledWith("BROADCAST_QUEUE_Gabc", 0, -4);
+    expect(redis.lTrim).toHaveBeenCalledWith("broadcast:queue:Gabc", 0, -4);
   });
 
   it("on reply failure: leaves queue intact and logs", async () => {
@@ -189,7 +189,7 @@ describe("broadcastQueue.drain", () => {
     const [, messages] = lineClient.reply.mock.calls[0];
     expect(messages.length).toBe(5);
     // ensure lRange was called with -5..-1 (oldest 5)
-    expect(redis.lRange).toHaveBeenCalledWith("BROADCAST_QUEUE_Gabc", -5, -1);
+    expect(redis.lRange).toHaveBeenCalledWith("broadcast:queue:Gabc", -5, -1);
   });
 
   it("skips unparseable entries without throwing", async () => {
@@ -202,7 +202,7 @@ describe("broadcastQueue.drain", () => {
     expect(result).toEqual({ drained: 2 });
     const [, messages] = lineClient.reply.mock.calls[0];
     expect(messages).toEqual([{ type: "text", text: "ok" }]);
-    expect(redis.lTrim).toHaveBeenCalledWith("BROADCAST_QUEUE_Gabc", 0, -3);
+    expect(redis.lTrim).toHaveBeenCalledWith("broadcast:queue:Gabc", 0, -3);
   });
 
   it("no-ops silently when groupId is falsy", async () => {
@@ -246,7 +246,7 @@ describe("broadcastQueue.drain lock ownership", () => {
     const [script, options] = delCalls[0] ?? [];
     expect(script).toContain('redis.call("GET", KEYS[1]) == ARGV[1]');
     expect(options).toEqual({
-      keys: ["BROADCAST_DRAIN_LOCK_Gabc"],
+      keys: ["broadcast:drain-lock:Gabc"],
       arguments: [lockToken()],
     });
   });
@@ -333,7 +333,7 @@ describe("broadcastQueue.drain lock ownership", () => {
     expect(evalCallsFor("DEL")).toHaveLength(1);
     expect(held).toBe("someone-elses-token");
     // And no plain DEL was ever issued against the lock key.
-    expect(redis.del).not.toHaveBeenCalledWith("BROADCAST_DRAIN_LOCK_Gabc");
+    expect(redis.del).not.toHaveBeenCalledWith("broadcast:drain-lock:Gabc");
   });
 
   it("re-asserts ownership between the reply and the lTrim, not before the reply", async () => {
@@ -341,7 +341,7 @@ describe("broadcastQueue.drain lock ownership", () => {
 
     const renewCall = evalCallsFor("PEXPIRE")[0];
     expect(renewCall?.[1]).toEqual({
-      keys: ["BROADCAST_DRAIN_LOCK_Gabc"],
+      keys: ["broadcast:drain-lock:Gabc"],
       arguments: [lockToken(), "10000"],
     });
     const renewOrder = redis.eval.mock.invocationCallOrder[0] ?? NaN;

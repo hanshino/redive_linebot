@@ -180,7 +180,7 @@ describe("TopicAnalysisUpdate.popQueue", () => {
       .mockResolvedValueOnce(null);
 
     const events = await popQueue();
-    expect(redis.rPop).toHaveBeenCalledWith("TOPIC_ANALYSIS_RECORD");
+    expect(redis.rPop).toHaveBeenCalledWith("topic:message-queue");
     expect(events).toEqual([e0, e1]);
   });
 

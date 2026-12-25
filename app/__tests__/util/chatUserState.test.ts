@@ -206,7 +206,7 @@ describe("chatUserState", () => {
 
       const state = await chatUserState.load("Um");
       expect(state).toEqual(hydrated);
-      expect(redis.set).toHaveBeenCalledWith("CHAT_USER_STATE_Um", JSON.stringify(hydrated), {
+      expect(redis.set).toHaveBeenCalledWith("chat:user-state:Um", JSON.stringify(hydrated), {
         expiration: { type: "EX", value: 600 },
       });
     });
@@ -215,7 +215,7 @@ describe("chatUserState", () => {
   describe("invalidate", () => {
     it("calls redis.del with the correct key", async () => {
       await chatUserState.invalidate("Uinv");
-      expect(redis.del).toHaveBeenCalledWith("CHAT_USER_STATE_Uinv");
+      expect(redis.del).toHaveBeenCalledWith("chat:user-state:Uinv");
     });
   });
 });

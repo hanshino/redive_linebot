@@ -23,10 +23,10 @@ describe("BroadcastQueueDrainer", () => {
     jest.clearAllMocks();
   });
 
-  it("drains every matching BROADCAST_QUEUE_* key", async () => {
+  it("drains every matching broadcast:queue:* key", async () => {
     jest
       .mocked(redis.scanIterator)
-      .mockReturnValueOnce(scanPages([["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Rrm1"]]));
+      .mockReturnValueOnce(scanPages([["broadcast:queue:Ggrp1", "broadcast:queue:Rrm1"]]));
 
     await main();
 
@@ -39,7 +39,7 @@ describe("BroadcastQueueDrainer", () => {
     jest
       .mocked(redis.scanIterator)
       .mockReturnValueOnce(
-        scanPages([["BROADCAST_QUEUE_Ggrp1", "BROADCAST_QUEUE_Ggrp2"], ["BROADCAST_QUEUE_Rrm1"]])
+        scanPages([["broadcast:queue:Ggrp1", "broadcast:queue:Ggrp2"], ["broadcast:queue:Rrm1"]])
       );
 
     await main();
@@ -54,7 +54,7 @@ describe("BroadcastQueueDrainer", () => {
   it("continues iteration when a single drain rejects", async () => {
     jest
       .mocked(redis.scanIterator)
-      .mockReturnValueOnce(scanPages([["BROADCAST_QUEUE_Gbad", "BROADCAST_QUEUE_Ggood"]]));
+      .mockReturnValueOnce(scanPages([["broadcast:queue:Gbad", "broadcast:queue:Ggood"]]));
     broadcastQueue.drain
       .mockRejectedValueOnce(new Error("db blip"))
       .mockResolvedValueOnce({ drained: 1 });
@@ -67,7 +67,7 @@ describe("BroadcastQueueDrainer", () => {
     jest.mocked(redis.scanIterator).mockReturnValueOnce(scanPages([]));
     await main();
     expect(redis.scanIterator).toHaveBeenCalledWith(
-      expect.objectContaining({ MATCH: "BROADCAST_QUEUE_*" })
+      expect.objectContaining({ MATCH: "broadcast:queue:*" })
     );
   });
 

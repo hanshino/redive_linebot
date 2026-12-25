@@ -33,7 +33,7 @@ export async function handleTopicAnalysis(event: BotEvent): Promise<void> {
     if (COMMAND_PREFIX_RE.test(text)) return;
     if (text.trim() === "") return;
 
-    // TOPIC_ANALYSIS_PAUSED kill-switch — mirrors CHAT_XP_PAUSED. Set during a
+    // topic:paused kill-switch — mirrors chat:exp-paused. Set during a
     // maintenance window to freeze ingest while the cron drains the backlog.
     const paused = await redis.get(redisKeys.topicPaused);
     if (paused === "1") return;

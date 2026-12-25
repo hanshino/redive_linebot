@@ -89,7 +89,7 @@ describe("PrestigeService.startTrial", () => {
     expect(result.groupId).toBe("Glast");
   });
 
-  it("emits broadcast with null groupId when CHAT_USER_LAST_GROUP is not cached", async () => {
+  it("emits broadcast with null groupId when chat:last-group is not cached", async () => {
     jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
       partial<ChatUserDataRow>({
         user_id: "Uabc",
@@ -489,7 +489,7 @@ describe("PrestigeService.checkTrialCompletion", () => {
     expect(result).toEqual({ completed: true, trialId: 2, trialStar: 2 });
   });
 
-  it("falls back to CHAT_USER_LAST_GROUP when groupIdHint is null", async () => {
+  it("falls back to chat:last-group when groupIdHint is null", async () => {
     jest.spyOn(ChatUserData, "findByUserId").mockResolvedValueOnce(
       partial<ChatUserDataRow>({
         user_id: "Uabc",

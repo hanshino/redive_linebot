@@ -11,7 +11,7 @@ describe("broadcastQueue.pushEvent", () => {
     jest.clearAllMocks();
   });
 
-  it("LPUSHes a JSON-stringified event into BROADCAST_QUEUE_{groupId}", async () => {
+  it("LPUSHes a JSON-stringified event into broadcast:queue:{groupId}", async () => {
     const event = {
       type: "trial_enter",
       userId: "Uabc",
@@ -22,7 +22,7 @@ describe("broadcastQueue.pushEvent", () => {
 
     expect(redis.lPush).toHaveBeenCalledTimes(1);
     const [key, payload] = pushed();
-    expect(key).toBe("BROADCAST_QUEUE_Ggroup1");
+    expect(key).toBe("broadcast:queue:Ggroup1");
     const parsed = JSON.parse(payload);
     expect(parsed.type).toBe("trial_enter");
     expect(parsed.userId).toBe("Uabc");
@@ -33,7 +33,7 @@ describe("broadcastQueue.pushEvent", () => {
 
   it("sets 24h EXPIRE on the key", async () => {
     await broadcastQueue.pushEvent("Ggroup1", { type: "prestige", userId: "Uabc" });
-    expect(redis.expire).toHaveBeenCalledWith("BROADCAST_QUEUE_Ggroup1", 86400);
+    expect(redis.expire).toHaveBeenCalledWith("broadcast:queue:Ggroup1", 86400);
   });
 
   it("preserves caller-supplied createdAt when present", async () => {

@@ -55,7 +55,7 @@ interface StakeAttempt {
   alreadyEscrowed?: boolean;
 }
 
-const PENDING_KEY = "jankenDecide:escrow:pending";
+const PENDING_KEY = "janken:escrow-pending";
 const HOUR = 60 * 60 * 1000;
 
 describe("JankenService.refundStaleEscrows", () => {
@@ -227,7 +227,7 @@ describe("JankenService.isMatchAlive", () => {
     redis.exists.mockResolvedValueOnce(1);
 
     await expect(JankenService.isMatchAlive("m1", "Uaaa")).resolves.toBe(true);
-    expect(redis.exists).toHaveBeenCalledWith("jankenDecide:escrow:m1:Uaaa");
+    expect(redis.exists).toHaveBeenCalledWith("janken:escrow-lock:m1:Uaaa");
   });
 
   it("returns false once the lock has expired", async () => {
@@ -247,7 +247,7 @@ describe("JankenService.isMatchAlive", () => {
     // p1's duel path must go through tryEscrowOnce, not bare escrowBet, or the liveness
     // probe would report every bet match as already expired.
     expect(redis.set).toHaveBeenCalledWith(
-      "jankenDecide:escrow:m1:Uaaa",
+      "janken:escrow-lock:m1:Uaaa",
       "1",
       expect.objectContaining({ expiration: { type: "EX", value: 60 * 60 }, condition: "NX" })
     );
@@ -255,7 +255,7 @@ describe("JankenService.isMatchAlive", () => {
 });
 
 describe("JankenService.tryEscrowOnce releases the lock when the stake fails", () => {
-  const LOCK_KEY = "jankenDecide:escrow:m1:Uaaa";
+  const LOCK_KEY = "janken:escrow-lock:m1:Uaaa";
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -402,8 +402,8 @@ describe("JankenService.resolveMatch clears pending escrows", () => {
 
     // zRem 兩次都失敗，但 del 仍要被嘗試（不因 zRem reject 而被跳過）。
     expect(redis.zRem).toHaveBeenCalledTimes(2);
-    expect(redis.del).toHaveBeenCalledWith(`jankenDecide:m1:Uaaa`);
-    expect(redis.del).toHaveBeenCalledWith(`jankenDecide:m1:Ubbb`);
+    expect(redis.del).toHaveBeenCalledWith(`janken:choice:m1:Uaaa`);
+    expect(redis.del).toHaveBeenCalledWith(`janken:choice:m1:Ubbb`);
     // 結算 core 的 result 已經 commit，controller 靠它觸發成就通知——即使清理失敗也必須拿得到。
     expect(result).toMatchObject({ p1Result: "win", p2Result: "lose" });
   });

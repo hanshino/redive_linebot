@@ -14,7 +14,7 @@ describe("JankenService.submitArenaChallenge", () => {
     });
 
     expect(redis.set).toHaveBeenLastCalledWith(
-      "jankenChallenge:Cg:Uh",
+      "janken:challenge:Cg:Uh",
       JSON.stringify({ challengerUserId: "Uc", choice: "paper" }),
       { expiration: { type: "EX", value: 600 } }
     );

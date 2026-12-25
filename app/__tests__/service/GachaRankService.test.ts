@@ -1,52 +1,42 @@
 import * as Inventory from "../../src/model/application/Inventory";
+import * as UserModel from "../../src/model/application/UserModel";
 import * as GachaRankService from "../../src/service/GachaRankService";
 import * as ProfileService from "../../src/service/ProfileService";
 import { redis } from "../../src/util/redis";
 
-const TOP_TEN = JSON.stringify([{ userId: "Utop", cnt: 99, displayName: "Top" }]);
-const EVERYONE = [
-  { userId: "Utop", cnt: 99 },
-  { userId: "Ulow", cnt: 3 },
-];
-
-describe("GachaRankService.getCollectedRank", () => {
+describe("GachaRankService.getPublicCollectedRank", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(Inventory, "countItemsByUser").mockResolvedValue(EVERYONE);
+    jest.spyOn(Inventory, "countItemsByUser").mockResolvedValue([{ userId: "Utop", cnt: 99 }]);
     jest.spyOn(ProfileService, "fetchLineDisplayName").mockResolvedValue("Name");
+    jest.spyOn(UserModel, "getProfiles").mockResolvedValue(new Map());
   });
 
-  it("counts again, past a cached ranking, when the caller turns the cache off", async () => {
-    jest.mocked(redis.get).mockResolvedValue(TOP_TEN);
-
-    const rank = await GachaRankService.getCollectedRank({
-      type: 0,
-      limit: 0,
-      showName: false,
-      cache: false,
-    });
-
-    expect(rank).toEqual(EVERYONE);
-    expect(redis.get).not.toHaveBeenCalled();
-    expect(redis.set).not.toHaveBeenCalled();
-  });
-
-  it("keeps rankings of different sizes under different keys", async () => {
+  it("counts the ten biggest collections and caches them for an hour", async () => {
     jest.mocked(redis.get).mockResolvedValue(null);
 
-    await GachaRankService.getCollectedRank({ type: 0 });
-    await GachaRankService.getCollectedRank({ type: 0, limit: 0, showName: false });
+    await expect(GachaRankService.getPublicCollectedRank(0)).resolves.toEqual([
+      { displayName: "Name", cnt: 99, pictureUrl: null },
+    ]);
 
-    const keys = jest.mocked(redis.set).mock.calls.map(([key]) => key);
-    expect(new Set(keys).size).toBe(2);
+    expect(Inventory.countItemsByUser).toHaveBeenCalledWith({ direction: "desc", limit: 10 });
+    expect(redis.set).toHaveBeenCalledWith(
+      "gacha:rank:0",
+      JSON.stringify([{ userId: "Utop", cnt: 99, displayName: "Name" }]),
+      { expiration: { type: "EX", value: 3600 } }
+    );
   });
 
-  it("answers from the cache for the same request", async () => {
-    jest.mocked(redis.get).mockResolvedValue(TOP_TEN);
+  it("answers from the cache of the same ranking", async () => {
+    jest
+      .mocked(redis.get)
+      .mockResolvedValue(JSON.stringify([{ userId: "Ulow", cnt: 1, displayName: "Low" }]));
 
-    await expect(GachaRankService.getCollectedRank({ type: 0 })).resolves.toEqual(
-      JSON.parse(TOP_TEN)
-    );
+    await expect(GachaRankService.getPublicCollectedRank(1)).resolves.toEqual([
+      { displayName: "Low", cnt: 1, pictureUrl: null },
+    ]);
+
+    expect(redis.get).toHaveBeenCalledWith("gacha:rank:1");
     expect(Inventory.countItemsByUser).not.toHaveBeenCalled();
   });
 });

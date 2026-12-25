@@ -205,11 +205,11 @@ test("group cache uses axios with the shared timeout, preserving keys, shapes an
   expect(await line.getGroupSummary("C1")).toEqual({ groupId: "C1", groupName: "name" });
   expect(await line.getGroupCount("C1")).toEqual({ count: 3 });
   expect(redis.set).toHaveBeenCalledWith(
-    "C1_summary",
+    "line:group-summary:C1",
     JSON.stringify({ groupId: "C1", groupName: "name" }),
     { expiration: { type: "EX", value: 60 } }
   );
-  expect(redis.set).toHaveBeenCalledWith("C1_count", '{"count":3}', {
+  expect(redis.set).toHaveBeenCalledWith("line:group-count:C1", '{"count":3}', {
     expiration: { type: "EX", value: 60 },
   });
   redis.get.mockResolvedValueOnce('{"groupName":"cached"}').mockResolvedValueOnce('{"count":9}');

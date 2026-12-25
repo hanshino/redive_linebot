@@ -340,7 +340,7 @@ describe("WorldBossAttackService — the shared attack seam", () => {
 
     expect(redis.set).toHaveBeenCalledTimes(1);
     const [key, token, options] = callArgs(redis.set);
-    expect(key).toBe(`worldboss-v2:${USER}`);
+    expect(key).toBe(`world-boss:cooldown:${USER}`);
     // node-redis sends this as `SET key token EX 5 NX`; the flat { EX, NX } form is deprecated.
     expect(options).toEqual({ expiration: { type: "EX", value: 5 }, condition: "NX" });
     // The value is an ownership token, not a constant: release must be a
@@ -411,7 +411,7 @@ describe("WorldBossAttackService — the shared attack seam", () => {
       // Compare-and-delete on our own token, never a bare DEL.
       expect(script).toMatch(/GET/);
       expect(script).toMatch(/DEL/);
-      expect(args).toEqual({ keys: [`worldboss-v2:${USER}`], arguments: [token] });
+      expect(args).toEqual({ keys: [`world-boss:cooldown:${USER}`], arguments: [token] });
     }
   );
 
@@ -446,7 +446,7 @@ describe("WorldBossAttackService — the shared attack seam", () => {
     ).rejects.toMatchObject({ code: "ROUND_CLEARED" });
     expect(warn).toHaveBeenCalledWith(
       "[world-boss-attack] cooldown release failed",
-      expect.objectContaining({ key: `worldboss-v2:${USER}` })
+      expect.objectContaining({ key: `world-boss:cooldown:${USER}` })
     );
     warn.mockRestore();
   });
@@ -710,7 +710,7 @@ describe("WorldBossAttackService — announcement gating", () => {
       displayName: "  漢城  ",
     });
 
-    expect(redis.get).toHaveBeenCalledWith(`CHAT_USER_LAST_GROUP_${USER}`);
+    expect(redis.get).toHaveBeenCalledWith(`chat:last-group:${USER}`);
     expect(broadcastQueue.pushEvent).toHaveBeenCalledTimes(1);
     expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(GROUP, {
       type: "world_boss_clear",
