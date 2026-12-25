@@ -27,11 +27,12 @@ Repeated placeholders are replaced globally. `{description}` is intentionally no
 
 ### Call-site pattern
 
-`AchievementEngine.evaluate()` returns `{ unlocked: Achievement[] }`. For any call site that has a bot `context`, use the `notifyUnlocks` helper to emit replies:
+`AchievementEngine.evaluate()` returns `{ unlocked: Achievement[] }`. For any call site that has a bot `context`, use the `notifyUnlocks` helper to emit replies. It takes the bot `context`, so call it from a controller:
 
 ```js
-const AchievementEngine = require("../service/AchievementEngine");
-const { notifyUnlocks } = require("../service/achievementNotifier");
+// in app/src/controller/application/
+import * as AchievementEngine from "../../service/AchievementEngine";
+import { notifyUnlocks } from "./unlockNotice";
 
 const { unlocked } = await AchievementEngine.evaluate(userId, "<eventType>", ctx).catch(() => ({
   unlocked: [],

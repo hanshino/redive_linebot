@@ -8,10 +8,10 @@ Princess Connect Re:Dive LINE chatbot — a production LINE messaging bot using 
 
 ## Repository Layout
 
-Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard, embedded as LINE LIFF). Design specs live in `docs/`.
+Two separate Yarn packages, each with its own `package.json` and `yarn.lock`: `app/` (all backend code) and `frontend/` (admin dashboard, embedded as LINE LIFF). They are not Yarn workspaces; the root `package.json` holds glue scripts, and `yarn setup` installs both. Design specs live in `docs/`.
 
-- There is no `job/` package — cron is the worker process inside `app/` (see below).
-- The legacy `migration/Princess.sql` docker init was folded into knex (`app/migrations/20210101000000_baseline_initial_schema.{js,sql}`); knex is now the single schema source.
+- Cron is the worker process inside `app/` (see below).
+- knex (`app/migrations/`) is the single schema source.
 
 ## Runtime Architecture
 
@@ -20,7 +20,7 @@ Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard
 - `make infra` runs **only** MySQL + Redis + phpMyAdmin in Docker (`docker-compose.yml`).
 - `app/` and `frontend/` run on the host via `yarn dev`, **not** in containers.
 - The bot listens on `PORT=9527` (fallback default in `app/server.ts`); frontend on `3000`.
-- Vite proxies `/api`, `/webhooks`, `/socket.io` from `3000` → `9527` (`frontend/vite.config.js`), so the frontend talks to the bot directly without nginx.
+- Vite proxies `/api`, `/webhooks`, `/socket.io` from `3000` → `9527` (`frontend/vite.config.ts`), so the frontend talks to the bot directly without nginx.
 - For LINE webhook + LIFF testing, use Cloudflare quick tunnel: `make cf-go` (= `cf-up` + `cf-tunnel`) launches `cloudflared --url http://localhost:3000`, then syncs the trycloudflare URL into LINE's webhook, LIFF endpoint, and `.env`'s `APP_DOMAIN` in one shot. Restart the bot afterwards so Flex image URLs pick up the new `APP_DOMAIN`.
 - Root `.env` is the single env file — loaded outside production by `app/server.ts`, `app/tasks.ts` and the bin scripts through `app/src/util/loadEnv.ts` (their first import), and by `app/knexfile.js` via `dotenv`.
 
@@ -29,7 +29,7 @@ Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard
 - Since 2026-07-29: single AWS EC2 `t4g.medium` (Graviton/arm64, Ubuntu 24.04, `ap-east-2`), one docker compose stack in `~/stack` on the host — **not** in this repo, and **not** Portainer-managed (Portainer is not deployed on this machine).
 - Reverse proxy is **Caddy** (not Traefik) fronting `pudding.hanshino.dev`.
 - Three services: **bot** (`yarn start`), **frontend** (pre-built static), **worker** (`yarn worker`). Plus a one-shot **redive-migrate** service on the host compose: bot and worker `depends_on` it with `service_completed_successfully`, so every `docker compose up` (webhook- or timer-triggered) runs `knex migrate:latest` with the new image before the new bot/worker start — no manual migrate step on deploy.
-- CI (`.github/workflows/main.yml`) only builds `linux/arm64` images and pushes to `ghcr.io/hanshino/redive_backend` / `ghcr.io/hanshino/redive_frontend` (tags `latest` and the commit SHA); `docker/setup-qemu-action` and any amd64 build were removed since the only deploy target is arm64.
+- CI (`.github/workflows/main.yml`) only builds `linux/arm64` images and pushes to `ghcr.io/hanshino/redive_backend` / `ghcr.io/hanshino/redive_frontend` (tags `latest` and the commit SHA). The only deploy target is arm64, so there is no amd64 build.
 - **Deployment is automatic: CI pokes the host, a timer is the fallback.** After both images are pushed, the `deploy` job in `.github/workflows/main.yml` POSTs a signed request (HMAC-SHA256 with the `DEPLOY_HOOK_SECRET` repo secret) to `https://genbu.hanshino.dev/hooks/deploy`. That is the host's shared deploy webhook (`~/stack/deploy_hook.py`, `deploy-hook.service`, set up from the genbu repo); it only touches `~/stack/.deploy-trigger`, and `stack-deploy.path` then starts `stack-deploy.service`: `db-sync.sh` → `docker compose pull --quiet` → `docker compose up -d --remove-orphans` → `docker image prune -f`. The same service also runs every 5 minutes from `stack-deploy.timer`, so a failed webhook call only delays a deploy. Every deploy converges the whole stack, not just redive. The unit files live on the host in `/etc/systemd/system/`, not in this repo. To check a deploy: `ssh haws 'journalctl -u stack-deploy.service -n 50'` (webhook calls: `journalctl -u deploy-hook.service`), or compare the running image against the registry with `docker compose ps -q <svc>` + `docker inspect -f '{{.Image}}'`.
 - `docker-compose.traefik.yml` in this repo is stale (Traefik + Portainer-era, `hanshino/redive_backend` on Docker Hub) and not used by the running stack, but it's kept as the canonical source for the four path prefixes Caddy routes to the bot — `/api`, `/webhooks`, `/bot-assets`, `/socket.io` — do not delete without carrying that list somewhere else first.
 
@@ -94,7 +94,7 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 ## Frontend (frontend/) Internals
 
 - Bundler: **Vite 8** (not CRA). No test runner is configured — Jest tests exist only in `app/` (`__tests__/` dirs alongside services/controllers/bin).
-- v2 stack (branch `feat/pudding-parlor`): TypeScript + Tailwind v4 + shadcn/ui (Radix) + motion + React Router 8. Entry `frontend/src/main.tsx` → `App.tsx`; pages under `src/pages/`. `yarn build` runs `tsc --noEmit` first. Plan and route checklist: `docs/plans/frontend-v2.md`.
+- Stack: TypeScript + Tailwind v4 + shadcn/ui (Radix) + motion + React Router 8. Entry `frontend/src/main.tsx` → `App.tsx`; pages under `src/pages/`. `yarn build` runs `tsc --noEmit` first. Plan and route checklist: `docs/plans/frontend-v2.md`.
 - Auth uses LINE LIFF (`@line/liff`) — pages assume a LIFF context, and LIFF endpoint URLs are kept in sync by `make cf-tunnel` in dev.
 - Design system: `DESIGN.md` (布丁屋集點卡). Illustration slots and AI art prompts: `frontend/src/art.ts`, `docs/art-direction.md`.
 - UI copy: avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.

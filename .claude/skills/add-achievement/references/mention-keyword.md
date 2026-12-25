@@ -2,20 +2,20 @@
 
 A data-driven trigger that fires when a user sends a text message that @mentions one or more target userIds, optionally also containing specific keywords. Useful for easter-egg achievements like "greet an admin", "touch a specific god", etc.
 
-**Key property**: the trigger logic is generic. All per-achievement data lives in the `condition` JSON column — so a new mention-keyword achievement is just a migration + two lines in `AchievementEngine.js`. No business-logic wiring needed: `statistics.js` already dispatches `mention_keyword` for every text message containing `mention.mentionees`.
+**Key property**: the trigger logic is generic. All per-achievement data lives in the `condition` JSON column — so a new mention-keyword achievement is just a migration + two lines in `AchievementEngine.ts`. No business-logic wiring needed: `statistics.ts` already dispatches `mention_keyword` for every text message containing `mention.mentionees`.
 
 ### Condition schema
 
 ```json
 {
-  "targetUserIds": ["U123...", "U456..."], // ALL must be @mentioned
+  "mentionTargetUserIds": ["U123...", "U456..."], // ALL must be @mentioned
   "keywords": ["謝謝", "感謝"] // ALL must appear as substrings. May be empty.
 }
 ```
 
 Semantics:
 
-- `targetUserIds` is **required**. Empty → never unlocks.
+- `mentionTargetUserIds` is **required**. Empty → never unlocks.
 - `keywords` is **optional**. Empty array (`[]`) means "mention-only trigger" — the achievement fires on any message that @mentions all target userIds, regardless of text content.
 - Both lists use all-must-match (AND) semantics, not any-match.
 
@@ -45,7 +45,7 @@ await knex("achievements").insert({
   reward_stones: 100,
   order: 99,
   condition: JSON.stringify({
-    targetUserIds: ["U41b31c07a3279ca64355d2de43101b3d"],
+    mentionTargetUserIds: ["U41b31c07a3279ca64355d2de43101b3d"],
     keywords: ["鬆餅", "祝福"],
   }),
   notify_on_unlock: true,
@@ -68,7 +68,7 @@ await knex("achievements").insert({
   reward_stones: 100,
   order: 100,
   condition: JSON.stringify({
-    targetUserIds: ["U80ca6f24809c9a00981562b771fb6b84"],
+    mentionTargetUserIds: ["U80ca6f24809c9a00981562b771fb6b84"],
     keywords: [], // ← empty: fires on any mention of the target userId
   }),
   notify_on_unlock: true,
@@ -80,11 +80,11 @@ await knex("achievements").insert({
 ### Engine wiring (two one-liners)
 
 ```js
-// 1. Add the key to the mention_keyword event map
-EVENT_ACHIEVEMENT_MAP.mention_keyword = ["mention_admin_hi", "mention_memory_seeker"];
+// 1. EVENT_ACHIEVEMENT_MAP: add the key to the mention_keyword list
+mention_keyword: [/* ...existing keys... */ "mention_new_key"],
 
-// 2. Wire the strategy (reuse STRATEGIES.mentionKeyword)
-ACHIEVEMENT_STRATEGY.mention_memory_seeker = (cv, a, ctx) => STRATEGIES.mentionKeyword(cv, a, ctx);
+// 2. ACHIEVEMENT_STRATEGY: reuse the mentionKeyword strategy
+mention_new_key: mentionKeyword,
 ```
 
-No controller changes needed — `statistics.js` already dispatches `mention_keyword` on every text message with mentionees.
+No controller changes needed — `statistics.ts` already dispatches `mention_keyword` on every text message with mentionees.

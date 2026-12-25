@@ -32,7 +32,7 @@ Analyze the changes and write a commit message that:
 - Includes a scope in parentheses when changes are focused on one area, e.g. `feat(achievement):`
 - Summarizes the "why" in the first line (under 72 chars)
 - Lists key changes as bullet points in the body if there are multiple logical changes
-- Ends with `Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>`
+- Ends with the `Co-Authored-By` line from the session's attribution instructions
 
 Stage specific files by name — avoid `git add -A` or `git add .` to prevent accidentally committing sensitive files (.env, credentials) or large binaries.
 
@@ -44,7 +44,7 @@ type(scope): short description
 - detail 1
 - detail 2
 
-Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>
+<Co-Authored-By line from the session's attribution instructions>
 EOF
 )"
 ```
@@ -74,34 +74,16 @@ EOF
 
 PR title should be under 70 characters. Use the body for details.
 
-### Step 4 (Optional): Pre-deployment check
+### Step 4: Deployment notes
 
-After creating the PR, spawn a subagent (sonnet model) to investigate whether there are deployment prerequisites the user should be aware of. This is a quick sanity check, not a full review.
+After creating the PR, check the diff yourself for anything the user must do or know at deploy time, and report only what applies:
 
-The subagent should look for:
-- **New environment variables** — scan changed files for `process.env.NEW_VAR` references not in `.env.example`
-- **New migrations** — check if there are migration files in the diff that need to be run on production
-- **New dependencies** — check if `package.json` changed (new packages to install)
-- **Config changes** — check if `config/default.json` or similar config files changed
-- **Cron jobs** — check if crontab config changed (new scheduled tasks)
-- **Breaking API changes** — check if route definitions or API response shapes changed
+- New `process.env` references missing from `.env.example`, which must be set on the host
+- Changes to `app/config/default.json` or `app/config/crontab.config.ts`
+- Breaking changes to API routes or response shapes
+- New seed data, which the deploy does not run
 
-Report findings concisely. If nothing noteworthy is found, say so briefly. This check should take under 30 seconds.
-
-Example subagent prompt:
-```
-Review the git diff for branch <branch> against main to identify deployment prerequisites.
-
-Check for:
-1. New process.env references not in .env.example
-2. New migration files that need `yarn migrate` on production
-3. New dependencies in package.json
-4. Changes to config files (config/default.json, crontab.config.js)
-5. New or modified API routes
-6. Any breaking changes
-
-Be concise — list only actionable items. If nothing noteworthy, say "No special deployment steps needed."
-```
+Migrations need no manual step: merging to main deploys automatically and runs `knex migrate:latest` before the new bot and worker start. Mention a migration only when it is destructive or slow.
 
 ## Important Notes
 
@@ -109,4 +91,4 @@ Be concise — list only actionable items. If nothing noteworthy, say "No specia
 - Always create NEW commits rather than amending, unless explicitly asked
 - If a pre-commit hook fails, fix the issue and create a NEW commit (don't amend)
 - Never force-push without explicit user permission
-- The Co-Authored-By line is required on every commit
+- Every commit carries that Co-Authored-By line

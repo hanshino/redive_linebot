@@ -20,15 +20,19 @@
 
 ## Tracked Sets (for unique-count achievements)
 
-For achievements that track unique items (e.g. "chat in 5 different groups"), use the `"tracked_groups"` or `"tracked_features"` strategy pattern, which stores a set in Redis:
+For achievements that count unique items (e.g. "chat in 5 different groups"), register the key in `TRACKED_CONTEXT_KEYS` in `app/src/service/AchievementEngine.ts`, naming the context field that holds the item:
 
-```js
-// In ACHIEVEMENT_STRATEGY:
-my_unique_achievement: ("tracked_groups", // or "tracked_features"
-  // The context must include the item to track:
-  AchievementEngine.evaluate(userId, "some_event", { groupId: "..." }));
-// or
-AchievementEngine.evaluate(userId, "some_event", { feature: "gacha" });
+```ts
+const TRACKED_CONTEXT_KEYS = Object.freeze({
+  chat_multi_group: "groupId",
+  social_all_features: "feature",
+  my_unique_achievement: "groupId",
+});
 ```
 
-If you need a new tracked set type, model it after `handleTrackedSet()` in AchievementEngine.js.
+Then:
+
+- Add the key to `EVENT_ACHIEVEMENT_MAP`, and give it a no-op entry in `ACHIEVEMENT_STRATEGY` (`my_unique_achievement: cv => cv`), as `chat_multi_group` has.
+- Pass the item in the context: `AchievementEngine.evaluate(userId, "some_event", { groupId })`.
+
+`handleTrackedSetInTransaction()` stores the distinct items in MySQL. Do not change the context field of an existing key: the engine throws on a revision mismatch.
