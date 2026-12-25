@@ -18,7 +18,7 @@ export interface CollectedRankOptions {
   limit?: number;
   /** 顯示名字 */
   showName?: boolean;
-  /** 是否寫入快取 */
+  /** 是否使用快取（讀與寫）；false 時每次都重新統計 */
   cache?: boolean;
 }
 
@@ -41,7 +41,7 @@ function isRank(value: unknown): value is CollectedRankRow[] {
 }
 
 /**
- * 取得蒐集排行榜。快取只依 `type` 區分：有快取時直接回傳，不看其他選項。
+ * 取得蒐集排行榜。快取依所有會改變結果的選項區分，所以要全部名次的呼叫不會拿到前十名的快取。
  */
 export async function getCollectedRank({
   type = 0,
@@ -49,8 +49,8 @@ export async function getCollectedRank({
   showName = true,
   cache = true,
 }: CollectedRankOptions = {}): Promise<CollectedRankRow[]> {
-  const key = `GachaRank_${String(type)}`;
-  const cached = await redis.get(key);
+  const key = `GachaRank_${String(type)}_${String(limit)}_${showName ? "named" : "ids"}`;
+  const cached = cache ? await redis.get(key) : null;
   if (cached !== null) {
     const rank: unknown = JSON.parse(cached);
     if (isRank(rank)) return rank;
