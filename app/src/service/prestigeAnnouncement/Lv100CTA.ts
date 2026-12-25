@@ -1,23 +1,43 @@
 // LINE Flex carousel for the "you've hit Lv.100, time to prestige" broadcast.
 // Visual system mirrors Lv50CTA + TrialEnter — purple/gold prestige theme.
 
-const { PALETTE, SURFACE, TINT, PRESTIGE } = require("../../common/theme");
-const {
-  PRESTIGE_PURPLE,
+import type { FlexBubble, FlexNode } from "../../util/flexNode";
+import { PALETTE, PRESTIGE, SURFACE, TINT } from "../../util/flexTheme";
+import {
+  type AnnouncedPlayer,
+  type FlexAnnouncement,
+  PRESTIGE_CAP,
   PRESTIGE_GOLD,
   PRESTIGE_LILAC,
-  PRESTIGE_CAP,
+  PRESTIGE_PURPLE,
   avatarBubble,
-  levelBadge,
   bulletRow,
-} = require("./_shared");
+  levelBadge,
+  playerName,
+} from "./_shared";
 
-function buildHeroBubble({ displayName, pictureUrl, prestigeCount, passedTrialName, liffUri }) {
-  const subtitle = passedTrialName
+export interface Lv100CTAInput extends AnnouncedPlayer {
+  /** 0..PRESTIGE_CAP-1 */
+  prestigeCount: number;
+  /** display_name of the unconsumed passed trial */
+  passedTrialName?: string | null | undefined;
+  liffUri: string;
+}
+
+function buildHeroBubble({
+  displayName,
+  pictureUrl,
+  prestigeCount,
+  passedTrialName,
+  liffUri,
+}: Lv100CTAInput & { displayName: string }): FlexBubble {
+  const hasTrialName =
+    passedTrialName !== undefined && passedTrialName !== null && passedTrialName !== "";
+  const subtitle = hasTrialName
     ? `${passedTrialName} 試煉的成果即將收割`
     : "準備好邁向下一個階段了嗎？";
 
-  const bodyContents = [
+  const bodyContents: FlexNode[] = [
     {
       type: "text",
       text: "轉生後會發生什麼？",
@@ -32,7 +52,7 @@ function buildHeroBubble({ displayName, pictureUrl, prestigeCount, passedTrialNa
       contents: [
         bulletRow("1", "等級歸零，但 7 選 1 的祝福永久保留"),
         bulletRow("2", "已通過試煉的成果（永久加成）保留下來"),
-        bulletRow("3", `累計 ${PRESTIGE_CAP} 次轉生 → 覺醒終態（封頂）`),
+        bulletRow("3", `累計 ${String(PRESTIGE_CAP)} 次轉生 → 覺醒終態（封頂）`),
       ],
     },
     progressChip(prestigeCount),
@@ -127,7 +147,7 @@ function buildHeroBubble({ displayName, pictureUrl, prestigeCount, passedTrialNa
   };
 }
 
-function progressChip(prestigeCount) {
+function progressChip(prestigeCount: number): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -140,7 +160,7 @@ function progressChip(prestigeCount) {
     contents: [
       {
         type: "text",
-        text: `轉生進度  ${prestigeCount} / ${PRESTIGE_CAP}`,
+        text: `轉生進度  ${String(prestigeCount)} / ${String(PRESTIGE_CAP)}`,
         color: PRESTIGE_PURPLE,
         size: "xs",
         weight: "bold",
@@ -150,7 +170,7 @@ function progressChip(prestigeCount) {
   };
 }
 
-function honeymoonChip() {
+function honeymoonChip(): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -173,7 +193,7 @@ function honeymoonChip() {
   };
 }
 
-function finalChip() {
+function finalChip(): FlexNode {
   return {
     type: "box",
     layout: "horizontal",
@@ -196,7 +216,16 @@ function finalChip() {
   };
 }
 
-const BLESSINGS = [
+interface Blessing {
+  name: string;
+  desc: string;
+  color: string;
+  bg: string;
+  border: string;
+  descColor: string;
+}
+
+const BLESSINGS: readonly Blessing[] = [
   {
     name: "語言天賦",
     desc: "每則訊息 +8% XP",
@@ -255,7 +284,7 @@ const BLESSINGS = [
   },
 ];
 
-function blessingChip(b) {
+function blessingChip(b: Blessing): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -279,11 +308,11 @@ function blessingChip(b) {
   };
 }
 
-function buildBlessingsBubble({ prestigeCount }) {
+function buildBlessingsBubble(prestigeCount: number): FlexBubble {
   const remaining = Math.max(PRESTIGE_CAP - 1 - prestigeCount, 0);
   const footnote =
     remaining > 0
-      ? `自由挑選 · 永久效果 · 後續轉生陸續解鎖剩餘 ${remaining} 個`
+      ? `自由挑選 · 永久效果 · 後續轉生陸續解鎖剩餘 ${String(remaining)} 個`
       : "自由挑選 · 永久效果 · 此為最後一個祝福";
 
   return {
@@ -332,19 +361,15 @@ function buildBlessingsBubble({ prestigeCount }) {
   };
 }
 
-/**
- * Build the Lv.100 prestige CTA flex carousel.
- *
- * @param {Object} input
- * @param {String} input.displayName
- * @param {String} [input.pictureUrl]
- * @param {Number} input.prestigeCount    0..PRESTIGE_CAP-1
- * @param {String} [input.passedTrialName] display_name of the unconsumed passed trial (optional)
- * @param {String} input.liffUri
- * @returns {{ altText: String, contents: Object }}
- */
-exports.build = ({ displayName, pictureUrl, prestigeCount, passedTrialName, liffUri }) => {
-  const safeName = displayName || "玩家";
+/** Build the Lv.100 prestige CTA flex carousel. */
+export function build({
+  displayName,
+  pictureUrl,
+  prestigeCount,
+  passedTrialName,
+  liffUri,
+}: Lv100CTAInput): FlexAnnouncement {
+  const safeName = playerName(displayName);
   const safeCount = Number.isInteger(prestigeCount) ? prestigeCount : 0;
   return {
     altText: `${safeName} 已達 Lv.100，可前往 LIFF 完成轉生`,
@@ -358,8 +383,8 @@ exports.build = ({ displayName, pictureUrl, prestigeCount, passedTrialName, liff
           passedTrialName,
           liffUri,
         }),
-        buildBlessingsBubble({ prestigeCount: safeCount }),
+        buildBlessingsBubble(safeCount),
       ],
     },
   };
-};
+}

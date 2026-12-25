@@ -1,24 +1,52 @@
 // LINE Flex bubble announcing that a player has just entered a prestige trial.
 // One bubble per trial slug; visual system mirrors the Lv.50 CTA palette.
 
-const { PALETTE, SURFACE, TINT, PRESTIGE } = require("../../common/theme");
+import type { FlexNode } from "../../util/flexNode";
+import { PALETTE, PRESTIGE, SURFACE, TINT } from "../../util/flexTheme";
+import { type FlexAnnouncement, PRESTIGE_PURPLE, playerName } from "./_shared";
+
+export interface TrialEnterInput {
+  displayName?: string | null | undefined;
+  /** departure | hardship | rhythm | solitude | awakening; any other gets the departure theme. */
+  slug: string;
+  /** 1–5 */
+  star: number;
+  /** Chinese display name (e.g. 啟程). */
+  trialName: string;
+  /** YYYY-MM-DD */
+  deadline: string;
+}
+
+interface TrialTheme {
+  heroBg: string;
+  sloganColor: string;
+  chipBg: string;
+  chipBorder: string;
+  chipFg: string;
+  slogan: string;
+  restriction: string;
+  reward: string;
+  isFinal: boolean;
+}
+
 const PRESTIGE_DEEP = PRESTIGE.deep;
-const PRESTIGE_PURPLE = PRESTIGE.purple;
 const SUBTITLE_GRAY = SURFACE.textMuted;
 const BODY_DIVIDER = SURFACE.dividerMuted;
 
-const THEMES = {
-  departure: {
-    heroBg: TINT.slate.main,
-    sloganColor: TINT.slate.bg,
-    chipBg: TINT.slate.bg,
-    chipBorder: TINT.slate.border,
-    chipFg: TINT.slate.ink,
-    slogan: "第一步，從這裡踏出。",
-    restriction: "限制 · 無限制 · 暖身",
-    reward: "獎勵 · 過關 → 基礎強化",
-    isFinal: false,
-  },
+const DEPARTURE: TrialTheme = {
+  heroBg: TINT.slate.main,
+  sloganColor: TINT.slate.bg,
+  chipBg: TINT.slate.bg,
+  chipBorder: TINT.slate.border,
+  chipFg: TINT.slate.ink,
+  slogan: "第一步，從這裡踏出。",
+  restriction: "限制 · 無限制 · 暖身",
+  reward: "獎勵 · 過關 → 基礎強化",
+  isFinal: false,
+};
+
+const THEMES: Readonly<Record<string, TrialTheme>> = {
+  departure: DEPARTURE,
   hardship: {
     heroBg: TINT.blue.main,
     sloganColor: TINT.blue.bg,
@@ -65,8 +93,8 @@ const THEMES = {
   },
 };
 
-function buildHero(theme, star, trialName) {
-  const contents = [];
+function buildHero(theme: TrialTheme, star: number, trialName: string): FlexNode {
+  const contents: FlexNode[] = [];
   if (theme.isFinal) {
     contents.push({
       type: "box",
@@ -87,7 +115,7 @@ function buildHero(theme, star, trialName) {
   }
   contents.push({
     type: "text",
-    text: `⭐ ×${star}  ${trialName}`,
+    text: `⭐ ×${String(star)}  ${trialName}`,
     color: PALETTE.white,
     weight: "bold",
     size: "md",
@@ -111,7 +139,7 @@ function buildHero(theme, star, trialName) {
   };
 }
 
-function buildBody(theme, displayName, deadline) {
+function buildBody(theme: TrialTheme, displayName: string, deadline: string): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -171,22 +199,18 @@ function buildBody(theme, displayName, deadline) {
   };
 }
 
-/**
- * Build the trial-enter flex bubble.
- *
- * @param {Object} input
- * @param {String} input.displayName  player nickname
- * @param {String} input.slug         trial slug (departure | hardship | rhythm | solitude | awakening)
- * @param {Number} input.star         1–5
- * @param {String} input.trialName    Chinese display name (e.g. 啟程)
- * @param {String} input.deadline     YYYY-MM-DD
- * @returns {{ altText: String, contents: Object }}
- */
-exports.build = ({ displayName, slug, star, trialName, deadline }) => {
-  const theme = THEMES[slug] || THEMES.departure;
-  const safeName = displayName || "玩家";
+/** Build the trial-enter flex bubble. */
+export function build({
+  displayName,
+  slug,
+  star,
+  trialName,
+  deadline,
+}: TrialEnterInput): FlexAnnouncement {
+  const theme = THEMES[slug] ?? DEPARTURE;
+  const safeName = playerName(displayName);
   return {
-    altText: `${safeName} 踏入了 ★${star} ${trialName} 試煉`,
+    altText: `${safeName} 踏入了 ★${String(star)} ${trialName} 試煉`,
     contents: {
       type: "bubble",
       size: "deca",
@@ -198,4 +222,4 @@ exports.build = ({ displayName, slug, star, trialName, deadline }) => {
       },
     },
   };
-};
+}

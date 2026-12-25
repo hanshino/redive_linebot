@@ -2292,9 +2292,6 @@
   "src/service/PrestigeService.js": {
     "arch/no-javascript": {
       "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
     }
   },
   "src/service/PublicMarketService.js": {
@@ -2619,9 +2616,6 @@
   "src/service/chatXp/levelMilestones.js": {
     "arch/no-javascript": {
       "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
     }
   },
   "src/service/chatXp/perMsgXp.js": {
@@ -2795,37 +2789,12 @@
       "count": 8
     }
   },
-  "src/templates/application/Prestige/Lv100CTA.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Prestige/Lv100NoTrialCTA.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Prestige/Lv50CTA.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/templates/application/Prestige/Status.js": {
     "arch/no-javascript": {
       "count": 1
     }
   },
-  "src/templates/application/Prestige/TrialEnter.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/templates/application/Prestige/__tests__/Status.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/templates/application/Prestige/_shared.js": {
     "arch/no-javascript": {
       "count": 1
     }

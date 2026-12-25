@@ -1,13 +1,41 @@
-const { PALETTE, SURFACE, TINT, PRESTIGE } = require("../../common/theme");
-const {
-  PRESTIGE_PURPLE,
+import type { FlexBubble, FlexNode } from "../../util/flexNode";
+import { PALETTE, PRESTIGE, SURFACE, TINT } from "../../util/flexTheme";
+import {
+  type AnnouncedPlayer,
+  type FlexAnnouncement,
   PRESTIGE_GOLD,
   PRESTIGE_LILAC,
+  PRESTIGE_PURPLE,
   avatarBubble,
   levelBadge,
-} = require("./_shared");
+  playerName,
+} from "./_shared";
 
-function buildHeroBubble({ displayName, pictureUrl, level, liffUri }) {
+export interface Lv50CTAInput extends AnnouncedPlayer {
+  /** Current level (display only, normally 50). */
+  level: number;
+  /** Drives the honeymoon chip. */
+  prestigeCount: number;
+  /** Prestige page LIFF URL. */
+  liffUri: string;
+}
+
+interface HeroInput extends Pick<Lv50CTAInput, "pictureUrl" | "level" | "liffUri"> {
+  displayName: string;
+}
+
+interface TrialChip {
+  star: number;
+  name: string;
+  desc: string;
+  fg: string;
+  starColor: string;
+  descColor: string;
+  bg: string;
+  borderColor: string;
+}
+
+function buildHeroBubble({ displayName, pictureUrl, level, liffUri }: HeroInput): FlexBubble {
   return {
     type: "bubble",
     hero: {
@@ -27,7 +55,7 @@ function buildHeroBubble({ displayName, pictureUrl, level, liffUri }) {
             { type: "text", text: "🎉", size: "xs", flex: 0 },
             {
               type: "text",
-              text: `恭喜 ${displayName} 達成 Lv.${level}`,
+              text: `恭喜 ${displayName} 達成 Lv.${String(level)}`,
               color: PRESTIGE_GOLD,
               size: "xs",
               weight: "bold",
@@ -65,7 +93,7 @@ function buildHeroBubble({ displayName, pictureUrl, level, liffUri }) {
               flex: 0,
               gravity: "center",
             },
-            levelBadge(`Lv.${level}`),
+            levelBadge(`Lv.${String(level)}`),
           ],
         },
       ],
@@ -139,7 +167,16 @@ function buildHeroBubble({ displayName, pictureUrl, level, liffUri }) {
   };
 }
 
-function trialChip({ star, name, desc, fg, starColor, descColor, bg, borderColor }) {
+function trialChip({
+  star,
+  name,
+  desc,
+  fg,
+  starColor,
+  descColor,
+  bg,
+  borderColor,
+}: TrialChip): FlexNode {
   return {
     type: "box",
     layout: "vertical",
@@ -154,7 +191,14 @@ function trialChip({ star, name, desc, fg, starColor, descColor, bg, borderColor
         layout: "baseline",
         spacing: "sm",
         contents: [
-          { type: "text", text: `★${star}`, color: starColor, size: "sm", weight: "bold", flex: 0 },
+          {
+            type: "text",
+            text: `★${String(star)}`,
+            color: starColor,
+            size: "sm",
+            weight: "bold",
+            flex: 0,
+          },
           { type: "text", text: name, color: fg, size: "sm", weight: "bold", flex: 0 },
           { type: "text", text: desc, color: descColor, size: "xs" },
         ],
@@ -163,7 +207,7 @@ function trialChip({ star, name, desc, fg, starColor, descColor, bg, borderColor
   };
 }
 
-function buildTrialsBubble({ showHoneymoon }) {
+function buildTrialsBubble({ showHoneymoon }: { showHoneymoon: boolean }): FlexBubble {
   const chips = [
     trialChip({
       star: 1,
@@ -217,7 +261,7 @@ function buildTrialsBubble({ showHoneymoon }) {
     }),
   ];
 
-  const bodyContents = [
+  const bodyContents: FlexNode[] = [
     ...chips,
     {
       type: "text",
@@ -288,21 +332,17 @@ function buildTrialsBubble({ showHoneymoon }) {
   };
 }
 
-/**
- * Build the Lv.50 CTA flex carousel for a freshly-promoted player.
- *
- * @param {Object} input
- * @param {String} input.displayName
- * @param {String} [input.pictureUrl]  LINE profile picture; falls back to a default
- * @param {Number} input.level         current level (display only, normally 50)
- * @param {Number} input.prestigeCount drives the honeymoon chip
- * @param {String} input.liffUri       prestige page LIFF URL
- * @returns {{ altText: String, contents: Object }}
- */
-exports.build = ({ displayName, pictureUrl, level, prestigeCount, liffUri }) => {
-  const safeName = displayName || "玩家";
+/** Build the Lv.50 CTA flex carousel for a freshly-promoted player. */
+export function build({
+  displayName,
+  pictureUrl,
+  level,
+  prestigeCount,
+  liffUri,
+}: Lv50CTAInput): FlexAnnouncement {
+  const safeName = playerName(displayName);
   return {
-    altText: `${safeName} 已達成 Lv.${level}，可前往 LIFF 開始挑戰試煉`,
+    altText: `${safeName} 已達成 Lv.${String(level)}，可前往 LIFF 開始挑戰試煉`,
     contents: {
       type: "carousel",
       contents: [
@@ -311,4 +351,4 @@ exports.build = ({ displayName, pictureUrl, level, prestigeCount, liffUri }) => 
       ],
     },
   };
-};
+}

@@ -4,8 +4,7 @@
 
 const humanNumber = require("human-number");
 const { COLORS } = require("../Me/_shared");
-const { SEMANTIC } = require("../../common/theme");
-const { FALLBACK_AVATAR } = require("./_shared");
+const { FALLBACK_AVATAR, SEMANTIC } = require("../../common/theme");
 
 const TOTAL_BLESSINGS = 7;
 const GREEN_ACCENT = SEMANTIC.success.main; // ✓ marks and honeymoon +20% emphasis

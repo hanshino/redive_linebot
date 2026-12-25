@@ -11,7 +11,7 @@ const UserBlessing = require("../model/application/UserBlessing");
 const UserPrestigeHistory = require("../model/application/UserPrestigeHistory");
 const ChatExpUnit = require("../model/application/ChatExpUnit");
 const { MAX_LEVEL } = require("../../seeds/ChatExpUnitSeeder");
-const TrialEnter = require("../templates/application/Prestige/TrialEnter");
+const TrialEnter = require("./prestigeAnnouncement/TrialEnter");
 
 const LineClient = getClient("line");
 

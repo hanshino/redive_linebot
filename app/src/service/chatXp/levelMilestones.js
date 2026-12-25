@@ -6,9 +6,9 @@
 const PrestigeService = require("../PrestigeService");
 const broadcastQueue = require("../../util/broadcastQueue");
 const { getClient } = require("../../lib/bot");
-const Lv50CTA = require("../../templates/application/Prestige/Lv50CTA");
-const Lv100CTA = require("../../templates/application/Prestige/Lv100CTA");
-const Lv100NoTrialCTA = require("../../templates/application/Prestige/Lv100NoTrialCTA");
+const Lv50CTA = require("../prestigeAnnouncement/Lv50CTA");
+const Lv100CTA = require("../prestigeAnnouncement/Lv100CTA");
+const Lv100NoTrialCTA = require("../prestigeAnnouncement/Lv100NoTrialCTA");
 const LineClient = getClient("line");
 
 const PRESTIGE_LIFF_PATH = "prestige";

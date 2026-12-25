@@ -1,17 +1,31 @@
 // LINE Flex bubble for the "you've hit Lv.100 but never passed a trial" reminder.
 // Tone: gentle nudge — XP is capped, pick a trial to keep progressing.
 
-const { PALETTE, TINT } = require("../../common/theme");
-const {
-  PRESTIGE_PURPLE,
+import type { FlexBubble } from "../../util/flexNode";
+import { PALETTE, TINT } from "../../util/flexTheme";
+import {
+  type AnnouncedPlayer,
+  type FlexAnnouncement,
   PRESTIGE_GOLD,
   PRESTIGE_LILAC,
+  PRESTIGE_PURPLE,
   avatarBubble,
-  levelBadge,
   bulletRow,
-} = require("./_shared");
+  levelBadge,
+  playerName,
+} from "./_shared";
 
-function buildBubble({ displayName, pictureUrl, prestigeCount, liffUri }) {
+export interface Lv100NoTrialCTAInput extends AnnouncedPlayer {
+  prestigeCount: number;
+  liffUri: string;
+}
+
+function buildBubble({
+  displayName,
+  pictureUrl,
+  prestigeCount,
+  liffUri,
+}: Lv100NoTrialCTAInput & { displayName: string }): FlexBubble {
   const subtitle =
     prestigeCount === 0 ? "等級已封頂，但你還沒挑過任何試煉" : "新一輪等級已封頂，請挑選下一個試煉";
 
@@ -137,18 +151,14 @@ function buildBubble({ displayName, pictureUrl, prestigeCount, liffUri }) {
   };
 }
 
-/**
- * Build the Lv.100 "no passed trial" reminder flex.
- *
- * @param {Object} input
- * @param {String} input.displayName
- * @param {String} [input.pictureUrl]
- * @param {Number} input.prestigeCount
- * @param {String} input.liffUri
- * @returns {{ altText: String, contents: Object }}
- */
-exports.build = ({ displayName, pictureUrl, prestigeCount, liffUri }) => {
-  const safeName = displayName || "玩家";
+/** Build the Lv.100 "no passed trial" reminder flex. */
+export function build({
+  displayName,
+  pictureUrl,
+  prestigeCount,
+  liffUri,
+}: Lv100NoTrialCTAInput): FlexAnnouncement {
+  const safeName = playerName(displayName);
   const safeCount = Number.isInteger(prestigeCount) ? prestigeCount : 0;
   return {
     altText: `${safeName} 已達 Lv.100 但尚未通過任何試煉，請前往 LIFF 挑選試煉`,
@@ -159,4 +169,4 @@ exports.build = ({ displayName, pictureUrl, prestigeCount, liffUri }) => {
       liffUri,
     }),
   };
-};
+}
