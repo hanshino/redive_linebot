@@ -1,16 +1,20 @@
-const request = require("supertest");
-const { createApp } = require("../helpers/createApp");
+import type { Express } from "express";
+import request from "supertest";
+import * as SigninServiceModule from "../../src/service/SigninService";
+import type { SigninCalendar } from "../../src/service/SigninService";
+import { createApp } from "../helpers/createApp";
+import { stub } from "../helpers/partial";
 
 jest.mock("../../src/service/SigninService", () => ({
   getCalendar: jest.fn(),
   makeup: jest.fn(),
 }));
 
-const SigninService = require("../../src/service/SigninService");
+const SigninService = jest.mocked(SigninServiceModule);
 
 const USER_ID = "U" + "a".repeat(32);
 
-const PAYLOAD = {
+const PAYLOAD: SigninCalendar = {
   month: "2026-08",
   today: "2026-08-07",
   daysInMonth: 31,
@@ -20,7 +24,7 @@ const PAYLOAD = {
   stats: { streak: 1, total: 12, monthCount: 1, fullMonth: false },
 };
 
-let app;
+let app: Express;
 beforeAll(() => {
   app = createApp();
 });
@@ -59,12 +63,14 @@ describe("GET /api/me/signins", () => {
 
 describe("POST /api/me/signins/makeup", () => {
   it("returns the refreshed payload plus ok/created on success", async () => {
-    SigninService.makeup.mockResolvedValue({
-      ok: true,
-      date: "2026-08-05",
-      cost: 20000,
-      unlocked: [],
-    });
+    SigninService.makeup.mockResolvedValue(
+      stub({
+        ok: true,
+        date: "2026-08-05",
+        cost: 20000,
+        unlocked: [],
+      })
+    );
     SigninService.getCalendar.mockResolvedValue(PAYLOAD);
 
     const res = await request(app)
@@ -93,12 +99,14 @@ describe("POST /api/me/signins/makeup", () => {
         category_key: "signin",
       },
     ];
-    SigninService.makeup.mockResolvedValue({
-      ok: true,
-      date: "2026-08-05",
-      cost: 20000,
-      unlocked: rows,
-    });
+    SigninService.makeup.mockResolvedValue(
+      stub({
+        ok: true,
+        date: "2026-08-05",
+        cost: 20000,
+        unlocked: rows,
+      })
+    );
     SigninService.getCalendar.mockResolvedValue(PAYLOAD);
 
     const res = await request(app)
@@ -116,12 +124,14 @@ describe("POST /api/me/signins/makeup", () => {
 
   it("does not leak achievement internals even if the service hands back a full row", async () => {
     // 縱深防禦：service 已投影，但 controller 不該把任何私密欄位轉出去。
-    SigninService.makeup.mockResolvedValue({
-      ok: true,
-      date: "2026-08-05",
-      cost: 20000,
-      unlocked: [{ id: 900, key: "secret", name: "全勤達人", icon: "🗓" }],
-    });
+    SigninService.makeup.mockResolvedValue(
+      stub({
+        ok: true,
+        date: "2026-08-05",
+        cost: 20000,
+        unlocked: [{ id: 900, key: "secret", name: "全勤達人", icon: "🗓" }],
+      })
+    );
     SigninService.getCalendar.mockResolvedValue(PAYLOAD);
 
     const res = await request(app)
@@ -134,7 +144,7 @@ describe("POST /api/me/signins/makeup", () => {
   });
 
   it("always sends an unlocked array even when the service omits it", async () => {
-    SigninService.makeup.mockResolvedValue({ ok: true, date: "2026-08-05", cost: 20000 });
+    SigninService.makeup.mockResolvedValue(stub({ ok: true, date: "2026-08-05", cost: 20000 }));
     SigninService.getCalendar.mockResolvedValue(PAYLOAD);
 
     const res = await request(app)
@@ -146,7 +156,7 @@ describe("POST /api/me/signins/makeup", () => {
   });
 
   it("never trusts a userId supplied in the body", async () => {
-    SigninService.makeup.mockResolvedValue({ ok: true, date: "2026-08-05", cost: 20000 });
+    SigninService.makeup.mockResolvedValue(stub({ ok: true, date: "2026-08-05", cost: 20000 }));
     SigninService.getCalendar.mockResolvedValue(PAYLOAD);
 
     await request(app)
@@ -164,7 +174,7 @@ describe("POST /api/me/signins/makeup", () => {
     ["INSUFFICIENT_STONES", 400],
     ["ALREADY_SIGNED", 409],
   ])("maps %s to HTTP %i with the code in the body", async (code, status) => {
-    SigninService.makeup.mockResolvedValue({ ok: false, code });
+    SigninService.makeup.mockResolvedValue(stub({ ok: false, code }));
 
     const res = await request(app)
       .post("/api/me/signins/makeup")
@@ -181,7 +191,7 @@ describe("POST /api/me/signins/makeup", () => {
   });
 
   it("400s with the code when the body has no date at all", async () => {
-    SigninService.makeup.mockResolvedValue({ ok: false, code: "INVALID_DATE" });
+    SigninService.makeup.mockResolvedValue(stub({ ok: false, code: "INVALID_DATE" }));
 
     const res = await request(app)
       .post("/api/me/signins/makeup")
