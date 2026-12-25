@@ -76,13 +76,12 @@ const typescript = tseslint.config(
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/consistent-type-exports": "error",
       "@typescript-eslint/no-import-type-side-effects": "error",
-      "@typescript-eslint/explicit-function-return-type": "error",
+      "@typescript-eslint/explicit-module-boundary-types": "error",
       "@typescript-eslint/explicit-member-accessibility": "error",
       "@typescript-eslint/strict-boolean-expressions": "error",
       "@typescript-eslint/switch-exhaustiveness-check": "error",
       "@typescript-eslint/prefer-readonly": "error",
       "@typescript-eslint/no-shadow": "error",
-      "@typescript-eslint/promise-function-async": "error",
       "@typescript-eslint/require-array-sort-compare": "error",
       "@typescript-eslint/method-signature-style": "error",
       "@typescript-eslint/default-param-last": "error",
@@ -93,13 +92,14 @@ const typescript = tseslint.config(
     files: ["**/*.test.ts", "**/__tests__/**/*.ts"],
     rules: {
       "@typescript-eslint/unbound-method": "off",
-      "@typescript-eslint/explicit-function-return-type": "off",
+      "@typescript-eslint/explicit-module-boundary-types": "off",
     },
   }
 );
 
 module.exports = [
-  { ignores: ["dist/**", "doc/**"] },
+  // schema.generated.ts is written by `yarn db:types`.
+  { ignores: ["dist/**", "doc/**", "src/model/schema.generated.ts"] },
   js.configs.recommended,
   prettier,
   {

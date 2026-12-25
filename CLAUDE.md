@@ -75,7 +75,10 @@ The backend is being converted from CommonJS `.js` to TypeScript, one domain at 
 
 `app/src/` splits into `controller/`, `service/`, `model/`, `templates/` (LINE Flex builders), `middleware/`, `router/`. Inside `controller/`, `model/`, and `templates/` the same two-way split repeats: `princess/` = game features, `application/` = group/system features.
 
-- **Models**: about half extend `app/src/model/base.js` (the World Boss, Janken and several older models are plain modules over `util/mysql`). Those that do supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
+- **Models (target shape)**: a model is a module of named, typed query functions for one table or one join, each taking an optional `trx` last (or a required one first when it only makes sense inside a transaction). Queries are written with Kysely through `queryBuilder(trx)` from `app/src/model/queryBuilder.ts`, which builds the SQL against `schema.generated.ts` and runs it through the knex connection, so it joins any knex transaction it is handed. Transactions are still opened with knex (`mysql.transaction`). The World Boss models (`app/src/model/application/WorldBoss*.ts`) are the reference.
+- **`schema.generated.ts`** is produced by `cd app && yarn db:types` from a throwaway database built by the migrations; run it after adding a migration (CI runs `--verify`). A BIGINT reads as `number | string` (mysql2 `supportBigNumbers`), which is why ids and sums go through `util/decimalInteger`.
+- **Kysely is pinned to 0.28**: 0.29 is ESM-only and jest cannot `require` it without `--experimental-vm-modules`. Move up when the backend is ESM.
+- **Models (legacy)**: the rest are still `.js` over knex, and about half of those extend `app/src/model/base.js`; do not add new ones in either style. Those that extend it supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
 - **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.js`).
 
 ### Data layer
@@ -105,6 +108,7 @@ The backend is being converted from CommonJS `.js` to TypeScript, one domain at 
 make infra                                    # MySQL + Redis + phpMyAdmin only — bot/frontend run on the host
 make cf-go                                    # tunnel + sync URL into LINE webhook, LIFF, .env APP_DOMAIN
 cd app && yarn dev:worker                     # cron scheduler (tasks.js + app/bin/*) — no HTTP server
+cd app && yarn db:types                       # regenerate src/model/schema.generated.ts after a migration
 cd app && yarn typecheck                      # tsc --noEmit; jest and the build do not type-check
 cd app && yarn lint:debt                      # architecture violations still suppressed, by rule and layer
 cd app && yarn test -- path/to/file.test.js   # single test file

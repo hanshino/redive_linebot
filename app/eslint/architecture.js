@@ -101,6 +101,13 @@ const policies = [
     external("knex", "mysql2", "mysql2/*", "better-sqlite3", "redis"),
     "Database and cache drivers are wrapped in src/util; import the wrapper."
   ),
+  // Queries are written with the typed builder in src/model/queryBuilder, which runs them through
+  // knex. A model may name knex's types (a transaction it is handed); it never calls knex itself.
+  only(["model"], external("kysely"), "Queries live in src/model: call a model function instead."),
+  {
+    from: { element: { type: "model" } },
+    allow: { to: external("knex"), dependency: { kind: "type" } },
+  },
   only(
     ["router", "handler", "middleware", "lib", "util"],
     external("express", "express-rate-limit", "cors", "socket.io"),

@@ -28,11 +28,11 @@ async function listBosses() {
 }
 
 async function createBoss(input, trx) {
-  return WorldBoss.model.create(normalizeBossInput(input), trx);
+  return WorldBoss.create(normalizeBossInput(input), trx);
 }
 
 async function updateBoss(id, input, trx) {
-  return WorldBoss.model.update(id, normalizeBossInput(input), {}, trx);
+  return WorldBoss.update(id, normalizeBossInput(input), trx);
 }
 
 function isBossRosterReferenceError(error) {
@@ -45,7 +45,7 @@ function isBossRosterReferenceError(error) {
 
 async function deleteBoss(id, trx) {
   try {
-    return await WorldBoss.model.delete(id, trx);
+    return await WorldBoss.remove(id, trx);
   } catch (error) {
     if (isBossRosterReferenceError(error)) throw fail("BOSS_IN_USE");
     throw error;

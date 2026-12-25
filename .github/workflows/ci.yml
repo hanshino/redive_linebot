@@ -110,6 +110,9 @@ jobs:
       # The documented fresh-DB bootstrap (see CLAUDE.md). Seeds fill
       # chat_exp_unit / GachaPool, which the chatXp pipeline tests read.
       - run: yarn migrate && yarn knex seed:run
+      # src/model/schema.generated.ts must match what the migrations build. A migration without
+      # `yarn db:types` fails here.
+      - run: yarn db:types --verify
       - run: yarn test
         env:
           REDIS_INTEGRATION: "1"

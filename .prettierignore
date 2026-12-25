@@ -1,0 +1,2 @@
+# Written by `yarn db:types` (app/scripts/db-types.js)
+app/src/model/schema.generated.ts

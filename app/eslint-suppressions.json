@@ -2114,46 +2114,6 @@
       "count": 1
     }
   },
-  "src/model/application/WorldBoss.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossContribution.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossRound.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossRoundEffect.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossScoreEvent.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossSeason.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossSeasonBoss.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/model/application/WorldBossSeasonReward.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/model/application/__tests__/Inventory.test.js": {
     "arch/no-javascript": {
       "count": 1
