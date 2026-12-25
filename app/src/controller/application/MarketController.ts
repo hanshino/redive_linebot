@@ -1,5 +1,6 @@
 import { text } from "../../lib/bot";
 import { getMentionName, trimMentionees, type Mentionee } from "../../lib/line";
+import { resolveDisplayName } from "../../service/ProfileService";
 import * as StoneLedger from "../../service/StoneLedger";
 import * as StoneTransferService from "../../service/StoneTransferService";
 import * as marketTemplate from "../../templates/application/Market";
@@ -82,7 +83,8 @@ async function transferMoney(context: CommandContext): Promise<void> {
     amount,
     targetName,
   });
-  const sourceName = String(displayName);
+  // The profile middleware leaves displayName unset when LINE does not give one.
+  const sourceName = displayName ?? (await resolveDisplayName(userId)) ?? "";
   const amountText = humanNumber(amount);
   const orderBubble = marketTemplate.generateTransferOrderBubble({
     sourceName,
@@ -96,7 +98,7 @@ async function transferMoney(context: CommandContext): Promise<void> {
   await context.replyText(
     i18n.__("message.trade.transfer_money_established", {
       time: `${String(StoneTransferService.countdownSeconds())}秒`,
-      displayName: displayName ?? "",
+      displayName: sourceName,
     })
   );
   await context.replyFlex(
