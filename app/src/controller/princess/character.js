@@ -1,5 +1,6 @@
 const path = require("path");
-const rediveTW = require("../../util/sqlite")(path.join(process.cwd(), "assets", "redive_tw.db"));
+const { openSqlite } = require("../../util/sqlite");
+const rediveTW = openSqlite(path.join(process.cwd(), "assets", "redive_tw.db"));
 const config = require("config");
 const { format } = require("util");
 const { text } = require("../../lib/bot");

@@ -979,7 +979,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 10
+      "count": 9
     },
     "no-console": {
       "count": 3
@@ -1476,7 +1476,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 5
+      "count": 4
     },
     "eqeqeq": {
       "count": 1
@@ -1702,11 +1702,6 @@
     }
   },
   "src/middleware/statistics.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/middleware/timing.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -2392,21 +2387,6 @@
       "count": 1
     }
   },
-  "src/schema/application/MarketDetail.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/schema/application/commands/coupon.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/schema/application/pagination.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/service/AchievementEngine.js": {
     "arch/no-javascript": {
       "count": 1
@@ -2468,7 +2448,7 @@
       "count": 1
     },
     "boundaries/dependencies": {
-      "count": 2
+      "count": 1
     },
     "eqeqeq": {
       "count": 1
@@ -3263,24 +3243,6 @@
       "count": 3
     }
   },
-  "src/util/Logger.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/ajv.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 3
-    }
-  },
-  "src/util/broadcastQueue.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "src/util/chatUserState.js": {
     "arch/no-javascript": {
       "count": 1
@@ -3289,51 +3251,7 @@
       "count": 2
     }
   },
-  "src/util/connection.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/date.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/discord.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/util/i18n.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/line.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 4
-    }
-  },
   "src/util/mysql.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/pictshare.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/queryProfiler.js": {
     "arch/no-javascript": {
       "count": 1
     }
@@ -3344,42 +3262,6 @@
     },
     "no-console": {
       "count": 2
-    }
-  },
-  "src/util/replyTokenQueue.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/sqlite.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/string.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/util/traffic.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "prefer-const": {
-      "count": 8
-    }
-  },
-  "src/util/umami.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/util/validation.js": {
-    "arch/no-javascript": {
-      "count": 1
     }
   },
   "tasks.js": {

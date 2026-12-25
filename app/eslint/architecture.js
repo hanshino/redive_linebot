@@ -116,7 +116,7 @@ const policies = [
   only(
     ["lib", "util"],
     external("@line/bot-sdk"),
-    "The LINE SDK is wrapped by src/lib/bot and src/util/line; import those."
+    "The LINE SDK is wrapped by src/lib/bot; import that."
   ),
 ];
 // server.js is the one root that builds the Express app itself.

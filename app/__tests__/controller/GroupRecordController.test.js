@@ -1,12 +1,12 @@
 jest.mock("../../src/model/platform/line", () => ({
   getGroupSpeakRank: jest.fn(),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(),
 }));
 
 const LineModel = require("../../src/model/platform/line");
-const line = require("../../src/util/line");
+const line = require("../../src/lib/line");
 const GroupRecord = require("../../src/controller/application/GroupRecord");
 
 const groupId = "C" + "a".repeat(32);

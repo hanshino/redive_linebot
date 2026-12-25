@@ -1,7 +1,7 @@
 const { getClient } = require("../lib/bot");
 const { get } = require("lodash");
 const mysql = require("../util/mysql");
-const lineUtil = require("../util/line");
+const lineUtil = require("../lib/line");
 const { DefaultLogger } = require("../util/Logger");
 
 const LineClient = getClient("line");

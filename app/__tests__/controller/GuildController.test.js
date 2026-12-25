@@ -1,12 +1,12 @@
 jest.mock("../../src/model/application/Guild", () => ({
   fetchGuildInfoByUser: jest.fn(),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupSummary: jest.fn(),
 }));
 
 const GuildModel = require("../../src/model/application/Guild");
-const line = require("../../src/util/line");
+const line = require("../../src/lib/line");
 const Guild = require("../../src/controller/application/Guild");
 
 beforeEach(() => jest.clearAllMocks());

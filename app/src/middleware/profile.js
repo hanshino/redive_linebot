@@ -1,4 +1,4 @@
-const { getGroupSummary, getGroupCount } = require("../util/line");
+const { getGroupSummary, getGroupCount } = require("../lib/line");
 const UserModel = require("../model/application/UserModel");
 const redis = require("../util/redis");
 const { DefaultLogger } = require("../util/Logger");

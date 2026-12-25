@@ -23,7 +23,7 @@ const { get } = require("lodash");
 const moment = require("moment");
 const i18n = require("../../util/i18n");
 const { inventory } = require("../../model/application/Inventory");
-const { time } = require("../../middleware/timing");
+const { time } = require("../../util/timing");
 
 /**
  * Build the prestige status flags shown on the adventure card / queries.

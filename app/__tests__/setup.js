@@ -177,7 +177,7 @@ jest.mock("imgur", () => ({
 
 // Mock SQLite utility (prevents real SQLite file access)
 const mockSqliteKnex = createMockQueryBuilder();
-jest.mock("../src/util/sqlite", () => () => mockSqliteKnex);
+jest.mock("../src/util/sqlite", () => ({ openSqlite: () => mockSqliteKnex }));
 
 // Mock i18n (prevents locale file loading)
 jest.mock("../src/util/i18n", () => ({

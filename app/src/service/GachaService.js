@@ -28,7 +28,7 @@ const i18n = require("../util/i18n");
 const StoneLedger = require("./StoneLedger");
 const STONE_ITEM_ID = require("./stoneItemId");
 const { DefaultLogger } = require("../util/Logger");
-const { time } = require("../middleware/timing");
+const { time } = require("../util/timing");
 
 class DailyQuotaExhaustedError extends Error {
   constructor(userId) {

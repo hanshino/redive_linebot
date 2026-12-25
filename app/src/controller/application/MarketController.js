@@ -1,7 +1,7 @@
 const { text } = require("../../lib/bot");
 const { get } = require("lodash");
 const i18n = require("../../util/i18n");
-const { trimMentionees, getMentionName } = require("../../util/line");
+const { trimMentionees, getMentionName } = require("../../lib/line");
 const { removeOrder, isLineUserId } = require("../../util/string");
 const StoneLedger = require("../../service/StoneLedger");
 const marketTemplate = require("../../templates/application/Market");

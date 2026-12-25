@@ -1,8 +1,9 @@
-const log4js = require("log4js");
+import log4js from "log4js";
+import { envText } from "./env";
 
-const isProduction = process.env.NODE_ENV === "production";
+const isProduction = process.env["NODE_ENV"] === "production";
 const defaultLevel = isProduction ? "info" : "debug";
-const level = process.env.LOG_LEVEL || defaultLevel;
+const level = envText("LOG_LEVEL", defaultLevel);
 
 const layout = isProduction
   ? { type: "pattern", pattern: "[%d{ISO8601}] [%p] %c - %m" }
@@ -18,5 +19,5 @@ log4js.configure({
   },
 });
 
-exports.CustomLogger = log4js.getLogger("custom");
-exports.DefaultLogger = log4js.getLogger("default");
+export const CustomLogger = log4js.getLogger("custom");
+export const DefaultLogger = log4js.getLogger("default");

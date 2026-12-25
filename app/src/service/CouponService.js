@@ -1,4 +1,4 @@
-const ajv = require("../util/ajv");
+const { validateCouponAdd } = require("./couponSchema");
 const moment = require("moment");
 const couponCode = require("../model/application/CouponCode");
 const couponUsedHistory = require("../model/application/CouponUsedHistory");
@@ -14,9 +14,8 @@ function fail(code, extra) {
 }
 
 function assertValid({ code, startAt, endAt, reward }) {
-  const validate = ajv.getSchema("couponAdd");
-  if (!validate({ code, startAt, endAt, reward })) {
-    throw fail("COUPON_INVALID", { errors: validate.errors });
+  if (!validateCouponAdd({ code, startAt, endAt, reward })) {
+    throw fail("COUPON_INVALID", { errors: validateCouponAdd.errors });
   }
   if (moment(endAt).isSameOrBefore(moment(startAt))) {
     throw fail("COUPON_INVALID");

@@ -1,6 +1,6 @@
 const MarketDetailModel = require("../../model/application/MarketDetail");
 const { inventory: InventoryModel } = require("../../model/application/Inventory");
-const ajv = require("../../util/ajv");
+const { ajv } = require("../../schema");
 const { get } = require("lodash");
 const { DefaultLogger } = require("../../util/Logger");
 const i18n = require("../../util/i18n");

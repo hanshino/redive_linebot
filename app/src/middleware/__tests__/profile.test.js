@@ -5,7 +5,7 @@ jest.mock("../../util/redis", () => ({
 jest.mock("../../util/Logger", () => ({
   DefaultLogger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
-jest.mock("../../util/line", () => ({
+jest.mock("../../lib/line", () => ({
   getGroupSummary: jest.fn().mockResolvedValue({ groupName: "g" }),
   getGroupCount: jest.fn().mockResolvedValue({ count: 1 }),
 }));

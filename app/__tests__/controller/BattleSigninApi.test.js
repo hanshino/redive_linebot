@@ -4,7 +4,7 @@ jest.mock("../../src/model/princess/guild/battle", () => ({
 jest.mock("../../src/model/application/Guild", () => ({
   fetchGuildMembers: jest.fn(),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(async (_g, userId) => ({ userId, displayName: "N" + userId })),
 }));
 

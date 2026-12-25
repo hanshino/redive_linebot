@@ -1,5 +1,5 @@
 const GuildModel = require("../../model/application/Guild");
-const line = require("../../util/line");
+const line = require("../../lib/line");
 
 exports.api = {};
 

@@ -1,4 +1,7 @@
-jest.mock("axios", () => ({ default: { post: jest.fn(() => Promise.resolve({})) } }));
+jest.mock("axios", () => ({
+  __esModule: true,
+  default: { post: jest.fn(() => Promise.resolve({})) },
+}));
 
 jest.unmock("../../src/util/discord");
 

@@ -1,5 +1,5 @@
 const LineModel = require("../../model/platform/line");
-const line = require("../../util/line");
+const line = require("../../lib/line");
 
 exports.getRankDatas = async (req, res) => {
   const { groupId } = req.params;

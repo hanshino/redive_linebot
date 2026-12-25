@@ -12,7 +12,7 @@ const { notifyUnlocks } = require("../../service/achievementNotifier");
 const GachaService = require("../../service/GachaService");
 const StoneLedger = require("../../service/StoneLedger");
 const { play, filterPool, summarizePool, fmtRate } = require("../../service/gachaDrawUtil");
-const { time } = require("../../middleware/timing");
+const { time } = require("../../util/timing");
 const UserModel = require("../../model/application/UserModel");
 
 function GachaException(message, code) {

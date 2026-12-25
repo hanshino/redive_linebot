@@ -1,7 +1,7 @@
 const { battle: BattleModel } = require("../../model/princess/guild");
 const GuildModel = require("../../model/application/Guild");
 const GuildBattleConfigRepo = require("../../repositories/princess/guild/ConfigRepository");
-const line = require("../../util/line");
+const line = require("../../lib/line");
 const BattleTemplate = require("../../templates/princess/guild/battle");
 const BattleSender = { name: "戰隊秘書", iconUrl: "https://i.imgur.com/NuZZR7Q.jpg" };
 const redis = require("../../util/redis");

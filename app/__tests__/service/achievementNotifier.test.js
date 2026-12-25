@@ -2,7 +2,7 @@ const getUserProfileMock = jest.fn();
 jest.mock("../../src/lib/bot", () => ({
   getClient: () => ({ getUserProfile: getUserProfileMock }),
 }));
-jest.mock("../../src/util/line", () => ({
+jest.mock("../../src/lib/line", () => ({
   getGroupMemberProfile: jest.fn(),
 }));
 jest.mock("../../src/util/Logger", () => ({
@@ -10,7 +10,7 @@ jest.mock("../../src/util/Logger", () => ({
 }));
 jest.mock("../../src/util/mysql");
 const mysql = require("../../src/util/mysql");
-const lineUtil = require("../../src/util/line");
+const lineUtil = require("../../src/lib/line");
 const {
   notifyUnlocks,
   renderTemplate,

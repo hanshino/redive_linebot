@@ -1,14 +1,45 @@
-const crypto = require("crypto");
-const redis = require("./redis");
+import { randomUUID } from "node:crypto";
+import { errorInfo } from "./errorInfo";
+import redis from "./redis";
 
-const BROADCAST_QUEUE_KEY = groupId => `BROADCAST_QUEUE_${groupId}`;
-const DRAIN_LOCK_KEY = groupId => `BROADCAST_DRAIN_LOCK_${groupId}`;
-const TTL_SECONDS = 86400;
+/** What a caller queues. `flex` wins over `text`; the other fields are kept for debugging. */
+export interface BroadcastEvent {
+  type?: string;
+  userId?: string | undefined;
+  text?: string;
+  flex?: { altText: string; contents: object };
+  payload?: unknown;
+  createdAt?: number;
+}
+
+export type BroadcastMessage =
+  { type: "text"; text: string } | { type: "flex"; altText: string; contents: object };
+
+export interface DrainResult {
+  drained: number;
+  reason?: "lock_failed" | "locked" | "no_token" | "reply_failed" | "lock_lost";
+}
+
+interface ErrorLogger {
+  error: (message: string, meta: unknown) => void;
+}
+
+export interface DrainDeps {
+  lineClient: { reply: (token: string, messages: BroadcastMessage[]) => Promise<unknown> };
+  replyTokenQueue: { pullFreshToken: (groupId: string) => Promise<string | null> };
+  logger?: ErrorLogger | undefined;
+}
+
+type GroupId = string | null | undefined;
+
+export const BROADCAST_QUEUE_KEY = (groupId: string): string => `BROADCAST_QUEUE_${groupId}`;
+export const DRAIN_LOCK_KEY = (groupId: string): string => `BROADCAST_DRAIN_LOCK_${groupId}`;
+export const TTL_SECONDS = 86400;
 // LINE `reply` accepts up to 5 messages per call.
-const MAX_BATCH = 5;
+export const MAX_BATCH = 5;
 // Long enough to cover one LINE reply round-trip, short enough that a crashed
 // drainer only stalls this group until the next sweep.
-const LOCK_TTL_SECONDS = 10;
+export const LOCK_TTL_SECONDS = 10;
 
 // Compare-and-delete. A plain DEL is unsafe: if our critical section outran the
 // TTL, the key we would delete belongs to the successor that legitimately took
@@ -28,12 +59,10 @@ const RENEW_LOCK_LUA =
  * If groupId is falsy the event is silently dropped — reply-token delivery
  * requires a concrete source.
  *
- * @param {string|null|undefined} groupId
- * @param {object} event — { type, userId, text, payload, createdAt? }
- * @returns {Promise<boolean>} true if pushed, false if dropped
+ * @returns true if pushed, false if dropped
  */
-async function pushEvent(groupId, event) {
-  if (!groupId) return false;
+export async function pushEvent(groupId: GroupId, event: BroadcastEvent): Promise<boolean> {
+  if (groupId === undefined || groupId === null || groupId === "") return false;
   const payload = { createdAt: Date.now(), ...event };
   const key = BROADCAST_QUEUE_KEY(groupId);
   await redis.lPush(key, JSON.stringify(payload));
@@ -41,32 +70,52 @@ async function pushEvent(groupId, event) {
   return true;
 }
 
-function formatMessage(event) {
-  if (event && event.flex && event.flex.altText && event.flex.contents) {
-    return { type: "flex", altText: event.flex.altText, contents: event.flex.contents };
+/** The LINE message for a queued event, which was read back from JSON and can be anything. */
+export function formatMessage(event: unknown): BroadcastMessage {
+  if (typeof event === "object" && event !== null) {
+    if ("flex" in event && typeof event.flex === "object" && event.flex !== null) {
+      const { flex } = event;
+      const altText = "altText" in flex ? flex.altText : undefined;
+      const contents = "contents" in flex ? flex.contents : undefined;
+      if (
+        typeof altText === "string" &&
+        altText !== "" &&
+        typeof contents === "object" &&
+        contents !== null
+      ) {
+        return { type: "flex", altText, contents };
+      }
+    }
+    if ("text" in event && typeof event.text === "string" && event.text !== "") {
+      return { type: "text", text: event.text };
+    }
   }
-  return { type: "text", text: event && event.text ? event.text : "[空事件]" };
+  return { type: "text", text: "[空事件]" };
 }
 
-function parseOrNull(raw) {
+function parseOrNull(raw: string): unknown {
   try {
-    return JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    return parsed;
   } catch {
     return null;
   }
 }
 
-function logError(logger, message, meta) {
-  if (logger && typeof logger.error === "function") {
-    logger.error(`[broadcastQueue.drain] ${message}`, meta);
-  }
+function logError(logger: ErrorLogger | undefined, message: string, meta: object): void {
+  logger?.error(`[broadcastQueue.drain] ${message}`, meta);
 }
 
 /**
  * Re-assert ownership and re-arm the TTL atomically.
- * @returns {Promise<boolean>} true if the lock is still ours
+ * @returns true if the lock is still ours
  */
-async function renewLock(lockKey, lockToken, logger, groupId) {
+async function renewLock(
+  lockKey: string,
+  lockToken: string,
+  logger: ErrorLogger | undefined,
+  groupId: string
+): Promise<boolean> {
   try {
     const renewed = await redis.eval(RENEW_LOCK_LUA, {
       keys: [lockKey],
@@ -76,17 +125,22 @@ async function renewLock(lockKey, lockToken, logger, groupId) {
   } catch (err) {
     // Can't prove we still own it, so treat it as lost: the destructive lTrim
     // must never run on an unverified lock.
-    logError(logger, "lock renew failed", { groupId, err: err && err.message });
+    logError(logger, "lock renew failed", { groupId, err: errorInfo(err).message });
     return false;
   }
 }
 
 /** Compare-and-delete; never throws, a stuck lock still expires by TTL. */
-async function releaseLock(lockKey, lockToken, logger, groupId) {
+async function releaseLock(
+  lockKey: string,
+  lockToken: string,
+  logger: ErrorLogger | undefined,
+  groupId: string
+): Promise<void> {
   try {
     await redis.eval(RELEASE_LOCK_LUA, { keys: [lockKey], arguments: [lockToken] });
   } catch (err) {
-    logError(logger, "lock release failed", { groupId, err: err && err.message });
+    logError(logger, "lock release failed", { groupId, err: errorInfo(err).message });
   }
 }
 
@@ -114,38 +168,34 @@ async function releaseLock(lockKey, lockToken, logger, groupId) {
  * holding the slice we read. So ownership is re-asserted right before lTrim,
  * the one destructive step; if the lock is no longer ours we do not trim,
  * because the successor may already have claimed that slice.
- *
- * @param {string} groupId
- * @param {{lineClient:{reply:Function}, replyTokenQueue:{pullFreshToken:Function}, logger?:{error:Function}}} deps
- * @returns {Promise<{drained:number, reason?:string}>}
  */
-async function drain(groupId, deps) {
-  if (!groupId) return { drained: 0 };
+export async function drain(groupId: GroupId, deps: DrainDeps): Promise<DrainResult> {
+  if (groupId === undefined || groupId === null || groupId === "") return { drained: 0 };
   const { lineClient, replyTokenQueue, logger } = deps;
   const key = BROADCAST_QUEUE_KEY(groupId);
   const lockKey = DRAIN_LOCK_KEY(groupId);
-  const lockToken = crypto.randomUUID();
+  const lockToken = randomUUID();
 
-  let lockAcquired;
+  let lockAcquired: unknown;
   try {
     lockAcquired = await redis.set(lockKey, lockToken, {
-      EX: LOCK_TTL_SECONDS,
-      NX: true,
+      expiration: { type: "EX", value: LOCK_TTL_SECONDS },
+      condition: "NX",
     });
   } catch (err) {
     // Fail safe: an unreachable lock must stop the drain, never fall through to
     // an unlocked one. The events stay queued for the next cycle.
-    logError(logger, "lock failed", { groupId, err: err && err.message });
+    logError(logger, "lock failed", { groupId, err: errorInfo(err).message });
     return { drained: 0, reason: "lock_failed" };
   }
-  if (!lockAcquired) return { drained: 0, reason: "locked" };
+  if (lockAcquired === null) return { drained: 0, reason: "locked" };
 
   try {
     const raws = await redis.lRange(key, -MAX_BATCH, -1);
-    if (!raws || raws.length === 0) return { drained: 0 };
+    if (raws.length === 0) return { drained: 0 };
 
     const token = await replyTokenQueue.pullFreshToken(groupId);
-    if (!token) return { drained: 0, reason: "no_token" };
+    if (token === null) return { drained: 0, reason: "no_token" };
 
     // lRange returned newest-to-oldest within the tail slice; reverse for
     // chronological (oldest-first) display order.
@@ -155,7 +205,7 @@ async function drain(groupId, deps) {
     try {
       await lineClient.reply(token, messages);
     } catch (err) {
-      logError(logger, "reply failed", { groupId, err: err && err.message });
+      logError(logger, "reply failed", { groupId, err: errorInfo(err).message });
       return { drained: 0, reason: "reply_failed" };
     }
 
@@ -174,14 +224,3 @@ async function drain(groupId, deps) {
     await releaseLock(lockKey, lockToken, logger, groupId);
   }
 }
-
-module.exports = {
-  pushEvent,
-  drain,
-  formatMessage,
-  BROADCAST_QUEUE_KEY,
-  DRAIN_LOCK_KEY,
-  TTL_SECONDS,
-  LOCK_TTL_SECONDS,
-  MAX_BATCH,
-};
