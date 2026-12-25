@@ -37,7 +37,7 @@ interface BotContext {
     isText: boolean;
     source: { type: string; userId?: string };
   };
-  state: { guildConfig: { Battle?: string; CustomerOrder?: string } };
+  state: { guildConfig: { Battle?: string; CustomerOrder?: string; Gacha?: string } };
 }
 
 interface MentionContext {
@@ -76,13 +76,8 @@ export async function OrderBased(
     ...(type === "user" ? JobController.router : []),
     ...(type === "user" ? SubscribeController.privateRouter : []),
     text(/^[/#.](使用說明|help)$/, HelpController.showHelp),
-    text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
-    text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ pickup: true })),
-    text(/^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ europe: true })),
-    text(/^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ ensure: true })),
-    text(["#我的包包", "/mybag"], gacha.showGachaBag),
+    ...GachaOrder(context),
     text(/^[/#.]自動設定$/, AutoPreferenceController.showAutoSettings),
-    text("/state", SystemController.showState),
     text(/^.show/, SystemController.showMention),
     text("/source", SystemController.showSource),
     text("/resetstate", SystemController.resetState),
@@ -101,6 +96,18 @@ export async function OrderBased(
     text("/resetsession", OpenaiController.resetSession),
     route("*", next),
   ]);
+}
+
+function GachaOrder(context: BotContext): Route[] {
+  if (context.state.guildConfig.Gacha === "N") return [];
+
+  return [
+    text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
+    text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ pickup: true })),
+    text(/^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ europe: true })),
+    text(/^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ ensure: true })),
+    text(["#我的包包", "/mybag"], gacha.showGachaBag),
+  ];
 }
 
 /** 轉蛋的變化型：消耗、歐洲、保證 */
@@ -128,6 +135,8 @@ function AdminOrder(): Route[] {
     ...AchievementController.adminRouter,
     ...AliasController.adminRouter,
     ...CouponController.adminRouter,
+    // 會列出聊天室成員的個人資料快取
+    text("/state", SystemController.showState),
   ];
 }
 

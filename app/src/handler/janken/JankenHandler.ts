@@ -1,6 +1,5 @@
 import type { Request, Response } from "express";
 import * as JankenStandingsService from "../../service/janken/JankenStandingsService";
-import { optionalText } from "../../util/optionalText";
 import { callerOf } from "../../util/sessionProfile";
 
 // API: GET /api/janken/rankings
@@ -36,14 +35,4 @@ export async function seasonTop(req: Request, res: Response): Promise<void> {
     return;
   }
   res.json(await JankenStandingsService.getSeasonTop(id));
-}
-
-// API: GET /api/janken/me/today-reward
-export async function todayReward(req: Request, res: Response): Promise<void> {
-  const userId = optionalText(req.query["userId"]);
-  if (userId === null || userId === "") {
-    res.status(400).json({ message: "userId required" });
-    return;
-  }
-  res.json(await JankenStandingsService.getTodayReward(userId));
 }

@@ -14,7 +14,6 @@ import { notifyUnlocks } from "../achievement/unlockNotice";
 /** What these commands use of the bot context. */
 interface BotContext {
   event: { source: { type: string; userId?: string; groupId?: string } };
-  state: { guildConfig: { Gacha?: string } };
   replyText: (message: string) => unknown;
   replyFlex: (altText: string, contents: object) => unknown;
 }
@@ -31,7 +30,6 @@ interface GachaProps {
 
 /** 檢視自己的轉蛋包包 */
 export async function showGachaBag(context: BotContext): Promise<void> {
-  if (context.state.guildConfig.Gacha === "N") return;
   const bubble = genActionBubble({
     icon: "🎁",
     title: "轉蛋包包",
@@ -59,11 +57,6 @@ export async function play(
 
   if (europe && !activeBanners.some(b => b.type === "europe")) {
     return await context.replyText(i18n.__("message.gacha.cross_year_only"));
-  }
-
-  if (isGroup && context.state.guildConfig.Gacha === "N") {
-    DefaultLogger.info(`${userId} 在群組 ${String(groupId)} 嘗試進行轉蛋，但該群組已關閉轉蛋功能`);
-    return;
   }
 
   // 測試環境中，不進行冷卻時間檢查

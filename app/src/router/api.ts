@@ -302,7 +302,6 @@ router.use(
 );
 router.get("/janken/seasons", JankenHandler.seasons);
 router.get("/janken/seasons/:id/top", JankenHandler.seasonTop);
-router.get("/janken/me/today-reward", JankenHandler.todayReward);
 
 router.use("/race", RaceRouter);
 
