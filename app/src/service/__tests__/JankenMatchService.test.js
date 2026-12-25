@@ -21,7 +21,7 @@ const { redis } = require("../../util/redis");
 const AchievementEngine = require("../AchievementEngine");
 const StoneLedger = require("../StoneLedger");
 const JankenMatchService = require("../JankenMatchService");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 jest.setTimeout(90000);
 

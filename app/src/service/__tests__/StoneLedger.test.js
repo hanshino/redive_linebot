@@ -8,7 +8,7 @@ const StoneLedger = require("../StoneLedger");
 const ALICE = "U" + "e1".repeat(16);
 const BOB = "U" + "e2".repeat(16);
 
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 const rowsOf = userId =>
   stones.entries(userId).select("amount", "balance_after", "kind", "ref", "grant_key");

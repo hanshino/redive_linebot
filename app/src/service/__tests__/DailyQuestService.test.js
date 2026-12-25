@@ -50,7 +50,7 @@ const DailyQuest = require("../../model/application/DailyQuest");
 const Service = require("../DailyQuestService");
 const { main: DailyQuestProcess } = require("../../../bin/DailyQuestProcess");
 const { redis } = require("../../util/redis");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 jest.setTimeout(90000);
 

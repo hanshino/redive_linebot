@@ -16,7 +16,7 @@ jest.mock("../../util/mysql", () => ({ mysql }));
 
 const CharacterService = require("../CharacterService");
 const StoneLedger = require("../StoneLedger");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 jest.setTimeout(90000);
 

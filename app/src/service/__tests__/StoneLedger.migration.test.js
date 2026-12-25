@@ -12,7 +12,7 @@ jest.mock("../../util/mysql", () => ({ mysql }));
 const migration = require("../../../migrations/20261224210758_create_stone_ledger_tables");
 const { reconcile } = require("../../../bin/ReconcileStoneLedger");
 const StoneLedger = require("../StoneLedger");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 const ALICE = "U" + "a1".repeat(16);
 const BOB = "U" + "b2".repeat(16);

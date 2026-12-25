@@ -12,5 +12,5 @@ module.exports = {
   testMatch: ["<rootDir>/**/__tests__/**/*.test.{js,ts}", "<rootDir>/**/*.{spec,test}.{js,ts}"],
   testPathIgnorePatterns: ["/node_modules/", "<rootDir>/dist/"],
   modulePathIgnorePatterns: ["<rootDir>/dist/"],
-  setupFiles: ["./__tests__/setup.js"],
+  setupFiles: ["./__tests__/setup.ts"],
 };

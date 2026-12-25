@@ -1,7 +1,7 @@
 // Achievement API 洩漏防線：condition / notify_* 是機密（玩家會挖 API 與 codebase），
 // 只要從 HTTP 出去的 payload 帶到就算破功。
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/model/application/Achievement", () => ({
   allWithCategories: jest.fn(),

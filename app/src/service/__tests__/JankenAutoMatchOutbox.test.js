@@ -37,7 +37,7 @@ const { DefaultLogger } = require("../../util/Logger");
 const AchievementEngine = require("../AchievementEngine");
 const Outbox = require("../../model/application/JankenAutoMatchOutbox");
 const Service = require("../JankenAutoMatchOutboxService");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 jest.setTimeout(90000);
 

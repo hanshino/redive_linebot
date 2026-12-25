@@ -2,7 +2,7 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../../../..
 jest.unmock("../../util/mysql");
 const { mysql } = jest.requireActual("../../util/mysql");
 const JankenRewardService = require("../JankenRewardService");
-const stoneDb = require("../../__tests__/helpers/stones")(mysql);
+const stoneDb = require("../../__tests__/helpers/stones").stones(mysql);
 
 describe("JankenRewardService.payoutDaily", () => {
   beforeEach(async () => {

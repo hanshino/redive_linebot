@@ -52,7 +52,7 @@ afterAll(async () => {
 test("runtime database uses Taipei session time and preserves exact JavaScript instants", async () => {
   const { stdout } = await execFileAsync(
     process.execPath,
-    ["--import", "tsx", path.join(__dirname, "runtimeMysqlUtcProbe.js")],
+    ["--import", "tsx", path.join(__dirname, "runtimeMysqlUtcProbe.ts")],
     {
       cwd: path.resolve(__dirname, "../.."),
       env: {

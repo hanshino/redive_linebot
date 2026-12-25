@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/handler/Statistics", () => ({
   showStatistics: jest.fn((req, res) => res.json({ totalUsers: 100 })),

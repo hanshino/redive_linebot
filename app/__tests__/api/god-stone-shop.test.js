@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/model/princess/GodStoneShop", () => ({
   all: jest.fn().mockResolvedValue([{ id: 1, name: "Test Item" }]),

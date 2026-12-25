@@ -47,7 +47,7 @@ const {
 
 const testDatabase = createWorldBossTestDatabase("redeem");
 const mysql = testDatabase.mysql;
-const stonesFor = require("../../../__tests__/helpers/stones");
+const { stones: stonesFor } = require("../../../__tests__/helpers/stones");
 const stones = stonesFor(mysql);
 // 全域 setup.js 的 mock knex 在這裡被真 knex 取代；必須在任何 model/controller require 之前。
 jest.mock("../../../util/mysql", () => ({ mysql }));

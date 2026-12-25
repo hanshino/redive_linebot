@@ -4,7 +4,7 @@ jest.mock("../../src/service/RankingService", () => ({
   getMyRanks: jest.fn(),
 }));
 
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 const RankingService = require("../../src/service/RankingService");
 
 let app;

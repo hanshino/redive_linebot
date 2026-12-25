@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 // Authorization is covered in src/router/__tests__/groupAccess.test.js; these
 // tests only check routing, so the caller is a group admin.

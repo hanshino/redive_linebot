@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/util/pictshare", () => ({
   uploadBase64: jest.fn().mockResolvedValue({ url: "https://img.hanshino.dev/test.png" }),
@@ -59,7 +59,7 @@ describe("POST /api/images", () => {
       uploadBase64: jest.fn().mockResolvedValue({ url: "https://img.hanshino.dev/test.png" }),
     }));
 
-    const isolatedCreateApp = require("../helpers/createApp");
+    const { createApp: isolatedCreateApp } = require("../helpers/createApp");
     const isolatedApp = isolatedCreateApp();
 
     const res = await request(isolatedApp)

@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/handler/Inventory", () => ({
   all: jest.fn((req, res) => res.json({ items: [] })),

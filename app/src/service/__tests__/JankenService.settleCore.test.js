@@ -20,7 +20,7 @@ const JankenService = require("../JankenService");
 const JankenResult = require("../../model/application/JankenResult");
 const JankenRecords = require("../../model/application/JankenRecords");
 const StoneLedger = require("../StoneLedger");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 
 jest.setTimeout(60000);
 

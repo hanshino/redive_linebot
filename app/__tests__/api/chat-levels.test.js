@@ -1,5 +1,5 @@
 const request = require("supertest");
-const createApp = require("../helpers/createApp");
+const { createApp } = require("../helpers/createApp");
 
 jest.mock("../../src/handler/ChatLevel", () => ({
   queryRank: jest.fn((req, res) => res.json({ rankings: [] })),

@@ -41,7 +41,7 @@ jest.mock("../../../util/date", () => ({
   todayUtc8: () => "2099-01-01",
 }));
 
-const stones = require("../../../__tests__/helpers/stones")(mysql);
+const stones = require("../../../__tests__/helpers/stones").stones(mysql);
 const { processBatch } = require("../pipeline");
 
 // U4…/C4… is unused by every other DB-backed suite; ChatWeatherService.test.js

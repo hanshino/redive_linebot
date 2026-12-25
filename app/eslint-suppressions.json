@@ -279,16 +279,6 @@
       "count": 1
     }
   },
-  "__tests__/helpers/createApp.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "__tests__/helpers/throughApi.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "__tests__/migration/worldBossV1Teardown.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -484,11 +474,6 @@
       "count": 1
     }
   },
-  "__tests__/setup.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "__tests__/tasks.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -544,11 +529,6 @@
       "count": 1
     }
   },
-  "__tests__/util/runtimeMysqlUtcProbe.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
   "bin/__tests__/AutoJankenMatchmaking.test.js": {
     "arch/no-javascript": {
       "count": 1
@@ -595,16 +575,6 @@
     }
   },
   "bin/__tests__/WorldBossSeasonSettle.test.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/__tests__/helpers/stones.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/__tests__/helpers/worldBossFixture.js": {
     "arch/no-javascript": {
       "count": 1
     }

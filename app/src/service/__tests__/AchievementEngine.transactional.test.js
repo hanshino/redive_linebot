@@ -32,7 +32,7 @@ const mysql = testDatabase.mysql;
 jest.mock("../../util/mysql", () => ({ mysql }));
 
 const { redis } = require("../../util/redis");
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 const AchievementEngine = require("../AchievementEngine");
 
 jest.setTimeout(90000);

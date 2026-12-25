@@ -1,11 +1,17 @@
-const { mysql, createDatabase } = require("../../src/util/mysql");
+// Run as its own process by runtimeMysqlUtc.test: the real pool, on a throwaway database.
+import { createDatabase, mysql } from "../../src/util/mysql";
 
-async function run() {
-  const testDatabase = process.env.RUNTIME_UTC_TEST_DATABASE;
-  if (!testDatabase) {
+interface ProbeRow {
+  inserted_at: Date;
+  created_at: Date;
+}
+
+async function run(): Promise<void> {
+  const testDatabase = process.env["RUNTIME_UTC_TEST_DATABASE"];
+  if (testDatabase === undefined || testDatabase === "") {
     throw new Error("RUNTIME_UTC_TEST_DATABASE is required");
   }
-  if (process.env.TZ !== "Asia/Taipei") {
+  if (process.env["TZ"] !== "Asia/Taipei") {
     throw new Error("runtime UTC probe requires TZ=Asia/Taipei");
   }
 
@@ -24,10 +30,13 @@ async function run() {
     const instant = new Date("2026-07-19T12:34:56.789Z");
     const [beforeRows] = await runtimeDatabase.raw("SELECT CURRENT_TIMESTAMP(3) AS session_now");
     const [id] = await runtimeDatabase("runtime_utc_probe").insert({ inserted_at: instant });
-    const row = await runtimeDatabase("runtime_utc_probe").where({ id }).first();
+    const row: ProbeRow | undefined = await runtimeDatabase("runtime_utc_probe")
+      .where({ id: id ?? 0 })
+      .first();
+    if (!row) throw new Error("the probe row was not written");
     const [insertedAtTextRows] = await runtimeDatabase.raw(
       "SELECT DATE_FORMAT(inserted_at, '%Y-%m-%d %H:%i:%s.%f') AS inserted_at_text FROM runtime_utc_probe WHERE id = ?",
-      [id]
+      [id ?? 0]
     );
     const [afterRows] = await runtimeDatabase.raw("SELECT CURRENT_TIMESTAMP(3) AS session_now");
 
@@ -47,7 +56,8 @@ async function run() {
   }
 }
 
-run().catch(error => {
-  process.stderr.write(`${error.stack || error.message}\n`);
+run().catch((error: unknown) => {
+  const report = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  process.stderr.write(`${report}\n`);
   process.exitCode = 1;
 });

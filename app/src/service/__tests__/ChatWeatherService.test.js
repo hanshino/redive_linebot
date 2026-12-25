@@ -37,7 +37,7 @@ jest.mock("config", () => {
   };
 });
 
-const stones = require("../../__tests__/helpers/stones")(mysql);
+const stones = require("../../__tests__/helpers/stones").stones(mysql);
 const Service = require("../ChatWeatherService");
 
 const TODAY = require("../../util/date").todayUtc8();

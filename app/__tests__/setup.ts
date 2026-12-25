@@ -1,4 +1,6 @@
 // Global test setup - mock side-effect modules and validation middleware
+import express from "express";
+import type * as Discord from "../src/util/discord";
 
 // Mock Redis client (connects on require)
 jest.mock("../src/util/redis", () => ({
@@ -22,7 +24,11 @@ jest.mock("../src/util/redis", () => ({
     zRem: jest.fn().mockResolvedValue(0),
     zRemRangeByRank: jest.fn().mockResolvedValue(0),
     zRemRangeByScore: jest.fn().mockResolvedValue(0),
-    scanIterator: jest.fn(() => (async function* () {})()),
+    scanIterator: jest.fn(() =>
+      (async function* () {
+        // yields no key
+      })()
+    ),
     connect: jest.fn(),
     on: jest.fn(),
     quit: jest.fn(),
@@ -32,7 +38,7 @@ jest.mock("../src/util/redis", () => ({
 
 // Mock connection.js (creates Socket.IO on require)
 jest.mock("../src/util/connection", () => ({
-  server: require("express")(),
+  server: express(),
   http: { listen: jest.fn() },
   io: {
     attach: jest.fn(),
@@ -44,33 +50,48 @@ jest.mock("../src/util/connection", () => ({
 }));
 
 // Mock validation middleware - bypass all auth
+interface AuthedRequest {
+  profile?: { userId?: string; privilege: number };
+}
+type Next = () => void;
+const mockAdmin = (): { userId: string; privilege: number } => ({
+  userId: "U" + "a".repeat(32),
+  privilege: 9,
+});
+const mockPass = (_req: unknown, _res: unknown, next: Next): void => {
+  next();
+};
 jest.mock("../src/middleware/validation", () => ({
-  verifyToken: (req, _res, next) => {
-    req.profile = { userId: "U" + "a".repeat(32), privilege: 9 };
+  verifyToken: (req: AuthedRequest, _res: unknown, next: Next) => {
+    req.profile = mockAdmin();
     next();
   },
-  verifyAdmin: (req, _res, next) => {
+  verifyAdmin: (req: AuthedRequest, _res: unknown, next: Next) => {
     req.profile = { ...req.profile, privilege: 9 };
     next();
   },
-  verifyPrivilege: () => (_req, _res, next) => next(),
+  verifyPrivilege: () => mockPass,
   requireAdmin: () => [
-    (req, _res, next) => {
-      req.profile = { userId: "U" + "a".repeat(32), privilege: 9 };
+    (req: AuthedRequest, _res: unknown, next: Next) => {
+      req.profile = mockAdmin();
       next();
     },
   ],
-  lineSourceIdParam: () => (_req, _res, next) => next(),
-  lineGroupIdParam: () => (_req, _res, next) => next(),
-  lineUserIdParam: () => (_req, _res, next) => next(),
-  verifySponsorshipOwner: (_req, _res, next) => next(),
+  lineSourceIdParam: () => mockPass,
+  lineGroupIdParam: () => mockPass,
+  lineUserIdParam: () => mockPass,
+  verifySponsorshipOwner: mockPass,
   socketSetProfile: jest.fn(),
   socketVerifyAdmin: jest.fn(),
 }));
 
 // Mock MySQL/knex (prevents real DB connection)
-function createMockQueryBuilder() {
-  const qb = jest.fn(() => qb);
+/** A jest mock that is also a chainable knex query builder: every method is a mock on it. */
+type MockQueryBuilder = jest.Mock & Record<string, unknown>;
+
+function createMockQueryBuilder(): MockQueryBuilder {
+  const qb = jest.fn() as MockQueryBuilder;
+  qb.mockImplementation(() => qb);
   const chainMethods = [
     "select",
     "from",
@@ -103,32 +124,32 @@ function createMockQueryBuilder() {
     "clearOrder",
     "forUpdate",
   ];
-  chainMethods.forEach(m => {
-    qb[m] = jest.fn().mockReturnValue(qb);
+  for (const method of chainMethods) qb[method] = jest.fn().mockReturnValue(qb);
+  return Object.assign(qb, {
+    first: jest.fn().mockResolvedValue(null),
+    insert: jest.fn().mockResolvedValue([0]),
+    update: jest.fn().mockResolvedValue(0),
+    del: jest.fn().mockResolvedValue(0),
+    delete: jest.fn().mockResolvedValue(0),
+    count: jest.fn().mockResolvedValue([{ "count(*)": 0 }]),
+    sum: jest.fn().mockResolvedValue([{ sum: 0 }]),
+    max: jest.fn().mockResolvedValue([{ max: null }]),
+    min: jest.fn().mockResolvedValue([{ min: null }]),
+    avg: jest.fn().mockResolvedValue([{ avg: null }]),
+    raw: jest.fn().mockResolvedValue([]),
+    transactionProvider: jest.fn().mockReturnValue(jest.fn().mockResolvedValue(qb)),
+    // Support both knex transaction forms: callback `transaction(async trx => ...)`
+    // (runs the callback with the builder as trx) and promise `await transaction()`
+    // (resolves to the builder for manual commit/rollback).
+    transaction: jest.fn((work?: (trx: MockQueryBuilder) => unknown) =>
+      Promise.resolve(typeof work === "function" ? work(qb) : qb)
+    ),
+    isCompleted: jest.fn().mockReturnValue(false),
+    commit: jest.fn().mockResolvedValue(undefined),
+    rollback: jest.fn().mockResolvedValue(undefined),
+    // prevent Promise resolution of the builder itself
+    then: undefined,
   });
-  qb.first = jest.fn().mockResolvedValue(null);
-  qb.insert = jest.fn().mockResolvedValue([0]);
-  qb.update = jest.fn().mockResolvedValue(0);
-  qb.del = jest.fn().mockResolvedValue(0);
-  qb.delete = jest.fn().mockResolvedValue(0);
-  qb.count = jest.fn().mockResolvedValue([{ "count(*)": 0 }]);
-  qb.sum = jest.fn().mockResolvedValue([{ sum: 0 }]);
-  qb.max = jest.fn().mockResolvedValue([{ max: null }]);
-  qb.min = jest.fn().mockResolvedValue([{ min: null }]);
-  qb.avg = jest.fn().mockResolvedValue([{ avg: null }]);
-  qb.raw = jest.fn().mockResolvedValue([]);
-  qb.transactionProvider = jest.fn().mockReturnValue(jest.fn().mockResolvedValue(qb));
-  // Support both knex transaction forms: callback `transaction(async trx => ...)`
-  // (runs the callback with the builder as trx) and promise `await transaction()`
-  // (resolves to the builder for manual commit/rollback).
-  qb.transaction = jest.fn(cb =>
-    typeof cb === "function" ? Promise.resolve(cb(qb)) : Promise.resolve(qb)
-  );
-  qb.isCompleted = jest.fn().mockReturnValue(false);
-  qb.commit = jest.fn().mockResolvedValue();
-  qb.rollback = jest.fn().mockResolvedValue();
-  qb.then = undefined; // prevent Promise resolution of the builder itself
-  return qb;
 }
 
 const mockKnex = createMockQueryBuilder();
@@ -214,6 +235,7 @@ jest.mock("../src/util/discord", () => ({
   webhook: {
     test: jest.fn().mockResolvedValue(true),
     send: jest.fn().mockResolvedValue(true),
-    isValid: url => jest.requireActual("../src/util/discord").webhook.isValid(url),
+    isValid: (url: unknown) =>
+      jest.requireActual<typeof Discord>("../src/util/discord").webhook.isValid(url),
   },
 }));
