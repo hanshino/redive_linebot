@@ -7,7 +7,6 @@ import * as gacha from "../gacha/GachaController";
 import * as GodStoneShopController from "../stone/GodStoneShopController";
 import * as AchievementController from "../achievement/AchievementController";
 import * as AdminController from "../system/AdminController";
-import * as AdvertisementController from "../system/AdvertisementController";
 import * as AliasController from "./AliasController";
 import * as AutoPreferenceController from "../user/AutoPreferenceController";
 import * as ChatLevelController from "../chatlevel/ChatLevelController";
@@ -59,7 +58,6 @@ export async function OrderBased(
     ...(isAdmin ? AdminOrder() : []),
     ...CustomerOrder(context),
     ...GroupOrder(context),
-    ...AdvertisementController.router,
     ...GodStoneShopController.router,
     ...JankenController.router,
     ...WorldBossController.router,

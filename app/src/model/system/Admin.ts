@@ -20,15 +20,6 @@ export async function find(userId: string, trx?: Executor | null): Promise<Admin
 }
 
 /** 驗證是否為管理員 */
-export async function isAdmin(userId: string, trx?: Executor | null): Promise<boolean> {
-  const rows = await queryBuilder(trx)
-    .selectFrom("admin")
-    .select("ID")
-    .where("userId", "=", userId)
-    .execute();
-  return rows.length > 0;
-}
-
 export async function isAdminFromCache(userId: string): Promise<boolean> {
   const key = redisKeys.adminList;
   const cached = await redis.get(key);

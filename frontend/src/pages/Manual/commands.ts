@@ -228,7 +228,6 @@ export const SECTIONS: Section[] = [
         say: "!coupon add {兌換碼} --start= --end= --reward=",
         what: "新增兌換碼，時間與獎項用參數帶",
       },
-      { say: "/addad {訊息} --title=", what: "新增廣告訊息，可加 --senderName --senderIcon" },
       { say: "/state", what: "看機器人在這個聊天室存的狀態" },
     ],
   },
