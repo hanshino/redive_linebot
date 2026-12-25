@@ -284,6 +284,7 @@ describe("TopicAnalysisUpdate.main (real analyzer + mocked knex)", () => {
         })
     );
     await Promise.all([TopicAnalysisUpdate.main(), TopicAnalysisUpdate.main()]);
-    expect(jest.mocked(redis.rPop).mock.calls.length).toBeGreaterThanOrEqual(1);
+    // One run reads the empty queue once. A second run that got past the guard would read again.
+    expect(redis.rPop).toHaveBeenCalledTimes(1);
   });
 });

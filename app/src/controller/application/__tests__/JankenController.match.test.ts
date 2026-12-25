@@ -2,7 +2,7 @@
 import { partial, stub, type DeepPartial } from "../../../../__tests__/helpers/partial";
 import * as bot from "../../../lib/bot";
 import * as JankenMatchServiceModule from "../../../service/JankenMatchService";
-import type { SettledOutcome, StartedDuel } from "../../../service/JankenMatchService";
+import type { DuelOutcome, SettledOutcome, StartedDuel } from "../../../service/JankenMatchService";
 import * as jankenTemplate from "../../../templates/application/Janken";
 import * as i18n from "../../../util/i18n";
 import type * as JankenControllerModule from "../JankenController";
@@ -20,12 +20,14 @@ jest.mock("../../../templates/application/Janken", () => ({
 }));
 
 const mockLineClient = { getGroupMemberProfile: jest.fn() };
-jest.mocked(bot.getClient).mockReturnValue(stub(mockLineClient));
+jest
+  .mocked(bot.getClient)
+  .mockReturnValue(partial<ReturnType<typeof bot.getClient>>(mockLineClient));
 // The router is built from text(pattern, handler); keep the handlers so the commands can be called.
 const handlers: { pattern: unknown; handler: bot.BotAction }[] = [];
 jest.mocked(bot.text).mockImplementation((pattern, handler) => {
   handlers.push({ pattern, handler });
-  return stub(handler);
+  return { predicate: () => true, action: handler };
 });
 
 const JankenMatchService = jest.mocked(JankenMatchServiceModule);
@@ -190,11 +192,14 @@ describe("JankenController match replies", () => {
     expect(context.replyFlex).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["expired", {}, "message.duel.match_expired"],
-    ["insufficient_funds", { balance: 5 }, "message.duel.insufficient_funds"],
-  ])("decide explains a %s click", async (status, extra, message) => {
-    JankenMatchService.playDuel.mockResolvedValue(stub({ status, ...extra }));
+  test.each<{ outcome: DuelOutcome; message: string }>([
+    { outcome: { status: "expired" }, message: "message.duel.match_expired" },
+    {
+      outcome: { status: "insufficient_funds", balance: 5 },
+      message: "message.duel.insufficient_funds",
+    },
+  ])("decide explains a $outcome.status click", async ({ outcome, message }) => {
+    JankenMatchService.playDuel.mockResolvedValue(outcome);
     const context = makeContext(BOB);
 
     await JankenController.decide(context, { payload: duelPayload });

@@ -1455,7 +1455,8 @@ describe("World Boss router auth wiring", () => {
     expect(firstMounted).toBeGreaterThan(0);
     expect(worldBossIndex).toBeGreaterThanOrEqual(firstMounted);
     expect(adminRouter.stack.slice(0, firstMounted).every(layer => !layer.route)).toBe(true);
-  });
+    // Loads the whole /api router, every handler behind it included, into a fresh registry.
+  }, 30000);
 
   it("registers the required public and admin route handlers", () => {
     const { adminRouter: AdminRouter, publicRouter: PublicRouter } = jest.requireActual<

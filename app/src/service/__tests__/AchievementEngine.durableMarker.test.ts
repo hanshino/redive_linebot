@@ -223,7 +223,9 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     expect(await markers(userId)).toHaveLength(0);
     expect(await progress(userId)).toMatchObject({ current_value: 5 });
     expect(await unlocks(userId)).toHaveLength(0);
-    expect(await mysql("inventory").where({ userId, note: "成就獎勵" })).toHaveLength(0);
+    expect(
+      await mysql("stone_ledger_entry").where({ user_id: userId, kind: "achievement_reward" })
+    ).toHaveLength(0);
 
     AchievementEngine._setCache([trackedDefinition({ target_value: 99, reward_stones: 0 })]);
     await AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" });

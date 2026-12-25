@@ -1,5 +1,4 @@
 import * as Profile from "../Profile";
-import { stub } from "../../../../../__tests__/helpers/partial";
 import type { FlexNode } from "../../../common";
 
 const baseInput: Profile.ProfileCard = {
@@ -124,7 +123,9 @@ describe("Me/Profile.build", () => {
     });
 
     it("falls back to zeros when the summary is missing", () => {
-      const bubble = Profile.build(stub({ ...baseInput, signin: undefined }));
+      const card = { ...baseInput };
+      delete card.signin;
+      const bubble = Profile.build(card);
       expect(findText(bubble, t => t.startsWith("本月"))).toBe("本月 0/0 天");
       expect(findText(bubble, t => t.startsWith("累積"))).toBe("累積 0 天");
     });

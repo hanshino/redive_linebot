@@ -29,6 +29,9 @@ jest.mock("../../util/mysql", () => ({
 }));
 const stones = stonesOf(mysql);
 
+// Every test here runs against a real database; the settlement ones write hundreds of rows.
+jest.setTimeout(90000);
+
 const prefix = `${PREFIX}season_`;
 const now = new Date("2026-07-20T04:00:00.000Z");
 const later = new Date("2026-07-21T04:00:00.000Z");

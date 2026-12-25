@@ -119,7 +119,7 @@ describe("routing contract", () => {
   });
 
   test("route wildcard is unconditional, other strings are not interpreted as patterns", async () => {
-    expect(route("*", () => undefined).predicate(stub({}))).toBe(true);
+    expect(route("*", () => undefined).predicate(partial<LineContext>({}))).toBe(true);
     expect(route(stub("Hello"), () => undefined).predicate).toBe("Hello");
     await expect(run(router([route(stub("Hello"), () => undefined)]), context())).rejects.toThrow(
       TypeError

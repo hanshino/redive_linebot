@@ -1,11 +1,7 @@
-import path from "node:path";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
 import type config from "config";
-import { config as loadEnv } from "dotenv";
 import { todayUtc8 } from "../../../util/date";
-import type * as Mysql from "../../../util/mysql";
-import type * as Pipeline from "../pipeline";
-
-jest.unmock("../../../util/mysql");
+import { processBatch } from "../pipeline";
 
 const WEATHER_CFG = {
   enabled: true,
@@ -45,14 +41,32 @@ jest.mock("../../../util/broadcastQueue", () => ({
   pushEvent: jest.fn().mockResolvedValue(undefined),
 }));
 
-// util/mysql reads process.env when it loads, so the .env comes first.
-loadEnv({ path: path.resolve(__dirname, "../../../../../.env") });
-const { mysql } = jest.requireActual<typeof Mysql>("../../../util/mysql");
-const { processBatch } = jest.requireActual<typeof Pipeline>("../pipeline");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("pipeline_weather");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 
 const TODAY = todayUtc8();
 const USER = "U" + "6".repeat(32);
 const GROUP = "C" + "6".repeat(32);
+
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_pipeline_weather_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("pipeline weather snapshot", () => {
   beforeEach(async () => {
@@ -64,7 +78,6 @@ describe("pipeline weather snapshot", () => {
       mysql("user_weather_protections").where({ user_id: USER }).delete(),
     ]);
   });
-  afterAll(() => mysql.destroy());
 
   it("applies today's weather and snapshots it onto the event row", async () => {
     await processBatch([

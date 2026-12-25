@@ -9,6 +9,18 @@ import { DefaultLogger } from "../../src/util/Logger";
 import { main } from "../../bin/TrialExpiryCheck";
 import { stub } from "../helpers/partial";
 
+/** The SELECTs a run made. Checked by the test itself: main() swallows whatever a query throws. */
+let selects: { sql: string; params: readonly unknown[] }[] = [];
+
+function expectOverdueSelects(): void {
+  expect(selects).toHaveLength(2);
+  expect(selects.filter(({ sql }) => sql.includes(" join "))).toHaveLength(1);
+  for (const { sql, params } of selects) {
+    expect(sql).toContain("< NOW() - INTERVAL ? DAY");
+    expect(params).toEqual(["active", 60]);
+  }
+}
+
 /** Answers the matched SELECT (a join), the orphans SELECT and the per-row UPDATE. */
 function answerQueries({
   matched,
@@ -28,8 +40,7 @@ function answerQueries({
       );
       return [{ affectedRows: 1 }];
     }
-    expect(sql).toContain("< NOW() - INTERVAL ? DAY");
-    expect(params).toEqual(["active", 60]);
+    selects.push({ sql, params });
     return [sql.includes(" join ") ? matched : orphans];
   };
   return (sql: string, params: readonly unknown[]) =>
@@ -39,6 +50,7 @@ function answerQueries({
 describe("TrialExpiryCheck", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    selects = [];
     jest.spyOn(ChatUserData, "upsert").mockResolvedValue();
     jest.spyOn(chatUserState, "invalidate").mockResolvedValue(1);
   });
@@ -55,6 +67,7 @@ describe("TrialExpiryCheck", () => {
 
     await main();
 
+    expectOverdueSelects();
     expect(updateMock).toHaveBeenCalledTimes(2);
     expect(updateMock).toHaveBeenCalledWith(
       10,
@@ -87,6 +100,7 @@ describe("TrialExpiryCheck", () => {
 
     await main();
 
+    expectOverdueSelects();
     expect(updateMock).toHaveBeenCalledTimes(1);
     expect(updateMock).toHaveBeenCalledWith(
       99,
@@ -103,6 +117,8 @@ describe("TrialExpiryCheck", () => {
       .mockImplementation(stub(answerQueries({ matched: [], orphans: [], updateMock })));
 
     await expect(main()).resolves.toBeUndefined();
+    expectOverdueSelects();
+    expect(DefaultLogger.error).not.toHaveBeenCalled();
     expect(updateMock).not.toHaveBeenCalled();
     expect(ChatUserData.upsert).not.toHaveBeenCalled();
     expect(chatUserState.invalidate).not.toHaveBeenCalled();

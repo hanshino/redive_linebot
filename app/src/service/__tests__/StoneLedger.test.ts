@@ -1,21 +1,28 @@
-import path from "node:path";
-import { config as loadDotenv } from "dotenv";
+import type * as WorldBossFixture from "../../__tests__/helpers/worldBossFixture";
 import type { Selectable } from "kysely";
 import { stub } from "../../../__tests__/helpers/partial";
 import { stones as stonesOf } from "../../__tests__/helpers/stones";
 import type { Transaction } from "../../model/queryBuilder";
 import type { StoneLedgerEntry } from "../../model/schema.generated";
-import type * as MysqlModule from "../../util/mysql";
-import type * as StoneLedgerModule from "../StoneLedger";
+import * as StoneLedger from "../StoneLedger";
 import type { DeductResult, Ref } from "../StoneLedger";
 
-// util/mysql reads the connection settings as it loads, so both load after the .env.
-loadDotenv({ path: path.resolve(__dirname, "../../../../.env") });
-jest.unmock("../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../util/mysql");
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../StoneLedger");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
 
-// Players owned by this suite only; every other DB-backed suite uses a different id.
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("stone_ledger");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
+
 const ALICE = "U" + "e1".repeat(16);
 const BOB = "U" + "e2".repeat(16);
 
@@ -38,12 +45,15 @@ const placeOf = async (userId: string) => {
 
 const reset = () => stones.clear([ALICE, BOB]);
 
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_stone_ledger_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
+
 describe("StoneLedger (real DB)", () => {
   beforeEach(reset);
-  afterAll(async () => {
-    await reset();
-    await mysql.destroy();
-  });
 
   test("a player with no 分錄 has a 餘額 of 0", async () => {
     await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(0);

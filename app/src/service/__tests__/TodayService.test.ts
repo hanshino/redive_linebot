@@ -1,4 +1,4 @@
-import { partial, stub } from "../../../__tests__/helpers/partial";
+import { partial } from "../../../__tests__/helpers/partial";
 import * as ChatExpUnitModule from "../../model/application/ChatExpUnit";
 import type { ChatExpUnitRow } from "../../model/application/ChatExpUnit";
 import * as PublicMarketModule from "../../model/application/PublicMarket";
@@ -133,7 +133,7 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
   );
   WorldBossSeasonService.getBattleStatus.mockResolvedValue(
     partial<BattleStatus>({
-      season: { id: 1, end_time: stub(null) },
+      season: { id: 1, end_time: new Date("2026-12-31T16:00:00Z") },
       cycleNo: 4,
       ended: false,
       rounds: [

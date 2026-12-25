@@ -293,10 +293,10 @@ describe("AutoPreferenceController", () => {
 
     it("coerces invalid stored mode value back to 'normal'", async () => {
       UserAutoPreference.findByUserId.mockResolvedValue(
-        stub({
+        partial<UserAutoPreferenceRow>({
           user_id: "Uabc",
           auto_daily_gacha: 1,
-          auto_daily_gacha_mode: "garbage",
+          auto_daily_gacha_mode: stub("garbage"),
           auto_janken_fate: 0,
         })
       );

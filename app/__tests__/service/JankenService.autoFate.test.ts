@@ -6,7 +6,7 @@ import * as JankenAutoFateLogModule from "../../src/model/application/JankenAuto
 import * as SubscriptionServiceModule from "../../src/service/SubscriptionService";
 import * as StoneLedgerModule from "../../src/service/StoneLedger";
 import * as JankenService from "../../src/service/JankenService";
-import { partial, stub } from "../helpers/partial";
+import { partial } from "../helpers/partial";
 
 jest.mock("config", () => {
   const store: Record<string, unknown> = {
@@ -85,7 +85,7 @@ describe("JankenService.autoFateIfEligible", () => {
   });
 
   it("no-ops when user has no preference row", async () => {
-    UserAutoPreference.findByUserId.mockResolvedValueOnce(stub(null));
+    UserAutoPreference.findByUserId.mockResolvedValueOnce(undefined);
     const result = await JankenService.autoFateIfEligible("Up2", "match-1", "p2", {
       p1UserId: "Up1",
       p2UserId: "Up2",

@@ -236,7 +236,9 @@ describe("itemId 驗證", () => {
 
 describe("商品資料防呆", () => {
   it.each([null, undefined, "abc", -100])("price=%p 時拒絕兌換，不會反向加錢", async price => {
-    GodStoneShopModel.findByItemId.mockResolvedValue(stub({ item_id: 101, price }));
+    GodStoneShopModel.findByItemId.mockResolvedValue(
+      partial<ShopRow>({ item_id: 101, price: stub(price) })
+    );
     stubTrxReads({ balance: 999999 });
     const res = createRes();
 
@@ -247,7 +249,7 @@ describe("商品資料防呆", () => {
   });
 
   it("商品不存在回 400，不動金流", async () => {
-    GodStoneShopModel.findByItemId.mockResolvedValue(stub(null));
+    GodStoneShopModel.findByItemId.mockResolvedValue(undefined);
     const res = createRes();
 
     await exchangeItem(req(), res);
@@ -257,7 +259,7 @@ describe("商品資料防呆", () => {
   });
 
   it("gacha_pool 查無角色時拒絕（否則 attributes 會寫入 undefined 星數）", async () => {
-    GachaModel.find.mockResolvedValue(stub(null));
+    GachaModel.find.mockResolvedValue(undefined);
     stubTrxReads({ balance: 999999 });
     const res = createRes();
 

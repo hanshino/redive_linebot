@@ -3,7 +3,7 @@ import * as AchievementEngineModule from "../../src/service/AchievementEngine";
 import type { EvaluationResult } from "../../src/service/AchievementEngine";
 import * as SigninService from "../../src/service/SigninService";
 import * as StoneLedger from "../../src/service/StoneLedger";
-import { partial, stub } from "../helpers/partial";
+import { partial } from "../helpers/partial";
 
 // SigninService — 日期規則 / streak / 扣款 / 重複簽到。
 // 只 mock 到 knex 邊界（util/mysql 由全域 setup 提供 mock builder 的形狀概念），
@@ -493,7 +493,7 @@ describe("makeup returns newly unlocked achievements", () => {
     target_value: 31,
     category_id: 4,
     condition: { event: "signin", metric: "full_month", month: "2026-08" },
-    notify_on_unlock: stub(true),
+    notify_on_unlock: 1,
     notify_message: "解鎖 {name}",
     created_at: new Date("2026-01-01"),
   });
@@ -572,6 +572,6 @@ describe("makeup returns newly unlocked achievements", () => {
     });
 
     expect(res.unlocked[0]).toHaveProperty("notify_message", "解鎖 {name}");
-    expect(res.unlocked[0]).toHaveProperty("notify_on_unlock", true);
+    expect(res.unlocked[0]).toHaveProperty("notify_on_unlock", 1);
   });
 });

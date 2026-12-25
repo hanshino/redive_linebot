@@ -26,7 +26,8 @@
 // pre-ordered mock rows prove DB sorting — they only prove the service
 // trusts whatever order the DB query already returned and never re-sorts
 // client-side (name resolution, rank numbering, JSON shape).
-import { stub } from "../../../../__tests__/helpers/partial";
+import type { Request } from "express";
+import { partial, stub } from "../../../../__tests__/helpers/partial";
 import * as ChatLevelHandler from "../../../handler/ChatLevel";
 import type { ChatUserDataRow } from "../../../model/application/ChatUserData";
 import * as UserModelModule from "../../../model/application/UserModel";
@@ -106,7 +107,7 @@ describe("ChatLevelHandler.queryRank", () => {
     stubMysql({ rankRows: [] });
     UserModel.getProfiles.mockResolvedValue(new Map());
 
-    await ChatLevelHandler.queryRank(stub({}), stub(createRes()));
+    await ChatLevelHandler.queryRank(partial<Request>({}), stub(createRes()));
 
     const [[sql, bindings] = []] = raw.mock.calls.filter(isRankQuery);
     expect(sql).toBe(
@@ -257,7 +258,7 @@ describe("ChatLevelHandler.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelHandler.queryRank(stub({}), stub(res));
+    await ChatLevelHandler.queryRank(partial<Request>({}), stub(res));
 
     // Whatever order the DB returned (rowA, rowB) is preserved verbatim as
     // rank 1/2 — the actual sorting correctness is established by the two
@@ -283,7 +284,7 @@ describe("ChatLevelHandler.queryRank", () => {
     );
 
     const res = createRes();
-    await ChatLevelHandler.queryRank(stub({}), stub(res));
+    await ChatLevelHandler.queryRank(partial<Request>({}), stub(res));
 
     expect(UserModel.getProfiles).toHaveBeenCalledTimes(1);
     expect(UserModel.getProfiles).toHaveBeenCalledWith([A, B]);
@@ -301,7 +302,9 @@ describe("ChatLevelHandler.queryRank", () => {
     UserModel.getProfiles.mockResolvedValue(new Map([[B, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
-    await expect(ChatLevelHandler.queryRank(stub({}), stub(res))).resolves.toBeUndefined();
+    await expect(
+      ChatLevelHandler.queryRank(partial<Request>({}), stub(res))
+    ).resolves.toBeUndefined();
 
     expect(res.statusCode).toBe(200);
     expect(res.body?.map(r => r.displayName)).toEqual(["未知1", "未知2"]);
@@ -311,7 +314,7 @@ describe("ChatLevelHandler.queryRank", () => {
     stubMysql({ rankRows: [] });
 
     const res = createRes();
-    await ChatLevelHandler.queryRank(stub({}), stub(res));
+    await ChatLevelHandler.queryRank(partial<Request>({}), stub(res));
 
     expect(res.body).toEqual([]);
     expect(raw.mock.calls.filter(isRankQuery)).toHaveLength(1);

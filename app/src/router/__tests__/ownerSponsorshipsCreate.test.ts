@@ -1,6 +1,6 @@
 import express, { type Express } from "express";
 import request from "supertest";
-import { partial, stub } from "../../../__tests__/helpers/partial";
+import { partial } from "../../../__tests__/helpers/partial";
 import * as SponsorshipModule from "../../model/application/Sponsorship";
 import type { SponsorshipRow } from "../../model/application/Sponsorship";
 import * as SponsorshipAuditModule from "../../model/application/SponsorshipAudit";
@@ -76,8 +76,7 @@ const NOW_ROW = (): SponsorshipRow => ({
   user_id: 42,
   currency: "TWD",
   amount: "1500.00",
-  // The column reads back as a Date; the text form is what the assertion below expects.
-  received_at: stub("2026-09-09T02:00:00Z"),
+  received_at: new Date("2026-09-09T02:00:00.000Z"),
   payment_method: "bank_transfer",
   external_ref: null,
   note: null,
@@ -163,7 +162,7 @@ describe("POST /api/owner/sponsorships：真實 service，僅 mock 資料層", (
       type: "new",
       userId: 42,
       amount: "1500.00",
-      receivedAt: "2026-09-09T02:00:00Z",
+      receivedAt: "2026-09-09T02:00:00.000Z",
     });
     // camelCase 契約 + 不外流 fingerprint（見規格 §2/§6）。
     expect(sponsorship).not.toHaveProperty("fingerprint");

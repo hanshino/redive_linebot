@@ -234,16 +234,21 @@ describe("WorldBoss Flex production contract", () => {
   });
 
   it("omits pending effects when empty or cleared", () => {
-    expect(text(bubbleFor({ pending_effects: { banner: 0, seal: 0 } }))).not.toContain("待接力");
+    // text() is a list of lines: the label is looked for inside each, not as a whole line.
+    const mentionsPending = (bubble: ReturnType<typeof bubbleFor>): boolean =>
+      text(bubble).some(line => line.includes("待接力"));
+
+    expect(mentionsPending(bubbleFor({ pending_effects: { banner: 1, seal: 0 } }))).toBe(true);
+    expect(mentionsPending(bubbleFor({ pending_effects: { banner: 0, seal: 0 } }))).toBe(false);
     expect(
-      text(
+      mentionsPending(
         bubbleFor({
           current_hp: "0",
           cleared_at: new Date(),
           pending_effects: { banner: 9, seal: 9 },
         })
       )
-    ).not.toContain("待接力");
+    ).toBe(false);
   });
 
   it("renders a single full-width attack button above the board link", () => {

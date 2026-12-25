@@ -27,9 +27,9 @@ const AuthSessionService = jest.mocked(AuthSessionServiceModule);
 const AdminModel = jest.mocked(AdminModule);
 
 const USER = "U" + "a".repeat(32);
-/** The level as a number, where the column is text: the guard reads either. */
+/** The column is text. */
 const adminAt = (privilege: number) =>
-  partial<AdminModule.AdminRow>({ userId: USER, privilege: stub(privilege) });
+  partial<AdminModule.AdminRow>({ userId: USER, privilege: String(privilege) });
 
 type Method = "get" | "post" | "put" | "delete";
 interface Route {
@@ -146,7 +146,7 @@ describe("admin router guard", () => {
     const res = await request(app).get("/ping").set("Cookie", "redive_session=tok");
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ privilege: 5 });
+    expect(res.body).toEqual({ privilege: "5" });
   });
 
   test.each(routes)("$method $path answers 401 without a session", async route => {

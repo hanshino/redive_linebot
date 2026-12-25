@@ -1,14 +1,24 @@
 // Unit tests with mocked config — exercises getTiers() via the config-read path.
 // Companion integration tests (no mock, against real default.json) live at
 // app/__tests__/model/JankenRating.test.js.
-import path from "node:path";
-import dotenv from "dotenv";
-import type * as MysqlModule from "../../../util/mysql";
-import type * as JankenRatingModule from "../JankenRating";
+import type * as WorldBossFixture from "../../../__tests__/helpers/worldBossFixture";
+import * as JankenRating from "../JankenRating";
 
-dotenv.config({ path: path.resolve(__dirname, "../../../../../.env") });
-jest.unmock("../../../util/mysql");
-const { mysql } = jest.requireActual<typeof MysqlModule>("../../../util/mysql");
+process.env["DOTENV_CONFIG_QUIET"] = "true";
+
+// Loaded here, not imported: the knexfile behind it reads DOTENV_CONFIG_QUIET as it loads.
+const { SETUP_TIMEOUT_MS, createWorldBossTestDatabase } = jest.requireActual<
+  typeof WorldBossFixture
+>("../../../__tests__/helpers/worldBossFixture");
+
+const testDatabase = createWorldBossTestDatabase("janken_rating");
+const mysql = testDatabase.mysql;
+// A getter: the imports above load this mock before `mysql` exists.
+jest.mock("../../../util/mysql", () => ({
+  get mysql() {
+    return mysql;
+  },
+}));
 jest.mock("config", () => ({
   get: jest.fn((key: string) => {
     if (key === "minigame.janken.elo.tiers") {
@@ -25,7 +35,12 @@ jest.mock("config", () => ({
   }),
 }));
 
-const JankenRating = jest.requireActual<typeof JankenRatingModule>("../JankenRating");
+beforeAll(async () => {
+  const databaseName = await testDatabase.setup();
+  expect(databaseName).toMatch(/^Princess_wbtest_janken_rating_/);
+}, SETUP_TIMEOUT_MS);
+
+afterAll(() => testDatabase.teardown());
 
 describe("JankenRating tiers from config", () => {
   test("returns fighter at 1250", () => {
@@ -82,7 +97,6 @@ describe("JankenRating.resetSeasonFields", () => {
       },
     ]);
   });
-  afterAll(() => mysql.destroy());
 
   test("rotates per-season fields into lifetime, zeros bounty/streak, leaves max_streak", async () => {
     await JankenRating.resetSeasonFields();

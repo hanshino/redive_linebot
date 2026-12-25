@@ -1,7 +1,6 @@
 // Unit test for the batch upsert SQL contract.
 import * as UserProgress from "../../src/model/application/UserAchievementProgress";
 import { mysql } from "../../src/util/mysql";
-import { stub } from "../helpers/partial";
 
 jest.mock("../../src/util/mysql", () => ({
   mysql: Object.assign(jest.fn(), { raw: jest.fn().mockResolvedValue([{}]) }),
@@ -14,7 +13,7 @@ describe("UserAchievementProgress.upsertMany", () => {
 
   it("is a no-op (no SQL) for an empty or non-array argument", async () => {
     await expect(UserProgress.upsertMany([])).resolves.toBeUndefined();
-    await expect(UserProgress.upsertMany(stub(undefined))).resolves.toBeUndefined();
+    await expect(UserProgress.upsertMany(undefined)).resolves.toBeUndefined();
     expect(mysql.raw).not.toHaveBeenCalled();
   });
 
