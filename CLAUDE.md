@@ -37,8 +37,8 @@ Yarn workspaces root: `app/` (all backend code) and `frontend/` (admin dashboard
 
 Both run from `app/`, sharing the same codebase and `.env`:
 
-- **bot** (`yarn dev` / `yarn start` → `server.js`): native bot layer + Express + Socket.IO on port 9527. Handles LINE webhooks, REST API under `/api`, static assets at `/bot-assets`.
-- **worker** (`yarn worker` → `tasks.js`): cron scheduler that reads `app/config/crontab.config.js` and executes scripts in `app/bin/` (auto-gacha, chat-exp aggregation, daily cleanup, achievement evaluation, race lifecycle, etc.). Never starts the HTTP server.
+- **bot** (`yarn dev` locally, `yarn start` in the image → `server.js`): native bot layer + Express + Socket.IO on port 9527. Handles LINE webhooks, REST API under `/api`, static assets at `/bot-assets`.
+- **worker** (`yarn dev:worker` locally, `yarn worker` in the image → `tasks.js`): cron scheduler that reads `app/config/crontab.config.js` and executes scripts in `app/bin/` (auto-gacha, chat-exp aggregation, daily cleanup, achievement evaluation, race lifecycle, etc.). Never starts the HTTP server.
 
 ## Backend (app/) Internals
 
@@ -54,11 +54,28 @@ Order matters — this is the actual chain:
 
 Command routing in `OrderBased` composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
 
+### TypeScript (migration in progress)
+
+The backend is being converted from CommonJS `.js` to TypeScript, one domain at a time; `.js` and `.ts` sit side by side until it is done.
+
+- Write new files in `.ts`, with `import` / named `export` (no default export). A `.js` file `require`s a `.ts` module the same way it requires any other.
+- Plain `node` cannot load the source tree any more. Locally, `yarn dev` / `yarn dev:worker` run through `tsx`, and a test that spawns `node` passes `--import tsx`. `yarn start` / `yarn worker` are for the image, where `yarn build` (`tsc -p tsconfig.build.json`) has compiled each `.ts` to a `.js` beside it; existing `.js` ships untouched.
+- Jest transforms only `.ts` (ts-jest, transpile only). In a `.js` test `jest.mock` is still not hoisted.
+- `migrations/` and `seeds/` stay `.js`.
+
+### Architecture rules
+
+`app/eslint/architecture.js` is the definition of the target layering, enforced by `yarn lint`: which layer may import which, that only `src/model` opens the database, that Express `(req, res)` handlers live only in `src/handler`, that the bot `context` stops at `src/controller`, and that everything is TypeScript. Read it before adding a file.
+
+- Violations that predate the rules are counted per file in `app/eslint-suppressions.json`. A new violation fails lint; so does an entry that no longer has one, until `yarn lint:prune` shrinks the file.
+- Never add to `eslint-suppressions.json` to get a change through. A file converted to `.ts` gets a new path, so its old suppressions stop applying: fix its layer violations in the same change.
+- The descriptions below are how the code is laid out today, which the rules do not yet fully match; `yarn lint:debt` shows the gap.
+
 ### Layers
 
 `app/src/` splits into `controller/`, `service/`, `model/`, `templates/` (LINE Flex builders), `middleware/`, `router/`. Inside `controller/`, `model/`, and `templates/` the same two-way split repeats: `princess/` = game features, `application/` = group/system features.
 
-- **Models** all extend `app/src/model/base.js` — supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
+- **Models**: about half extend `app/src/model/base.js` (the World Boss, Janken and several older models are plain modules over `util/mysql`). Those that do supply `{ table, fillable }`, get `all()` / `first()` / `find()` / `create()` / `update()` / `delete()` plus `transaction()` / `setTransaction(trx)` for trx propagation.
 - **Middleware** holds both bot-chain middleware and the Express `/api` token auth (`validation.js`).
 
 ### Data layer
@@ -87,7 +104,9 @@ Command routing in `OrderBased` composes routers from every domain controller (g
 ```bash
 make infra                                    # MySQL + Redis + phpMyAdmin only — bot/frontend run on the host
 make cf-go                                    # tunnel + sync URL into LINE webhook, LIFF, .env APP_DOMAIN
-cd app && yarn worker                         # cron scheduler (tasks.js + app/bin/*) — no HTTP server
+cd app && yarn dev:worker                     # cron scheduler (tasks.js + app/bin/*) — no HTTP server
+cd app && yarn typecheck                      # tsc --noEmit; jest and the build do not type-check
+cd app && yarn lint:debt                      # architecture violations still suppressed, by rule and layer
 cd app && yarn test -- path/to/file.test.js   # single test file
 cd app && yarn knex migrate:make <name>       # never hand-write a migration
 cd app && yarn migrate && yarn knex seed:run  # fresh-DB bootstrap
@@ -108,8 +127,8 @@ cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data
 
 ## Code Style
 
-- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/eslint.config.js`, `app/.prettierrc`). Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
-- CommonJS throughout the backend (`require` / `module.exports`). Frontend is ESM (`"type": "module"`).
+- ESLint 10 + Prettier 3: double quotes, trailing commas (`es5`), 100-char print width (`app/eslint.config.js`, root `.prettierrc`). `.ts` files are linted with typescript-eslint's `strictTypeChecked` + `stylisticTypeChecked` plus the extra rules in `app/eslint.config.js`, with no suppressions. Husky + lint-staged format on commit via `app/node_modules/.bin/prettier` (monorepo-wide).
+- Backend `.js` is CommonJS (`require` / `module.exports`); backend `.ts` uses `import` / `export` and compiles to CommonJS. Frontend is ESM (`"type": "module"`).
 
 ## Environment
 

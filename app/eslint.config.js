@@ -2,6 +2,9 @@ const js = require("@eslint/js");
 const globals = require("globals");
 const prettier = require("eslint-config-prettier");
 const prettierPlugin = require("eslint-plugin-prettier");
+const tseslint = require("typescript-eslint");
+const arch = require("./eslint/arch-plugin");
+const architecture = require("./eslint/architecture");
 
 // 女神石 is money, not a 物品: every read or change of a 餘額 goes through the 帳本
 // (src/service/StoneLedger.js). See docs/adr/0001-currency-ledger-separate-from-items.md.
@@ -57,7 +60,46 @@ const ledgerTablesOnly = {
   message: LEDGER_ONLY,
 };
 
+// TypeScript is held to the strictest stock presets from its first file: nothing written in .ts is
+// ever added to eslint-suppressions.json.
+const typescript = tseslint.config(
+  {
+    files: ["**/*.ts"],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      sourceType: "module",
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
+    plugins: { arch },
+    rules: {
+      "arch/no-default-export": "error",
+      "@typescript-eslint/consistent-type-imports": "error",
+      "@typescript-eslint/consistent-type-exports": "error",
+      "@typescript-eslint/no-import-type-side-effects": "error",
+      "@typescript-eslint/explicit-function-return-type": "error",
+      "@typescript-eslint/explicit-member-accessibility": "error",
+      "@typescript-eslint/strict-boolean-expressions": "error",
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+      "@typescript-eslint/prefer-readonly": "error",
+      "@typescript-eslint/no-shadow": "error",
+      "@typescript-eslint/promise-function-async": "error",
+      "@typescript-eslint/require-array-sort-compare": "error",
+      "@typescript-eslint/method-signature-style": "error",
+      "@typescript-eslint/default-param-last": "error",
+    },
+  },
+  {
+    // A test hands a function partial objects and jest mocks on purpose.
+    files: ["**/*.test.ts", "**/__tests__/**/*.ts"],
+    rules: {
+      "@typescript-eslint/unbound-method": "off",
+      "@typescript-eslint/explicit-function-return-type": "off",
+    },
+  }
+);
+
 module.exports = [
+  { ignores: ["dist/**", "doc/**"] },
   js.configs.recommended,
   prettier,
   {
@@ -82,25 +124,27 @@ module.exports = [
     },
   },
   {
-    files: ["src/**/*.js", "bin/**/*.js"],
-    ignores: ["**/*.test.js", "**/__tests__/**"],
+    files: ["src/**/*.{js,ts}", "bin/**/*.{js,ts}"],
+    ignores: ["**/*.test.{js,ts}", "**/__tests__/**"],
     rules: {
       "no-restricted-syntax": [...stoneLedgerOnly, ledgerTablesOnly],
     },
   },
   {
     // The 帳本 itself and its reconciliation are the two readers of the 帳本 tables.
-    files: ["src/service/StoneLedger.js", "bin/ReconcileStoneLedger.js"],
+    files: ["src/service/StoneLedger.{js,ts}", "bin/ReconcileStoneLedger.{js,ts}"],
     rules: {
       "no-restricted-syntax": stoneLedgerOnly,
     },
   },
   {
-    files: ["**/*.test.js", "**/__tests__/**/*.js"],
+    files: ["**/*.test.{js,ts}", "**/__tests__/**/*.{js,ts}"],
     languageOptions: {
       globals: {
         ...globals.jest,
       },
     },
   },
+  ...typescript,
+  ...architecture,
 ];

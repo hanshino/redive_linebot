@@ -1,7 +1,4 @@
-const {
-  canonicalUnsignedInteger,
-  canonicalPositiveInteger,
-} = require("../../src/util/decimalInteger");
+import { canonicalPositiveInteger, canonicalUnsignedInteger } from "../../src/util/decimalInteger";
 
 describe("decimalInteger", () => {
   test("canonicalizes exact decimal integers without rounding", () => {
@@ -10,7 +7,7 @@ describe("decimalInteger", () => {
     expect(canonicalPositiveInteger(1n)).toBe("1");
   });
 
-  test.each([
+  test.each<unknown>([
     -1,
     1.5,
     Number.MAX_SAFE_INTEGER + 1,

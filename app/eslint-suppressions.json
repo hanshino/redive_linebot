@@ -1,0 +1,3523 @@
+{
+  "__tests__/api/Market.show.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/Profile.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/achievements.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/admin/equipment.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/admin/gacha-pool.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/admin/global-orders.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/admin/god-stone-shop.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/announcements.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/catch-all.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/characters.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/chat-levels.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/discord.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/equipment.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/gacha.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/god-stone-shop.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/group-config.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/groups.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/guilds.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/images.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/inventory.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/liff-ids.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/market.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/me.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/race.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/rankings.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/signins.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/sources.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/statistics.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/topic.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/api/trades.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/app.postback.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/AutoGacha.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/BroadcastQueueDrainer.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/ChatExpEventsPrune.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/ChatExpUpdate.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/EventDequeue.drainHook.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/EventDequeue.handleChatExp.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/EventDequeue.handleTopicAnalysis.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/EventDequeue.lastGroup.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/EventDequeue.saveReplyToken.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/TopicAnalysisUpdate.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/TopicDailyPrune.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/TrialExpiryCheck.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/YearRecapBuild.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/bin/rollback-prestige-system.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/AutoPreferenceController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/BattleSigninApi.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/GachaBannerController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/GroupConfigController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/GroupRecordController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/GuildController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/JankenApi.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/OpenaiController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/PrestigeController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/controller/YearRecapController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/handler/Coupon/admin.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/helpers/createApp.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/helpers/throughApi.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/migration/worldBossV1Teardown.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/migration/worldBossV2Schema.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/ChatExpUnit.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/ChatExpUnitSeeder.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/GachaBanner.allWithCharacterIds.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/JankenRating.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/JankenRecords.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/PrestigeBlessingsSeeder.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/PrestigeTrialsSeeder.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/UserAchievement.unlock.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/UserAchievementProgress.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/UserModel.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/model/base.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/schema/coupon.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/AchievementEngine.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/CouponService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/GachaService.subscriptionBonus.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/GachaService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/JankenService.autoFate.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/JankenService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/PrestigeService.integration.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/PrestigeService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/RaceService.settlement.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/RankingService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/SigninService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/SubscriptionService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/XpHistoryService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/achievementNotifier.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/ai/AiResponder.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/ai/ConversationLog.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/ai/GeminiPrompt.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/ChatUserData.finalMax.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/catchupMult.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/cooldownTable.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/diminishTier.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/groupBonus.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/perMsgXp.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/pipeline.lifecycle.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/pipeline.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/service/chatXp/trialAndPermanent.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/setup.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/tasks.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/tasks.timeZone.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/templates/application/XpHistory/Bubble.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/broadcastQueue.drain.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/broadcastQueue.integration.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/broadcastQueue.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/chatUserState.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/discord.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/mysqlBigIntConfig.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/replyTokenQueue.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/runtimeMysqlUtc.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "__tests__/util/runtimeMysqlUtcProbe.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "_error.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/AchievementCron.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/AutoGacha.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "bin/AutoJankenMatchmaking.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/AutoWorldBossAttack.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "bin/BackfillUserAutoPreference.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/BroadcastQueueDrainer.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 2
+    }
+  },
+  "bin/ChatExpEventsPrune.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/ChatExpUpdate.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/CleanExpiredSubscriber.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "bin/ConsumeCleanUpMembers.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "bin/DailyCleanup.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 12
+    }
+  },
+  "bin/DailyQuestProcess.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/DailyRation.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "bin/EventDequeue.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    },
+    "no-console": {
+      "count": 3
+    },
+    "prefer-const": {
+      "count": 25
+    }
+  },
+  "bin/IssueSubscribeCard.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 4
+    }
+  },
+  "bin/JankenAutoMatchOutboxDrainer.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/JankenDailyRewards.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/JankenEscrowRefund.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/JankenSeasonEnd.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/MonthlyReset.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 4
+    }
+  },
+  "bin/RaceAdvance.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 8
+    }
+  },
+  "bin/ReconcileStoneLedger.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    }
+  },
+  "bin/TitleDelivery.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "bin/TopicAnalysisUpdate.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/TopicDailyPrune.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/TrialExpiryCheck.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bin/WeeklyMemberAudit.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "bin/WorldBossSeasonSettle.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/YearRecapBuild.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    }
+  },
+  "bin/__tests__/AutoJankenMatchmaking.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/AutoWorldBossAttack.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/BroadcastQueueDrainer.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/DailyRation.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/EventDequeue.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/IssueSubscribeCard.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/JankenDailyRewards.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/JankenSeasonEnd.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/RaceAdvance.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/__tests__/WorldBossSeasonSettle.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "bin/rollback-prestige-system.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "bot.config.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "config/crontab.config.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "server.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/__tests__/helpers/stones.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/__tests__/helpers/worldBossFixture.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/app.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 7
+    },
+    "no-console": {
+      "count": 2
+    },
+    "no-var": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 5
+    }
+  },
+  "src/controller/application/AchievementController.js": {
+    "arch/no-http-handler": {
+      "count": 4
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 5
+    }
+  },
+  "src/controller/application/AdvertisementController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/controller/application/AliasController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/AnnounceController.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/controller/application/AutoPreferenceController.js": {
+    "arch/no-http-handler": {
+      "count": 7
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
+  "src/controller/application/ChatLevelController.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 10
+    },
+    "no-console": {
+      "count": 3
+    },
+    "prefer-const": {
+      "count": 7
+    }
+  },
+  "src/controller/application/CouponController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/CustomerOrder.js": {
+    "arch/no-http-handler": {
+      "count": 4
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 40
+    }
+  },
+  "src/controller/application/GlobalOrders.js": {
+    "arch/no-http-handler": {
+      "count": 4
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 4
+    }
+  },
+  "src/controller/application/GroupConfig.js": {
+    "arch/no-http-handler": {
+      "count": 6
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/controller/application/GroupRecord.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 3
+    }
+  },
+  "src/controller/application/Guild.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 2
+    }
+  },
+  "src/controller/application/ImageController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/controller/application/JankenAutoMatchController.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/JankenController.js": {
+    "arch/no-http-handler": {
+      "count": 7
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 5
+    }
+  },
+  "src/controller/application/JobController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/controller/application/ManualController.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/MarketController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/OpenaiController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/PrestigeController.js": {
+    "arch/no-http-handler": {
+      "count": 4
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/PublicMarketController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/RaceController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "src/controller/application/RankingController.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/SigninController.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/Statistics.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-console": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 5
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/controller/application/StatusController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/SubscribeController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 6
+    },
+    "no-console": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/controller/application/SupportRankingController.js": {
+    "arch/no-http-handler": {
+      "count": 3
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/WeatherController.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/WorldBossController.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/YearRecapController.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/AutoPreferenceController.matchPrefs.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/ChatLevelController.cards.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/ChatLevelController.queryRank.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/ChatLevelController.sponsor.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/ChatLevelController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/GlobalOrders.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/JankenController.match.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/JobController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/ManualController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/MarketController.doTransfer.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SubscribeController.buyMonthCard.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SubscribeController.convert.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SubscribeController.reconsent.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SubscribeController.redeem.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SubscribeController.redeem.unit.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/SupportRankingController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/WeatherController.api.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/WeatherController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/WorldBossController.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/__tests__/topic.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/application/topic.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/lineEvent.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/controller/princess/GachaBannerController.js": {
+    "arch/no-http-handler": {
+      "count": 5
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/GodStoneShop/__tests__/api.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/GodStoneShop/__tests__/handler.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/GodStoneShop/api.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "src/controller/princess/GodStoneShop/handler.js": {
+    "arch/no-http-handler": {
+      "count": 5
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
+  "src/controller/princess/GodStoneShop/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/GodStoneShop/router.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/__tests__/battle.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/__tests__/gacha.rankings.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/controller/princess/battle.js": {
+    "arch/no-http-handler": {
+      "count": 3
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    },
+    "no-var": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 18
+    }
+  },
+  "src/controller/princess/character.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 6
+    }
+  },
+  "src/controller/princess/gacha.js": {
+    "arch/no-http-handler": {
+      "count": 6
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 5
+    },
+    "eqeqeq": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 10
+    }
+  },
+  "src/handler/Coupon/admin.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/handler/Coupon/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/Equipment/admin.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/Equipment/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/Equipment/player.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/Inventory/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/handler/Market/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 5
+    }
+  },
+  "src/handler/Profile/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/handler/Trade/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/handler/WorldBoss/__tests__/handlers.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/WorldBoss/admin.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/handler/WorldBoss/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/handler/WorldBoss/public.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/client.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/context.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/facade.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/router.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/server.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/state-store.redis.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/__tests__/state-store.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/client.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/context.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/router.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/server.js": {
+    "arch/no-http-handler": {
+      "count": 3
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/lib/bot/native/state-store.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/__tests__/profile.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/__tests__/timing.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/__tests__/validation.auth.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/__tests__/validation.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/__tests__/verifySponsorshipOwner.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/alias.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/config.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/middleware/dcWebhook.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 2
+    }
+  },
+  "src/middleware/groupAccess.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/profile.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/middleware/rateLimit.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/middleware/statistics.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/timing.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/umamiTrack.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/middleware/validation.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    }
+  },
+  "src/model/application/Achievement.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/AchievementCategory.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/Admin.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/model/application/Advertisement.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/AnnounceModel.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/ChatDailyWeather.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/ChatExpDaily.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/ChatExpEvent.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/ChatExpUnit.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/ChatUserData.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/CouponCode.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/CouponUsedHistory.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/CustomerOrder.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 4
+    },
+    "prefer-const": {
+      "count": 9
+    }
+  },
+  "src/model/application/DailyQuest.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/model/application/Equipment.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/GlobalOrders.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 3
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/model/application/Guild.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/model/application/GuildConfig.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 3
+    },
+    "prefer-const": {
+      "count": 3
+    }
+  },
+  "src/model/application/Inventory.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenAutoFateLog.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenAutoMatchOutbox.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenAutoMatchParticipant.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenAutoMatchRun.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenDailyRewardLog.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenRating.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenRecords.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/model/application/JankenResult.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 4
+    }
+  },
+  "src/model/application/JankenSeason.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/JankenSeasonSnapshot.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/MarketDetail.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/MinigameLevel.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/MinigameLevelUnit.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/PlayerEquipment.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/PrestigeBlessing.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/PrestigeTrial.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/PublicMarket.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/RPGCharacter.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/Race.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/RaceBet.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/RaceCharacter.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/RaceEvent.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/RaceRunner.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/Sponsorship.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/SponsorshipAudit.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/Statistics.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 10
+    }
+  },
+  "src/model/application/SubscribeCard.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/SubscribeCardCoupon.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/SubscribeJobLog.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/SubscribeUser.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/Task.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/model/application/TradeHistory.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserAchievement.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserAchievementProgress.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserAutoPreference.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserBlessing.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserModel.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserPrestigeHistory.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserPrestigeTrial.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserTitle.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/UserWeatherProtection.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBoss.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossContribution.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossRound.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossRoundEffect.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossScoreEvent.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossSeason.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossSeasonBoss.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/WorldBossSeasonReward.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/Inventory.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenAutoMatch.models.unit.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenAutoMatchOutbox.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenAutoMatchParticipant.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenAutoMatchRun.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenDailyRewardLog.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenRating.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenRecords.trx.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenResult.trx.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenSeason.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/JankenSeasonSnapshot.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/WorldBossModels.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/application/__tests__/weatherModels.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/base.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 4
+    }
+  },
+  "src/model/platform/__tests__/line.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/platform/line.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 1
+    }
+  },
+  "src/model/princess/GachaBanner.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/princess/GachaRecord.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/princess/GachaRecordDetail.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/princess/GodStoneShop.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/model/princess/character/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/model/princess/gacha/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "no-var": {
+      "count": 8
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/model/princess/guild/battle.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 11
+    }
+  },
+  "src/model/princess/guild/config.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 2
+    }
+  },
+  "src/model/princess/guild/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/repositories/princess/guild/ConfigRepository.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/no-unknown-files": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/router/Coupon/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/Equipment/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/Imgur/index.js": {
+    "arch/no-http-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/Inventory/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/Market/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/PublicMarket/index.js": {
+    "arch/no-http-handler": {
+      "count": 10
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/router/Sponsorship.js": {
+    "arch/no-http-handler": {
+      "count": 9
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/router/Trade/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/WorldBoss/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/PublicMarket.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/adminGuard.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/apiError.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/auth.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/groupAccess.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/jankenAutoMatchResult.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/ownerSponsorships.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/__tests__/ownerSponsorshipsCreate.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/router/admin.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 4
+    }
+  },
+  "src/router/api.js": {
+    "arch/no-http-handler": {
+      "count": 11
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 27
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/router/apiError.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/router/auth.js": {
+    "arch/no-http-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 4
+    }
+  },
+  "src/router/race.js": {
+    "arch/no-http-handler": {
+      "count": 7
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "src/router/socket.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 3
+    },
+    "no-var": {
+      "count": 1
+    }
+  },
+  "src/schema/application/MarketDetail.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/schema/application/commands/coupon.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/schema/application/pagination.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/AchievementEngine.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/AuthSessionService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/service/CharacterService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/service/ChatWeatherService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/CouponService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/DailyQuestService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/EquipmentService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/GachaService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/service/GroupAccessService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/JankenAutoMatchOutboxService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/JankenAutoMatchResultService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/JankenAutoMatchmakingService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/JankenMatchService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/JankenRewardService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/JankenSeasonService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/JankenService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/MinigameService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/PrestigeService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/ProfileService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/PublicMarketService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/service/RaceService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/service/RankingService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/SigninService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/SponsorshipService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/StoneLedger.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/SubscribeCardCouponService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/SubscriptionService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/SupportRankingService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/TodayService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/WorldBossAttackService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/WorldBossBattleService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/WorldBossCatalogService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/WorldBossSeasonService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/XpHistoryService.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/AchievementEngine.durableMarker.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/AchievementEngine.transactional.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/AuthSessionService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/CharacterService.rankUp.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/ChatWeatherService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/CouponService.redeem.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/DailyQuestService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/GachaService.dailyDraw.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/GroupAccessService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenAutoMatchOutbox.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenAutoMatchmakingService.eligibility.unit.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenAutoMatchmakingService.execution.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenAutoMatchmakingService.pairing.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenMatchService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenRewardService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenSeasonService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenService.elo.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenService.escrowRefund.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/JankenService.settleCore.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/PublicMarketService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/RaceService.placeBet.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/RaceSimulation.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/SponsorshipService.integration.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/SponsorshipService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/StoneLedger.income.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/StoneLedger.migration.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/StoneLedger.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/SubscribeCardCouponService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/SubscriptionService.entitlements.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/SupportRankingService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/TodayService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/WorldBossAttackService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/WorldBossBattleService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/WorldBossCatalogService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/WorldBossSeasonService.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/XpHistoryService.buildDaily.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/XpHistoryService.shape.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/__tests__/achievementPublicView.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/achievementNotifier.js": {
+    "arch/no-bot-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/service/achievementPublicView.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/ai/AiResponder.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/ai/ConversationLog.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/ai/GeminiClient.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/ai/GeminiPrompt.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/__tests__/computeEventXp.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/__tests__/pipeline.alchemy.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/__tests__/pipeline.weather.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/__tests__/weatherConfig.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/__tests__/weatherEffects.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/catchupMult.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/computeEventXp.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/cooldownTable.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/diminishTier.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/groupBonus.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/levelMilestones.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "src/service/chatXp/perMsgXp.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/pipeline.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/trialAndPermanent.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/chatXp/weatherEffects.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 2
+    }
+  },
+  "src/service/gachaDrawUtil.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 2
+    }
+  },
+  "src/service/stoneItemId.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/topic/__tests__/analyzer.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/topic/__tests__/query.integration.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/topic/analyzer.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/topic/dictionary.seed.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/service/topic/query.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Achievement.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Admin.js": {
+    "arch/no-bot-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/CustomerOrder/console.js": {
+    "arch/no-bot-handler": {
+      "count": 3
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 1
+    }
+  },
+  "src/templates/application/CustomerOrder/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/CustomerOrder/line.js": {
+    "arch/no-bot-handler": {
+      "count": 4
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 11
+    }
+  },
+  "src/templates/application/Group/line.js": {
+    "arch/no-bot-handler": {
+      "count": 2
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 5
+    }
+  },
+  "src/templates/application/Janken.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 3
+    }
+  },
+  "src/templates/application/Job.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Market.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/Profile.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/Progress.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/Subscription.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/__tests__/Profile.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/__tests__/subscription.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/_shared.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Me/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Order.js": {
+    "arch/no-bot-handler": {
+      "count": 5
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 8
+    }
+  },
+  "src/templates/application/Prestige/Lv100CTA.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/Lv100NoTrialCTA.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/Lv50CTA.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/Status.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/TrialEnter.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/__tests__/Status.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Prestige/_shared.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/PublicMarket.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Race.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/TopicCloud.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/Weather.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  },
+  "src/templates/application/WorldBoss.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/XpHistory/Bubble.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "eqeqeq": {
+      "count": 2
+    }
+  },
+  "src/templates/application/__tests__/Janken.rankCard.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/__tests__/TopicCloud.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/__tests__/Weather.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/application/__tests__/WorldBoss.test.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/common/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-var": {
+      "count": 3
+    },
+    "prefer-const": {
+      "count": 3
+    }
+  },
+  "src/templates/common/theme.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/common/welcome.js": {
+    "arch/no-bot-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/princess/Character.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/princess/GodStoneShop.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/princess/gacha/console.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/princess/gacha/index.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/templates/princess/gacha/line.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 6
+    }
+  },
+  "src/templates/princess/guild/battle.js": {
+    "arch/no-bot-handler": {
+      "count": 1
+    },
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 3
+    }
+  },
+  "src/util/Logger.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/ajv.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 3
+    }
+  },
+  "src/util/broadcastQueue.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/chatUserState.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 2
+    }
+  },
+  "src/util/connection.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/date.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/discord.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/util/i18n.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/line.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 4
+    }
+  },
+  "src/util/mysql.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/pictshare.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/queryProfiler.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/redis.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 2
+    }
+  },
+  "src/util/replyTokenQueue.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/sqlite.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/string.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "src/util/traffic.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 8
+    }
+  },
+  "src/util/umami.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "no-console": {
+      "count": 1
+    }
+  },
+  "src/util/validation.js": {
+    "arch/no-javascript": {
+      "count": 1
+    }
+  },
+  "tasks.js": {
+    "arch/no-javascript": {
+      "count": 1
+    },
+    "boundaries/dependencies": {
+      "count": 1
+    }
+  }
+}

@@ -25,7 +25,11 @@ jobs:
           cache: yarn
           cache-dependency-path: app/yarn.lock
       - run: yarn install --frozen-lockfile
+      # Fails on a new violation, and on an eslint-suppressions.json entry that no longer has one
+      # (run `yarn lint:prune` and commit the smaller file).
       - run: yarn lint
+      - run: yarn typecheck
+      - run: yarn build
 
   lint-frontend:
     name: Lint (frontend)

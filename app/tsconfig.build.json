@@ -1,0 +1,21 @@
+{
+  // Emit config: `yarn build` compiles every .ts file to CommonJS under dist/, keeping the
+  // directory layout. The Dockerfile lays dist/ over the source tree, so the image still starts
+  // with `node server.js` and every __dirname-relative path (assets, config, locales) is unchanged.
+  //
+  // Only .ts is emitted: existing .js ships byte-for-byte as it is in git. That is why allowJs is
+  // off and noCheck is on here: types are checked by `yarn typecheck`, not by the build.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noCheck": true,
+    "allowJs": false,
+    "outDir": "dist",
+    "rootDir": ".",
+    "sourceMap": true,
+    "inlineSources": true,
+    "removeComments": false
+  },
+  "include": ["src/**/*.ts", "bin/**/*.ts", "config/**/*.ts", "*.ts"],
+  "exclude": ["node_modules", "dist", "**/__tests__/**", "**/*.test.ts", "eslint/**"]
+}
