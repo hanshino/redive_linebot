@@ -1,9 +1,9 @@
 import type { Express } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as AdminModelModule from "../../src/model/application/Admin";
+import * as AdminModelModule from "../../src/model/system/Admin";
 
-jest.mock("../../src/model/application/Admin", () => ({
+jest.mock("../../src/model/system/Admin", () => ({
   find: jest.fn(),
   getList: jest.fn().mockResolvedValue([]),
   isAdmin: jest.fn().mockResolvedValue(false),

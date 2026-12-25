@@ -1,4 +1,4 @@
-import { resetMonthlyRecords } from "../src/service/MonthlyResetService";
+import { resetMonthlyRecords } from "../src/service/system/MonthlyResetService";
 import { CustomLogger, DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

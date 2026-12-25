@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../../helpers/createApp";
 
-jest.mock("../../../src/handler/GlobalOrders", () => ({
+jest.mock("../../../src/handler/command/GlobalOrderHandler", () => ({
   showGlobalOrders: jest.fn((_req: Request, res: Response) => res.json([])),
   insertGlobalOrders: jest.fn((_req: Request, res: Response) =>
     res.status(201).json({ success: true })

@@ -1,4 +1,4 @@
-import { drainAll } from "../src/service/BroadcastDrainService";
+import { drainAll } from "../src/service/system/BroadcastDrainService";
 import { DefaultLogger } from "../src/util/Logger";
 
 let running = false;

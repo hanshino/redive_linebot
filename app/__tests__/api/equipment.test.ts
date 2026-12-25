@@ -2,20 +2,19 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
 
-jest.mock("../../src/handler/Equipment", () => ({
-  admin: {
-    getAllEquipment: jest.fn((_req: Request, res: Response) => res.json([])),
-    getEquipmentById: jest.fn((req: Request, res: Response) => res.json({ id: req.params["id"] })),
-    storeEquipment: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
-    updateEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
-    deleteEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
-  },
-  player: {
-    getMyEquipment: jest.fn((_req: Request, res: Response) => res.json({ equipment: [] })),
-    getAvailableEquipment: jest.fn((_req: Request, res: Response) => res.json({ equipment: [] })),
-    equip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
-    unequip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
-  },
+jest.mock("../../src/handler/inventory/EquipmentAdminHandler", () => ({
+  getAllEquipment: jest.fn((_req: Request, res: Response) => res.json([])),
+  getEquipmentById: jest.fn((req: Request, res: Response) => res.json({ id: req.params["id"] })),
+  storeEquipment: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
+  updateEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  deleteEquipment: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+}));
+
+jest.mock("../../src/handler/inventory/EquipmentPlayerHandler", () => ({
+  getMyEquipment: jest.fn((_req: Request, res: Response) => res.json({ equipment: [] })),
+  getAvailableEquipment: jest.fn((_req: Request, res: Response) => res.json({ equipment: [] })),
+  equip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
+  unequip: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
 let app: Express;

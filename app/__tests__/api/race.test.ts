@@ -2,19 +2,19 @@ import type { Express } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
 import { partial } from "../helpers/partial";
-import * as RaceModule from "../../src/model/application/Race";
-import type { RaceRow } from "../../src/model/application/Race";
-import type { RaceDetails } from "../../src/service/RaceService";
-import * as RaceServiceModule from "../../src/service/RaceService";
+import * as RaceModule from "../../src/model/race/Race";
+import type { RaceRow } from "../../src/model/race/Race";
+import type { RaceDetails } from "../../src/service/race/RaceService";
+import * as RaceServiceModule from "../../src/service/race/RaceService";
 
-jest.mock("../../src/model/application/Race", () => ({
+jest.mock("../../src/model/race/Race", () => ({
   getActive: jest.fn(),
   find: jest.fn(),
   getRecentFinished: jest.fn(),
   getLastFinished: jest.fn(),
 }));
-jest.mock("../../src/model/application/RaceBet", () => ({}));
-jest.mock("../../src/service/RaceService", () => ({
+jest.mock("../../src/model/race/RaceBet", () => ({}));
+jest.mock("../../src/service/race/RaceService", () => ({
   getRaceDetails: jest.fn(),
   getSettlement: jest.fn(),
   placeBet: jest.fn(),

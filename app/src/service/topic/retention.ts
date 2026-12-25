@@ -1,4 +1,4 @@
-import * as TopicDaily from "../../model/application/TopicDaily";
+import * as TopicDaily from "../../model/topic/TopicDaily";
 import { daysAgoUtc8 } from "../../util/date";
 
 // 90 days: covers the 30-day word-cloud window plus a ~60-day buffer for the

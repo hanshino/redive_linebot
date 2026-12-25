@@ -1,5 +1,5 @@
 import "../src/util/loadEnv";
-import * as JankenRewardService from "../src/service/JankenRewardService";
+import * as JankenRewardService from "../src/service/janken/JankenRewardService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export function computeRewardDate(now = new Date()): string {

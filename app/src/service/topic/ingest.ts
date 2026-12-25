@@ -3,7 +3,7 @@
 import { DefaultLogger } from "../../util/Logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
-import { hasId, type BotEvent } from "../botEvents/event";
+import { hasId, type BotEvent } from "../system/botEvents/event";
 
 // Mirrors src/middleware/statistics.ts — leading /, # or . followed by a
 // letter marks a command; those messages never feed the word cloud.

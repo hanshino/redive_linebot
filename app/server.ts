@@ -5,7 +5,7 @@ import { rateLimit } from "express-rate-limit";
 import * as bot from "./src/lib/bot";
 import { createWebhookHandler } from "./src/middleware/lineWebhook";
 import { router as apiRouter } from "./src/router/api";
-import { checkOriginConfig } from "./src/service/AuthSessionService";
+import { checkOriginConfig } from "./src/service/user/AuthSessionService";
 import { http, io, server } from "./src/util/connection";
 import "./src/router/socket";
 // After the routers: loading the app sets the default timeout of axios, which a client created

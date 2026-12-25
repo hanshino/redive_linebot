@@ -7,10 +7,10 @@ const arch = require("./eslint/arch-plugin");
 const architecture = require("./eslint/architecture");
 
 // 女神石 is money, not a 物品: every read or change of a 餘額 goes through the 帳本
-// (src/service/StoneLedger). See docs/adr/0001-currency-ledger-separate-from-items.md.
+// (src/service/stone/StoneLedger). See docs/adr/0001-currency-ledger-separate-from-items.md.
 // The itemId 999 rows in `inventory` are the frozen pre-2026-12 history: nothing reads or
 // writes them any more. Leaving them OUT of an item query (whereNot / "<>") stays allowed.
-const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/StoneLedger instead.";
+const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/stone/StoneLedger instead.";
 const stoneItemIdDeclared = {
   selector: "VariableDeclarator[init.value=999]",
   message:
@@ -142,7 +142,7 @@ module.exports = [
   },
   {
     // The one model behind the 帳本 (and its reconciliation) names the 帳本 tables.
-    files: ["src/model/application/StoneLedger.ts"],
+    files: ["src/model/stone/StoneLedger.ts"],
     rules: {
       "no-restricted-syntax": stoneLedgerOnly,
     },

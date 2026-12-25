@@ -2,11 +2,11 @@
 // app/__tests__/setup.ts 的全域 auth mock（那個 mock 直接放行一切，用它測授權等於沒測）。
 // 比照 validation.auth.test.ts 的手法：jest.unmock + jest.requireActual。
 import { stub } from "../../../__tests__/helpers/partial";
-import { isSponsorshipOwner } from "../../service/SponsorshipOwner";
+import { isSponsorshipOwner } from "../../service/subscription/SponsorshipOwner";
 import type * as Validation from "../validation";
 
 jest.unmock("../validation");
-jest.mock("../../model/application/Admin", () => ({
+jest.mock("../../model/system/Admin", () => ({
   getList: jest.fn().mockResolvedValue([]),
 }));
 

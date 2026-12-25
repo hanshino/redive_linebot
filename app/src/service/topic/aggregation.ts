@@ -4,8 +4,8 @@
 //
 // Only the worker may import this module: loading it builds the analyzer.
 import { chunk } from "lodash";
-import * as TopicDaily from "../../model/application/TopicDaily";
-import type { TopicCount } from "../../model/application/TopicDaily";
+import * as TopicDaily from "../../model/topic/TopicDaily";
+import type { TopicCount } from "../../model/topic/TopicDaily";
 import { toUtc8Date } from "../../util/date";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";

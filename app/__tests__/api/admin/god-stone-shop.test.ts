@@ -1,11 +1,12 @@
 import type { Express, Request, Response } from "express";
 import request from "supertest";
-import type * as GodStoneShopHandler from "../../../src/handler/GodStoneShop";
+import type * as GodStoneShopHandler from "../../../src/handler/stone/GodStoneShopHandler";
 import { createApp } from "../../helpers/createApp";
 
-jest.mock("../../../src/handler/GodStoneShop", () => ({
-  listItems: jest.requireActual<typeof GodStoneShopHandler>("../../../src/handler/GodStoneShop")
-    .listItems,
+jest.mock("../../../src/handler/stone/GodStoneShopHandler", () => ({
+  listItems: jest.requireActual<typeof GodStoneShopHandler>(
+    "../../../src/handler/stone/GodStoneShopHandler"
+  ).listItems,
   exchangeItem: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
   history: jest.fn((_req: Request, res: Response) => res.json([])),
   addGodStoneShopItem: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),
@@ -13,7 +14,7 @@ jest.mock("../../../src/handler/GodStoneShop", () => ({
   updateGodStoneShopItem: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
 }));
 
-jest.mock("../../../src/model/princess/GodStoneShop", () => ({
+jest.mock("../../../src/model/stone/GodStoneShop", () => ({
   all: jest.fn().mockResolvedValue([]),
 }));
 

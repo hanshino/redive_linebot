@@ -1,6 +1,6 @@
 import "../src/util/loadEnv";
-import * as service from "../src/service/WorldBossSeasonService";
-import type { SettlementResult } from "../src/service/WorldBossSeasonService";
+import * as service from "../src/service/worldboss/WorldBossSeasonService";
+import type { SettlementResult } from "../src/service/worldboss/WorldBossSeasonService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<SettlementResult[]> {

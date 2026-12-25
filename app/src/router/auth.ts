@@ -1,7 +1,0 @@
-import { Router } from "express";
-import * as AuthSessionHandler from "../handler/AuthSession";
-
-export const router = Router();
-
-router.post("/auth/session", AuthSessionHandler.login);
-router.post("/auth/logout", AuthSessionHandler.logout);

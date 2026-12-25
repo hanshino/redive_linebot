@@ -6,13 +6,13 @@
 
 從根目錄執行下列指令。首次設定時，若尚無 `.env`，從 `.env.example` 複製並填入本機設定。後端、worker 與 Knex 共用根目錄的 `.env`。不要輸出或提交密鑰。
 
-| 指令 | 用途 |
-| --- | --- |
-| `yarn setup` | 安裝後端與前端依賴 |
-| `make infra` | 以 Docker 啟動 MySQL、Redis、phpMyAdmin |
-| `yarn dev` | 在主機同時啟動後端與前端 |
-| `yarn --cwd app dev:worker` | 另行啟動排程，會實際執行背景工作 |
-| `make help` | 查看可用的 Makefile 目標 |
+| 指令                        | 用途                                    |
+| --------------------------- | --------------------------------------- |
+| `yarn setup`                | 安裝後端與前端依賴                      |
+| `make infra`                | 以 Docker 啟動 MySQL、Redis、phpMyAdmin |
+| `yarn dev`                  | 在主機同時啟動後端與前端                |
+| `yarn --cwd app dev:worker` | 另行啟動排程，會實際執行背景工作        |
+| `make help`                 | 查看可用的 Makefile 目標                |
 
 Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527 埠。需要公開測試 LINE 時，`make cf-go` 會啟動 Cloudflare tunnel、修改 LINE webhook 與 LIFF endpoint，並覆寫 `.env` 的 `APP_DOMAIN`。若 tunnel 已啟動，可用 `make cf-tunnel` 同步網址。更新後重啟 bot，讓 Flex 圖片使用新網址。
 
@@ -21,7 +21,7 @@ Vite 在 3000 埠將 `/api`、`/webhooks`、`/socket.io` 代理到後端的 9527
 - `app/` 以 TypeScript 撰寫（編譯為 CommonJS），慣例與分層規則見 `CLAUDE.md` 與 `app/eslint/architecture.js`。查看 `app/src/app.ts` 的 `App` 了解 middleware 順序。保留群組設定、postback、限流、別名、指令路由與 Gemini fallback 的執行順序。
 - `app/server.ts` 啟動 Express 與 Socket.IO。`POST /webhooks/line` 掛載於 `app/src/lib/bot/native/server.ts`。`BOT_ENGINE` 可留空或設為 `native`。
 - 新指令通常在領域 controller 匯出 `.router` 陣列，再接到 `OrderBased`。注意 `GlobalOrderBase` 先執行，使用者自訂指令 `CustomerOrderBased` 後執行。
-- 沿用 `app/src/` 的 controller、service、model 與 templates 分工。controller、model、templates 下的 `princess/` 放遊戲功能，`application/` 放群組與系統功能。Flex 訊息由 templates 組裝。
+- 後端檔案放在 `app/src/<層>/<領域>/<檔案>.ts`，每一層共用同一份領域清單。清單與檔名規則在 `app/eslint/architecture.js`，由 `yarn lint` 檢查。Flex 訊息由 templates 組裝。
 - 遊戲常數、外部連結與色彩定義在 `app/config/default.json`，以 `require("config").get(...)` 讀取。
 - 排程由 `app/tasks.ts` 獨立執行。新增工作時在 `app/bin/` 放腳本，並於 `app/config/crontab.config.ts` 登記。worker 不啟動 HTTP server。
 

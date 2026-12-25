@@ -5,16 +5,16 @@
 
 import { partial } from "../../__tests__/helpers/partial";
 import * as AutoWorldBossAttack from "../../bin/AutoWorldBossAttack";
-import * as WorldBossRoundModule from "../../src/model/application/WorldBossRound";
-import type { RoundWithBoss } from "../../src/model/application/WorldBossRound";
-import * as SubscriptionServiceModule from "../../src/service/SubscriptionService";
-import * as AttackServiceModule from "../../src/service/WorldBossAttackService";
-import type { AttackOutcome, Loadout } from "../../src/service/WorldBossAttackService";
-import type { BatchCounters } from "../../src/service/WorldBossAutoAttackService";
-import * as BattleServiceModule from "../../src/service/WorldBossBattleService";
-import type { DailyCost } from "../../src/service/WorldBossBattleService";
-import * as SeasonServiceModule from "../../src/service/WorldBossSeasonService";
-import type { BattleStatus } from "../../src/service/WorldBossSeasonService";
+import * as WorldBossRoundModule from "../../src/model/worldboss/WorldBossRound";
+import type { RoundWithBoss } from "../../src/model/worldboss/WorldBossRound";
+import * as SubscriptionServiceModule from "../../src/service/subscription/SubscriptionService";
+import * as AttackServiceModule from "../../src/service/worldboss/WorldBossAttackService";
+import type { AttackOutcome, Loadout } from "../../src/service/worldboss/WorldBossAttackService";
+import type { BatchCounters } from "../../src/service/worldboss/WorldBossAutoAttackService";
+import * as BattleServiceModule from "../../src/service/worldboss/WorldBossBattleService";
+import type { DailyCost } from "../../src/service/worldboss/WorldBossBattleService";
+import * as SeasonServiceModule from "../../src/service/worldboss/WorldBossSeasonService";
+import type { BattleStatus } from "../../src/service/worldboss/WorldBossSeasonService";
 import { mysql } from "../../src/util/mysql";
 
 jest.mock("config", () => {
@@ -24,21 +24,21 @@ jest.mock("config", () => {
   return { get: jest.fn((key: string) => store[key]) };
 });
 
-jest.mock("../../src/service/SubscriptionService", () => ({
+jest.mock("../../src/service/subscription/SubscriptionService", () => ({
   hasEffect: jest.fn(),
   listUserIdsWithEffect: jest.fn(),
 }));
-jest.mock("../../src/service/WorldBossSeasonService", () => ({
+jest.mock("../../src/service/worldboss/WorldBossSeasonService", () => ({
   getBattleStatus: jest.fn(),
 }));
-jest.mock("../../src/service/WorldBossBattleService", () => ({
+jest.mock("../../src/service/worldboss/WorldBossBattleService", () => ({
   getRemainingDailyCost: jest.fn(),
 }));
-jest.mock("../../src/service/WorldBossAttackService", () => ({
+jest.mock("../../src/service/worldboss/WorldBossAttackService", () => ({
   autoAttack: jest.fn(),
   getLoadout: jest.fn(),
 }));
-jest.mock("../../src/model/application/WorldBossRound", () => ({
+jest.mock("../../src/model/worldboss/WorldBossRound", () => ({
   listCurrentCycle: jest.fn(),
 }));
 

@@ -6,7 +6,7 @@ import express from "express";
 import request from "supertest";
 import { partial } from "../../../../../__tests__/helpers/partial";
 import type * as LineWebhookModule from "../../../../middleware/lineWebhook";
-import type * as GuildSessionServiceModule from "../../../../service/GuildSessionService";
+import type * as GuildSessionServiceModule from "../../../../service/group/GuildSessionService";
 import type * as RedisModule from "../../../../util/redis";
 import type * as LineModule from "../../../line";
 import type * as FacadeModule from "../../index";
@@ -173,7 +173,7 @@ test("GuildSessionService delegates and preserves the facade return value", () =
     const promise = Promise.resolve(4);
     facade.clearLineSession.mockReturnValueOnce(promise);
     const GuildSessionService = jest.requireActual<typeof GuildSessionServiceModule>(
-      "../../../../service/GuildSessionService"
+      "../../../../service/group/GuildSessionService"
     );
     expect(GuildSessionService.clearLineSession("C1")).toBe(promise);
     expect(facade.clearLineSession).toHaveBeenCalledWith("C1");

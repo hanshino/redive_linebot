@@ -1,4 +1,4 @@
-import { runDailyCleanup } from "../src/service/CleanupService";
+import { runDailyCleanup } from "../src/service/system/CleanupService";
 
 export async function main(): Promise<void> {
   await runDailyCleanup();

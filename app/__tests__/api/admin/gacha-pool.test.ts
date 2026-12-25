@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../../helpers/createApp";
 
-jest.mock("../../../src/handler/Gacha", () => ({
+jest.mock("../../../src/handler/gacha/GachaHandler", () => ({
   showGachaPool: jest.fn((_req: Request, res: Response) => res.json([])),
   updateCharacter: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
   insertCharacter: jest.fn((_req: Request, res: Response) => res.status(201).json({ id: 1 })),

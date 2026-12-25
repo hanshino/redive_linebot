@@ -1,4 +1,4 @@
-import * as SubscriptionService from "../src/service/SubscriptionService";
+import * as SubscriptionService from "../src/service/subscription/SubscriptionService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

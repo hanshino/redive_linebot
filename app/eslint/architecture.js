@@ -21,6 +21,75 @@
 const boundaries = require("eslint-plugin-boundaries");
 const arch = require("./arch-plugin");
 
+// The second level of every layer below: src/<layer>/<domain>/<File>.ts. A domain has the same
+// name in each layer. Adding one is a decision about the whole backend, so it is made here.
+const DOMAINS = [
+  "achievement", // achievements, titles
+  "ai", // Gemini conversation
+  "character", // Princess Connect characters, rank up
+  "chatlevel", // chat EXP, prestige, trials, weather, EXP history
+  "command", // command routing, custom and global commands, alias, help
+  "gacha", // gacha, pools, banners, auto gacha
+  "group", // LINE groups, their config and speaking stats
+  "guildbattle", // guild battle
+  "inventory", // items, equipment
+  "janken", // janken matches, auto match, seasons
+  "job", // minigame level and jobs
+  "market", // ATM entry, public market, private trades
+  "quest", // daily quests and rations
+  "race", // race
+  "stone", // 女神石 ledger, transfers, god stone shop
+  "subscription", // subscriptions, coupons, sponsorship
+  "system", // admin, announcements, images, LIFF, LINE events, cleanup
+  "topic", // word cloud
+  "user", // profile, session, sign-in, rankings, preferences
+  "worldboss", // world boss
+  "yearrecap", // year recap
+];
+
+// `root`: files that serve every domain. `shared`: a folder beside the domains. `except`: names
+// that break the rule on purpose. A camelCase name is a helper of functions or constants.
+const LAYOUT = {
+  domains: DOMAINS,
+  topLevelTests: ["api", "migration", "seeds", "eslint", "helpers"],
+  layers: {
+    controller: {
+      name: /^([A-Z]\w*Controller|(?!index$)[a-z]\w*)$/,
+      expected: "XxxController, or camelCase for a helper",
+    },
+    handler: {
+      name: /^([A-Z]\w*Handler|(?!index$)[a-z]\w*)$/,
+      expected: "XxxHandler, or camelCase for a helper",
+    },
+    router: {
+      root: ["api.ts", "admin.ts", "socket.ts"],
+      name: /^[a-z]\w*Router$/,
+      expected: "xxxRouter",
+    },
+    service: {
+      name: /^(?!index$)[A-Za-z_][\w.]*$/,
+      expected: "XxxService or a domain noun, or camelCase for a helper; no index",
+    },
+    model: {
+      root: ["queryBuilder.ts", "schema.generated.ts"],
+      name: /^[A-Z]\w*(?<!Model)$/,
+      expected: "what the rows are, in PascalCase, without a Model suffix",
+    },
+    templates: {
+      shared: ["common"],
+      except: ["user/me/index.ts", "user/me/_shared.ts"],
+      name: /^[A-Z]\w*$/,
+      expected: "PascalCase",
+    },
+    schema: {
+      root: ["index.ts"],
+      shared: ["common"],
+      name: /^[A-Z]\w*$/,
+      expected: "PascalCase",
+    },
+  },
+};
+
 const EXT = "{js,ts}";
 const layer = (type, dir) => ({ type, pattern: dir, partialMatch: false });
 const el = (...types) => types.map(type => ({ element: { type } }));
@@ -166,6 +235,12 @@ module.exports = [
       // layer nobody agreed on.
       "boundaries/no-unknown-files": "error",
     },
+  },
+
+  {
+    files: [`src/**/*.${EXT}`, `__tests__/**/*.${EXT}`],
+    plugins: { arch },
+    rules: { "arch/folder-layout": ["error", LAYOUT] },
   },
 
   // Everything that ships is TypeScript, tests included.

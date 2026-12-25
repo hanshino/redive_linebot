@@ -15,7 +15,7 @@ jest.mock("../../lib/line", () => ({
   getGroupSummary: jest.fn().mockResolvedValue({ groupName: "g" }),
   getGroupCount: jest.fn().mockResolvedValue({ count: 1 }),
 }));
-jest.mock("../../model/application/UserModel", () => ({
+jest.mock("../../model/user/User", () => ({
   ensureUser: jest.fn().mockResolvedValue(1),
   updateProfile: jest.fn().mockResolvedValue(undefined),
 }));

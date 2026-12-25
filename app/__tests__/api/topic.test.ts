@@ -3,9 +3,9 @@ import request from "supertest";
 import { createApp } from "../helpers/createApp";
 import * as TopicQueryModule from "../../src/service/topic/query";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
+// Authorization is covered in src/middleware/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
-jest.mock("../../src/service/GroupAccessService", () => ({
+jest.mock("../../src/service/group/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 

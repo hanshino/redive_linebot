@@ -1,8 +1,8 @@
 // The request schemas. The ones a handler checks a request with are exported compiled, as type
 // guards; the rest are registered by name on `ajv`.
 import { ajv } from "../util/ajv";
-import { marketDetailSchema } from "./application/MarketDetail";
-import { paginationSchema } from "./application/pagination";
+import { marketDetailSchema } from "./market/MarketDetail";
+import { paginationSchema } from "./common/pagination";
 import searchSchema from "./search.json";
 
 /** The body that opens a private trade. The schema requires no field and lets others through. */

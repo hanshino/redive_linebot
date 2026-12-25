@@ -1,9 +1,9 @@
 import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as AnnouncementHandlerModule from "../../src/handler/Announcement";
+import * as AnnouncementHandlerModule from "../../src/handler/system/AnnouncementHandler";
 
-jest.mock("../../src/handler/Announcement", () => ({
+jest.mock("../../src/handler/system/AnnouncementHandler", () => ({
   queryData: jest.fn((req: Request, res: Response) => {
     res.json({ data: [], page: parseInt(String(req.params["page"])) });
   }),

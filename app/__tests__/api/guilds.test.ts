@@ -1,23 +1,23 @@
 import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as GuildHandlerModule from "../../src/handler/Guild";
-import * as GuildBattleHandlerModule from "../../src/handler/GuildBattle";
+import * as GuildHandlerModule from "../../src/handler/group/GuildHandler";
+import * as GuildBattleHandlerModule from "../../src/handler/guildbattle/GuildBattleHandler";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
+// Authorization is covered in src/middleware/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
-jest.mock("../../src/service/GroupAccessService", () => ({
+jest.mock("../../src/service/group/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
-jest.mock("../../src/handler/Guild", () => ({
+jest.mock("../../src/handler/group/GuildHandler", () => ({
   getGuildSummarys: jest.fn((_req: Request, res: Response) => res.json({ guilds: [] })),
   getGuildSummary: jest.fn((req: Request, res: Response) =>
     res.json({ guildId: req.params["guildId"] })
   ),
 }));
 
-jest.mock("../../src/handler/GuildBattle", () => ({
+jest.mock("../../src/handler/guildbattle/GuildBattleHandler", () => ({
   showSigninList: jest.fn((req: Request, res: Response) =>
     res.json({ month: req.params["month"], list: [] })
   ),

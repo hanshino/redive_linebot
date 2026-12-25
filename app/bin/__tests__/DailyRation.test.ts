@@ -1,14 +1,14 @@
 // DailyRation — 覆蓋規則單元測試：持有有效 month_plus 的玩家不應出現在 month 的每日配給名單中。
 // 全部走 model 層 mock，不連真實 DB；驗證的是 SubscribeUser.getDailyRation 產生的 query 有沒有
-// 疊上正確的 not in 子查詢條件（見 src/model/application/SubscribeUser.ts#getDailyRation）。
+// 疊上正確的 not in 子查詢條件（見 src/model/subscription/SubscribeUser.ts#getDailyRation）。
 
 import moment from "moment";
 import { partial } from "../../__tests__/helpers/partial";
-import * as SubscribeCard from "../../src/model/application/SubscribeCard";
-import type { SubscribeCardRow } from "../../src/model/application/SubscribeCard";
-import * as SubscribeJobLog from "../../src/model/application/SubscribeJobLog";
-import * as SubscribeUser from "../../src/model/application/SubscribeUser";
-import * as StoneLedger from "../../src/service/StoneLedger";
+import * as SubscribeCard from "../../src/model/subscription/SubscribeCard";
+import type { SubscribeCardRow } from "../../src/model/subscription/SubscribeCard";
+import * as SubscribeJobLog from "../../src/model/subscription/SubscribeJobLog";
+import * as SubscribeUser from "../../src/model/subscription/SubscribeUser";
+import * as StoneLedger from "../../src/service/stone/StoneLedger";
 import { mysql } from "../../src/util/mysql";
 import { main } from "../DailyRation";
 
@@ -20,7 +20,7 @@ jest.mock("../../src/util/Logger", () => ({
   CustomLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() },
 }));
 
-jest.mock("../../src/model/application/SubscribeJobLog", () => ({
+jest.mock("../../src/model/subscription/SubscribeJobLog", () => ({
   type: {
     month_daily_ration: "month_daily_ration",
     season_daily_ration: "season_daily_ration",

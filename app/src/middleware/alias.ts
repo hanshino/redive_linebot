@@ -1,4 +1,4 @@
-import * as AliasService from "../service/AliasService";
+import * as AliasService from "../service/command/AliasService";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {

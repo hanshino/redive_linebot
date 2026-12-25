@@ -1,22 +1,22 @@
 import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as GroupRecordHandlerModule from "../../src/handler/GroupRecord";
-import * as GroupConfigHandlerModule from "../../src/handler/GroupConfig";
+import * as GroupRecordHandlerModule from "../../src/handler/group/GroupRecordHandler";
+import * as GroupConfigHandlerModule from "../../src/handler/group/GroupConfigHandler";
 
-// Authorization is covered in src/router/__tests__/groupAccess.test.ts; these
+// Authorization is covered in src/middleware/__tests__/groupAccess.test.ts; these
 // tests only check routing, so the caller is a group admin.
-jest.mock("../../src/service/GroupAccessService", () => ({
+jest.mock("../../src/service/group/GroupAccessService", () => ({
   resolve: jest.fn().mockResolvedValue({ member: true, admin: true }),
 }));
 
-jest.mock("../../src/handler/GroupRecord", () => ({
+jest.mock("../../src/handler/group/GroupRecordHandler", () => ({
   getRankDatas: jest.fn((req: Request, res: Response) =>
     res.json({ groupId: req.params["groupId"], ranks: [] })
   ),
 }));
 
-jest.mock("../../src/handler/GroupConfig", () => ({
+jest.mock("../../src/handler/group/GroupConfigHandler", () => ({
   setSender: jest.fn((_req: Request, res: Response) => res.json({ success: true })),
   switchConfig: jest.fn((req: Request, res: Response) =>
     res.json({ name: req.params["name"], status: req.params["status"] })

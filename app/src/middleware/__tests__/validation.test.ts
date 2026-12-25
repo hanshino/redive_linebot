@@ -1,5 +1,5 @@
 import { stub } from "../../../__tests__/helpers/partial";
-import * as AdminModel from "../../model/application/Admin";
+import * as AdminModel from "../../model/system/Admin";
 import * as validation from "../validation";
 
 jest.unmock("../validation");

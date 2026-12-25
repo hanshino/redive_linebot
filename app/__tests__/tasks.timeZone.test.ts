@@ -5,13 +5,13 @@ import { main as DailyCleanup } from "../bin/DailyCleanup";
 import { main as JankenAutoMatchOutboxDrainer } from "../bin/JankenAutoMatchOutboxDrainer";
 import type * as CrontabConfig from "../config/crontab.config";
 import type { CronEntry } from "../config/crontab.config";
-import * as Task from "../src/model/application/Task";
+import * as Task from "../src/model/system/Task";
 import type * as Tasks from "../tasks";
 
 process.env["NODE_ENV"] = "production";
 process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
 
-jest.mock("../src/model/application/Task", () => ({
+jest.mock("../src/model/system/Task", () => ({
   init: jest.fn(),
   write: jest.fn().mockResolvedValue(undefined),
 }));

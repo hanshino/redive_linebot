@@ -1,6 +1,6 @@
 import type express from "express";
-import * as GroupAccessService from "../service/GroupAccessService";
-import type { GroupAccess } from "../service/GroupAccessService";
+import * as GroupAccessService from "../service/group/GroupAccessService";
+import type { GroupAccess } from "../service/group/GroupAccessService";
 
 export type AccessLevel = "member" | "admin";
 type Guard = (

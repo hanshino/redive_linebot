@@ -1,4 +1,4 @@
-import { runNightlyDraws } from "../src/service/AutoGachaService";
+import { runNightlyDraws } from "../src/service/gacha/AutoGachaService";
 import { errorInfo } from "../src/util/errorInfo";
 import { DefaultLogger } from "../src/util/Logger";
 
@@ -9,7 +9,7 @@ export {
   optsForMode,
   runBatched,
   summarizeRewards,
-} from "../src/service/AutoGachaService";
+} from "../src/service/gacha/AutoGachaService";
 
 let running = false;
 

@@ -2,17 +2,17 @@
 // 只要從 HTTP 出去的 payload 帶到就算破功。
 import type { Express } from "express";
 import request from "supertest";
-import type { UserSummary } from "../../src/service/AchievementEngine";
-import type { AchievementWithCategory } from "../../src/model/application/Achievement";
+import type { UserSummary } from "../../src/service/achievement/AchievementEngine";
+import type { AchievementWithCategory } from "../../src/model/achievement/Achievement";
 import { createApp } from "../helpers/createApp";
 import { partial } from "../helpers/partial";
-import * as AchievementModelModule from "../../src/model/application/Achievement";
-import * as AchievementEngineModule from "../../src/service/AchievementEngine";
+import * as AchievementModelModule from "../../src/model/achievement/Achievement";
+import * as AchievementEngineModule from "../../src/service/achievement/AchievementEngine";
 
-jest.mock("../../src/model/application/Achievement", () => ({
+jest.mock("../../src/model/achievement/Achievement", () => ({
   allWithCategories: jest.fn(),
 }));
-jest.mock("../../src/service/AchievementEngine", () => ({
+jest.mock("../../src/service/achievement/AchievementEngine", () => ({
   getUserSummary: jest.fn(),
   getStats: jest.fn(),
 }));

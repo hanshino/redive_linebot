@@ -1,4 +1,4 @@
-import * as TrialExpiryService from "../src/service/TrialExpiryService";
+import * as TrialExpiryService from "../src/service/chatlevel/TrialExpiryService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

@@ -1,9 +1,9 @@
 import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
-import * as CharacterHandlerModule from "../../src/handler/Character";
+import * as CharacterHandlerModule from "../../src/handler/character/CharacterHandler";
 
-jest.mock("../../src/handler/Character", () => ({
+jest.mock("../../src/handler/character/CharacterHandler", () => ({
   getCharacterImages: jest.fn((_req: Request, res: Response) => {
     res.json([
       { unitId: 100101, unitName: "Pecorine", fullImage: "full.png", headImage: "head.png" },

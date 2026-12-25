@@ -1,5 +1,5 @@
 import "../src/util/loadEnv";
-import * as JankenService from "../src/service/JankenService";
+import * as JankenService from "../src/service/janken/JankenService";
 import { DefaultLogger } from "../src/util/Logger";
 
 export async function main(): Promise<void> {

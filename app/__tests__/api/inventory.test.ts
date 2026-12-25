@@ -2,7 +2,7 @@ import type { Express, Request, Response } from "express";
 import request from "supertest";
 import { createApp } from "../helpers/createApp";
 
-jest.mock("../../src/handler/Inventory", () => ({
+jest.mock("../../src/handler/inventory/InventoryHandler", () => ({
   all: jest.fn((_req: Request, res: Response) => res.json({ items: [] })),
   getPool: jest.fn((_req: Request, res: Response) => res.json({ pool: [] })),
   totalGodStone: jest.fn((_req: Request, res: Response) => res.json({ total: 0 })),

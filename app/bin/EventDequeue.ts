@@ -1,5 +1,9 @@
-import { processQueued, saveReplyToken, tryDrainBroadcast } from "../src/service/botEvents/dequeue";
-import { handleChatExp } from "../src/service/chatXp/ingest";
+import {
+  processQueued,
+  saveReplyToken,
+  tryDrainBroadcast,
+} from "../src/service/system/botEvents/dequeue";
+import { handleChatExp } from "../src/service/chatlevel/chatXp/ingest";
 import { handleTopicAnalysis } from "../src/service/topic/ingest";
 import { DefaultLogger } from "../src/util/Logger";
 

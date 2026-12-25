@@ -10,7 +10,7 @@ import type * as CrontabConfig from "../config/crontab.config";
 import type { CronEntry } from "../config/crontab.config";
 import type * as Tasks from "../tasks";
 
-jest.mock("../src/model/application/Task", () => ({
+jest.mock("../src/model/system/Task", () => ({
   init: jest.fn().mockResolvedValue(undefined),
   write: jest.fn().mockResolvedValue(undefined),
 }));

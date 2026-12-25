@@ -1,5 +1,5 @@
 import minimist from "minimist";
-import * as SubscribeCardCouponService from "../src/service/SubscribeCardCouponService";
+import * as SubscribeCardCouponService from "../src/service/subscription/SubscribeCardCouponService";
 
 const allowKey = [...SubscribeCardCouponService.ALLOWED_KEYS];
 

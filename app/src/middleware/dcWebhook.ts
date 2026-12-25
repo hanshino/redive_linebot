@@ -1,4 +1,4 @@
-import * as GroupConfigService from "../service/GroupConfigService";
+import * as GroupConfigService from "../service/group/GroupConfigService";
 import * as discord from "../util/discord";
 import type { WebhookMessage } from "../util/discord";
 import { DefaultLogger } from "../util/Logger";

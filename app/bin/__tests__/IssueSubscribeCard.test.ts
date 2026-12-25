@@ -1,8 +1,8 @@
 // 改用共用 SubscribeCardCouponService 後行為不變的回歸：張數/卡種/既有 CLI 輸出。
-import * as SubscribeCardCouponService from "../../src/service/SubscribeCardCouponService";
+import * as SubscribeCardCouponService from "../../src/service/subscription/SubscribeCardCouponService";
 import { main } from "../IssueSubscribeCard";
 
-jest.mock("../../src/service/SubscribeCardCouponService", () => ({
+jest.mock("../../src/service/subscription/SubscribeCardCouponService", () => ({
   issue: jest.fn().mockResolvedValue([]),
   MAX_ISSUE_COUNT: 100,
   ALLOWED_KEYS: new Set(["month", "season"]),
