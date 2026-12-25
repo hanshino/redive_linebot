@@ -21,7 +21,7 @@ jest.mock("../../../../handler/GodStoneShop", () => ({
 const request = require("supertest");
 const express = require("express");
 const { shop, admin } = require("../../../../router/GodStoneShop");
-const { apiErrorHandler } = require("../../../../router/apiError");
+const { apiErrorHandler } = require("../../../../middleware/apiError");
 const GodStoneShopModel = require("../../../../model/princess/GodStoneShop");
 const handler = require("../../../../handler/GodStoneShop");
 

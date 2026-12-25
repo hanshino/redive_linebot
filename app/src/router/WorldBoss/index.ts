@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as admin from "../../handler/WorldBoss/admin";
 import { toApiError } from "../../handler/WorldBoss/index";
 import * as publicHandler from "../../handler/WorldBoss/public";
-import { translateErrors } from "../apiError";
+import { translateErrors } from "../../middleware/apiError";
 
 const AdminRouter = Router();
 const PublicRouter = Router();

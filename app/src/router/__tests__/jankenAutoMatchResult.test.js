@@ -63,7 +63,7 @@ let app;
 function createApp() {
   const server = express();
   server.use(express.json());
-  server.use("/api", require("../api"));
+  server.use("/api", require("../api").router);
   return server;
 }
 

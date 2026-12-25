@@ -9,7 +9,7 @@ const express = require("express");
 const { rateLimit, ipKeyGenerator } = require("express-rate-limit");
 const bot = require("./src/lib/bot");
 const { createWebhookHandler } = require("./src/middleware/lineWebhook");
-const apiRouter = require("./src/router/api");
+const { router: apiRouter } = require("./src/router/api");
 const { checkOriginConfig } = require("./src/service/AuthSessionService");
 const { server, http, io } = require("./src/util/connection");
 require("./src/router/socket");

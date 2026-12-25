@@ -64,7 +64,6 @@ jest.mock("../src/middleware/validation", () => ({
   lineGroupIdParam: () => (_req, _res, next) => next(),
   lineUserIdParam: () => (_req, _res, next) => next(),
   verifySponsorshipOwner: (_req, _res, next) => next(),
-  isSponsorshipOwner: jest.fn().mockReturnValue(false),
   socketSetProfile: jest.fn(),
   socketVerifyAdmin: jest.fn(),
 }));

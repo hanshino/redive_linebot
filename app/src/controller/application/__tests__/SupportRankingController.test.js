@@ -49,7 +49,7 @@ const B = U("b");
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../../../router/api"));
+  app.use("/api", require("../../../router/api").router);
   return app;
 }
 

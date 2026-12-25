@@ -2,7 +2,7 @@ import { Router } from "express";
 import * as handler from "../handler/Sponsorship";
 import { noStore } from "../middleware/noStore";
 import { verifySponsorshipOwner, verifyToken } from "../middleware/validation";
-import { translateErrors } from "./apiError";
+import { translateErrors } from "../middleware/apiError";
 
 export const router = Router();
 

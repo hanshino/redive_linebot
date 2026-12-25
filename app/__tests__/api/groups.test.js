@@ -19,6 +19,7 @@ jest.mock("../../src/handler/GroupConfig", () => ({
   setDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
   setWelcomeMessage: jest.fn((req, res) => res.json({ success: true })),
   removeDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
+  listConfigs: jest.fn((req, res) => res.json([])),
   fetchConfig: jest.fn((req, res) => res.json({ config: {} })),
   testDiscordWebhook: jest.fn((req, res) => res.json({ success: true })),
 }));

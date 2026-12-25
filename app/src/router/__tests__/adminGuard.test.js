@@ -10,13 +10,13 @@ const express = require("express");
 const request = require("supertest");
 const AuthSessionService = require("../../service/AuthSessionService");
 const AdminModel = require("../../model/application/Admin");
-const apiRouter = require("../api");
-const adminRouter = require("../admin");
+const { router: apiRouter } = require("../api");
+const { router: adminRouter } = require("../admin");
 const { admin: equipmentRouter } = require("../Equipment");
 const { admin: couponRouter } = require("../Coupon");
 const { admin: worldBossRouter } = require("../WorldBoss");
 const { admin: godStoneShopRouter } = require("../GodStoneShop");
-const { apiErrorHandler } = require("../apiError");
+const { apiErrorHandler } = require("../../middleware/apiError");
 
 const USER = "U" + "a".repeat(32);
 

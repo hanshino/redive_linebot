@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { admin } from "../../handler/Coupon";
-import { translateErrors } from "../apiError";
+import { translateErrors } from "../../middleware/apiError";
 
 const AdminRouter = Router();
 

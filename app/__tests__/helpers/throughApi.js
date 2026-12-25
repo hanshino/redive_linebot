@@ -1,6 +1,6 @@
 // Calls handlers the way the /api router does: what a handler throws goes through the router's
 // error translation and the API error handler, so a test can assert on the response.
-const { translateErrors, apiErrorHandler } = require("../../src/router/apiError");
+const { translateErrors, apiErrorHandler } = require("../../src/middleware/apiError");
 
 function wrap(handler, toApiError) {
   return async (req, res) => {

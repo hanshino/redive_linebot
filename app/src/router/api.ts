@@ -1,60 +1,57 @@
-const express = require("express");
-const router = express.Router();
-const GroupRecordHandler = require("../handler/GroupRecord");
-const CustomerOrderHandler = require("../handler/CustomerOrder");
-const GroupConfigHandler = require("../handler/GroupConfig");
-const GuildBattleHandler = require("../handler/GuildBattle");
-const GuildHandler = require("../handler/Guild");
-const CharacterHandler = require("../handler/Character");
-const GroupConfig = require("../../doc/GroupConfig.json");
-const {
-  verifyToken,
-  lineSourceIdParam,
+import { Router } from "express";
+import * as AchievementHandler from "../handler/Achievement";
+import * as AnnouncementHandler from "../handler/Announcement";
+import * as AutoPreferenceHandler from "../handler/AutoPreference";
+import * as CharacterHandler from "../handler/Character";
+import * as ChatLevelHandler from "../handler/ChatLevel";
+import * as CustomerOrderHandler from "../handler/CustomerOrder";
+import * as GachaHandler from "../handler/Gacha";
+import * as GroupAccessHandler from "../handler/GroupAccess";
+import * as GroupConfigHandler from "../handler/GroupConfig";
+import * as GroupRecordHandler from "../handler/GroupRecord";
+import * as GuildHandler from "../handler/Guild";
+import * as GuildBattleHandler from "../handler/GuildBattle";
+import * as JankenHandler from "../handler/Janken";
+import * as JankenAutoMatchHandler from "../handler/JankenAutoMatch";
+import * as LiffHandler from "../handler/Liff";
+import * as ManualHandler from "../handler/Manual";
+import * as MeHandler from "../handler/Me";
+import * as NotFoundHandler from "../handler/NotFound";
+import * as PrestigeHandler from "../handler/Prestige";
+import * as ProfileHandler from "../handler/Profile";
+import * as RankingHandler from "../handler/Ranking";
+import * as SigninHandler from "../handler/Signin";
+import * as StatisticsHandler from "../handler/Statistics";
+import * as SupportRankingHandler from "../handler/SupportRanking";
+import * as TopicHandler from "../handler/Topic";
+import * as WeatherHandler from "../handler/Weather";
+import * as XpHistoryHandler from "../handler/XpHistory";
+import * as YearRecapHandler from "../handler/YearRecap";
+import { apiErrorHandler, quietErrors, translateErrors } from "../middleware/apiError";
+import { requireGroupAccess, requireSourceAccess } from "../middleware/groupAccess";
+import { noStore } from "../middleware/noStore";
+import {
   lineGroupIdParam,
+  lineSourceIdParam,
   lineUserIdParam,
-  isSponsorshipOwner,
-} = require("../middleware/validation");
-const { ApiError, translateErrors, apiErrorHandler, INTERNAL_ERROR_BODY } = require("./apiError");
-const { DefaultLogger } = require("../util/Logger");
+  verifyToken,
+} from "../middleware/validation";
+import { router as AdminRouter } from "./admin";
+import { router as AuthRouter } from "./auth";
+import { player as PlayerEquipmentRouter } from "./Equipment";
+import { shop as GodStoneShopRouter } from "./GodStoneShop";
+import { router as ImgurRouter } from "./Imgur";
+import { router as InventoryRouter } from "./Inventory";
+import { router as MarketRouter } from "./Market";
+import { router as PublicMarketRouter } from "./PublicMarket";
+import { router as RaceRouter } from "./race";
+import { router as SponsorshipRouter } from "./Sponsorship";
+import { router as TradeRouter } from "./Trade";
+import { public as PublicWorldBossRouter } from "./WorldBoss";
 
-/**
- * For endpoints whose errors may carry a player's private data: log only the event name, never
- * the error, and answer the common 500.
- * @param {(req: import("express").Request) => string} eventName
- */
-const quietErrors = eventName =>
-  translateErrors((_error, req) => {
-    DefaultLogger.error(`${eventName(req)} failed`);
-    return new ApiError(500, INTERNAL_ERROR_BODY);
-  });
-const GachaHandler = require("../handler/Gacha");
-const StatisticsHandler = require("../handler/Statistics");
-const ChatLevelHandler = require("../handler/ChatLevel");
-const AnnouncementHandler = require("../handler/Announcement");
-const SigninHandler = require("../handler/Signin");
-const WeatherHandler = require("../handler/Weather");
-const YearRecapHandler = require("../handler/YearRecap");
-const SupportRankingHandler = require("../handler/SupportRanking");
-const { shop: GodStoneShopRouter } = require("./GodStoneShop");
-const AdminModel = require("../model/application/Admin");
-const { router: ImgurRouter } = require("./Imgur");
-const { player: PlayerEquipmentRouter } = require("./Equipment");
-const { public: PublicWorldBossRouter } = require("./WorldBoss");
-const AdminRouter = require("./admin");
-const { router: InventoryRouter } = require("./Inventory");
-const { router: TradeRouter } = require("./Trade");
-const { router: MarketRouter } = require("./Market");
-const { router: PublicMarketRouter } = require("./PublicMarket");
-const { router: SponsorshipRouter } = require("./Sponsorship");
-const { getProfile } = require("../handler/Profile");
-const { requireGroupAccess, requireSourceAccess } = require("../middleware/groupAccess");
-const GroupAccessService = require("../service/GroupAccessService");
-const moment = require("moment");
-const XpHistoryService = require("../service/XpHistoryService");
-const TodayService = require("../service/TodayService");
-const { todayUtc8 } = require("../util/date");
+export const router = Router();
 
-router.use(require("./auth"));
+router.use(AuthRouter);
 router.use(MarketRouter);
 router.use(PublicMarketRouter);
 router.use(SponsorshipRouter);
@@ -67,66 +64,13 @@ router.use("/admin", AdminRouter);
 router.use("/god-stone-shop", GodStoneShopRouter);
 router.use("/game", verifyToken, PlayerEquipmentRouter);
 
-router.get("/me", verifyToken, async (req, res) => {
-  const { userId } = req.profile;
-  const adminData = (await AdminModel.find(userId)) || {};
+router.get("/me", verifyToken, MeHandler.show);
 
-  res.json({
-    ...req.profile,
-    ...adminData,
-    canManageSponsorship: isSponsorshipOwner(userId),
-  });
-});
+router.get("/profile/:userId", verifyToken, ProfileHandler.getProfile);
 
-router.get("/profile/:userId", verifyToken, getProfile);
-
-router.get("/me/xp-summary", verifyToken, async (req, res) => {
-  const { userId } = req.profile;
-  const summary = await XpHistoryService.buildSummary(userId);
-  res.json(summary);
-});
-
-router.get("/me/xp-events", verifyToken, async (req, res) => {
-  const { userId } = req.profile;
-  const today = todayUtc8();
-  const from = (req.query.from || today).slice(0, 10);
-  const to = (req.query.to || today).slice(0, 10);
-
-  // 7-day window cap
-  const fromM = moment(from);
-  const toM = moment(to);
-  if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 7) {
-    return res.status(400).json({ error: "range must be ≤ 7 days" });
-  }
-
-  const result = await XpHistoryService.buildEvents(userId, {
-    from,
-    to,
-    limit: Math.min(Number(req.query.limit) || 1000, 1000),
-    beforeId: req.query.beforeId ? Number(req.query.beforeId) : null,
-    beforeTs: req.query.beforeTs || null,
-  });
-  res.json(result);
-});
-
-router.get("/me/xp-daily", verifyToken, async (req, res) => {
-  const { userId } = req.profile;
-  const today = todayUtc8();
-  const from = (req.query.from || moment(today).subtract(29, "days").format("YYYY-MM-DD")).slice(
-    0,
-    10
-  );
-  const to = (req.query.to || today).slice(0, 10);
-
-  const fromM = moment(from);
-  const toM = moment(to);
-  if (!fromM.isValid() || !toM.isValid() || toM.diff(fromM, "days") > 365) {
-    return res.status(400).json({ error: "range must be ≤ 365 days" });
-  }
-
-  const result = await XpHistoryService.buildDaily(userId, { from, to });
-  res.json(result);
-});
+router.get("/me/xp-summary", verifyToken, XpHistoryHandler.summary);
+router.get("/me/xp-events", verifyToken, XpHistoryHandler.events);
+router.get("/me/xp-daily", verifyToken, XpHistoryHandler.daily);
 
 router.get("/me/chat-weather/today", verifyToken, WeatherHandler.apiGetToday);
 router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherHandler.apiPurchase);
@@ -134,39 +78,21 @@ router.post("/me/chat-weather/protection/purchase", verifyToken, WeatherHandler.
 router.get("/me/signins", verifyToken, SigninHandler.getCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninHandler.makeup);
 
-router.get("/me/today", verifyToken, async (req, res) => {
-  res.json(await TodayService.build(req.profile.userId));
-});
+router.get("/me/today", verifyToken, MeHandler.today);
 
 router.get("/me/recap", verifyToken, YearRecapHandler.apiGetLatest);
 
-router.get("/liff-ids", (req, res) => {
-  const { size } = req.query || "full";
-  let liffId = "";
-
-  switch (size.toLowerCase()) {
-    case "compact":
-      liffId = process.env.LINE_LIFF_COMPACT_ID;
-      break;
-    case "tall":
-      liffId = process.env.LINE_LIFF_TALL_ID;
-      break;
-    case "full":
-      liffId = process.env.LINE_LIFF_FULL_ID;
-      break;
-  }
-
-  liffId = liffId || process.env.LINE_LIFF_ID;
-
-  res.json({ id: liffId });
-});
+router.get("/liff-ids", LiffHandler.showId);
 
 /**
  * 目前登入者在這個群組的身分，供群組頁切換成員／管理員畫面
  */
-router.get("/groups/:groupId/me", lineGroupIdParam("groupId"), verifyToken, async (req, res) => {
-  res.json(await GroupAccessService.resolve(req.params.groupId, req.profile.userId));
-});
+router.get(
+  "/groups/:groupId/me",
+  lineGroupIdParam("groupId"),
+  verifyToken,
+  GroupAccessHandler.showMine
+);
 
 router.get(
   "/groups/:groupId/speak-rank",
@@ -289,7 +215,7 @@ router.get(
 /**
  * 群組設定檔
  */
-router.get("/group-config", (req, res) => res.json(GroupConfig));
+router.get("/group-config", GroupConfigHandler.listConfigs);
 
 /**
  * 取得轉蛋排行
@@ -368,25 +294,17 @@ router.get("/support-rankings", SupportRankingHandler.getRankings);
 router.get("/support-rankings/me", verifyToken, SupportRankingHandler.getMe);
 router.put("/support-rankings/me", verifyToken, SupportRankingHandler.putMe);
 
-const RankingHandler = require("../handler/Ranking");
 router.get("/rankings/me", verifyToken, RankingHandler.getMe);
 
 router.get("/announcements/:page", AnnouncementHandler.queryData);
 
-const ManualHandler = require("../handler/Manual");
 router.get("/manual", ManualHandler.show);
-
-const JankenHandler = require("../handler/Janken");
-const JankenAutoMatchHandler = require("../handler/JankenAutoMatch");
 
 router.get("/janken/rankings", JankenHandler.rankings);
 router.get("/janken/recent-matches", JankenHandler.recentMatches);
 router.get("/janken/me", verifyToken, JankenHandler.me);
 router.get("/janken/bounties", JankenHandler.bounties);
-router.use("/janken/auto-match", (_req, res, next) => {
-  res.set("Cache-Control", "no-store");
-  next();
-});
+router.use("/janken/auto-match", noStore);
 router.get("/janken/auto-match/today", verifyToken, JankenAutoMatchHandler.today);
 router.get("/janken/auto-match/history", verifyToken, JankenAutoMatchHandler.history);
 router.use(
@@ -397,10 +315,7 @@ router.get("/janken/seasons", JankenHandler.seasons);
 router.get("/janken/seasons/:id/top", JankenHandler.seasonTop);
 router.get("/janken/me/today-reward", JankenHandler.todayReward);
 
-const { router: RaceRouter } = require("./race");
 router.use("/race", RaceRouter);
-
-const AchievementHandler = require("../handler/Achievement");
 
 router.get("/achievements", AchievementHandler.getAll);
 router.get("/achievements/rankings", AchievementHandler.getRanking);
@@ -420,7 +335,6 @@ router.get("/achievements/stats", AchievementHandler.getStats);
 /**
  * 訂閱者自動行為偏好 / 歷史
  */
-const AutoPreferenceHandler = require("../handler/AutoPreference");
 router.get("/auto-preference/match", verifyToken, AutoPreferenceHandler.getMatchPreference);
 router.put("/auto-preference/match", verifyToken, AutoPreferenceHandler.setMatchPreference);
 router.get("/auto-preference/match-bet", verifyToken, AutoPreferenceHandler.getMatchBetPreference);
@@ -439,7 +353,6 @@ router.get("/auto-history", verifyToken, AutoPreferenceHandler.getHistory);
 /**
  * 轉生系統
  */
-const PrestigeHandler = require("../handler/Prestige");
 router.get("/prestige/status", verifyToken, PrestigeHandler.status);
 router.post("/prestige/trial/start", verifyToken, PrestigeHandler.startTrial);
 router.post("/prestige/trial/forfeit", verifyToken, PrestigeHandler.forfeitTrial);
@@ -447,42 +360,19 @@ router.post("/prestige/prestige", verifyToken, PrestigeHandler.prestige);
 router.use("/prestige", translateErrors(PrestigeHandler.toApiError));
 
 /**
- * 文字雲（topic word-cloud）LIFF 資料來源。
- * userId 一律取自驗證過的 LIFF token（req.profile），不接受 client 傳入。
- * days 只允許 7 或 30，其餘一律歸 30。
+ * 文字雲（topic word-cloud）LIFF 資料來源
  */
-const TopicQuery = require("../service/topic/query");
-
-function clampTopicDays(raw) {
-  return Number(raw) === 7 ? 7 : 30;
-}
-
-router.get("/topic/me", verifyToken, async (req, res) => {
-  const { userId } = req.profile;
-  const days = clampTopicDays(req.query.days);
-  const groupId = /^C[a-f0-9]{32}$/.test(req.query.groupId || "") ? req.query.groupId : null;
-  const rows = await TopicQuery.topUserKeywords(userId, { groupId, days });
-  res.json(rows);
-});
-
+router.get("/topic/me", verifyToken, TopicHandler.myKeywords);
 router.get(
   "/topic/group/:groupId",
   lineGroupIdParam("groupId"),
   verifyToken,
   requireGroupAccess("member"),
-  async (req, res) => {
-    const days = clampTopicDays(req.query.days);
-    const rows = await TopicQuery.topGroupKeywords(req.params.groupId, { days });
-    res.json(rows);
-  }
+  TopicHandler.groupKeywords
 );
 
-router.use((_, res) => {
-  res.status(404).json({ message: "invalid api url." });
-});
+router.use(NotFoundHandler.invalidApiUrl);
 
 // Every failure under /api ends here, including rejections from async handlers and
 // the errors the sub-routers translated on the way up.
 router.use(apiErrorHandler);
-
-module.exports = router;

@@ -30,7 +30,7 @@ const OLD_ENV = process.env;
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../api"));
+  app.use("/api", require("../api").router);
   return app;
 }
 

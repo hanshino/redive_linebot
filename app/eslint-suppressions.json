@@ -962,55 +962,6 @@
       "count": 1
     }
   },
-  "src/router/admin.js": {
-    "arch/no-javascript": {
-      "count": 1
-    }
-  },
-  "src/router/api.js": {
-    "arch/no-http-handler": {
-      "count": 10
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 5
-    }
-  },
-  "src/router/apiError.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 1
-    }
-  },
-  "src/router/auth.js": {
-    "arch/no-http-handler": {
-      "count": 2
-    },
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "boundaries/dependencies": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 4
-    }
-  },
-  "src/router/socket.js": {
-    "arch/no-javascript": {
-      "count": 1
-    },
-    "no-console": {
-      "count": 3
-    },
-    "no-var": {
-      "count": 1
-    }
-  },
   "src/service/__tests__/AchievementEngine.durableMarker.test.js": {
     "arch/no-javascript": {
       "count": 1

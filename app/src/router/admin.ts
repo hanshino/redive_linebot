@@ -1,4 +1,12 @@
-"use strict";
+import { Router } from "express";
+import * as GachaHandler from "../handler/Gacha";
+import * as GachaBannerHandler from "../handler/GachaBanner";
+import * as GlobalOrdersHandler from "../handler/GlobalOrders";
+import { requireAdmin, verifyPrivilege } from "../middleware/validation";
+import { admin as CouponRouter } from "./Coupon";
+import { admin as EquipmentRouter } from "./Equipment";
+import { admin as GodStoneShopRouter } from "./GodStoneShop";
+import { admin as WorldBossRouter } from "./WorldBoss";
 
 /**
  * Every /api/admin endpoint lives under this router, and its first layer is the admin guard:
@@ -6,15 +14,7 @@
  * without it, whatever order other routers are mounted in. Routes that need more say so
  * themselves with `verifyPrivilege(9)`.
  */
-const router = require("express").Router();
-const { requireAdmin, verifyPrivilege } = require("../middleware/validation");
-const GachaHandler = require("../handler/Gacha");
-const GachaBannerHandler = require("../handler/GachaBanner");
-const GlobalOrdersHandler = require("../handler/GlobalOrders");
-const { admin: EquipmentRouter } = require("./Equipment");
-const { admin: CouponRouter } = require("./Coupon");
-const { admin: WorldBossRouter } = require("./WorldBoss");
-const { admin: GodStoneShopRouter } = require("./GodStoneShop");
+export const router = Router();
 
 router.use(requireAdmin(5));
 
@@ -75,5 +75,3 @@ router.delete(
   verifyPrivilege(9),
   GlobalOrdersHandler.deleteGlobalOrders
 );
-
-module.exports = router;

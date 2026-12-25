@@ -6,6 +6,7 @@ import {
   isAllowedOrigin,
   readSessionToken,
 } from "../service/AuthSessionService";
+import { isSponsorshipOwner, sponsorshipOwnerId } from "../service/SponsorshipOwner";
 import { errorInfo } from "../util/errorInfo";
 import { DefaultLogger } from "../util/Logger";
 import { callerOf, type SessionProfile } from "../util/sessionProfile";
@@ -122,30 +123,6 @@ export function verifyPrivilege(allow = 9): Guard {
 /** The guards of an admin endpoint, in order: a session, an admin row, and at least `level`. */
 export function requireAdmin(level = 5): RequestHandler[] {
   return [verifyToken, verifyAdmin, verifyPrivilege(level)];
-}
-
-/**
- * 贊助後台的授權判斷：單一 LINE userId、非等級制、fail-closed。
- *
- * 見 docs/plans/2026-09-09-sponsorship-admin-v1-plan.md §5。
- * `verifySponsorshipOwner` 與 `GET /api/me` 的 `canManageSponsorship` 欄位
- * 必須共用這同一段邏輯，不得各自重寫一份比對規則。
- */
-const LINE_USER_ID_PATTERN = /^U[a-f0-9]{32}$/;
-
-function sponsorshipOwnerId(): string | null {
-  const raw = process.env["SPONSORSHIP_OWNER_LINE_USER_ID"];
-  return raw !== undefined && LINE_USER_ID_PATTERN.test(raw) ? raw : null;
-}
-
-/** @param userId 待檢查的 LINE userId（例如 req.profile.userId） */
-export function isSponsorshipOwner(userId: unknown): boolean {
-  const ownerId = sponsorshipOwnerId();
-  // 先做格式驗證，格式無效視為「owner 未配置」——避免 env 未設定時兩邊都是
-  // undefined，`undefined === undefined` 誤判為 true 而放行。
-  if (ownerId === null) return false;
-  if (typeof userId !== "string" || userId === "") return false;
-  return userId === ownerId;
 }
 
 export function verifySponsorshipOwner(req: Request, res: Response, next: NextFunction): void {

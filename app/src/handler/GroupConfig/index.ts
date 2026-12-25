@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import configCatalog from "../../../doc/GroupConfig.json";
 import * as GroupConfigService from "../../service/GroupConfigService";
 import { webhook as discordWebhook } from "../../util/discord";
 import { DefaultLogger } from "../../util/Logger";
@@ -31,6 +32,11 @@ function groupIdOf(req: Request, res: Response): string | null {
   if (typeof groupId === "string" && Line.verifyGroupId(groupId)) return groupId;
   refuse(res, 1, "Invalid groupId");
   return null;
+}
+
+/** The switches a group can turn on and off, with their titles and descriptions. */
+export function listConfigs(_req: Request, res: Response): void {
+  res.json(configCatalog);
 }
 
 /** 群組功能開關切換 */

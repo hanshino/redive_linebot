@@ -83,7 +83,7 @@ const SITE_ADMIN = { member: false, admin: true };
 function createApp() {
   const app = express();
   app.use(express.json());
-  app.use("/api", require("../api"));
+  app.use("/api", require("../api").router);
   return app;
 }
 
