@@ -2,7 +2,6 @@ import "./src/util/loadEnv";
 import { createRequire } from "node:module";
 import { CronJob } from "cron";
 import { crontab } from "./config/crontab.config";
-import { moveOldKeys } from "./src/service/RedisKeyMove";
 import * as TaskLogService from "./src/service/TaskLogService";
 import { fieldsOf } from "./src/util/requestBody";
 
@@ -22,7 +21,7 @@ void TaskLogService.init();
 // without it the job is constructed but never ticks. A previous positional-
 // args wiring (befa043) silently misrouted `immediate` into the `start`
 // slot and left every `immediate: false` job dormant for weeks.
-function schedule(job: (typeof crontab)[number]): void {
+for (const job of crontab) {
   const { name, description, period, immediate, require_path, timeZone } = job;
   CronJob.from({
     cronTime: period.join(" "),
@@ -38,7 +37,3 @@ function schedule(job: (typeof crontab)[number]): void {
     ...(timeZone === undefined ? {} : { timeZone }),
   });
 }
-
-void moveOldKeys("worker").then(() => {
-  crontab.forEach(schedule);
-});
