@@ -1,7 +1,7 @@
 import { card } from "../../../util/flexKit";
 import type { FlexBubble } from "../../../util/flexNode";
 import * as i18n from "../../../util/i18n";
-import { buildSubPanel, type SubscriptionPanel } from "./_shared";
+import { buildSubPanel, type SubscriptionPanel } from "./shared";
 
 function countText(panels: readonly SubscriptionPanel[]): string {
   const paused = panels.filter(p => (p.paused ?? null) !== null).length;

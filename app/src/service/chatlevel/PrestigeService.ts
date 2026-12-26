@@ -12,10 +12,10 @@ import { transaction, type Transaction } from "../../model/queryBuilder";
 import * as broadcastQueue from "../../util/broadcastQueue";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
-import * as AchievementEngine from "../achievement/AchievementEngine";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import { lookUpPlayer } from "../user/ProfileService";
 import * as chatUserState from "./chatUserState";
-import * as TrialEnter from "./prestigeAnnouncement/TrialEnter";
+import * as trialEnter from "./prestigeAnnouncement/trialEnter";
 import { readTrialReward, type TrialReward } from "./trialReward";
 
 export type PrestigeErrorCode =
@@ -159,7 +159,7 @@ export async function startTrial(userId: string, trialId: number): Promise<Start
   const groupId = await resolveLastGroup(userId);
   const { displayName } = await lookUpPlayer(userId, groupId);
   const deadline = deadlineOf(now, trial).toISOString().slice(0, 10);
-  const flex = TrialEnter.build({
+  const flex = trialEnter.build({
     displayName,
     slug: trial.slug,
     star: trial.star,
@@ -337,7 +337,7 @@ export async function checkTrialCompletion(
 
   const achievementSlug = reward?.achievementSlug ?? null;
   if (achievementSlug !== null) {
-    await AchievementEngine.unlockByKey(userId, achievementSlug);
+    await AchievementEngineService.unlockByKey(userId, achievementSlug);
   }
 
   return { completed: true, trialId: trial.id, trialStar: trial.star };
@@ -354,7 +354,7 @@ export async function prestige(userId: string, blessingId: number): Promise<Pres
 
   await chatUserState.invalidate(userId);
 
-  await AchievementEngine.evaluate(userId, "prestige_complete", {
+  await AchievementEngineService.evaluate(userId, "prestige_complete", {
     prestigeCount: newPrestigeCount,
   }).catch(() => undefined);
 
@@ -386,7 +386,7 @@ export async function prestige(userId: string, blessingId: number): Promise<Pres
     // inserted user_blessings row.
     const finalBlessingIds = [...ownedBlessingIds, blessingId];
     const buildKeys = evaluateBuildAchievementKeys(finalBlessingIds);
-    await Promise.all(buildKeys.map(key => AchievementEngine.unlockByKey(userId, key)));
+    await Promise.all(buildKeys.map(key => AchievementEngineService.unlockByKey(userId, key)));
   }
 
   return {

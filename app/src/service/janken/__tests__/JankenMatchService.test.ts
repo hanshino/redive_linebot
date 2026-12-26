@@ -6,9 +6,9 @@ import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
 import type { AchievementWithCategory } from "../../../model/achievement/Achievement";
 import { redis as redisClient } from "../../../util/redis";
-import * as AchievementEngineModule from "../../achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
 import * as JankenMatchService from "../JankenMatchService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import * as SubscriptionService from "../../subscription/SubscriptionService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
@@ -29,10 +29,10 @@ jest.mock("../../../util/mysql", () => ({
     return mysql;
   },
 }));
-jest.mock("../../achievement/AchievementEngine", () => ({ evaluate: jest.fn() }));
+jest.mock("../../achievement/AchievementEngineService", () => ({ evaluate: jest.fn() }));
 
 const redis = jest.mocked(redisClient);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
 const stones = stonesOf(mysql);
 
 jest.setTimeout(90000);
@@ -69,8 +69,8 @@ function useMemoryRedis() {
 }
 
 const grant = (userId: string, amount: number) =>
-  StoneLedger.grant({ userId, amount, kind: "daily_quest" });
-const balance = (userId: string) => StoneLedger.getBalance(userId);
+  StoneLedgerService.grant({ userId, amount, kind: "daily_quest" });
+const balance = (userId: string) => StoneLedgerService.getBalance(userId);
 const duel = (matchId: string, betAmount = 0) => ({
   matchId,
   p1UserId: ALICE,
@@ -99,7 +99,7 @@ describe("JankenMatchService (isolated DB)", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     useMemoryRedis();
-    AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+    AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
     await mysql("inventory").del();
     await stones.clear();
     await mysql("janken_result").del();
@@ -112,7 +112,7 @@ describe("JankenMatchService (isolated DB)", () => {
     test("stakes both players, settles once both have played, and reports the outcome", async () => {
       await grant(ALICE, 10000);
       await grant(BOB, 10000);
-      AchievementEngine.evaluate.mockImplementation((userId, event) =>
+      AchievementEngineService.evaluate.mockImplementation((userId, event) =>
         Promise.resolve({
           unlocked: [partial<AchievementWithCategory>({ key: `${event}:${userId}` })],
         })
@@ -157,7 +157,7 @@ describe("JankenMatchService (isolated DB)", () => {
           { userId: BOB, achievements: [{ key: `janken_challenge:${BOB}` }] },
         ],
       });
-      expect(AchievementEngine.evaluate).toHaveBeenCalledWith(ALICE, "janken_win", {
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(ALICE, "janken_win", {
         streak: 1,
         feature: "janken",
       });
@@ -192,7 +192,7 @@ describe("JankenMatchService (isolated DB)", () => {
         loserUserId: null,
         unlocked: [],
       });
-      expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+      expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
       await expect(balance(ALICE)).resolves.toBe(10000);
       await expect(balance(BOB)).resolves.toBe(10000);
     });
@@ -375,7 +375,7 @@ describe("JankenMatchService (isolated DB)", () => {
     });
 
     test("an achievement failure does not undo or hide the settled match", async () => {
-      AchievementEngine.evaluate.mockRejectedValue(new Error("achievement down"));
+      AchievementEngineService.evaluate.mockRejectedValue(new Error("achievement down"));
       const { matchId } = await startDuel({ p1UserId: ALICE, p2UserId: BOB });
       const match = duel(matchId);
       await JankenMatchService.playDuel({ ...match, userId: ALICE, choice: "rock" });
@@ -434,7 +434,7 @@ describe("JankenMatchService (isolated DB)", () => {
         betAmount: 0,
         betWinAmount: 0,
       });
-      expect(AchievementEngine.evaluate).toHaveBeenCalledWith(BOB, "janken_challenge", {
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(BOB, "janken_challenge", {
         feature: "janken",
       });
       await expect(mysql("janken_records").select("source")).resolves.toEqual([

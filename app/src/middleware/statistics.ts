@@ -1,8 +1,8 @@
-import * as AchievementEngine from "../service/achievement/AchievementEngine";
-import type { EventContext } from "../service/achievement/AchievementEngine";
+import * as AchievementEngineService from "../service/achievement/AchievementEngineService";
+import type { EventContext } from "../service/achievement/AchievementEngineService";
 import { unlockTexts, type UnlockedAchievement } from "../service/achievement/achievementNotifier";
 import { publishLineEvent } from "../util/adminEvents";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 import { redis } from "../util/redis";
 import { redisKeys } from "../util/redisKeys";
 
@@ -64,7 +64,7 @@ async function runBackground(context: BotContext): Promise<void> {
   const evaluate = async (id: string, type: string, details: EventContext): Promise<void> => {
     const unlocks = unlocksByUser.get(id) ?? [];
     unlocksByUser.set(id, unlocks);
-    const { unlocked } = await AchievementEngine.evaluate(id, type, details);
+    const { unlocked } = await AchievementEngineService.evaluate(id, type, details);
     unlocks.push(...unlocked);
   };
 

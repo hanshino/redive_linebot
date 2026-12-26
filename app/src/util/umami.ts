@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import axios from "axios";
 import { envText } from "./env";
 import { errorInfo } from "./errorInfo";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 
 const UMAMI_URL = envText("UMAMI_URL", "");
 const UMAMI_WEBSITE_ID = envText("UMAMI_WEBSITE_ID", "");

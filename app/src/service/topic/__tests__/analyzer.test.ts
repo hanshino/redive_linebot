@@ -1,5 +1,5 @@
 import { createAnalyzer, loadStopwords, type Analyzer } from "../analyzer";
-import * as seed from "../dictionary.seed";
+import * as seed from "../dictionarySeed";
 
 // Small injected dictionary so each behavior is asserted in isolation, independent
 // of whatever the bundled seed/stopword files happen to contain.

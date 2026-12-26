@@ -2,7 +2,7 @@ import {
   unlockTexts,
   type UnlockedAchievement,
 } from "../../service/achievement/achievementNotifier";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 
 /** What announcing an unlock uses of the bot context. */
 interface BotContext {

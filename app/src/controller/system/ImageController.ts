@@ -1,9 +1,9 @@
 import { getClient } from "../../lib/bot";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as pictshare from "../../util/pictshare";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {

@@ -8,7 +8,7 @@ import { createWebhookHandler } from "../../../../middleware/lineWebhook";
 import type { LineClient } from "../client";
 import type { LineContext } from "../context";
 import { createWebhookReceiver, mountWebhook, type WebhookOptions } from "../server";
-import { createStateStore } from "../state-store";
+import { createStateStore } from "../stateStore";
 
 const channelSecret = "test-only-channel-secret";
 const source = { type: "group", groupId: "C1", userId: "U1" };

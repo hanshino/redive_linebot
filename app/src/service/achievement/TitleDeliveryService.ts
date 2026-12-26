@@ -4,7 +4,7 @@ import * as Title from "../../model/achievement/Title";
 import * as UserModel from "../../model/user/User";
 import * as UserTitle from "../../model/achievement/UserTitle";
 import { transaction, type Transaction } from "../../model/queryBuilder";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 // Best first: the player in place N gets the title at index N.
 const COLLECTOR_KEYS = ["gacha_king_1", "gacha_king_2", "gacha_king_3"];
@@ -28,7 +28,7 @@ export async function deliverTitles(): Promise<void> {
 
 async function deliverGachaTitles(trx: Transaction): Promise<void> {
   await grantByPlace(COLLECTOR_KEYS, await Inventory.topCollectors(3, trx), trx);
-  await grantByPlace(RICH_KEYS, await StoneLedger.topBalances({ limit: 3, trx }), trx);
+  await grantByPlace(RICH_KEYS, await StoneLedgerService.topBalances({ limit: 3, trx }), trx);
 }
 
 async function grantByPlace(

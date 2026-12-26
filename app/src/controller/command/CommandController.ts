@@ -1,7 +1,7 @@
 import { route, router, text, withProps, type BotAction, type Route } from "../../lib/bot";
 import * as AdminService from "../../service/system/AdminService";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as battle from "../guildbattle/GuildBattleController";
 import * as CharacterController from "../character/CharacterController";
 import * as gacha from "../gacha/GachaController";
@@ -30,7 +30,7 @@ import * as TopicController from "../topic/TopicController";
 import * as WeatherController from "../chatlevel/WeatherController";
 import * as WorldBossController from "../worldboss/WorldBossController";
 import * as YearRecapController from "../yearrecap/YearRecapController";
-import { command } from "./tracked";
+import { command } from "../common/tracked";
 
 /** What the routing itself uses of the bot context; each command declares what it uses. */
 interface BotContext {

@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import * as GachaPoolService from "../../service/gacha/GachaPoolService";
 import * as InventoryService from "../../service/inventory/InventoryService";
-import * as StoneLedger from "../../service/stone/StoneLedger";
+import * as StoneLedgerService from "../../service/stone/StoneLedgerService";
 import { callerOf } from "../../util/sessionProfile";
 
 /** 取得所有物品 */
@@ -23,5 +23,5 @@ export async function getPool(_req: Request, res: Response): Promise<void> {
 }
 
 export async function totalGodStone(req: Request, res: Response): Promise<void> {
-  res.json({ total: await StoneLedger.getBalance(callerOf(req).userId) });
+  res.json({ total: await StoneLedgerService.getBalance(callerOf(req).userId) });
 }

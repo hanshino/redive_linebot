@@ -1,7 +1,7 @@
 import * as DailyQuestService from "../src/service/quest/DailyQuestService";
 import type { RunResult } from "../src/service/quest/DailyQuestService";
 import { errorCodeText } from "../src/util/errorInfo";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 let running = false;
 

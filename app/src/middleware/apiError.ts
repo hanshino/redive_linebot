@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler, NextFunction, Request, Response } from "express";
 import { ApiError, INTERNAL_ERROR_BODY } from "../util/ApiError";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 
 /**
  * The one place an /api failure becomes an HTTP response.

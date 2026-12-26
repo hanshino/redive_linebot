@@ -1,6 +1,6 @@
 // The worker's side of the event queue: every webhook event the bot received is taken off it
 // once a second, to track members, record XP and topics, and keep the reply tokens.
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis } from "../../../util/redis";
 import { redisKeys } from "../../../util/redisKeys";
 import * as replyTokenQueue from "../../../util/replyTokenQueue";

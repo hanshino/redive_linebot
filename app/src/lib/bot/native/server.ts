@@ -10,7 +10,7 @@ import { fieldsOf } from "../../../util/requestBody";
 import type { LineClient } from "./client";
 import { LineContext, type BotLogger, type BotState, type RawLineEvent } from "./context";
 import { run, type BotAction } from "./router";
-import type { StateStore } from "./state-store";
+import type { StateStore } from "./stateStore";
 
 export interface ReceiverOptions {
   app: BotAction;

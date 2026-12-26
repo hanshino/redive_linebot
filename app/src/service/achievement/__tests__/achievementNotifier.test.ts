@@ -1,7 +1,7 @@
 import { mysql } from "../../../util/mysql";
 import * as lineUtil from "../../../lib/line";
 import { renderTemplate } from "../achievementNotifier";
-import { notifyUnlocks } from "../../../controller/achievement/unlockNotice";
+import { notifyUnlocks } from "../../../controller/common/unlockNotice";
 
 jest.mock("../../../lib/bot", () => {
   // One client for every call: the service takes it when it loads.
@@ -11,7 +11,7 @@ jest.mock("../../../lib/bot", () => {
 jest.mock("../../../lib/line", () => ({
   getGroupMemberProfile: jest.fn(),
 }));
-jest.mock("../../../util/Logger", () => ({
+jest.mock("../../../util/logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../../util/mysql");

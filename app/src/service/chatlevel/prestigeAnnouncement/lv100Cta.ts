@@ -19,7 +19,7 @@ import {
   featureRow,
   milestoneCard,
   playerName,
-} from "./_shared";
+} from "./shared";
 
 export interface Lv100CTAInput extends AnnouncedPlayer {
   /** 0..PRESTIGE_CAP-1 */

@@ -1,7 +1,7 @@
 import { socketSetProfile, socketVerifyAdmin } from "../middleware/validation";
 import { onLineEvent } from "../util/adminEvents";
 import { io } from "../util/connection";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 
 let onlineCounter = 0;
 

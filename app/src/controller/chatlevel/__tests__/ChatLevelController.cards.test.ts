@@ -28,11 +28,11 @@ import * as PrestigeService from "../../../service/chatlevel/PrestigeService";
 import type { PrestigeStatus } from "../../../service/chatlevel/PrestigeService";
 import * as SigninService from "../../../service/user/SigninService";
 import type { SigninSummary } from "../../../service/user/SigninService";
-import * as StoneLedger from "../../../service/stone/StoneLedger";
+import * as StoneLedgerService from "../../../service/stone/StoneLedgerService";
 import * as SubscriptionService from "../../../service/subscription/SubscriptionService";
 import * as MeTemplate from "../../../templates/user/me";
 import * as PrestigeStatusTemplate from "../../../templates/chatlevel/PrestigeStatus";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { mysql } from "../../../util/mysql";
 import * as ChatLevelController from "../ChatLevelController";
 
@@ -335,7 +335,7 @@ describe("showStatus", () => {
       .mockResolvedValue(partial<ChatExpDailyRow>({ raw_exp: 123 }));
     jest.spyOn(GachaModel, "getUserCollectedCharacterCount").mockResolvedValue(10);
     jest.spyOn(GachaModel, "getPrincessCharacterCount").mockResolvedValue(100);
-    jest.spyOn(StoneLedger, "getBalance").mockResolvedValue(5000);
+    jest.spyOn(StoneLedgerService, "getBalance").mockResolvedValue(5000);
     jest.spyOn(JankenResult, "findUserGrade").mockResolvedValue([]);
     jest.spyOn(JankenResult, "all").mockResolvedValue([]);
     jest

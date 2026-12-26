@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 import type { Knex } from "knex";
 import { envText } from "./env";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 
 /** What knex's query events carry about a query. */
 interface QueryEvent {

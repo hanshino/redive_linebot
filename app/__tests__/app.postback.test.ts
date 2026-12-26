@@ -2,7 +2,7 @@ import * as JankenControllerModule from "../src/controller/janken/JankenControll
 import * as JobControllerModule from "../src/controller/job/JobController";
 import type * as PostbackController from "../src/controller/command/PostbackController";
 import type * as Bot from "../src/lib/bot";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 import { stub } from "./helpers/partial";
 
 const mockBot = jest.requireMock<typeof Bot>("../src/lib/bot");

@@ -1,7 +1,7 @@
 // U2：JankenAutoMatchPairing 純函式配對演算法（R8）＋可注入 RNG（KTD15）。
 // 這裡只驗證純函式本身：不連 DB/Redis、不建立 match_id/manifest、不做金流判斷（U3 以後）。
-import { pairForDailyRun } from "../JankenAutoMatchPairing";
-import type { PairCandidate } from "../JankenAutoMatchPairing";
+import { pairForDailyRun } from "../jankenAutoMatchPairing";
+import type { PairCandidate } from "../jankenAutoMatchPairing";
 
 jest.mock("../../../model/subscription/SubscribeUser", () => {
   throw new Error("Pure pairing must not load subscription runtime");

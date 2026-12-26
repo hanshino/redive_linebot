@@ -10,7 +10,7 @@ import type { SessionProfile } from "../../../util/sessionProfile";
 import type * as ResultServiceModule from "../../../service/janken/JankenAutoMatchResultService";
 import { todayUtc8, daysAgoUtc8 } from "../../../util/date";
 import { envText } from "../../../util/env";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import type * as ApiModule from "../../api";
 
 // U10 / KTD13：本人今日結果與歷史、真 verifyToken、privacy allowlist 與 public feed。

@@ -11,7 +11,7 @@ import * as migration from "../../../../migrations/20261224210758_create_stone_l
 import * as itemsOnly from "../../../../migrations/20261226150818_inventory_items_only";
 import * as starColumn from "../../../../migrations/20261226154818_inventory_star_column";
 import type { StoneLedgerEntry } from "../../../model/schema.generated";
-import * as StoneLedger from "../StoneLedger";
+import * as StoneLedgerService from "../StoneLedgerService";
 
 const testDatabase = createWorldBossTestDatabase("stone_migrate");
 const { mysql } = testDatabase;
@@ -159,16 +159,31 @@ describe("stone ledger migration", () => {
     ]);
 
     await expect(
-      StoneLedger.grant({ userId: ALICE, amount: 100, kind: "worldboss_season_reward", ref: 3 })
+      StoneLedgerService.grant({
+        userId: ALICE,
+        amount: 100,
+        kind: "worldboss_season_reward",
+        ref: 3,
+      })
     ).resolves.toEqual({ granted: false, balanceAfter: 140 });
     await expect(
-      StoneLedger.grant({ userId: ALICE, amount: 90, kind: "public_market_sell", ref: 7 })
+      StoneLedgerService.grant({ userId: ALICE, amount: 90, kind: "public_market_sell", ref: 7 })
     ).resolves.toMatchObject({ granted: false });
     await expect(
-      StoneLedger.grant({ userId: ALICE, amount: 100, kind: "worldboss_season_reward", ref: 4 })
+      StoneLedgerService.grant({
+        userId: ALICE,
+        amount: 100,
+        kind: "worldboss_season_reward",
+        ref: 4,
+      })
     ).resolves.toEqual({ granted: true, balanceAfter: 240 });
     await expect(
-      StoneLedger.grant({ userId: BOB, amount: 100, kind: "worldboss_season_reward", ref: 3 })
+      StoneLedgerService.grant({
+        userId: BOB,
+        amount: 100,
+        kind: "worldboss_season_reward",
+        ref: 3,
+      })
     ).resolves.toMatchObject({ granted: true });
   });
 
@@ -193,7 +208,7 @@ describe("stone ledger migration", () => {
       n: 2,
     });
     expect(await stones.balance(CAROL)).toBe(0);
-    await expect(StoneLedger.rankOf(CAROL)).resolves.toBeNull();
+    await expect(StoneLedgerService.rankOf(CAROL)).resolves.toBeNull();
     expect(await stones.balance(BOB)).toBe(-7);
   });
 
@@ -201,10 +216,10 @@ describe("stone ledger migration", () => {
     await migrate([legacy(ALICE, 500, "daily_quest"), legacy(ALICE, -100, "rank up")]);
 
     await expect(
-      StoneLedger.deduct({ userId: ALICE, amount: 150, kind: "race_bet" })
+      StoneLedgerService.deduct({ userId: ALICE, amount: 150, kind: "race_bet" })
     ).resolves.toEqual({ balanceBefore: 400, balanceAfter: 250 });
     await expect(
-      StoneLedger.deduct({ userId: ALICE, amount: 251, kind: "race_bet" })
+      StoneLedgerService.deduct({ userId: ALICE, amount: 251, kind: "race_bet" })
     ).rejects.toMatchObject({ code: "INSUFFICIENT_STONE" });
     await expect(reconcile(mysql)).resolves.toMatchObject({ ok: true });
   });
@@ -320,7 +335,7 @@ describe("stone ledger migration run again", () => {
 
   test("refuses to touch a 帳本 that has taken a 分錄 of its own", async () => {
     await migrate([legacy(ALICE, 5, "daily_quest")]);
-    await StoneLedger.grant({ userId: ALICE, amount: 1, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 1, kind: "daily_quest" });
 
     await expect(migration.up(mysql)).rejects.toThrow(/in use/);
     expect(await stones.balance(ALICE)).toBe(6);

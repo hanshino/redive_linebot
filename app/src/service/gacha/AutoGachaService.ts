@@ -5,10 +5,10 @@ import type { AutoGachaRun } from "../../model/gacha/AutoGachaJobLog";
 import * as UserAutoPreference from "../../model/user/UserAutoPreference";
 import * as GachaBanner from "../../model/gacha/GachaBanner";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as GachaService from "./GachaService";
 import type { DailyDrawResult, DailyQuota, DrawOptions, RareCount } from "./GachaService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 
 const MODES = ["normal", "pickup", "ensure", "europe"] as const;
@@ -146,7 +146,7 @@ async function drawRound(
     const result = await GachaService.runDailyDraw(userId, optsForMode(mode));
     return { mode, fellBack: false, result };
   } catch (err) {
-    if (!(err instanceof StoneLedger.InsufficientStoneError) || mode === "normal") throw err;
+    if (!(err instanceof StoneLedgerService.InsufficientStoneError) || mode === "normal") throw err;
     const result = await GachaService.runDailyDraw(userId, optsForMode("normal"));
     return { mode: "normal", fellBack: true, result };
   }

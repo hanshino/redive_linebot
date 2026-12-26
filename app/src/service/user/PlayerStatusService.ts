@@ -15,7 +15,7 @@ import { time } from "../../util/timing";
 import { resolveTierUppers } from "../chatlevel/chatXp/diminishTier";
 import * as PrestigeService from "../chatlevel/PrestigeService";
 import * as SigninService from "./SigninService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 
 const MAX_STAR = 5;
@@ -227,7 +227,7 @@ export async function getStatus(userId: string): Promise<PlayerStatus> {
   ] = await Promise.all([
     time("me.charOwned", () => GachaPool.getUserCollectedCharacterCount(userId)),
     time("me.charTotal", () => GachaPool.getPrincessCharacterCount()),
-    time("me.godStone", () => StoneLedger.getBalance(userId)),
+    time("me.godStone", () => StoneLedgerService.getBalance(userId)),
     time("me.janken", () => JankenResult.findUserGrade(userId)),
     time("me.signin", () => SigninService.getSummary(userId)),
     getQuestInfo(userId),

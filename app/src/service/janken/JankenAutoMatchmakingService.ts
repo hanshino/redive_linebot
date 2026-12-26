@@ -11,19 +11,19 @@ import type {
   NewParticipant,
 } from "../../model/janken/JankenAutoMatchParticipant";
 import * as JankenAutoMatchRun from "../../model/janken/JankenAutoMatchRun";
-import * as JankenRecords from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
 import * as SubscribeUser from "../../model/subscription/SubscribeUser";
 import * as UserAutoPreference from "../../model/user/UserAutoPreference";
 import type { UserAutoPreferenceRow } from "../../model/user/UserAutoPreference";
 import { transaction, type Transaction } from "../../model/queryBuilder";
 import { toUtc8Date } from "../../util/date";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import { pairForDailyRun, type Rng } from "./JankenAutoMatchPairing";
+import { DefaultLogger } from "../../util/logger";
+import { pairForDailyRun, type Rng } from "./jankenAutoMatchPairing";
 import * as JankenService from "./JankenService";
 import type { Authorization, Choice, SettledMatch, SettleParams } from "./JankenSettlementService";
 
-export { pairForDailyRun } from "./JankenAutoMatchPairing";
+export { pairForDailyRun } from "./jankenAutoMatchPairing";
 
 const { STATUS, ROLE } = JankenAutoMatchParticipant;
 
@@ -276,7 +276,7 @@ export async function executeMatch({
     p1Choice: p1.choice ?? "",
     p2Choice: p2.choice ?? "",
     funding: "inline",
-    source: JankenRecords.SOURCE.AUTO,
+    source: JankenRecord.SOURCE.AUTO,
   } as const;
 
   let lastError: unknown;

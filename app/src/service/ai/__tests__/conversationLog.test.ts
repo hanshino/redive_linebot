@@ -3,7 +3,7 @@ import {
   parseEvent,
   serializeEvent,
   type ConversationEvent,
-} from "../ConversationLog";
+} from "../conversationLog";
 import { partial } from "../../../../__tests__/helpers/partial";
 
 function makeRedis() {

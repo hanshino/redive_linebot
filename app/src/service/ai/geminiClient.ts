@@ -1,5 +1,5 @@
 import { GoogleGenAI, type GenerateContentParameters } from "@google/genai";
-import { buildGenerateContentRequest, cleanModelReply, type PromptContext } from "./GeminiPrompt";
+import { buildGenerateContentRequest, cleanModelReply, type PromptContext } from "./geminiPrompt";
 
 export interface GeminiClient {
   /** The reply to send to the chat; empty when the model gave none. */

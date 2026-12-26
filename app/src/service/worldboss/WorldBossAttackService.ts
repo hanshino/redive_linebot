@@ -4,10 +4,10 @@ import type { SettledReward } from "../../model/worldboss/WorldBossSeasonReward"
 import * as broadcastQueue from "../../util/broadcastQueue";
 import { canonicalPositiveInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
-import * as AchievementEngine from "../achievement/AchievementEngine";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import * as EquipmentService from "../inventory/EquipmentService";
 import * as MinigameService from "../job/MinigameService";
 import * as RPGCharacterService from "../job/RPGCharacterService";
@@ -328,7 +328,7 @@ async function performAttack({
   }
 
   // LIFF has no LINE context, so unlocks are recorded but never announced here.
-  await AchievementEngine.evaluate(userId, "boss_attack", { feature: "world_boss" }).catch(
+  await AchievementEngineService.evaluate(userId, "boss_attack", { feature: "world_boss" }).catch(
     () => undefined
   );
   const latestReward = await SeasonService.getLatestSettledResult(userId).catch(() => null);

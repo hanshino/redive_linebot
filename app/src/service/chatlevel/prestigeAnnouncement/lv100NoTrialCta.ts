@@ -2,7 +2,7 @@
 // Tone: gentle nudge — XP is capped, pick a trial to keep progressing.
 
 import { heading, hint, steps } from "../../../util/flexKit";
-import { type AnnouncedPlayer, type FlexAnnouncement, milestoneCard, playerName } from "./_shared";
+import { type AnnouncedPlayer, type FlexAnnouncement, milestoneCard, playerName } from "./shared";
 
 export interface Lv100NoTrialCTAInput extends AnnouncedPlayer {
   prestigeCount: number;

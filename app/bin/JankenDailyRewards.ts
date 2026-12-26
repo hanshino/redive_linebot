@@ -1,6 +1,6 @@
 import "../src/util/loadEnv";
 import * as JankenRewardService from "../src/service/janken/JankenRewardService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export function computeRewardDate(now = new Date()): string {
   // Shift to Asia/Taipei (UTC+8), then subtract one day to get "yesterday in TPE".

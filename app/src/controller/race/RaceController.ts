@@ -1,8 +1,8 @@
 import * as RaceBoardService from "../../service/race/RaceBoardService";
 import * as RaceService from "../../service/race/RaceService";
 import { generateRaceCarousel } from "../../templates/race/Race";
-import { notifyUnlocks } from "../achievement/unlockNotice";
-import { command } from "../command/tracked";
+import { notifyUnlocks } from "../common/unlockNotice";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

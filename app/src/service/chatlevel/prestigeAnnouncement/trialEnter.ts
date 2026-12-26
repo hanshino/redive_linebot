@@ -2,7 +2,7 @@
 
 import { card, heading, keyValue, note } from "../../../util/flexKit";
 import { REWARD } from "../../../util/flexTheme";
-import { type FlexAnnouncement, playerName } from "./_shared";
+import { type FlexAnnouncement, playerName } from "./shared";
 
 export interface TrialEnterInput {
   displayName?: string | null | undefined;

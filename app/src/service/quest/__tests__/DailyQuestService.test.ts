@@ -10,7 +10,7 @@ import * as DailyQuest from "../../../model/quest/DailyQuest";
 import { toUtc8Date } from "../../../util/date";
 import { envText } from "../../../util/env";
 import { redis } from "../../../util/redis";
-import * as AchievementEngine from "../../achievement/AchievementEngine";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
 import * as Service from "../DailyQuestService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
@@ -397,7 +397,7 @@ describe("DailyQuestService (isolated DB)", () => {
     }
     await seedSignin(userId, seventh);
     await seedManualJanken(userId, dateAt(seventh));
-    await AchievementEngine.ensureUserLock(userId);
+    await AchievementEngineService.ensureUserLock(userId);
 
     const inflight = new Map<string | undefined, string>();
     const onQuery = (query: QueryEvent) => {

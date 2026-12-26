@@ -1,6 +1,6 @@
 import uuid from "uuid-random";
-import * as GlobalOrders from "../../model/command/GlobalOrders";
-import type { GlobalReplyRow } from "../../model/command/GlobalOrders";
+import * as GlobalOrderModel from "../../model/command/GlobalOrder";
+import type { GlobalReplyRow } from "../../model/command/GlobalOrder";
 import { transaction } from "../../model/queryBuilder";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
@@ -57,7 +57,7 @@ export async function fetchAllData(): Promise<GlobalOrder[]> {
     if (Array.isArray(orders) && orders.every(isGlobalOrder)) return orders;
   }
 
-  const orders = groupByKey(await GlobalOrders.listReplies());
+  const orders = groupByKey(await GlobalOrderModel.listReplies());
   void redis.set(redisKeys.globalCommands, JSON.stringify(orders), {
     expiration: { type: "EX", value: CACHE_SECONDS },
   });
@@ -95,7 +95,7 @@ function toRows(key: string, fields: GlobalOrderFields): GlobalReplyRow[] {
 }
 
 export async function insertData(fields: GlobalOrderFields): Promise<void> {
-  await GlobalOrders.insertReplies(toRows(uuid(), fields));
+  await GlobalOrderModel.insertReplies(toRows(uuid(), fields));
   resetCache();
 }
 
@@ -108,14 +108,14 @@ export async function updateData({
   ...fields
 }: GlobalOrderFields & { orderKey: string }): Promise<void> {
   await transaction(async trx => {
-    await GlobalOrders.deleteByKey(orderKey, trx);
-    await GlobalOrders.insertReplies(toRows(orderKey, fields), trx);
+    await GlobalOrderModel.deleteByKey(orderKey, trx);
+    await GlobalOrderModel.insertReplies(toRows(orderKey, fields), trx);
   });
   resetCache();
 }
 
 export async function deleteData(orderKey: string): Promise<void> {
-  await GlobalOrders.deleteByKey(orderKey);
+  await GlobalOrderModel.deleteByKey(orderKey);
   resetCache();
 }
 

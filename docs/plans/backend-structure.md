@@ -1,6 +1,6 @@
 # 後端資料夾結構
 
-狀態：2026-12-26 已搬完。規則的現行定義在 `app/eslint/architecture.js`，本文件保留當時的對照表，方便用舊路徑找檔案。路徑都相對於 `app/`。
+狀態：2026-12-26 已搬完。規則的現行定義在 `app/eslint/architecture.js`，本文件保留當時的對照表，方便用舊路徑找檔案。2026-12-27 又統一過一次檔名（service 只剩 `XxxService` 與 camelCase、跨領域的 controller 輔助模組搬到 `controller/common/`），下面的規則 4 與對照表是那之前的狀態。路徑都相對於 `app/`。
 
 ## 規則
 

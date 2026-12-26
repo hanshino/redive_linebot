@@ -3,7 +3,7 @@ import * as Guild from "../../../model/group/Guild";
 import * as MessageRecord from "../../../model/group/MessageRecord";
 import type { MessageCounter } from "../../../model/group/MessageRecord";
 import * as UserModel from "../../../model/user/User";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis } from "../../../util/redis";
 import { redisKeys } from "../../../util/redisKeys";
 import { fieldsOf } from "../../../util/requestBody";

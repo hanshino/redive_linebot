@@ -2,7 +2,7 @@ import { partial, stub } from "../../__tests__/helpers/partial";
 import * as raceModule from "../../src/model/race/Race";
 import type { RaceRow } from "../../src/model/race/Race";
 import * as RaceServiceModule from "../../src/service/race/RaceService";
-import { DefaultLogger } from "../../src/util/Logger";
+import { DefaultLogger } from "../../src/util/logger";
 import * as RaceAdvance from "../RaceAdvance";
 
 jest.mock("../../src/model/race/Race", () => ({

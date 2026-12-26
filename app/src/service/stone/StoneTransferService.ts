@@ -1,12 +1,12 @@
 // ATM 轉帳：申請放在 Redis，付款人在時限內確認才真的轉出女神石。
 import config from "config";
 import uuid from "uuid-random";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EvaluationResult } from "../achievement/AchievementEngine";
-import * as StoneLedger from "./StoneLedger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../achievement/AchievementEngineService";
+import * as StoneLedgerService from "./StoneLedgerService";
 
 export interface TransferRequest {
   sourceId: string;
@@ -85,9 +85,10 @@ export async function confirmTransfer(transferId: string, userId: string): Promi
   if (sourceId === targetId) return { status: "samePlayer" };
 
   try {
-    await StoneLedger.transfer({ fromUserId: sourceId, toUserId: targetId, amount });
+    await StoneLedgerService.transfer({ fromUserId: sourceId, toUserId: targetId, amount });
   } catch (error) {
-    if (error instanceof StoneLedger.InsufficientStoneError) return { status: "notEnoughMoney" };
+    if (error instanceof StoneLedgerService.InsufficientStoneError)
+      return { status: "notEnoughMoney" };
     // 申請已被領取，不放回去：若交易其實已提交、只是回應沒收到，再確認一次會重複轉帳。
     // 使用者需要重新發起轉帳。
     DefaultLogger.error(error);
@@ -97,7 +98,7 @@ export async function confirmTransfer(transferId: string, userId: string): Promi
     `Transfer ${transferId} success. Source: ${sourceId}, Target: ${targetId}, Amount: ${String(amount)}`
   );
 
-  const { unlocked } = await AchievementEngine.evaluate(sourceId, "atm_transfer", {
+  const { unlocked } = await AchievementEngineService.evaluate(sourceId, "atm_transfer", {
     amount,
   }).catch(() => ({ unlocked: [] }));
   return { status: "transferred", request, unlocked };

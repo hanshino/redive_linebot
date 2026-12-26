@@ -9,7 +9,7 @@ import * as UserModule from "../../../model/user/User";
 import * as AuthSessionServiceModule from "../../../service/user/AuthSessionService";
 import type { SessionProfile } from "../../../util/sessionProfile";
 import * as SponsorshipService from "../../../service/subscription/SponsorshipService";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import type * as ApiModule from "../../api";
 
 // POST /api/owner/sponsorships 的「真實」regression test。

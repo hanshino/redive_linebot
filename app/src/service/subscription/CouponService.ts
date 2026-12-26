@@ -3,9 +3,9 @@ import * as CouponCode from "../../model/subscription/CouponCode";
 import type { CouponRow, NewCouponRow } from "../../model/subscription/CouponCode";
 import * as CouponUsedHistory from "../../model/subscription/CouponUsedHistory";
 import { transaction, type Id, type Transaction } from "../../model/queryBuilder";
-import * as AchievementEngine from "../achievement/AchievementEngine";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import { validateCouponAdd, type CouponAttributes } from "./couponSchema";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 export type CouponErrorCode =
   | "COUPON_INVALID"
@@ -26,7 +26,7 @@ export type RedeemResult =
   | {
       status: "redeemed";
       reward: CouponReward;
-      unlocked: AchievementEngine.EvaluationResult["unlocked"];
+      unlocked: AchievementEngineService.EvaluationResult["unlocked"];
     }
   | { status: "not_found" | "not_yet_available" | "expired" | "already_used" };
 
@@ -85,7 +85,7 @@ async function giveReward(
   const amount = parseInt(String(reward.value), 10);
   // A coupon worth nothing is still redeemed, it just leaves no 分錄.
   if (amount !== 0) {
-    await StoneLedger.grant({ userId, amount, kind: "coupon", ref: coupon.code, trx });
+    await StoneLedgerService.grant({ userId, amount, kind: "coupon", ref: coupon.code, trx });
   }
   return reward;
 }
@@ -120,9 +120,11 @@ export async function redeem({
   });
   if (!reward) return { status: "already_used" };
 
-  const { unlocked } = await AchievementEngine.evaluate(userId, "coupon_redeem", {}).catch(() => ({
-    unlocked: [],
-  }));
+  const { unlocked } = await AchievementEngineService.evaluate(userId, "coupon_redeem", {}).catch(
+    () => ({
+      unlocked: [],
+    })
+  );
   return { status: "redeemed", reward, unlocked };
 }
 

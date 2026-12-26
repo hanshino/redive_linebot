@@ -8,7 +8,7 @@
 
 import * as query from "../../service/topic/query";
 import * as TopicCloudTemplate from "../../templates/topic/TopicCloud";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

@@ -2,14 +2,14 @@ import * as GachaBannerService from "../../service/gacha/GachaBannerService";
 import * as GachaPoolService from "../../service/gacha/GachaPoolService";
 import * as GachaService from "../../service/gacha/GachaService";
 import type { DailyDrawResult } from "../../service/gacha/GachaService";
-import * as StoneLedger from "../../service/stone/StoneLedger";
+import * as StoneLedgerService from "../../service/stone/StoneLedgerService";
 import { genEntryCard, getLiffUri } from "../../templates/common";
 import * as GachaTemplate from "../../templates/gacha/Gacha";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { time } from "../../util/timing";
-import { notifyUnlocks } from "../achievement/unlockNotice";
+import { notifyUnlocks } from "../common/unlockNotice";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -87,7 +87,7 @@ export async function play(
 
   // 進行每日一抽：額度與女神石是否足夠由 GachaService.runDailyDraw 判斷。
   // 這裡讀的餘額只用來顯示在結果卡上。
-  const userOwnStone = await StoneLedger.getBalance(userId);
+  const userOwnStone = await StoneLedgerService.getBalance(userId);
 
   let result: DailyDrawResult;
   try {
@@ -97,7 +97,7 @@ export async function play(
   } catch (err) {
     // 今日額度已用完：改成不入帳的模擬轉蛋
     if (err instanceof GachaService.DailyQuotaExhaustedError) return await normalGacha();
-    if (err instanceof StoneLedger.InsufficientStoneError) {
+    if (err instanceof StoneLedgerService.InsufficientStoneError) {
       return await context.replyText(i18n.__("message.gacha.not_enough_stone"));
     }
     DefaultLogger.warn(

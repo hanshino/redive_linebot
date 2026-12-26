@@ -10,9 +10,9 @@ import * as SigninLedger from "../../model/user/SigninLedger";
 import { transaction, type Executor } from "../../model/queryBuilder";
 import { toUtc8Date, todayUtc8 } from "../../util/date";
 import { errorCodeText } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import * as StoneLedger from "../stone/StoneLedger";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 const PAGE_SIZE = 500;
 
@@ -107,9 +107,9 @@ export async function settleUserDay(
   if (state?.sinceDate !== fixedSinceDate) return { status: "inactive" };
 
   // U6 contract: ensure is autocommit and must happen before opening the effect transaction.
-  await AchievementEngine.ensureUserLock(userId);
+  await AchievementEngineService.ensureUserLock(userId);
   return await transaction<Settlement>(async trx => {
-    await AchievementEngine.lockUserInTransaction(trx, userId);
+    await AchievementEngineService.lockUserInTransaction(trx, userId);
     if (!(await isEligible(trx, userId, questDate))) return { status: "ineligible" };
 
     if (await DailyQuestCompletion.exists(userId, questDate, trx)) return { status: "completed" };
@@ -119,7 +119,7 @@ export async function settleUserDay(
     await DailyQuestCompletion.insert(userId, questDate, trx);
     if (!alreadyPaid) {
       await DailyQuest.insert(userId, questDate, trx);
-      await StoneLedger.grant({
+      await StoneLedgerService.grant({
         userId,
         amount: rewardAmount("daily_quest.reward.itemAmount"),
         kind: "daily_quest",
@@ -132,7 +132,7 @@ export async function settleUserDay(
     if ((await countWeek(trx, userId, questDate, fixedSinceDate)) >= 7) {
       if (!(await DailyQuestWeeklyClaim.exists(userId, weekStart, trx))) {
         await DailyQuestWeeklyClaim.insert(userId, weekStart, trx);
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId,
           amount: rewardAmount("daily_quest.weekly_reward.itemAmount"),
           kind: "daily_quest_weekly",

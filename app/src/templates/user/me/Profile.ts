@@ -20,7 +20,7 @@ import type { IconName } from "../../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
 import { humanNumber } from "../../../util/humanNumber";
 import { CHERRY, PAPER, REWARD, SUCCESS } from "../../common/theme";
-import { buildSubPanel, type SubscriptionPanel } from "./_shared";
+import { buildSubPanel, type SubscriptionPanel } from "./shared";
 
 /** Today's raw XP against the tier limits; without the limits the bar is left out. */
 interface DailyCap {

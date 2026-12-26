@@ -1,6 +1,6 @@
 import "../src/util/loadEnv";
 import * as JankenService from "../src/service/janken/JankenService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export async function main(): Promise<void> {
   DefaultLogger.info("[JankenEscrowRefund] running");

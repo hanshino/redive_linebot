@@ -1,7 +1,7 @@
 import "../src/util/loadEnv";
 import * as JankenSeasonService from "../src/service/janken/JankenSeasonService";
 import type { SeasonEndResult } from "../src/service/janken/JankenSeasonService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export function parseArgv(argv: readonly string[]): {
   note: string | null;

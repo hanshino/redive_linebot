@@ -1,7 +1,7 @@
 import { createClient } from "redis";
 import { envText } from "../../../../util/env";
 import type { BotState } from "../context";
-import { createStateStore, type StateStore } from "../state-store";
+import { createStateStore, type StateStore } from "../stateStore";
 
 interface ChatState {
   userDatas: Record<string, boolean>;

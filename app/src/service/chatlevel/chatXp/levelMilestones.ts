@@ -3,9 +3,9 @@
 
 import * as broadcastQueue from "../../../util/broadcastQueue";
 import { lookUpPlayer } from "../../user/ProfileService";
-import * as Lv100CTA from "../prestigeAnnouncement/Lv100CTA";
-import * as Lv100NoTrialCTA from "../prestigeAnnouncement/Lv100NoTrialCTA";
-import * as Lv50CTA from "../prestigeAnnouncement/Lv50CTA";
+import * as lv100Cta from "../prestigeAnnouncement/lv100Cta";
+import * as lv100NoTrialCta from "../prestigeAnnouncement/lv100NoTrialCta";
+import * as lv50Cta from "../prestigeAnnouncement/lv50Cta";
 import * as PrestigeService from "../PrestigeService";
 
 /** What a settled batch did to a player's level. */
@@ -52,7 +52,7 @@ export async function announce(
   const { prestigeCount } = batchResult;
 
   if (fireLv50) {
-    const flex = Lv50CTA.build({
+    const flex = lv50Cta.build({
       displayName,
       pictureUrl,
       level: batchResult.newLevel,
@@ -69,7 +69,7 @@ export async function announce(
   if (fireLv100) {
     const passedTrialName = await readyTrialName(userId);
     if (passedTrialName !== null) {
-      const flex = Lv100CTA.build({
+      const flex = lv100Cta.build({
         displayName,
         pictureUrl,
         prestigeCount,
@@ -83,7 +83,7 @@ export async function announce(
         payload: { level: 100, prestigeCount, passedTrialName },
       });
     } else {
-      const flex = Lv100NoTrialCTA.build({ displayName, pictureUrl, prestigeCount, liffUri });
+      const flex = lv100NoTrialCta.build({ displayName, pictureUrl, prestigeCount, liffUri });
       await broadcastQueue.pushEvent(groupId, {
         type: "lv_100_no_trial_cta",
         userId,

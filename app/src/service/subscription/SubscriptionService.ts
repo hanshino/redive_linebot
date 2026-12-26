@@ -6,7 +6,7 @@ import type {
 } from "../../model/subscription/SubscribeUser";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 
 /** One entry of subscribe_card.effects. The column is JSON, so `value` is whatever was stored. */
 export interface SubscriptionEffect {

@@ -1,7 +1,7 @@
-import * as AchievementEngine from "../../service/achievement/AchievementEngine";
+import * as AchievementEngineService from "../../service/achievement/AchievementEngineService";
 import * as AchievementService from "../../service/achievement/AchievementService";
 import * as AchievementTemplate from "../../templates/achievement/Achievement";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -16,7 +16,7 @@ function nameOr(displayName: string | undefined, fallback: string): string {
 
 async function showAchievements(context: BotContext): Promise<unknown> {
   const { userId, displayName } = context.event.source;
-  const summary = await AchievementEngine.getUserSummary(userId);
+  const summary = await AchievementEngineService.getUserSummary(userId);
 
   if (summary.unlocked === 0 && summary.nearCompletion.length === 0) {
     return await context.replyText(AchievementTemplate.generateNoDataText());

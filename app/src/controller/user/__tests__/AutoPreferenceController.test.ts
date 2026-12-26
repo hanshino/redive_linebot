@@ -5,7 +5,7 @@ import * as UserAutoPreferenceModule from "../../../model/user/UserAutoPreferenc
 import type { UserAutoPreferenceRow } from "../../../model/user/UserAutoPreference";
 import * as SubscriptionServiceModule from "../../../service/subscription/SubscriptionService";
 import * as GachaServiceModule from "../../../service/gacha/GachaService";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import * as GachaBannerModule from "../../../model/gacha/GachaBanner";
 import type { GachaBannerWithCharacters } from "../../../model/gacha/GachaBanner";
 import * as WorldBossAttackServiceModule from "../../../service/worldboss/WorldBossAttackService";
@@ -41,7 +41,7 @@ jest.mock("../../../service/gacha/GachaService", () => ({
     }
   ),
 }));
-jest.mock("../../../service/stone/StoneLedger", () => ({
+jest.mock("../../../service/stone/StoneLedgerService", () => ({
   getBalance: jest.fn(),
 }));
 jest.mock("../../../model/gacha/GachaBanner", () => ({
@@ -54,7 +54,7 @@ jest.mock("../../../service/worldboss/WorldBossAttackService", () => ({
 const UserAutoPreference = jest.mocked(UserAutoPreferenceModule);
 const SubscriptionService = jest.mocked(SubscriptionServiceModule);
 const GachaService = jest.mocked(GachaServiceModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const GachaBanner = jest.mocked(GachaBannerModule);
 const WorldBossAttackService = jest.mocked(WorldBossAttackServiceModule);
 
@@ -170,7 +170,7 @@ describe("AutoPreferenceController", () => {
     raw.mockResolvedValue([]);
     // Defaults for the newly-added gacha_context lookup — each test may override.
     GachaService.getRemainingDailyQuota.mockResolvedValue({ total: 2, used: 0, remaining: 2 });
-    StoneLedger.getBalance.mockResolvedValue(5000);
+    StoneLedgerService.getBalance.mockResolvedValue(5000);
     GachaBanner.getActiveBannersWithCharacters.mockResolvedValue([]);
     // Defaults for the newly-added world_boss_context lookup.
     WorldBossAttackService.getLoadout.mockResolvedValue(

@@ -10,7 +10,7 @@ import { toUtc8Date } from "../../util/date";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { createAnalyzer, loadStopwords, type Analyzer } from "./analyzer";
-import * as seed from "./dictionary.seed";
+import * as seed from "./dictionarySeed";
 
 const MAX_BATCH = 1000;
 const INSERT_CHUNK = 500;

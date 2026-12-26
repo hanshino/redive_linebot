@@ -1,7 +1,7 @@
 import { knex, type Knex } from "knex";
 import { envText } from "./env";
 import { errorInfo } from "./errorInfo";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 import { attach } from "./queryProfiler";
 
 // 時區約定：連線層明確宣告 +08:00，不依賴容器的 TZ 環境變數。

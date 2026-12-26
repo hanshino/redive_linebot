@@ -19,7 +19,7 @@ import { transaction, type Id, type Transaction } from "../../model/queryBuilder
 import { canonicalPositiveInteger, canonicalUnsignedInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
 import { optionalText } from "../../util/optionalText";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import { createBattleService, type Cycle } from "./WorldBossBattleService";
 import { SEASON_REWARDS } from "./worldBossConfig";
 
@@ -490,7 +490,7 @@ export function createSeasonService({
     if (ledger.paid_at) return;
     await beforePayment({ trx, season, userId: row.user_id, ranking: row.ranking, ledger });
     if (ledger.stone_amount > 0) {
-      await StoneLedger.grant({
+      await StoneLedgerService.grant({
         userId: row.user_id,
         amount: ledger.stone_amount,
         kind: "worldboss_season_reward",
@@ -517,8 +517,8 @@ export function createSeasonService({
       const ranking = await scoreRankingWithDamage(season.id, trx);
       let rewarded = 0;
       let zeroTier = 0;
-      // Paid in the 帳本's lock order, not rank order: see StoneLedger.inLockOrder.
-      for (const row of StoneLedger.inLockOrder(ranking)) {
+      // Paid in the 帳本's lock order, not rank order: see StoneLedgerService.inLockOrder.
+      for (const row of StoneLedgerService.inLockOrder(ranking)) {
         const reward = rewardFor(row.ranking);
         if (reward.stone > 0 || reward.title_key !== null) rewarded += 1;
         else zeroTier += 1;

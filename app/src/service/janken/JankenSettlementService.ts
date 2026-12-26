@@ -16,13 +16,13 @@ import * as JankenPairStats from "../../model/janken/JankenPairStats";
 import type { JankenPairStatsRow } from "../../model/janken/JankenPairStats";
 import * as JankenRating from "../../model/janken/JankenRating";
 import type { JankenRatingRow } from "../../model/janken/JankenRating";
-import * as JankenRecords from "../../model/janken/JankenRecords";
-import type { JankenRecordChanges, JankenSource } from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
+import type { JankenRecordChanges, JankenSource } from "../../model/janken/JankenRecord";
 import * as JankenResult from "../../model/janken/JankenResult";
 import * as UserModel from "../../model/user/User";
 import { transaction, type Transaction } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 const FEE_RATE = config.get<number>("minigame.janken.bet.feeRate");
 const BOUNTY_MIN_BET = config.get<number>("minigame.janken.streak.bountyMinBet");
@@ -384,7 +384,7 @@ async function applyStreaksInTransaction(
   }
 
   if (loserBounty > 0) {
-    await StoneLedger.grant({
+    await StoneLedgerService.grant({
       userId: winnerId,
       amount: loserBounty,
       kind: "janken_bounty_claim",
@@ -499,12 +499,12 @@ async function debitAutoBet(
 
   const balances: number[] = [];
   for (const userId of players) {
-    balances.push(await StoneLedger.lockBalance(userId, trx));
+    balances.push(await StoneLedgerService.lockBalance(userId, trx));
   }
   if (balances.some(balance => balance < candidate)) return 0;
 
   for (const userId of players) {
-    await StoneLedger.deduct({ userId, amount: candidate, kind: "janken_auto_bet", trx });
+    await StoneLedgerService.deduct({ userId, amount: candidate, kind: "janken_auto_bet", trx });
   }
   return candidate;
 }
@@ -558,12 +558,17 @@ export async function settleMatchInTransaction(
   if (betAmount > 0) {
     if (isDraw) {
       for (const userId of players) {
-        await StoneLedger.grant({ userId, amount: betAmount, kind: "janken_bet_refund", trx });
+        await StoneLedgerService.grant({
+          userId,
+          amount: betAmount,
+          kind: "janken_bet_refund",
+          trx,
+        });
       }
     } else {
       const { winnerGets, fee } = calculateBetSettlement(betAmount, "win");
       betFee = fee;
-      await StoneLedger.grant({
+      await StoneLedgerService.grant({
         userId: winnerId,
         amount: winnerGets,
         kind: "janken_bet_win",
@@ -572,7 +577,7 @@ export async function settleMatchInTransaction(
     }
   }
 
-  await JankenRecords.create(
+  await JankenRecord.create(
     {
       id: matchId,
       user_id: p1UserId,
@@ -626,7 +631,7 @@ export async function settleMatchInTransaction(
     matchDetails.bounty_won = streakResult.loserBounty;
   }
   if (Object.keys(matchDetails).length > 0) {
-    await JankenRecords.update(matchId, matchDetails, trx);
+    await JankenRecord.update(matchId, matchDetails, trx);
   }
 
   // 自動配對：participant completed 與結算同 commit；成就事件只進 outbox（KTD4），不呼叫成就引擎

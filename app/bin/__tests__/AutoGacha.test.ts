@@ -5,7 +5,7 @@ import { mysql } from "../../src/util/mysql";
 import type { PoolCharacter } from "../../src/model/gacha/GachaPool";
 import * as GachaServiceModule from "../../src/service/gacha/GachaService";
 import * as SubscriptionServiceModule from "../../src/service/subscription/SubscriptionService";
-import * as StoneLedgerModule from "../../src/service/stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../src/service/stone/StoneLedgerService";
 import * as GachaBannerModule from "../../src/model/gacha/GachaBanner";
 import * as AutoGacha from "../AutoGacha";
 import { partial } from "../../__tests__/helpers/partial";
@@ -52,7 +52,7 @@ jest.mock("../../src/service/gacha/GachaService", () => ({
 jest.mock("../../src/service/subscription/SubscriptionService", () => ({
   hasEffect: jest.fn(),
 }));
-jest.mock("../../src/service/stone/StoneLedger", () => ({
+jest.mock("../../src/service/stone/StoneLedgerService", () => ({
   InsufficientStoneError: class InsufficientStoneError extends Error {},
 }));
 jest.mock("../../src/model/gacha/GachaBanner", () => ({
@@ -62,7 +62,7 @@ jest.mock("../../src/model/gacha/GachaBanner", () => ({
 const config = jest.requireMock<{ __reset: () => void }>("config");
 const GachaService = jest.mocked(GachaServiceModule);
 const SubscriptionService = jest.mocked(SubscriptionServiceModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const GachaBanner = jest.mocked(GachaBannerModule);
 
 const EUROPE_BANNER = { id: 1, type: "europe", cost: 5000 };
@@ -248,7 +248,11 @@ describe("AutoGacha cron", () => {
       GachaService.runDailyDraw
         .mockResolvedValueOnce(makeResult())
         .mockRejectedValueOnce(
-          new StoneLedger.InsufficientStoneError({ userId: "Umix", balance: 0, amount: 3000 })
+          new StoneLedgerService.InsufficientStoneError({
+            userId: "Umix",
+            balance: 0,
+            amount: 3000,
+          })
         )
         .mockResolvedValueOnce(makeResult());
       const counters = { success: 0, failed: 0, skipped: 0 };
@@ -314,7 +318,7 @@ describe("AutoGacha cron", () => {
         remaining: 1,
       });
       GachaService.runDailyDraw.mockRejectedValueOnce(
-        new StoneLedger.InsufficientStoneError({ userId: "Upoor", balance: 0, amount: 5000 })
+        new StoneLedgerService.InsufficientStoneError({ userId: "Upoor", balance: 0, amount: 5000 })
       );
       const counters = { success: 0, failed: 0, skipped: 0 };
       await AutoGacha.drawForUser(

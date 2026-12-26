@@ -10,7 +10,7 @@ import {
   type AuthErrorCode,
 } from "../../service/user/AuthSessionService";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { fieldsOf } from "../../util/requestBody";
 import type { SessionProfile } from "../../util/sessionProfile";
 

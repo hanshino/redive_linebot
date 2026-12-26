@@ -5,7 +5,7 @@ import {
 } from "../src/service/system/botEvents/dequeue";
 import { handleChatExp } from "../src/service/chatlevel/chatXp/ingest";
 import { handleTopicAnalysis } from "../src/service/topic/ingest";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 let running = false;
 

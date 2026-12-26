@@ -1,5 +1,5 @@
-import { EMPTY_MENTION_REPLY, createAiResponder, type ChatMessage } from "../AiResponder";
-import type { ConversationEvent, ConversationLog } from "../ConversationLog";
+import { EMPTY_MENTION_REPLY, createAiResponder, type ChatMessage } from "../aiResponder";
+import type { ConversationEvent, ConversationLog } from "../conversationLog";
 import { partial } from "../../../../__tests__/helpers/partial";
 
 function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {

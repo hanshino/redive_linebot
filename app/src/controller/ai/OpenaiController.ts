@@ -1,4 +1,4 @@
-import { defaultAiResponder, type ChatMessage } from "../../service/ai/AiResponder";
+import { defaultAiResponder, type ChatMessage } from "../../service/ai/aiResponder";
 import * as umami from "../../util/umami";
 
 interface Mentionee {

@@ -8,10 +8,10 @@ import type { RaceEventRow } from "../../model/race/RaceEvent";
 import * as RaceRunner from "../../model/race/RaceRunner";
 import type { RunnerProgress, RunnerWithCharacter } from "../../model/race/RaceRunner";
 import { transaction, type Id } from "../../model/queryBuilder";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EvaluationResult } from "../achievement/AchievementEngine";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../achievement/AchievementEngineService";
 import { raceConfig } from "./raceConfig";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 type EventType = "trip" | "swap" | "boost" | "global_slow" | "trip_wire";
 
@@ -144,7 +144,7 @@ export async function placeBet(
   let isAllIn: 0 | 1;
   try {
     isAllIn = await transaction(async trx => {
-      const { balanceBefore } = await StoneLedger.deduct({
+      const { balanceBefore } = await StoneLedgerService.deduct({
         userId,
         amount,
         kind: "race_bet",
@@ -154,14 +154,14 @@ export async function placeBet(
       return balanceBefore === amount ? 1 : 0;
     });
   } catch (e) {
-    if (e instanceof StoneLedger.InsufficientStoneError) {
+    if (e instanceof StoneLedgerService.InsufficientStoneError) {
       return { success: false, error: `女神石不足，目前餘額: ${String(e.balance)}` };
     }
     throw e;
   }
 
   // Evaluated here, after commit, so every entry point (chat command, HTTP) unlocks the same way.
-  const { unlocked } = await AchievementEngine.evaluate(userId, "race_bet_placed", {
+  const { unlocked } = await AchievementEngineService.evaluate(userId, "race_bet_placed", {
     isAllIn,
   }).catch((): EvaluationResult => ({ unlocked: [] }));
 
@@ -262,9 +262,9 @@ export async function settleBets(raceId: number): Promise<SettleResult | undefin
   if (winnerBets.length === 0) {
     const allBets = await RaceBet.listByRace(raceId);
     await transaction(async trx => {
-      for (const bet of StoneLedger.inLockOrder(allBets)) {
+      for (const bet of StoneLedgerService.inLockOrder(allBets)) {
         await RaceBet.setPayout(bet.id, bet.amount, trx);
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId: bet.user_id,
           amount: bet.amount,
           kind: "race_refund",
@@ -282,12 +282,17 @@ export async function settleBets(raceId: number): Promise<SettleResult | undefin
   const payoutOf = (amount: number): number => Math.floor(prizePool * (amount / winnerTotal));
 
   await transaction(async trx => {
-    for (const bet of StoneLedger.inLockOrder(winnerBets)) {
+    for (const bet of StoneLedgerService.inLockOrder(winnerBets)) {
       const payout = payoutOf(bet.amount);
       await RaceBet.setPayout(bet.id, payout, trx);
       // A tiny stake against a large pool can floor to 0: the bet is settled, nothing is granted.
       if (payout > 0) {
-        await StoneLedger.grant({ userId: bet.user_id, amount: payout, kind: "race_payout", trx });
+        await StoneLedgerService.grant({
+          userId: bet.user_id,
+          amount: payout,
+          kind: "race_payout",
+          trx,
+        });
       }
     }
 
@@ -298,7 +303,7 @@ export async function settleBets(raceId: number): Promise<SettleResult | undefin
   await Promise.all(
     winnerBets.map(async bet => {
       const odds = bet.amount > 0 ? payoutOf(bet.amount) / bet.amount : 0;
-      await AchievementEngine.evaluate(bet.user_id, "race_bet_won", { odds }).catch(
+      await AchievementEngineService.evaluate(bet.user_id, "race_bet_won", { odds }).catch(
         () => undefined
       );
     })

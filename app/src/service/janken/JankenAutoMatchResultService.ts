@@ -6,7 +6,7 @@ import moment from "moment";
 import * as JankenAutoMatchParticipant from "../../model/janken/JankenAutoMatchParticipant";
 import type { JankenAutoMatchParticipantRow } from "../../model/janken/JankenAutoMatchParticipant";
 import * as JankenAutoMatchRun from "../../model/janken/JankenAutoMatchRun";
-import * as JankenRecords from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
 import * as JankenResult from "../../model/janken/JankenResult";
 import * as SubscribeUser from "../../model/subscription/SubscribeUser";
 import * as UserAutoPreference from "../../model/user/UserAutoPreference";
@@ -72,7 +72,7 @@ async function completedResult(
   const unavailable = response(runDate, "failed", "result_unavailable");
   if (matchId === null) return unavailable;
 
-  const record = await JankenRecords.findAutoMatch(matchId);
+  const record = await JankenRecord.findAutoMatch(matchId);
   const ownResult = await JankenResult.findResult(matchId, userId);
   const result = ownResult === undefined ? undefined : RESULT[ownResult];
   if (!record || result === undefined) return unavailable;

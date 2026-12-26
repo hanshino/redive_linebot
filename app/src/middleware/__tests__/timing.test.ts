@@ -1,5 +1,5 @@
 import type * as Bot from "../../lib/bot";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { withTiming, wrapChain } from "../../util/timing";
 
 // Use the real bot chain (setup.ts stubs it for other suites).

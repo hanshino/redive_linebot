@@ -5,7 +5,7 @@ import type { BattleDay } from "../../model/guildbattle/GuildBattleFinish";
 import * as BattleConfigModel from "../../model/guildbattle/GuildBattleConfig";
 import type { BattleConfig } from "../../model/guildbattle/GuildBattleConfig";
 import { transaction } from "../../model/queryBuilder";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { fieldsOf } from "../../util/requestBody";

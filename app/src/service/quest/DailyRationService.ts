@@ -4,8 +4,8 @@ import type { CardKey } from "../../model/subscription/SubscribeCard";
 import * as SubscribeJobLog from "../../model/subscription/SubscribeJobLog";
 import * as SubscribeUser from "../../model/subscription/SubscribeUser";
 import { transaction } from "../../model/queryBuilder";
-import { CustomLogger } from "../../util/Logger";
-import * as StoneLedger from "../stone/StoneLedger";
+import { CustomLogger } from "../../util/logger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 
 const CARD_KEYS: readonly CardKey[] = [
@@ -60,7 +60,7 @@ async function grantForCard(key: CardKey): Promise<void> {
       // The job-log row and the 分錄 commit together: a retry after a crash cannot grant twice.
       await transaction(async trx => {
         await SubscribeJobLog.insert({ user_id: userId, type }, trx);
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId,
           amount: rewardCount,
           kind: "daily_ration",

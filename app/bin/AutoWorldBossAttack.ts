@@ -1,7 +1,7 @@
 import "../src/util/loadEnv";
 import { runNightlyAttacks } from "../src/service/worldboss/WorldBossAutoAttackService";
 import { errorInfo } from "../src/util/errorInfo";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export {
   attackForUser,

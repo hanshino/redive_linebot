@@ -7,7 +7,7 @@ import * as UserModelModule from "../../../model/user/User";
 import express, { type IRoute, type Router } from "express";
 import supertest from "supertest";
 import { throughApi } from "../../../../__tests__/helpers/throughApi";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { toApiError } from "../worldBossApi";
 import * as adminHandlers from "../WorldBossAdminHandler";
 import * as publicHandlers from "../WorldBossPublicHandler";

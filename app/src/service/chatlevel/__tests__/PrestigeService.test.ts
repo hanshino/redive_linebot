@@ -10,8 +10,8 @@ import * as UserPrestigeHistory from "../../../model/chatlevel/UserPrestigeHisto
 import type { UserPrestigeHistoryRow } from "../../../model/chatlevel/UserPrestigeHistory";
 import * as UserPrestigeTrial from "../../../model/chatlevel/UserPrestigeTrial";
 import type { UserPrestigeTrialRow } from "../../../model/chatlevel/UserPrestigeTrial";
-import * as AchievementEngine from "../../achievement/AchievementEngine";
-import type { UnlockByKeyResult } from "../../achievement/AchievementEngine";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
+import type { UnlockByKeyResult } from "../../achievement/AchievementEngineService";
 import * as chatUserState from "../chatUserState";
 import * as PrestigeService from "../PrestigeService";
 import * as broadcastQueue from "../../../util/broadcastQueue";
@@ -1333,7 +1333,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
       reward_meta: { type: "trigger_achievement", achievement_slug: "prestige_departure" },
     });
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValueOnce(partial<UnlockByKeyResult>({ unlocked: true }));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
@@ -1354,7 +1354,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
       },
     });
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValueOnce(partial<UnlockByKeyResult>({ unlocked: true }));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
@@ -1371,7 +1371,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
       reward_meta: { type: "permanent_xp_multiplier", value: 0.1 },
     });
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.checkTrialCompletion("Uabc", "Gg");
@@ -1389,7 +1389,7 @@ describe("PrestigeService.checkTrialCompletion — achievement trigger", () => {
     });
     // unlockByKey itself never throws (it catches internally), so we just
     // assert trial-pass state commits regardless of award outcome.
-    jest.spyOn(AchievementEngine, "unlockByKey").mockResolvedValueOnce({
+    jest.spyOn(AchievementEngineService, "unlockByKey").mockResolvedValueOnce({
       unlocked: false,
       reason: "error",
     });
@@ -1448,7 +1448,7 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
   it("unlocks breeze + torrent + solitude when awakening with build {1,2,3,4,5}", async () => {
     arrangeAwakeningWith([1, 2, 3, 4], 5);
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.prestige("Uold", 5);
@@ -1462,7 +1462,7 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
   it("unlocks temperature when awakening with build containing both 6 and 7", async () => {
     arrangeAwakeningWith([1, 2, 3, 6], 7);
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     await PrestigeService.prestige("Uold", 7);
@@ -1512,7 +1512,7 @@ describe("PrestigeService.prestige — awakening build-combo trigger", () => {
     redis.get.mockResolvedValueOnce("Gg");
 
     const unlockSpy = jest
-      .spyOn(AchievementEngine, "unlockByKey")
+      .spyOn(AchievementEngineService, "unlockByKey")
       .mockResolvedValue(partial<UnlockByKeyResult>({}));
 
     const result = await PrestigeService.prestige("Umid", 4);

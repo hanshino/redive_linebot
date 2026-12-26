@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { performance } from "node:perf_hooks";
 import { envText } from "./env";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 import * as queryProfiler from "./queryProfiler";
 
 /** Every middleware declares its own part of the bot context, so only that much is common. */

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import axios from "axios";
 import { envText } from "../../util/env";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import type { SessionProfile } from "../../util/sessionProfile";

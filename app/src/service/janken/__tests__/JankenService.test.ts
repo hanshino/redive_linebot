@@ -4,7 +4,7 @@ import * as JankenService from "../JankenService";
 import { mysql } from "../../../util/mysql";
 import { redis as redisClient } from "../../../util/redis";
 
-jest.mock("../../stone/StoneLedger", () => ({
+jest.mock("../../stone/StoneLedgerService", () => ({
   grant: jest.fn().mockResolvedValue(undefined),
   deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
   transfer: jest.fn(),

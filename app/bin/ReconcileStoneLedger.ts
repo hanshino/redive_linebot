@@ -8,8 +8,11 @@
  * Exits 1 when anything disagrees. Read-only.
  */
 import "../src/util/loadEnv";
-import { reconcile, reconcileAndClose } from "../src/service/stone/StoneLedgerReconciliation";
-import { DefaultLogger } from "../src/util/Logger";
+import {
+  reconcile,
+  reconcileAndClose,
+} from "../src/service/stone/StoneLedgerReconciliationService";
+import { DefaultLogger } from "../src/util/logger";
 
 export { reconcile };
 

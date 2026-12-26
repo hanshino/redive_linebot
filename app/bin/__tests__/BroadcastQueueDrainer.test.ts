@@ -1,6 +1,6 @@
 import { redis } from "../../src/util/redis";
 import * as broadcastQueueModule from "../../src/util/broadcastQueue";
-import { DefaultLogger } from "../../src/util/Logger";
+import { DefaultLogger } from "../../src/util/logger";
 import { main } from "../BroadcastQueueDrainer";
 
 jest.mock("../../src/util/broadcastQueue", () => ({

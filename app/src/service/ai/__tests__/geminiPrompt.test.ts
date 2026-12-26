@@ -4,7 +4,7 @@ import {
   buildSystemInstruction,
   cleanModelReply,
   formatConversationTurn,
-} from "../GeminiPrompt";
+} from "../geminiPrompt";
 
 describe("GeminiPrompt", () => {
   it("formats a group turn as a single safe transcript line", () => {

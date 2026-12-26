@@ -10,7 +10,7 @@ import * as Character from "../../model/character/Character";
 import type { CharacterInfo } from "../../model/character/Character";
 import * as UnitProfile from "../../model/character/UnitProfile";
 import { transaction } from "../../model/queryBuilder";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 const MAX_STAR = 5;
 // The configured cost of a step is in units of ten 女神石.
@@ -121,7 +121,7 @@ async function prepare({
 export async function quoteRankUp(request: RankUpRequest): Promise<RankUpQuote> {
   const prepared = await prepare(request);
   if (prepared.status !== "ok") return prepared;
-  const balance = await StoneLedger.getBalance(request.userId);
+  const balance = await StoneLedgerService.getBalance(request.userId);
   return { ...prepared, status: balance < prepared.cost ? "not_enough_stone" : "quote" };
 }
 
@@ -136,8 +136,8 @@ export async function rankUp(request: RankUpRequest): Promise<RankUpResult> {
     await transaction(async trx => {
       // A zero amount is not a 分錄. Should a step ever be configured as free, still take the
       // 餘額 lock, which is what serialises this player's rank-ups.
-      if (cost > 0) await StoneLedger.deduct({ userId, amount: cost, kind: "rank_up", trx });
-      else await StoneLedger.lockBalance(userId, trx);
+      if (cost > 0) await StoneLedgerService.deduct({ userId, amount: cost, kind: "rank_up", trx });
+      else await StoneLedgerService.lockBalance(userId, trx);
       // The 餘額 lock serialises this player's rank-ups: re-read the star under it so a
       // concurrent request that already ranked this character up is not paid for twice.
       const current = await Inventory.findStarForUpdate(userId, character.itemId, trx);
@@ -145,7 +145,7 @@ export async function rankUp(request: RankUpRequest): Promise<RankUpResult> {
       await Inventory.setStar(userId, character.itemId, toStar, trx);
     });
   } catch (error) {
-    if (error instanceof StoneLedger.InsufficientStoneError) {
+    if (error instanceof StoneLedgerService.InsufficientStoneError) {
       return { ...prepared, status: "not_enough_stone" };
     }
     if (error instanceof StaleCharacterError) return { ...prepared, status: "changed" };

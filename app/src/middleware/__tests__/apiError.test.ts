@@ -5,7 +5,7 @@ import { partial, stub } from "../../../__tests__/helpers/partial";
 import { apiErrorHandler, translateErrors, type ErrorTranslation } from "../apiError";
 import { ApiError, INTERNAL_ERROR_BODY } from "../../util/ApiError";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 
 function appWith(build: (router: Router) => void) {
   const app = express();

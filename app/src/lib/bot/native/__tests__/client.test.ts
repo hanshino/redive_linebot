@@ -3,7 +3,7 @@ import type * as LineSdk from "@line/bot-sdk";
 import { partial, stub } from "../../../../../__tests__/helpers/partial";
 import { createLineClient, getClient as getSharedClient, type LineClient } from "../client";
 import type * as ClientModule from "../client";
-import { createStateStore, type StateRedis } from "../state-store";
+import { createStateStore, type StateRedis } from "../stateStore";
 
 const createApi = () => ({
   getProfile: jest.fn(),

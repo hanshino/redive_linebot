@@ -2,7 +2,7 @@
 import { getClient } from "../../lib/bot";
 import * as broadcastQueue from "../../util/broadcastQueue";
 import type { BroadcastMessage, DrainResult } from "../../util/broadcastQueue";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import * as replyTokenQueue from "../../util/replyTokenQueue";

@@ -6,7 +6,7 @@ import * as WorldBossRound from "../../model/worldboss/WorldBossRound";
 import type { RoundWithBoss } from "../../model/worldboss/WorldBossRound";
 import type { Id } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 import * as AttackService from "./WorldBossAttackService";
 import type { Loadout } from "./WorldBossAttackService";

@@ -3,7 +3,7 @@ import type configModule from "config";
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import { todayUtc8 } from "../../../util/date";
 import * as Service from "../ChatWeatherService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 
@@ -105,7 +105,7 @@ describe("ChatWeatherService", () => {
       weather_date: TODAY,
     });
     expect(prot).toHaveLength(1);
-    const bal = await StoneLedger.getBalance(USER);
+    const bal = await StoneLedgerService.getBalance(USER);
     expect(bal).toBe(70); // 100 - 30
   });
 
@@ -127,7 +127,7 @@ describe("ChatWeatherService", () => {
       weather_date: TODAY,
     });
     expect(prot).toHaveLength(0);
-    const bal = await StoneLedger.getBalance(USER);
+    const bal = await StoneLedgerService.getBalance(USER);
     expect(bal).toBe(10);
   });
 

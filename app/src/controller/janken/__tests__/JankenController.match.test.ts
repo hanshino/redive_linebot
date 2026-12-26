@@ -10,14 +10,14 @@ import type {
 import * as jankenTemplate from "../../../templates/janken/Janken";
 import * as i18n from "../../../util/i18n";
 import type * as JankenControllerModule from "../JankenController";
-import { notifyUnlocks } from "../../achievement/unlockNotice";
+import { notifyUnlocks } from "../../common/unlockNotice";
 
 jest.mock("../../../service/janken/JankenMatchService", () => ({
   startDuel: jest.fn(),
   playDuel: jest.fn(),
   playArena: jest.fn(),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
+jest.mock("../../common/unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/janken/Janken", () => ({
   generateResultCard: jest.fn((args: unknown) => ({ card: "result", args })),
   generateDuelCard: jest.fn((args: unknown) => ({ card: "duel", args })),

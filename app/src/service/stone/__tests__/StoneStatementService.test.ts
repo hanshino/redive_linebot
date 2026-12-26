@@ -4,7 +4,7 @@ import {
   SETUP_TIMEOUT_MS,
 } from "../../../../__tests__/helpers/worldBossFixture";
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
-import * as StoneStatement from "../StoneStatement";
+import * as StoneStatementService from "../StoneStatementService";
 
 const testDatabase = createWorldBossTestDatabase("stone_statement");
 const { mysql } = testDatabase;
@@ -37,10 +37,10 @@ async function write(userId: string, lines: readonly Line[]): Promise<void> {
   await mysql("stone_balance").insert({ user_id: userId, balance });
 }
 
-const linesOf = async (month: string, category?: StoneStatement.Category) =>
-  (await StoneStatement.listEntries(ALICE, { month, ...(category && { category }) })).entries.map(
-    ({ title, detail, amount, balanceAfter }) => [title, detail, amount, balanceAfter]
-  );
+const linesOf = async (month: string, category?: StoneStatementService.Category) =>
+  (
+    await StoneStatementService.listEntries(ALICE, { month, ...(category && { category }) })
+  ).entries.map(({ title, detail, amount, balanceAfter }) => [title, detail, amount, balanceAfter]);
 
 beforeAll(() => testDatabase.setup(), SETUP_TIMEOUT_MS);
 afterAll(() => testDatabase.teardown());
@@ -56,7 +56,7 @@ describe("overview", () => {
     ]);
     await write(BOB, [[`${month(1)}-05 12:00:00`, 9999, "daily_quest"]]);
 
-    await expect(StoneStatement.overview(ALICE)).resolves.toEqual({
+    await expect(StoneStatementService.overview(ALICE)).resolves.toEqual({
       balance: 370,
       months: [
         { month: month(2), income: 500, spent: 200, balance: 300 },
@@ -67,7 +67,10 @@ describe("overview", () => {
   });
 
   it("has no months for a player without 分錄", async () => {
-    await expect(StoneStatement.overview(ALICE)).resolves.toEqual({ balance: 0, months: [] });
+    await expect(StoneStatementService.overview(ALICE)).resolves.toEqual({
+      balance: 0,
+      months: [],
+    });
   });
 });
 
@@ -80,7 +83,7 @@ describe("a month", () => {
       ["2026-04-01 00:00:00", -40, "race_bet"],
     ]);
 
-    await expect(StoneStatement.categoriesOf(ALICE, "2026-03")).resolves.toEqual([
+    await expect(StoneStatementService.categoriesOf(ALICE, "2026-03")).resolves.toEqual([
       { key: "janken", label: "猜拳", net: 240 },
       { key: "other", label: "其他", net: 5000 },
     ]);
@@ -137,7 +140,7 @@ describe("a month", () => {
     const sizes: number[] = [];
     let before: string | undefined;
     do {
-      const page = await StoneStatement.listEntries(ALICE, {
+      const page = await StoneStatementService.listEntries(ALICE, {
         month: "2026-03",
         ...(before !== undefined && { before }),
       });

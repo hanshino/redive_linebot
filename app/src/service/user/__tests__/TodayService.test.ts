@@ -9,7 +9,7 @@ import * as RaceBetModule from "../../../model/race/RaceBet";
 import type { RaceBetRow } from "../../../model/race/RaceBet";
 import * as UserProgressModule from "../../../model/achievement/UserAchievementProgress";
 import type { NearCompletion } from "../../../model/achievement/UserAchievementProgress";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import * as ChatWeatherModule from "../../chatlevel/ChatWeatherService";
 import type { WeatherStatus } from "../../chatlevel/ChatWeatherService";
 import * as JankenAutoMatchResultModule from "../../janken/JankenAutoMatchResultService";
@@ -18,7 +18,7 @@ import * as PrestigeModule from "../../chatlevel/PrestigeService";
 import type { PrestigeStatus } from "../../chatlevel/PrestigeService";
 import * as SigninModule from "../SigninService";
 import type { SigninCalendar } from "../SigninService";
-import * as StoneLedgerModule from "../../stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 import * as TodayService from "../TodayService";
 import * as WorldBossAttackModule from "../../worldboss/WorldBossAttackService";
 import type { Loadout } from "../../worldboss/WorldBossAttackService";
@@ -61,8 +61,10 @@ jest.mock("../../../model/chatlevel/ChatExpUnit", () => {
   };
 });
 // The 帳本 sorts the period's 分錄 into sources for real; only its storage read is faked.
-jest.mock("../../stone/StoneLedger", () => {
-  const actual = jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger");
+jest.mock("../../stone/StoneLedgerService", () => {
+  const actual = jest.requireActual<typeof StoneLedgerServiceModule>(
+    "../../stone/StoneLedgerService"
+  );
   return {
     getBalance: jest.fn(),
     incomeBySource: jest.fn(() => Promise.resolve(actual.groupIncome(mockEarnedRows))),
@@ -82,7 +84,7 @@ const JankenAutoMatchResultService = jest.mocked(JankenAutoMatchResultModule);
 const UserProgressModel = jest.mocked(UserProgressModule);
 const PublicMarketModel = jest.mocked(PublicMarketModule);
 const ChatExpUnit = jest.mocked(ChatExpUnitModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 
 const SIGNIN: SigninCalendar = {
   month: "2026-12",
@@ -111,7 +113,7 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
     partial<ChatExpUnitRow>({ unit_level: 10, total_exp: 1300 }),
     partial<ChatExpUnitRow>({ unit_level: 11, total_exp: 1573 }),
   ]);
-  StoneLedger.getBalance.mockResolvedValue(500);
+  StoneLedgerService.getBalance.mockResolvedValue(500);
   SigninService.getCalendar.mockResolvedValue(SIGNIN);
   XpHistoryService.buildSummary.mockResolvedValue(
     partial<XpSummary>({

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as GuildService from "../../service/group/GuildService";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 
 /** 群組說話排行. A failure still answers 200; the client reads `status`. */
 export async function getRankDatas(req: Request, res: Response): Promise<void> {

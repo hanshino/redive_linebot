@@ -11,7 +11,7 @@ import "./src/router/socket";
 // After the routers: loading the app sets the default timeout of axios, which a client created
 // earlier does not get.
 import { App } from "./src/app";
-import { HandleError } from "./_error";
+import { HandleError } from "./errorHandler";
 import { initialState } from "./bot.config";
 import { envText } from "./src/util/env";
 import { errorInfo } from "./src/util/errorInfo";

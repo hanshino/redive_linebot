@@ -5,7 +5,7 @@ import type {
   PrincessCharacter,
 } from "../../model/gacha/GachaPool";
 import type { Id } from "../../model/queryBuilder";
-import { filterPool } from "./gachaDrawUtil";
+import { filterPool } from "./gachaDraw";
 
 /** Every character, whatever pool it is in. */
 export async function listCharacters(): Promise<PoolCharacter[]> {

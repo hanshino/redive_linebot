@@ -11,7 +11,7 @@ import type { RaceRow } from "../../model/race/Race";
 import * as RaceBetModel from "../../model/race/RaceBet";
 import * as UserProgressModel from "../../model/achievement/UserAchievementProgress";
 import { todayUtc8 } from "../../util/date";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as ChatWeatherService from "../chatlevel/ChatWeatherService";
 import { describeEffects } from "../chatlevel/chatXp/weatherEffects";
 import * as JankenAutoMatchResultService from "../janken/JankenAutoMatchResultService";
@@ -19,8 +19,8 @@ import type { AutoMatchDetail, AutoMatchResult } from "../janken/JankenAutoMatch
 import * as PrestigeService from "../chatlevel/PrestigeService";
 import * as SigninService from "./SigninService";
 import type { SigninCalendar } from "./SigninService";
-import * as StoneLedger from "../stone/StoneLedger";
-import type { Income } from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
+import type { Income } from "../stone/StoneLedgerService";
 import * as WorldBossAttackService from "../worldboss/WorldBossAttackService";
 import * as WorldBossBattleService from "../worldboss/WorldBossBattleService";
 import * as WorldBossSeasonService from "../worldboss/WorldBossSeasonService";
@@ -153,7 +153,7 @@ async function section<T, F>(name: string, fn: () => Promise<T> | T, fallback: F
 async function buildMe(userId: string): Promise<MeSection> {
   const [status, godStones] = await Promise.all([
     PrestigeService.getPrestigeStatus(userId),
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
   ]);
   const level = status.currentLevel;
   const active = status.activeTrial;
@@ -361,7 +361,7 @@ export async function build(userId: string, now = new Date()): Promise<Today> {
       section("worldBoss", () => buildWorldBoss(userId), null),
       section("race", () => buildRace(userId), null),
       section("janken", () => buildJanken(userId), null),
-      section("earned", () => StoneLedger.incomeBySource(userId, range), {
+      section("earned", () => StoneLedgerService.incomeBySource(userId, range), {
         total: 0,
         bySource: [],
       }),

@@ -1,6 +1,6 @@
 import * as JankenAutoMatchOutboxService from "../src/service/janken/JankenAutoMatchOutboxService";
 import type { DrainResult } from "../src/service/janken/JankenAutoMatchOutboxService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export async function main(): Promise<DrainResult> {
   const result = await JankenAutoMatchOutboxService.drain();

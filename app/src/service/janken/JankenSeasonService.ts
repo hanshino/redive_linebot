@@ -4,7 +4,7 @@ import * as JankenSeason from "../../model/janken/JankenSeason";
 import * as JankenSeasonSnapshot from "../../model/janken/JankenSeasonSnapshot";
 import * as UserModel from "../../model/user/User";
 import { transaction } from "../../model/queryBuilder";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as JankenRewardService from "./JankenRewardService";
 
 export interface SeasonEndResult {

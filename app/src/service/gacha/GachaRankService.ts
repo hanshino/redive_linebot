@@ -4,7 +4,7 @@ import * as UserModel from "../../model/user/User";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { fetchLineDisplayName } from "../user/ProfileService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 interface CollectedRankRow {
   userId: string;
@@ -80,7 +80,7 @@ const STONE_RANK_SIZE = 10;
 export async function getPublicStoneRank(): Promise<
   { amount: Amount; displayName: string; pictureUrl: string | null }[]
 > {
-  const rank = await StoneLedger.topBalances({ limit: STONE_RANK_SIZE });
+  const rank = await StoneLedgerService.topBalances({ limit: STONE_RANK_SIZE });
   // Batch-resolve displayName once (DB-backed cache, no LINE call) instead of
   // one LINE profile fetch per ranked user.
   const profiles = await UserModel.getProfiles(rank.map(row => row.userId));

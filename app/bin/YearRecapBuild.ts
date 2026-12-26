@@ -5,7 +5,7 @@
 import "../src/util/loadEnv";
 import { format } from "node:util";
 import * as YearRecapService from "../src/service/yearrecap/YearRecapService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export {
   assemble,

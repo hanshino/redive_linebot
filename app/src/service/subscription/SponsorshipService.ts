@@ -15,7 +15,7 @@ import * as UserModel from "../../model/user/User";
 import type { UserDisplay } from "../../model/user/User";
 import { transaction } from "../../model/queryBuilder";
 import { driverErrorCode, errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import * as SubscribeCardCouponService from "./SubscribeCardCouponService";
 
 // 與 SubscribeCardCouponService 的既有 CLI 門檻對齊（見 app/bin/IssueSubscribeCard.ts）。

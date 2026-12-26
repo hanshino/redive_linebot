@@ -2,7 +2,7 @@
 // queued, then looked up on LINE a batch at a time.
 import * as line from "../../lib/line";
 import * as Guild from "../../model/group/Guild";
-import { CustomLogger } from "../../util/Logger";
+import { CustomLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { fieldsOf } from "../../util/requestBody";

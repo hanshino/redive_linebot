@@ -6,7 +6,7 @@ import {
   writeProfileToRedis,
 } from "../service/user/ProfileService";
 import { errorInfo } from "../util/errorInfo";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 import { fieldsOf } from "../util/requestBody";
 
 interface Source {

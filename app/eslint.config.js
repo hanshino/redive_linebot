@@ -7,8 +7,9 @@ const arch = require("./eslint/arch-plugin");
 const architecture = require("./eslint/architecture");
 
 // 女神石 is money, not a 物品: every read or change of a 餘額 goes through the 帳本
-// (src/service/stone/StoneLedger). See docs/adr/0001-currency-ledger-separate-from-items.md.
-const LEDGER_ONLY = "女神石 rows belong to the 帳本: use src/service/stone/StoneLedger instead.";
+// (src/service/stone/StoneLedgerService). See docs/adr/0001-currency-ledger-separate-from-items.md.
+const LEDGER_ONLY =
+  "女神石 rows belong to the 帳本: use src/service/stone/StoneLedgerService instead.";
 
 // The 帳本's own tables: 分錄 are append-only and the 餘額 row moves with them, which only
 // holds while one module writes both.

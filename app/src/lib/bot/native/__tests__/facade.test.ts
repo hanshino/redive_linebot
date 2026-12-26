@@ -104,7 +104,7 @@ test("native selects once and does not load the removed engine, server, or Redis
     const loaded = Object.keys(require.cache).map(p => p.split('?')[0]);
     assert(loaded.some(p => /\\/native\\/client\\.[jt]s$/.test(p)));
     assert(!loaded.some(p => p.includes('/node_modules/bottender/')));
-    assert(!loaded.some(p => /\\/(native\\/(server|state-store)|util\\/redis)\\.[jt]s$/.test(p)));
+    assert(!loaded.some(p => /\\/(native\\/(server|stateStore)|util\\/redis)\\.[jt]s$/.test(p)));
     console.log('isolated native ok');
   `,
     ],

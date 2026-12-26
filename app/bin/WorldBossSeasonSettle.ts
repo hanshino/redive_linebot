@@ -1,7 +1,7 @@
 import "../src/util/loadEnv";
 import * as service from "../src/service/worldboss/WorldBossSeasonService";
 import type { SettlementResult } from "../src/service/worldboss/WorldBossSeasonService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export async function main(): Promise<SettlementResult[]> {
   const results = await service.settleExpiredSeasons();

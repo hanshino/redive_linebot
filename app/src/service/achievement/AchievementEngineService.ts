@@ -20,11 +20,11 @@ import type {
 import * as UserModel from "../../model/user/User";
 import { transaction, type Transaction } from "../../model/queryBuilder";
 import { todayUtc8 } from "../../util/date";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { toPublic, toPublicList, type PublicView } from "./achievementPublicView";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 /** What happened, as the caller of evaluate() tells it. Each strategy reads the fields it knows. */
 export type EventContext = Readonly<Record<string, unknown>>;
@@ -497,7 +497,7 @@ async function unlockAchievementInTransaction(
   if (!created) return false;
 
   if (achievement.reward_stones > 0) {
-    await StoneLedger.grant({
+    await StoneLedgerService.grant({
       userId,
       amount: achievement.reward_stones,
       kind: "achievement_reward",

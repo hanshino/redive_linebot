@@ -6,11 +6,11 @@ import path from "node:path";
 import { config as loadEnv } from "dotenv";
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
-import type * as JankenRecordsModule from "../../../model/janken/JankenRecords";
+import type * as JankenRecordModule from "../../../model/janken/JankenRecord";
 import type * as JankenResultModule from "../../../model/janken/JankenResult";
 import { redis as redisClient } from "../../../util/redis";
 import type * as JankenServiceModule from "../JankenService";
-import type * as StoneLedgerModule from "../../stone/StoneLedger";
+import type * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 
 loadEnv({ path: path.resolve(__dirname, "../../../../../.env") });
 const dbHost = process.env["DB_HOST"] ?? "";
@@ -30,10 +30,12 @@ const JankenService = jest.requireActual<typeof JankenServiceModule>("../JankenS
 const JankenResult = jest.requireActual<typeof JankenResultModule>(
   "../../../model/janken/JankenResult"
 );
-const JankenRecords = jest.requireActual<typeof JankenRecordsModule>(
-  "../../../model/janken/JankenRecords"
+const JankenRecord = jest.requireActual<typeof JankenRecordModule>(
+  "../../../model/janken/JankenRecord"
 );
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger");
+const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../stone/StoneLedgerService"
+);
 const stones = stonesOf(mysql);
 
 jest.setTimeout(60000);
@@ -63,7 +65,7 @@ async function counts(matchId: string) {
 
 /** 模擬手動對戰的 escrow（玩家出拳時已扣款）：pre_escrowed 的前提。 */
 async function preEscrow(_matchId: string, userId: string, amount: number): Promise<void> {
-  await StoneLedger.deduct({ userId, amount, kind: "janken_bet_escrow" });
+  await StoneLedgerService.deduct({ userId, amount, kind: "janken_bet_escrow" });
 }
 
 describe("JankenService settlement core (isolated DB)", () => {
@@ -110,7 +112,7 @@ describe("JankenService settlement core (isolated DB)", () => {
     expect(await ledger(B, "janken_bet_escrow")).toHaveLength(1);
     expect(await ledger(A, "janken_auto_bet")).toHaveLength(0);
 
-    const record = await JankenRecords.find("d-win");
+    const record = await JankenRecord.find("d-win");
     expect(record).toMatchObject({
       source: "manual",
       bet_amount: 1000,
@@ -177,7 +179,7 @@ describe("JankenService settlement core (isolated DB)", () => {
       source: "arena",
     });
     expect(result).toMatchObject({ p1Result: "lose", p2Result: "win", betAmount: 0, betFee: 0 });
-    expect(await JankenRecords.find("arena-1")).toMatchObject({ source: "arena", bet_amount: 0 });
+    expect(await JankenRecord.find("arena-1")).toMatchObject({ source: "arena", bet_amount: 0 });
     expect(await mysql("janken_result").where({ record_id: "arena-1" })).toHaveLength(2);
     // C 沒有 rating 列（非下注 + nonBetK=0 與既有行為一致）
     expect(await mysql("janken_rating").where({ user_id: C }).first()).toBeUndefined();
@@ -211,7 +213,7 @@ describe("JankenService settlement core (isolated DB)", () => {
     ).rejects.toThrow("boom");
     spy.mockRestore();
 
-    expect(await JankenRecords.find("d-rb")).toBeUndefined();
+    expect(await JankenRecord.find("d-rb")).toBeUndefined();
     expect(await mysql("janken_result").where({ record_id: "d-rb" })).toHaveLength(0);
     expect(await balance(A)).toBe(snapshot.a);
     expect(await balance(B)).toBe(snapshot.b);

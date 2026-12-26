@@ -9,9 +9,9 @@ import uuid from "uuid-random";
 import * as JankenRating from "../../model/janken/JankenRating";
 import type { JankenRatingRow } from "../../model/janken/JankenRating";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EvaluationResult } from "../achievement/AchievementEngine";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../achievement/AchievementEngineService";
 import * as JankenService from "./JankenService";
 import type { BetValidation, EscrowResult } from "./JankenService";
 import type { SettledMatch } from "./JankenSettlementService";
@@ -64,11 +64,11 @@ async function conclude({
   const loserUserId = p1Result === "win" ? p2UserId : p1UserId;
   // p2 是被挑戰者（決鬥）或挑戰者（擂台）；有勝負的對局才算一次 janken_challenge。
   const [win, challenge] = await Promise.all([
-    AchievementEngine.evaluate(winnerUserId, "janken_win", {
+    AchievementEngineService.evaluate(winnerUserId, "janken_win", {
       streak: settled.winnerStreak,
       feature: "janken",
     }).catch(noUnlocks),
-    AchievementEngine.evaluate(p2UserId, "janken_challenge", { feature: "janken" }).catch(
+    AchievementEngineService.evaluate(p2UserId, "janken_challenge", { feature: "janken" }).catch(
       noUnlocks
     ),
   ]);

@@ -1,4 +1,4 @@
-// 物品 only, one row per player and item. 女神石 is not a 物品: src/service/stone/StoneLedger.
+// 物品 only, one row per player and item. 女神石 is not a 物品: src/service/stone/StoneLedgerService.
 import type { Insertable, Selectable } from "kysely";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { Inventory as InventoryTable } from "../schema.generated";

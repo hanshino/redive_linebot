@@ -1,7 +1,7 @@
 import * as ChatUserData from "../../model/chatlevel/ChatUserData";
 import * as Inventory from "../../model/inventory/Inventory";
 import * as UserAchievement from "../../model/achievement/UserAchievement";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 // 「我在跨遊戲累積榜的第幾名」：排行榜頁 GET /api/rankings/me 用。
 // 名次 = 分數嚴格比我高的人數 + 1（同分並列），排序規則跟各榜單 API 一致。
@@ -45,7 +45,7 @@ export const queries = {
   },
 
   async godStone(userId: string): Promise<Standing | null> {
-    return await StoneLedger.rankOf(userId);
+    return await StoneLedgerService.rankOf(userId);
   },
 
   async achievement(userId: string): Promise<Standing | null> {

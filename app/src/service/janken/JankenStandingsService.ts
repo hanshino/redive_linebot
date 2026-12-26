@@ -3,7 +3,7 @@
  */
 import * as JankenDailyRewardLog from "../../model/janken/JankenDailyRewardLog";
 import * as JankenRating from "../../model/janken/JankenRating";
-import * as JankenRecords from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
 import * as JankenSeason from "../../model/janken/JankenSeason";
 import * as JankenSeasonSnapshot from "../../model/janken/JankenSeasonSnapshot";
 import { yesterdayUtc8 } from "../../util/date";
@@ -234,7 +234,7 @@ function matchSide(name: string | null, choice: string | null, result: number): 
 }
 
 export async function getRecentMatches(): Promise<RecentMatchItem[]> {
-  const matches = await JankenRecords.getRecentMatches(RECENT_MATCH_LIMIT);
+  const matches = await JankenRecord.getRecentMatches(RECENT_MATCH_LIMIT);
   return matches.map(match => ({
     id: match.id,
     player1: matchSide(match.p1_display_name, match.p1_choice, match.p1_result),
