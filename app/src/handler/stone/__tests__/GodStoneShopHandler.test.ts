@@ -17,9 +17,9 @@ import { partial, stub } from "../../../../__tests__/helpers/partial";
 
 jest.mock("../../../model/inventory/Inventory", () => ({
   // The locking read runs for real, so its SQL reaches the mysql mock.
-  sumAmountForUpdate: jest.requireActual<typeof InventoryModule>(
+  findStarForUpdate: jest.requireActual<typeof InventoryModule>(
     "../../../model/inventory/Inventory"
-  ).sumAmountForUpdate,
+  ).findStarForUpdate,
   fetchUserOwnItems: jest.fn(),
   create: jest.fn(),
 }));
@@ -89,7 +89,7 @@ const exchangeItem = (request: ExchangeRequest, res: FakeResponse) =>
 
 /** 交易內的持有檢查（locking read） */
 const OWNED_SQL =
-  "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ? for update";
+  "select `star` from `inventory` where `userId` = ? and `itemId` = ? limit ? for update";
 const ownedReads = () => raw.mock.calls.filter(([sql]) => sql === OWNED_SQL);
 
 /**
@@ -109,7 +109,7 @@ function stubTrxReads({ balance = 0, owns = false } = {}) {
       if (sql !== OWNED_SQL) return Promise.reject(new Error(`unexpected query: ${sql}`));
       expect(params[0]).toBe(USER);
       order.push(params[1]);
-      return Promise.resolve([[{ amount: owns ? 1 : 0 }]]);
+      return Promise.resolve([owns ? [{ star: 3 }] : []]);
     })
   );
 
@@ -179,16 +179,13 @@ describe("itemCount 信任邊界", () => {
     expect(res.body?.["itemCount"]).toBe(1);
   });
 
-  it("寫入的 itemAmount 用常數 1，不是使用者送來的值", async () => {
+  it("寫入的星數是 gacha_pool 的基礎星數，轉成數字", async () => {
     stubTrxReads({ balance: 5000 });
 
-    await exchangeItem(
-      { profile: { userId: USER }, body: { itemId: 101, itemCount: "1" } },
-      createRes()
-    );
+    await exchangeItem(req(), createRes());
 
     expect(InventoryModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({ itemAmount: 1 }),
+      expect.objectContaining({ userId: USER, itemId: 101, star: 3 }),
       expect.anything()
     );
   });
@@ -248,7 +245,7 @@ describe("商品資料防呆", () => {
     expectNothingWritten();
   });
 
-  it("gacha_pool 查無角色時拒絕（否則 attributes 會寫入 undefined 星數）", async () => {
+  it("gacha_pool 查無角色時拒絕（否則會寫入 undefined 星數）", async () => {
     GachaModel.find.mockResolvedValue(undefined);
     stubTrxReads({ balance: 999999 });
     const res = createRes();

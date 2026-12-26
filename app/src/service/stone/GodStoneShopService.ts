@@ -46,8 +46,8 @@ export async function exchange(userId: string, itemId: number): Promise<Exchange
     // 權威的重複持有檢查。交易外那次是快取式的 fast-path，讀的是自己交易開始前的
     // 快照，兩個並發請求會雙雙看到「還沒有」而各寫入一次，同一角色拿到兩隻。
     // FOR UPDATE 讀最新已提交版本並上鎖，後到的那筆在這裡排隊，醒來就看得到。
-    const owned = await Inventory.sumAmountForUpdate(userId, itemId, trx);
-    if (Number(owned) > 0) return { ok: false, code: "exchanged" };
+    const star = await Inventory.findStarForUpdate(userId, itemId, trx);
+    if (star !== undefined) return { ok: false, code: "exchanged" };
 
     if (godStone < price) return { ok: false, code: "notEnoughGodStone" };
 
@@ -55,8 +55,7 @@ export async function exchange(userId: string, itemId: number): Promise<Exchange
       {
         userId,
         itemId,
-        itemAmount: EXCHANGE_QUANTITY,
-        attributes: JSON.stringify([{ key: "star", value: character.Star }]),
+        star: Number(character.Star),
         note: `god_stone_shop:exchange:${String(itemId)}`,
       },
       trx

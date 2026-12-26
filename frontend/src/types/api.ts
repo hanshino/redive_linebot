@@ -103,10 +103,10 @@ export interface AchievementStat {
   unlock_rate: number;
 }
 
-/** GET /api/inventory — amount 是 SUM() 的字串 */
+/** GET /api/inventory */
 export interface InventoryRow {
   itemId: number;
-  amount: string;
+  star: number;
   name: string;
   headImage: string;
 }

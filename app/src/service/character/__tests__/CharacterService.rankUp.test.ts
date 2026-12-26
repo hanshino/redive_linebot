@@ -41,18 +41,15 @@ async function insertId(table: string, row: object): Promise<number> {
 }
 
 const starOf = async (itemId: number): Promise<unknown> => {
-  const row = await mysql("inventory").where({ userId: ALICE, itemId }).first("attributes");
-  const attributes: { key: string; value: unknown }[] =
-    typeof row.attributes === "string" ? JSON.parse(row.attributes) : row.attributes;
-  return attributes.find(attr => attr.key === "star")?.value;
+  const row = await mysql("inventory").where({ userId: ALICE, itemId }).first("star");
+  return row.star;
 };
 
 async function own(itemId: number, star: number): Promise<void> {
   await mysql("inventory").insert({
     userId: ALICE,
     itemId,
-    itemAmount: 1,
-    attributes: JSON.stringify([{ key: "star", value: star }]),
+    star,
   });
 }
 

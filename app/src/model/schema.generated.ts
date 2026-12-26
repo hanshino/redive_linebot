@@ -653,15 +653,17 @@ export interface GuildMembers {
 }
 
 export interface Inventory {
-  attributes: Json | null;
   createDTM: Generated<Date>;
   ID: Generated<number>;
-  itemAmount: Generated<number>;
   itemId: number;
   /**
    * 新增理由
    */
   note: string | null;
+  /**
+   * 目前星數，1 到 5
+   */
+  star: number;
   userId: string;
 }
 

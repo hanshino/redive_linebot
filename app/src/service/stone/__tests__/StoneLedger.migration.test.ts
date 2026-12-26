@@ -9,6 +9,7 @@ import {
 import { reconcile } from "../../../../bin/ReconcileStoneLedger";
 import * as migration from "../../../../migrations/20261224210758_create_stone_ledger_tables";
 import * as itemsOnly from "../../../../migrations/20261226150818_inventory_items_only";
+import * as starColumn from "../../../../migrations/20261226154818_inventory_star_column";
 import type { StoneLedgerEntry } from "../../../model/schema.generated";
 import * as StoneLedger from "../StoneLedger";
 
@@ -55,6 +56,7 @@ async function migrate(rows: readonly ReturnType<typeof legacy>[]) {
 beforeAll(async () => {
   await testDatabase.setup();
   // The table as this migration found it: a player's 女神石 took many rows.
+  await starColumn.down(mysql);
   await itemsOnly.down(mysql);
 }, SETUP_TIMEOUT_MS);
 afterAll(() => testDatabase.teardown());

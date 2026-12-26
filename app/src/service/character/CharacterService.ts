@@ -5,7 +5,7 @@
 import { format } from "node:util";
 import config from "config";
 import * as Inventory from "../../model/inventory/Inventory";
-import type { OwnedCharacter } from "../../model/inventory/Inventory";
+import type { OwnedItem } from "../../model/inventory/Inventory";
 import * as Character from "../../model/character/Character";
 import type { CharacterInfo } from "../../model/character/Character";
 import * as UnitProfile from "../../model/character/UnitProfile";
@@ -36,13 +36,13 @@ interface RankUpRequest {
 }
 
 interface PreparedRankUp extends RankUpPlan {
-  character: OwnedCharacter;
+  character: OwnedItem;
   fromStar: number;
 }
 
 /** Why there is no rank-up to price. */
 type Unavailable =
-  { status: "not_found" | "multiple_found" } | { status: "rank_max"; character: OwnedCharacter };
+  { status: "not_found" | "multiple_found" } | { status: "rank_max"; character: OwnedItem };
 
 export type RankUpQuote = Unavailable | (PreparedRankUp & { status: "quote" | "not_enough_stone" });
 export type RankUpResult =
@@ -76,27 +76,6 @@ function rankUpSteps(): readonly RankUpStep[] {
   return steps;
 }
 
-function attributeList(stored: unknown): readonly unknown[] {
-  const attributes: unknown = typeof stored === "string" ? JSON.parse(stored) : stored;
-  if (attributes === null || attributes === undefined) return [];
-  if (!Array.isArray(attributes)) throw new TypeError("Character attributes must be a list");
-  return attributes;
-}
-
-function isStar(attribute: unknown): attribute is { key: "star"; value?: unknown } {
-  return (
-    typeof attribute === "object" &&
-    attribute !== null &&
-    "key" in attribute &&
-    attribute.key === "star"
-  );
-}
-
-function starOf(attributes: readonly unknown[]): number | null {
-  const star = attributes.find(isStar);
-  return star ? Number(star.value) : null;
-}
-
 /** @returns null when the star has no rank-up cost configured */
 function planRankUp(fromStar: number, full: boolean): RankUpPlan | null {
   const steps = rankUpSteps();
@@ -115,8 +94,8 @@ function planRankUp(fromStar: number, full: boolean): RankUpPlan | null {
 async function resolveCharacter(
   userId: string,
   name: string
-): Promise<OwnedCharacter | "not_found" | "multiple_found"> {
-  const owned = await Inventory.getAllUserOwnCharacters(userId);
+): Promise<OwnedItem | "not_found" | "multiple_found"> {
+  const owned = await Inventory.listOwned(userId);
   const exact = owned.find(character => character.name === name);
   if (exact) return exact;
   const [first, ...others] = owned.filter(character => character.name.includes(name));
@@ -131,8 +110,8 @@ async function prepare({
 }: RankUpRequest): Promise<Unavailable | (PreparedRankUp & { status: "ok" })> {
   const character = await resolveCharacter(userId, name);
   if (typeof character === "string") return { status: character };
-  const fromStar = starOf(attributeList(character.attributes));
-  if (fromStar === null || fromStar === MAX_STAR) return { status: "rank_max", character };
+  const fromStar = character.star;
+  if (fromStar === MAX_STAR) return { status: "rank_max", character };
   const plan = planRankUp(fromStar, full);
   if (!plan) return { status: "rank_max", character };
   return { status: "ok", character, fromStar, ...plan };
@@ -161,14 +140,9 @@ export async function rankUp(request: RankUpRequest): Promise<RankUpResult> {
       else await StoneLedger.lockBalance(userId, trx);
       // The 餘額 lock serialises this player's rank-ups: re-read the star under it so a
       // concurrent request that already ranked this character up is not paid for twice.
-      const row = await Inventory.findAttributesForUpdate(userId, character.itemId, trx);
-      const current = attributeList(row?.attributes);
-      if (starOf(current) !== fromStar) throw new StaleCharacterError();
-      const attributes = [
-        ...current.filter(attribute => !isStar(attribute)),
-        { key: "star", value: toStar },
-      ];
-      await Inventory.editAttributesByItemId(userId, character.itemId, attributes, trx);
+      const current = await Inventory.findStarForUpdate(userId, character.itemId, trx);
+      if (current !== fromStar) throw new StaleCharacterError();
+      await Inventory.setStar(userId, character.itemId, toStar, trx);
     });
   } catch (error) {
     if (error instanceof StoneLedger.InsufficientStoneError) {

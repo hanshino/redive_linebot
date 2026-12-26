@@ -41,8 +41,7 @@ export const fetchBoard = () =>
   });
 
 /** 我擁有的角色 */
-export const fetchOwned = () =>
-  get<InventoryRow[]>("/api/inventory").then(rows => rows.filter(r => Number(r.amount) > 0));
+export const fetchOwned = () => get<InventoryRow[]>("/api/inventory");
 
 export const fetchPool = () => get<PoolCharacter[]>("/api/inventory/pool");
 

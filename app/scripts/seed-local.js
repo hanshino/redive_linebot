@@ -744,8 +744,7 @@ async function seed() {
       {
         userId: TESTER,
         itemId: c.ID,
-        itemAmount: 1,
-        attributes: JSON.stringify([{ key: "star", value: Number(c.Star) }]),
+        star: Number(c.Star),
         note: TAG,
         createDTM: at(ri(1, 150), ri(0, 23), ri(0, 59)),
       },
@@ -847,8 +846,7 @@ async function seed() {
       chars.map(c => ({
         userId: f.id,
         itemId: c.ID,
-        itemAmount: 1,
-        attributes: JSON.stringify([{ key: "star", value: Number(c.Star) }]),
+        star: Number(c.Star),
         note: TAG,
         createDTM: at(ri(1, 200)),
       }))
@@ -1383,8 +1381,7 @@ async function seed() {
             {
               userId: TESTER,
               itemId: item,
-              itemAmount: 1,
-              attributes: JSON.stringify([{ key: "star", value: Number(p.Star) }]),
+              star: Number(p.Star),
               note: "public_market:buy:" + id,
               createDTM: soldAt,
             },
