@@ -98,7 +98,7 @@ Where the implementation differs from, or adds to, the design above:
 - Two 種類 store a note that did not exist before: private trades (`private_market:buy|sell:<id>`,
   previously no note) and coupons (`coupon:<code>`). Both fall under "其他" in the income breakdown.
 - A zero amount is not a 分錄: free trades, zero-fee remainders and free shop items skip the 帳本.
-- `app/src/service/stoneItemId.js` holds the shared item id for item queries that must leave currency
+- `app/src/service/stoneItemId.js` (since deleted) held the shared item id for item queries that must leave currency
   rows out. The lint rule (`app/eslint.config.js`) rejects selecting or writing those rows elsewhere.
 - `bin/ShapeInventory.js` is untouched and exempt from the lint rule. It collapses a player's 分錄 into
   one row, which erases the passbook history — do not run it; it goes away with step 2.
@@ -114,8 +114,8 @@ Where the implementation differs from, or adds to, the design above:
   its amount, note and timestamp; the 種類 (and ref) is read back from the note, and anything it
   does not recognise (no note, retired features, one-off backfills) is filed under 種類 `legacy`
   with the note kept. It then compares every player's new 餘額 with the old `SUM(itemAmount)`
-  and drops the new tables again if anything differs. The old rows are left where they are, and
-  nothing reads or writes them any more.
+  and drops the new tables again if anything differs. The old rows were left in place until
+  "20261226150818_inventory_items_only.js" (below).
 - **Stored notes are gone for new 分錄**: the 種類 and ref are columns. The income breakdown
   classifies by 種類; `note` is only filled on rows copied from `inventory`.
 - **Idempotent grants** are per 種類, not global: the ref of `daily_ration` is the card (paid every
@@ -126,14 +126,14 @@ Where the implementation differs from, or adds to, the design above:
   by a unique index on (player, 種類, `grant_key`). Once-only grants already in the history keep
   blocking after the switch.
 - **Reconciliation**: `node bin/ReconcileStoneLedger.js` checks that every 餘額 row equals the sum of
-  the player's 分錄 and that every 餘額-after is the running sum. `--legacy` also compares each
-  player with the old `inventory` rows; that only holds until the first 分錄 written after the
-  migration, so it is a cutover check, run with the bot and the worker stopped.
+  the player's 分錄 and that every 餘額-after is the running sum. (A `--legacy` option compared the
+  old `inventory` rows for the cutover; it went with those rows.)
 - **Lint**: the 帳本 tables may only be named in `StoneLedger.js` and the reconciliation script; the
-  `itemId = 999` rule now has no exemption.
+  `itemId = 999` rule had no exemption until it went with the old rows.
 - `bin/ShapeInventory.js` is deleted.
-- **Not done**: deleting the old `itemId = 999` rows. It needs the owner's confirmation, and it
-  makes `--legacy` and the migration's `down` meaningless.
+- **Old rows deleted**: `20261226150818_inventory_items_only.js` checks that every `itemId = 999` row has
+  its 分錄, deletes them, and makes `inventory` one row per player and item. The `itemId = 999`
+  lint rule and `STONE_ITEM_ID` went with them.
 - **Lock order**: a grant now holds the player's 餘額 lock until its transaction ends (it used to
   be a plain insert). A transaction that touches several players takes them in
   `StoneLedger.inLockOrder` — race settlement, world boss season settlement, the janken
@@ -158,6 +158,7 @@ Where the implementation differs from, or adds to, the design above:
 
   A 分錄 written by an old bot after the copy would be lost without any error, and only
   `--legacy` would show it — hence the order above.
+
 - **Point of no return**: the first 分錄 written by the new version. From then on the old
   `inventory` rows are stale, so reverting the code would hand players their pre-cutover 餘額.
   After that point problems are fixed forward.

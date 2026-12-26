@@ -731,7 +731,8 @@ async function seed() {
   }
 
   const pool = await knex("gacha_pool").where({ Is_Princess: "1" }).select("ID", "Name", "Star");
-  const byStar = s => pool.filter(p => String(p.Star) === String(s));
+  const testerHas = new Set(await knex("inventory").where({ userId: TESTER }).pluck("itemId"));
+  const byStar = s => pool.filter(p => String(p.Star) === String(s) && !testerHas.has(p.ID));
   const testerChars = [
     ...shuffle(byStar(1)).slice(0, 14),
     ...shuffle(byStar(2)).slice(0, 12),
@@ -752,7 +753,7 @@ async function seed() {
     );
   }
   add("testerCharacters", testerChars.length);
-  const testerOwned = new Set(testerChars.map(c => c.ID));
+  const testerOwned = new Set([...testerHas, ...testerChars.map(c => c.ID)]);
 
   for (const [i, a] of [6, 11, 22, 45, 54, 58, 65].entries()) {
     if (await knex("user_achievements").where({ user_id: TESTER, achievement_id: a }).first())
@@ -1658,7 +1659,6 @@ async function seed() {
   const gachaRank = await knex("inventory")
     .select("userId")
     .count({ cnt: "itemId" })
-    .where("itemId", "<>", 999)
     .groupBy("userId")
     .orderBy("cnt", "desc")
     .limit(10);

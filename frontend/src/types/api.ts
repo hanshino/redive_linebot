@@ -103,7 +103,7 @@ export interface AchievementStat {
   unlock_rate: number;
 }
 
-/** GET /api/inventory — amount 是 SUM() 的字串；含 itemId 999（女神石） */
+/** GET /api/inventory — amount 是 SUM() 的字串 */
 export interface InventoryRow {
   itemId: number;
   amount: string;

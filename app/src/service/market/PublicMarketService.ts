@@ -5,7 +5,6 @@ import * as GachaPoolModel from "../../model/gacha/GachaPool";
 import { transaction, type Executor } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/Logger";
-import { STONE_ITEM_ID } from "../../util/stoneItemId";
 import * as AchievementEngine from "../achievement/AchievementEngine";
 import { resolveDisplayName } from "../user/ProfileService";
 import * as StoneLedger from "../stone/StoneLedger";
@@ -683,8 +682,7 @@ export async function createListing(
     return { ok: false, code: "INVALID_PRICE" };
   }
 
-  // itemId 999 是女神石本身，不是角色，兩個方向都不准拿來掛單。
-  if (!Number.isInteger(itemId) || itemId <= 0 || itemId === STONE_ITEM_ID) {
+  if (!Number.isInteger(itemId) || itemId <= 0) {
     return { ok: false, code: type === BUY ? "INVALID_ITEM" : "NOT_OWNED" };
   }
 
@@ -760,10 +758,8 @@ export async function cancelListing(id: number, userId: string): Promise<CancelR
  * 2. 收尾的 UPDATE 帶 `WHERE status = 'open'`，受影響列數為 0 就整筆 rollback。
  *    即使 1 因故失效也不可能兩個買家都成功。
  *
- * 鎖序固定為「掛單列 → 買方 999（餘額）→ 買方 itemId（持有）→ 賣方 itemId」。
- * 同一使用者的 inventory 內部也照 itemId 由小到大：999 這個 itemId 比任何角色 ID 都大，
- * 但重點不是數值大小，而是每條路徑都用同一個順序 —— fulfill 沒有買方餘額鎖，
- * 其餘步驟落在同一條序列上，所以兩條路徑交錯執行不會形成環。
+ * 鎖序固定為「掛單列 → 買方餘額 → 買方 itemId（持有）→ 賣方 itemId」。
+ * 重點是每條路徑都用同一個順序 —— fulfill 沒有買方餘額鎖，其餘步驟落在同一條序列上，所以兩條路徑交錯執行不會形成環。
  *
  * 成就結算在 commit 之後（交易外）替買賣雙方結算 trade_complete，與 1 對 1 交易的做法一致。
  *

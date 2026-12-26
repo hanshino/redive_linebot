@@ -8,6 +8,7 @@ import {
 } from "../../../../__tests__/helpers/worldBossFixture";
 import { reconcile } from "../../../../bin/ReconcileStoneLedger";
 import * as migration from "../../../../migrations/20261224210758_create_stone_ledger_tables";
+import * as itemsOnly from "../../../../migrations/20261226150818_inventory_items_only";
 import type { StoneLedgerEntry } from "../../../model/schema.generated";
 import * as StoneLedger from "../StoneLedger";
 
@@ -51,7 +52,11 @@ async function migrate(rows: readonly ReturnType<typeof legacy>[]) {
   await migration.up(mysql);
 }
 
-beforeAll(() => testDatabase.setup(), SETUP_TIMEOUT_MS);
+beforeAll(async () => {
+  await testDatabase.setup();
+  // The table as this migration found it: a player's 女神石 took many rows.
+  await itemsOnly.down(mysql);
+}, SETUP_TIMEOUT_MS);
 afterAll(() => testDatabase.teardown());
 
 describe("stone ledger migration", () => {
@@ -205,7 +210,7 @@ describe("stone ledger migration", () => {
   test("an empty history migrates to an empty 帳本", async () => {
     await migrate([]);
 
-    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({
+    await expect(reconcile(mysql)).resolves.toMatchObject({
       ok: true,
       players: 0,
       entries: 0,
@@ -224,23 +229,15 @@ describe("stone ledger reconciliation", () => {
 
   beforeEach(() => migrate(history));
 
-  test("a fresh migration reconciles with the old rows, player by player", async () => {
-    await expect(reconcile(mysql, { legacy: true })).resolves.toEqual({
+  test("a fresh migration reconciles", async () => {
+    await expect(reconcile(mysql)).resolves.toEqual({
       ok: true,
       players: 3,
       entries: 4,
       total: "413",
       balanceMismatches: { count: 0, sample: [] },
       runningMismatches: { count: 0, sample: [] },
-      legacy: { players: 3, entries: 4, total: "413", playerMismatches: 0, count: 0, sample: [] },
     });
-  });
-
-  test("without --legacy the old rows are not consulted", async () => {
-    await mysql("inventory").where({ userId: BOB }).del();
-
-    await expect(reconcile(mysql)).resolves.toMatchObject({ ok: true, legacy: null });
-    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({ ok: false });
   });
 
   test("catches a 餘額 row that drifted from its 分錄", async () => {
@@ -277,26 +274,6 @@ describe("stone ledger reconciliation", () => {
     expect(Number(report.runningMismatches.sample[0]?.expected)).toBe(380);
   });
 
-  test("catches an old row the 帳本 never received", async () => {
-    await mysql("inventory").insert(legacy(BOB, 1000, "late write"));
-
-    const report = await reconcile(mysql, { legacy: true });
-    expect(report.ok).toBe(false);
-    expect(report.balanceMismatches.count).toBe(0);
-    expect(report.legacy?.playerMismatches).toBe(1);
-    expect(report.legacy?.sample[0]).toMatchObject({ userId: BOB });
-    expect(Number(report.legacy?.sample[0]?.legacyBalance)).toBe(1040);
-    expect(Number(report.legacy?.sample[0]?.balance)).toBe(40);
-  });
-
-  test("catches a player the 帳本 has that the old rows do not", async () => {
-    await mysql("inventory").where({ userId: CAROL }).del();
-
-    const report = await reconcile(mysql, { legacy: true });
-    expect(report.ok).toBe(false);
-    expect(report.legacy?.sample.map(row => row.userId)).toEqual([CAROL]);
-  });
-
   test("lists at most `sample` offenders but counts them all", async () => {
     await mysql("stone_balance").update({ balance: 1 });
 
@@ -325,7 +302,7 @@ describe("stone ledger migration run again", () => {
     expect(await entriesOf(ALICE)).toHaveLength(1);
     expect(await stones.balance(ALICE)).toBe(5);
     expect(await stones.balance(BOB)).toBe(9);
-    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({ ok: true });
+    await expect(reconcile(mysql)).resolves.toMatchObject({ ok: true });
   });
 
   test("redoes a complete copy that was never recorded", async () => {
@@ -333,7 +310,7 @@ describe("stone ledger migration run again", () => {
 
     await migration.up(mysql);
 
-    await expect(reconcile(mysql, { legacy: true })).resolves.toMatchObject({
+    await expect(reconcile(mysql)).resolves.toMatchObject({
       ok: true,
       entries: 1,
     });

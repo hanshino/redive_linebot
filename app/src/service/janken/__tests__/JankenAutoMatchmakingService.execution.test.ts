@@ -580,7 +580,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
       // holder 先把自己「加重」：InnoDB 選 deadlock victim 時偏向回滾持鎖／修改較少的一方，
       // 這裡多寫一批與斷言無關的暫存列，讓執行端成為 victim、真的走到有界重試。
       await holder("inventory").insert(
-        Array.from({ length: 200 }, (_, i) => ({ userId: U("z"), itemId: 1, itemAmount: i }))
+        Array.from({ length: 200 }, (_, i) => ({ userId: U("z"), itemId: i + 1 }))
       );
       await holder("janken_rating").where({ user_id: A }).forUpdate().first();
 

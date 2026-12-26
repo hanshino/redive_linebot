@@ -539,17 +539,6 @@ describe("發布收購單", () => {
     expect(PublicMarketModel.countOpenByRequester).toHaveBeenCalledWith(BUYER, expect.anything());
   });
 
-  it("女神石本身（999）不能拿來發收購單", async () => {
-    const res = await Service.createListing(BUYER, {
-      itemId: 999,
-      price: 1000,
-      orderType: "buy",
-    });
-
-    expect(res).toEqual({ ok: false, code: "INVALID_ITEM" });
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
-  });
-
   it("預扣發生在建單之後，分錄帶得到掛單 id（對帳靠 kind + ref）", async () => {
     stubInventoryReads({ balance: 5000, buyerOwns: false });
     stubCreated(4242);

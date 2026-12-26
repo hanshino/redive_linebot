@@ -2,8 +2,6 @@ import api from "@/lib/api";
 import type { InventoryRow, MarketCharacter, PoolCharacter } from "@/types/api";
 export { stones as stoneText, ago, shortDate } from "@/lib/format";
 
-export const GOD_STONE = 999;
-
 export const get = <T>(url: string, params?: Record<string, unknown>) =>
   api.get<T>(url, { params, skipForbiddenRedirect: true }).then(r => r.data);
 
@@ -42,16 +40,11 @@ export const fetchBoard = () =>
     return [...rows.values()];
   });
 
-/** 我擁有的角色（不含女神石） */
+/** 我擁有的角色 */
 export const fetchOwned = () =>
-  get<InventoryRow[]>("/api/inventory").then(rows =>
-    rows.filter(r => r.itemId !== GOD_STONE && Number(r.amount) > 0)
-  );
+  get<InventoryRow[]>("/api/inventory").then(rows => rows.filter(r => Number(r.amount) > 0));
 
-export const fetchPool = () =>
-  get<PoolCharacter[]>("/api/inventory/pool").then(rows =>
-    rows.filter(r => r.itemId !== GOD_STONE)
-  );
+export const fetchPool = () => get<PoolCharacter[]>("/api/inventory/pool");
 
 export const posInt = (raw: string | null) => {
   const n = Number(raw);
