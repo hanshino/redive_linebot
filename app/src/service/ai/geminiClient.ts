@@ -15,8 +15,11 @@ interface GenAI {
   };
 }
 
+// The SDK defaults to v1 since 3.0, and v1 rejects `systemInstruction` for our model.
+const API_VERSION = "v1beta";
+
 function connect(apiKey: string | undefined): GenAI {
-  return new GoogleGenAI(apiKey === undefined ? {} : { apiKey });
+  return new GoogleGenAI({ apiVersion: API_VERSION, ...(apiKey === undefined ? {} : { apiKey }) });
 }
 
 export function createGeminiClient({
