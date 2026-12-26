@@ -4,6 +4,7 @@ import {
   heading,
   keyValue,
   note,
+  openUri,
   progressBar,
   row,
   statCell,
@@ -14,6 +15,8 @@ import { CHERRY, REWARD, SUCCESS } from "../../common/theme";
 
 interface Wallet {
   godStone: number | string;
+  /** The player's own 帳本; left out on a card about someone else, whose 帳本 is private. */
+  stonesUri?: string | null;
   paidStone: number | string;
 }
 
@@ -51,11 +54,20 @@ function stones(value: number | string): string {
   return Number(value).toLocaleString("en-US");
 }
 
+function stoneCell(value: string, uri: string | null): FlexNode {
+  const name = withStone(note(uri === null ? "女神石" : "女神石帳本 ›", { flex: 0 }), {
+    justifyContent: "center",
+  });
+  const cell = statCell(value, name, REWARD.ink);
+  return uri === null ? cell : { ...cell, action: openUri("看帳本", uri) };
+}
+
 export function build({
   characterCurrent,
   characterTotal,
   starProgress,
   godStone,
+  stonesUri = null,
   paidStone,
   lastRainbowDays,
   lastHasNewDays,
@@ -69,11 +81,7 @@ export function build({
     body: [
       row(
         [
-          statCell(
-            stones(godStone),
-            withStone(note("女神石", { flex: 0 }), { justifyContent: "center" }),
-            REWARD.ink
-          ),
+          stoneCell(stones(godStone), stonesUri),
           statCell(stones(paidStone), "付費贊助", REWARD.ink),
         ],
         { spacing: "sm" }

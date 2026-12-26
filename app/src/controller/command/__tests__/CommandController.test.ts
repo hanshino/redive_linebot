@@ -122,6 +122,8 @@ describe("a member LINE gives no user id for", () => {
     "#我的狀態",
     "#今天天氣",
     "#我的女神石",
+    "#帳本",
+    "#女神石帳本",
     "#新增指令 a b",
     "#三刀出完",
   ])("is told so by %s", async command => {

@@ -35,6 +35,7 @@ interface PlayerContext extends BotContext {
 // v2 合併了頁面：經驗歷程併進說話等級，簽到月曆是首頁的抽屜（舊網址仍有轉址，給舊卡片用）
 const PRESTIGE_LIFF_PATH = "/prestige";
 const SIGNIN_LIFF_PATH = "/?stamps=1";
+const STONES_LIFF_PATH = "/stones";
 
 /** `value`, or `fallback` when it is absent or empty. */
 function textOr(value: string | null | undefined, fallback: string): string {
@@ -67,6 +68,7 @@ export async function showStatus(context: BotContext, props?: { userId?: string 
       pictureUrl: avatarUrl(profile.pictureUrl),
       signinUri: getLiffUri("full", SIGNIN_LIFF_PATH),
       xpHistoryUri: getLiffUri("full", PRESTIGE_LIFF_PATH),
+      stonesUri: userId === source.userId ? getLiffUri("full", STONES_LIFF_PATH) : null,
     });
 
     await time("me.reply", () =>

@@ -376,6 +376,15 @@ describe("showStatus", () => {
     );
   });
 
+  it("links to the 帳本 on the player's own card only", async () => {
+    expect((await render(status())).stonesUri).toMatch(/\/stones$/);
+
+    jest.mocked(buildBubbles).mockClear();
+    jest.spyOn(PrestigeService, "getPrestigeStatus").mockResolvedValue(status());
+    await ChatLevelController.showStatus(privateContext(), { userId: "Uother" });
+    expect(firstCard(buildBubbles).stonesUri).toBeNull();
+  });
+
   it("flags the active trial by its star", async () => {
     const input = await render(
       status({ prestigeCount: 0, activeTrial: { id: 3, star: 3, displayName: "律動" } })

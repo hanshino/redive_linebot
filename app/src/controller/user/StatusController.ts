@@ -1,5 +1,7 @@
 import * as InventoryService from "../../service/inventory/InventoryService";
 import * as StoneLedger from "../../service/stone/StoneLedger";
+import { getLiffUri } from "../../templates/common";
+import * as StoneBalance from "../../templates/stone/StoneBalance";
 import * as i18n from "../../util/i18n";
 import { command } from "../command/tracked";
 
@@ -7,17 +9,21 @@ import { command } from "../command/tracked";
 interface BotContext {
   event: { source: { userId: string } };
   replyText: (message: string) => unknown;
+  replyFlex: (altText: string, contents: object) => unknown;
 }
 
 export const router = [
-  command("status_godstone", /^[.#/](my[-_]?money|我的錢錢|我的女神石)$/, godStone),
+  command("status_godstone", /^[.#/](my[-_]?money|我的錢錢|我的女神石|(女神石)?帳本)$/, godStone),
   command("status_character", /^[.#/](my[-_]?character|我的角色|我的角色數量)$/, ownCharacter),
 ];
 
 /** 查詢我的女神石 */
 async function godStone(context: BotContext): Promise<void> {
-  const amount = await StoneLedger.getBalance(context.event.source.userId);
-  await context.replyText(i18n.__("message.user_own_god_stone", { god_stone: amount }));
+  const balance = await StoneLedger.getBalance(context.event.source.userId);
+  await context.replyFlex(
+    `你有 ${balance.toLocaleString("en-US")} 女神石`,
+    StoneBalance.build({ balance, liffUri: getLiffUri("full", "/stones") })
+  );
 }
 
 /** 查詢我擁有的角色數量 */
