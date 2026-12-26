@@ -36,7 +36,7 @@ Group-level social gamification: the group is the unit of play, not the individu
 
 ## Evidence on Hand
 
-- Game data and character assets: `app/assets/redive_tw.db`, served images under `/bot-assets`.
+- Game data and character assets: `app/assets/redive_tw.db`, served images in `app/bot-assets` under `/bot-assets`.
 - No testimonials, user counts or usage metrics are recorded; do not fabricate them.
 
 ## Product Principles

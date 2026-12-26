@@ -36,7 +36,7 @@ export interface LinkMenu {
 }
 
 export interface EntryCard {
-  /** A picture in app/assets/flex */
+  /** A picture in app/bot-assets/flex */
   art: string;
   title: string;
   subtitle: string;

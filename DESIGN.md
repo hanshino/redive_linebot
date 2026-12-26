@@ -405,7 +405,7 @@ A read-only drawer: bottom sheet on phones (rounded top, drag handle, `max-h-[85
 
 ## LINE Flex cards
 
-The bot's cards in chat are the same shop. Colours live in `app/src/util/flexTheme.ts`, the parts in `app/src/util/flexKit.ts`, and pictures in `app/assets/flex` (PNG or JPEG: LINE does not show WebP). A template composes the kit and never writes a hex value or its own button.
+The bot's cards in chat are the same shop. Colours live in `app/src/util/flexTheme.ts`, the parts in `app/src/util/flexKit.ts`, and pictures in `app/bot-assets/flex` (PNG or JPEG: LINE does not show WebP). A template composes the kit and never writes a hex value or its own button.
 
 - **Header:** every card opens with `awning`: aqua, cocoa title, one small fact at the right end, a row of cream stripes below. `playerAwning` is the same header for a card about one player.
 - **Ground:** one cream paper ground for every card, games and prestige included. The night-blue stage belongs to the LIFF pages only; a match gets its excitement from its pictures, hands, medals and HP colours.

@@ -10,7 +10,7 @@ from PIL import Image
 import numpy as np
 import os
 
-OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "app", "assets", "janken")
+OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "app", "bot-assets", "janken")
 INPUT_DIR = os.path.join(os.path.dirname(__file__), "..")
 
 # Map input files to their content descriptions and background type

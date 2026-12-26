@@ -49,7 +49,8 @@ const webhook = bot.mountWebhook(server, {
 server.use(express.json({ limit: "3mb" }));
 server.use(express.urlencoded({ extended: false }));
 
-server.use("/bot-assets", express.static(path.join(__dirname, "assets")));
+// Not `assets/`: production mounts a host directory over that one, and it holds the SQLite files.
+server.use("/bot-assets", express.static(path.join(__dirname, "bot-assets")));
 
 // api group router
 server.use("/api", limiter, apiRouter);
