@@ -1,7 +1,5 @@
-// 物品 only. The 女神石 rows still in this table (STONE_ITEM_ID) are the frozen pre-2026-12
-// history: reading or changing a 餘額 belongs to src/service/stone/StoneLedger, never to this model.
+// 物品 only, one row per player and item. 女神石 is not a 物品: src/service/stone/StoneLedger.
 import type { Insertable, Selectable } from "kysely";
-import { STONE_ITEM_ID } from "../../util/stoneItemId";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { Inventory as InventoryTable } from "../schema.generated";
 
@@ -73,11 +71,10 @@ export async function getAllUserOwnCharacters(
       "inventory.attributes",
     ])
     .where("inventory.userId", "=", userId)
-    .where("inventory.itemId", "!=", STONE_ITEM_ID)
     .execute();
 }
 
-/** The players with the most items, 女神石 aside, best first. */
+/** The players with the most items, best first. */
 export async function topCollectors(
   limit: number,
   trx?: Executor | null
@@ -85,7 +82,6 @@ export async function topCollectors(
   return await queryBuilder(trx)
     .selectFrom("inventory")
     .select(eb => ["userId", eb.fn.count<number>("itemId").as("count")])
-    .where("itemId", "!=", STONE_ITEM_ID)
     .groupBy("userId")
     .orderBy("count", "desc")
     .limit(limit)
@@ -93,7 +89,7 @@ export async function topCollectors(
 }
 
 /**
- * How many items each player has, 女神石 aside.
+ * How many items each player has.
  * @param options.direction "desc" for the biggest collections first
  */
 export async function countItemsByUser(
@@ -103,20 +99,18 @@ export async function countItemsByUser(
   return await queryBuilder(trx)
     .selectFrom("inventory")
     .select(eb => ["userId", eb.fn.count<number>("itemId").as("cnt")])
-    .where("itemId", "!=", STONE_ITEM_ID)
     .groupBy("userId")
     .orderBy("cnt", direction)
     .limit(limit)
     .execute();
 }
 
-/** The ids of the player's items, 女神石 aside, in id order. */
+/** The ids of the player's items, in id order. */
 export async function listItemIds(userId: string, trx?: Executor | null): Promise<number[]> {
   const rows = await queryBuilder(trx)
     .selectFrom("inventory")
     .select("itemId")
     .where("userId", "=", userId)
-    .where("itemId", "!=", STONE_ITEM_ID)
     .orderBy("itemId", "asc")
     .execute();
   return rows.map(row => row.itemId);
@@ -232,18 +226,17 @@ export async function deleteUserItem(
   return Number(result.numDeletedRows);
 }
 
-/** How many items the player has, 女神石 aside. */
+/** How many items the player has. */
 export async function countItemsOf(userId: string, trx?: Executor | null): Promise<number> {
   const row = await queryBuilder(trx)
     .selectFrom("inventory")
     .select(eb => eb.fn.count<number>("itemId").as("n"))
     .where("userId", "=", userId)
-    .where("itemId", "!=", STONE_ITEM_ID)
     .executeTakeFirstOrThrow();
   return row.n;
 }
 
-/** How many players have more than `count` items, 女神石 aside. */
+/** How many players have more than `count` items. */
 export async function countUsersWithMoreItemsThan(
   count: number,
   trx?: Executor | null
@@ -253,7 +246,6 @@ export async function countUsersWithMoreItemsThan(
       eb
         .selectFrom("inventory")
         .select("userId")
-        .where("itemId", "!=", STONE_ITEM_ID)
         .groupBy("userId")
         .having(having => having(having.fn.count("itemId"), ">", count))
         .as("t")

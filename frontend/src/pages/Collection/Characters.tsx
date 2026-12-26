@@ -14,8 +14,6 @@ import { cn } from "@/lib/utils";
 import type { InventoryRow, PoolCharacter, ShopItem } from "@/types/api";
 import { stones as stoneText } from "@/lib/format";
 
-const GOD_STONE = 999;
-
 type Char = PoolCharacter & { owned: boolean; price: number | null };
 type Filter = "missing" | "buyable" | "owned";
 
@@ -25,11 +23,13 @@ const fetchChars = () =>
     api.get<PoolCharacter[]>("/api/inventory/pool"),
     api.get<ShopItem[]>("/api/god-stone-shop"),
   ]).then(([inv, pool, shop]) => {
-    const owned = new Set(inv.data.filter(r => r.itemId !== GOD_STONE).map(r => r.itemId));
+    const owned = new Set(inv.data.map(r => r.itemId));
     const price = new Map(shop.data.filter(s => s.isEnable).map(s => [s.itemId, Number(s.price)]));
-    return pool.data
-      .filter(c => c.itemId !== GOD_STONE)
-      .map<Char>(c => ({ ...c, owned: owned.has(c.itemId), price: price.get(c.itemId) ?? null }));
+    return pool.data.map<Char>(c => ({
+      ...c,
+      owned: owned.has(c.itemId),
+      price: price.get(c.itemId) ?? null,
+    }));
   });
 
 function Tile({

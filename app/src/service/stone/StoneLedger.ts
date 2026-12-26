@@ -32,8 +32,6 @@
  * Storage (SQL in src/model/stone/StoneLedger): `stone_ledger_entry` holds the 分錄, append-only, each with the 餘額 after it;
  * `stone_balance` holds one 餘額 row per player, changed in the same transaction as the 分錄.
  * The player's 餘額 row is the lock every write takes, so a player's 分錄 are strictly ordered.
- * The `inventory` rows with itemId 999 are the pre-2026-12 history, copied into the 分錄 table
- * and no longer read or written.
  */
 import * as LedgerModel from "../../model/stone/StoneLedger";
 import type { Amount, BalanceRow } from "../../model/stone/StoneLedger";

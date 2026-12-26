@@ -222,16 +222,6 @@ describe("itemId 驗證", () => {
       expectNothingWritten();
     }
   );
-
-  it("itemId=999（女神石本身）不能拿來兌換", async () => {
-    const res = createRes();
-
-    await exchangeItem({ profile: { userId: USER }, body: { itemId: 999, itemCount: 1 } }, res);
-
-    expect(res.statusCode).toBe(400);
-    expect(GodStoneShopModel.findByItemId).not.toHaveBeenCalled();
-    expectNothingWritten();
-  });
 });
 
 describe("商品資料防呆", () => {

@@ -4,7 +4,6 @@
 // Only src/service/stone/StoneLedger may call the functions that write or lock: it holds the rules
 // (餘額 lock, once-only grants, never below zero). Going around it breaks the 帳本.
 import { sql, type Insertable, type RawBuilder } from "kysely";
-import { STONE_ITEM_ID } from "../../util/stoneItemId";
 import { queryBuilder, type Executor, type Id } from "../queryBuilder";
 import type { StoneLedgerEntry } from "../schema.generated";
 
@@ -149,12 +148,6 @@ export interface RunningMismatch {
   expected: Amount;
 }
 
-export interface LegacyMismatch {
-  userId: string;
-  legacyBalance: Amount | null;
-  balance: Amount | null;
-}
-
 async function rowsOf<T>(query: RawBuilder<T>, trx?: Executor | null): Promise<T[]> {
   return (await query.execute(queryBuilder(trx))).rows;
 }
@@ -210,38 +203,6 @@ export async function runningMismatches(
   const sample = await rowsOf(
     sql<RunningMismatch>`SELECT t.id AS entryId, t.user_id AS userId, t.balance_after AS balanceAfter,
               t.running AS expected ${from} ORDER BY t.id LIMIT ${limit}`,
-    trx
-  );
-  return { count: n, sample };
-}
-
-/** Totals of the `inventory` rows the 帳本 was migrated from. */
-export async function legacyTotals(trx?: Executor | null): Promise<LedgerTotals> {
-  return await onlyRow(
-    sql<LedgerTotals>`SELECT COUNT(*) AS entries, COUNT(DISTINCT userId) AS players,
-                COALESCE(SUM(itemAmount), 0) AS total
-           FROM inventory WHERE itemId = ${STONE_ITEM_ID}`,
-    trx
-  );
-}
-
-/** 餘額 row vs the player's old SUM(itemAmount), from both sides. */
-export async function legacyMismatches(
-  limit: number,
-  trx?: Executor | null
-): Promise<Mismatches<LegacyMismatch>> {
-  const from = sql`
-        FROM (SELECT userId AS user_id FROM inventory WHERE itemId = ${STONE_ITEM_ID}
-              UNION SELECT user_id FROM stone_balance) u
-        LEFT JOIN (SELECT userId, SUM(itemAmount) AS balance
-                     FROM inventory WHERE itemId = ${STONE_ITEM_ID} GROUP BY userId) old
-               ON old.userId = u.user_id
-        LEFT JOIN stone_balance b ON b.user_id = u.user_id
-       WHERE old.userId IS NULL OR b.user_id IS NULL OR b.balance <> old.balance`;
-  const { n } = await onlyRow(sql<{ n: Amount }>`SELECT COUNT(*) AS n ${from}`, trx);
-  const sample = await rowsOf(
-    sql<LegacyMismatch>`SELECT u.user_id AS userId, old.balance AS legacyBalance, b.balance AS balance
-         ${from} ORDER BY u.user_id LIMIT ${limit}`,
     trx
   );
   return { count: n, sample };

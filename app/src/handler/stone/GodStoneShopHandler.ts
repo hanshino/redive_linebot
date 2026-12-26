@@ -3,7 +3,6 @@ import * as GodStoneShopService from "../../service/stone/GodStoneShopService";
 import * as i18n from "../../util/i18n";
 import { bodyFields } from "../../util/requestBody";
 import { callerOf } from "../../util/sessionProfile";
-import { STONE_ITEM_ID } from "../../util/stoneItemId";
 
 // i18n 的 `updateFiles: false` 讓查無的 key 直接回傳 key 字串本身，
 // 而 locales/zh_tw.json 沒有這條訊息，所以先寫死。
@@ -29,8 +28,7 @@ function isValidItemCount(value: unknown): boolean {
 }
 
 /**
- * itemId 必須是正整數，且不能是女神石本身（999）——
- * 拿女神石當商品會走進「用女神石買女神石」的自我扣款路徑。
+ * itemId 必須是正整數。
  *
  * 只收 number 或數字字串：`Number(true)` 是 1、`Number([101])` 是 101，
  * 直接 Number() 會讓 `true` / `[101]` 這種輸入變成合法的商品編號。
@@ -42,7 +40,7 @@ function parseItemId(value: unknown): number | null {
   if (typeof value === "string" && !/^\s*\d+\s*$/.test(value)) return null;
 
   const id = Number(value);
-  return Number.isInteger(id) && id > 0 && id !== STONE_ITEM_ID ? id : null;
+  return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 function refuse(res: Response, code: GodStoneShopService.ExchangeErrorCode): void {
