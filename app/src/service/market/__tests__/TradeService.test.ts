@@ -57,10 +57,8 @@ describe("TradeService.buy", () => {
     jest.spyOn(StoneLedger, "lockBalance").mockResolvedValue(1000);
     jest.spyOn(StoneLedger, "deduct").mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
     jest.spyOn(StoneLedger, "grant").mockResolvedValue({ granted: true, balanceAfter: 500 });
-    jest.spyOn(Inventory, "getUserOwnCountByItemId").mockResolvedValue(undefined);
-    jest
-      .spyOn(Inventory, "findAttributesForUpdate")
-      .mockResolvedValue({ attributes: [{ key: "star", value: 5 }] });
+    jest.spyOn(Inventory, "findStar").mockResolvedValue(undefined);
+    jest.spyOn(Inventory, "findStarForUpdate").mockResolvedValue(5);
     jest.spyOn(Inventory, "deleteUserItem").mockResolvedValue(1);
     jest.spyOn(Inventory, "create").mockResolvedValue(11);
     jest.spyOn(TradeHistory, "create").mockResolvedValue(21);
@@ -90,32 +88,17 @@ describe("TradeService.buy", () => {
 
     await TradeService.buy(BUYER, "7");
 
-    expect(Inventory.findAttributesForUpdate).toHaveBeenCalledWith(SELLER, 1001, expect.anything());
+    expect(Inventory.findStarForUpdate).toHaveBeenCalledWith(SELLER, 1001, expect.anything());
     expect(jest.mocked(Inventory.create).mock.calls[0]?.[0]).toMatchObject({
       userId: BUYER,
       itemId: 1001,
-      attributes: JSON.stringify([{ key: "star", value: 5 }]),
+      star: 5,
     });
-  });
-
-  it.each([
-    ["stored as text", '[{"key":"star","value":4}]', 4],
-    ["missing", null, 1],
-    ["empty", [], 1],
-  ])("reads the seller's attributes when they are %s", async (_how, attributes, star) => {
-    jest.spyOn(MarketDetail, "setSold").mockResolvedValue(1);
-    jest.spyOn(Inventory, "findAttributesForUpdate").mockResolvedValue({ attributes });
-
-    await TradeService.buy(BUYER, "7");
-
-    expect(jest.mocked(Inventory.create).mock.calls[0]?.[0].attributes).toBe(
-      JSON.stringify([{ key: "star", value: star }])
-    );
   });
 
   it("fails the trade when the seller no longer holds the character", async () => {
     jest.spyOn(MarketDetail, "setSold").mockResolvedValue(1);
-    jest.spyOn(Inventory, "findAttributesForUpdate").mockResolvedValue(undefined);
+    jest.spyOn(Inventory, "findStarForUpdate").mockResolvedValue(undefined);
 
     await expect(TradeService.buy(BUYER, "7")).rejects.toThrow();
     expect(Inventory.create).not.toHaveBeenCalled();

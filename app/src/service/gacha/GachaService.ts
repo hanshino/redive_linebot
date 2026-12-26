@@ -409,8 +409,7 @@ async function recordDraw(
     newCharacters.map(character => ({
       userId,
       itemId: character.id,
-      itemAmount: 1,
-      attributes: JSON.stringify([{ key: "star", value: parseInt(character.star, 10) }]),
+      star: parseInt(character.star, 10),
       note: i18n.__("message.gacha.new_character_note"),
     })),
     trx

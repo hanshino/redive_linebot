@@ -226,14 +226,6 @@ export function baseStarOf(character: Starred | null | undefined): number {
   return Number.isFinite(star) && star > 0 ? star : 1;
 }
 
-/**
- * 買家取得角色時寫入的 attributes —— 一律基礎星數，不繼承賣家的升星。
- * 形狀與 GachaService / GodStoneShop 一致。
- */
-export function baseAttributes(character: Starred | null | undefined): string {
-  return JSON.stringify([{ key: "star", value: baseStarOf(character) }]);
-}
-
 /** 帶 trx 時鎖住餘額，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。 */
 export async function getBalance(userId: string, trx?: Executor | null): Promise<number> {
   return await (trx ? StoneLedger.lockBalance(userId, trx) : StoneLedger.getBalance(userId));
@@ -252,10 +244,10 @@ export async function ownsCharacter(
   itemId: number,
   trx?: Executor | null
 ): Promise<boolean> {
-  const amount = trx
-    ? await InventoryModel.sumAmountForUpdate(userId, itemId, trx)
-    : (await InventoryModel.getUserOwnCountByItemId(userId, itemId))?.amount;
-  return Number(amount ?? 0) > 0;
+  const star = await (trx
+    ? InventoryModel.findStarForUpdate(userId, itemId, trx)
+    : InventoryModel.findStar(userId, itemId));
+  return star !== undefined;
 }
 
 /**
@@ -836,8 +828,7 @@ export async function purchase(id: number, buyerId: string): Promise<PurchaseRes
         {
           userId: buyerId,
           itemId,
-          itemAmount: 1,
-          attributes: baseAttributes(character),
+          star: baseStarOf(character),
           note: `public_market:buy:${String(id)}`,
         },
         trx
@@ -978,8 +969,7 @@ export async function fulfill(id: number, sellerId: string): Promise<FulfillResu
         {
           userId: buyerId,
           itemId,
-          itemAmount: 1,
-          attributes: baseAttributes(character),
+          star: baseStarOf(character),
           note: `public_market:buy_order:fulfill:${String(id)}`,
         },
         trx

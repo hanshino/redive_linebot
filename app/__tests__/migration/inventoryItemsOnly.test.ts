@@ -1,5 +1,6 @@
 import { createWorldBossTestDatabase, SETUP_TIMEOUT_MS } from "../helpers/worldBossFixture";
 import * as migration from "../../migrations/20261226150818_inventory_items_only";
+import * as starColumn from "../../migrations/20261226154818_inventory_star_column";
 
 const testDatabase = createWorldBossTestDatabase("inventory_items");
 const { mysql } = testDatabase;
@@ -42,6 +43,7 @@ const rowsLeft = async (): Promise<unknown[]> =>
 
 beforeAll(async () => {
   await testDatabase.setup();
+  await starColumn.down(mysql);
   await migration.down(mysql);
 }, SETUP_TIMEOUT_MS);
 afterAll(() => testDatabase.teardown());

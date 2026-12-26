@@ -144,24 +144,13 @@ export async function getSponsorAmount(platformId: string): Promise<number> {
   return Number(row?.total ?? 0);
 }
 
-function isStarAttribute(entry: unknown): entry is { key: "star"; value?: unknown } {
-  return typeof entry === "object" && entry !== null && "key" in entry && entry.key === "star";
-}
-
-/** The star of an owned character; 0 when its attributes hold none. */
-function starOf(attributes: unknown): number {
-  if (!Array.isArray(attributes)) return 0;
-  const star = parseInt(String(attributes.find(isStarAttribute)?.value), 10);
-  return Number.isFinite(star) ? star : 0;
-}
-
 /** 轉蛋進度：擁有的星數占全角色滿星的百分比 */
 async function getStarProgress(userId: string): Promise<number> {
-  const owned = await time("me.gachaProg.inv", () => Inventory.getAllUserOwnCharacters(userId));
+  const owned = await time("me.gachaProg.inv", () => Inventory.listOwned(userId));
   const characterTotal = await time("me.gachaProg.total", () =>
     GachaPool.getPrincessCharacterCount()
   );
-  const stars = owned.reduce((sum, { attributes }) => sum + starOf(attributes), 0);
+  const stars = owned.reduce((sum, { star }) => sum + star, 0);
   const maxStars = Number(characterTotal) * MAX_STAR;
   return maxStars > 0 ? Math.floor((stars / maxStars) * 100) : 0;
 }

@@ -34,12 +34,11 @@ jest.mock("../../../model/market/PublicMarket", () => ({
 
 jest.mock("../../../model/inventory/Inventory", () => ({
   // The ownership reads run for real, so their SQL reaches the mysql mock.
-  sumAmountForUpdate: jest.requireActual<typeof InventoryModule>(
+  findStarForUpdate: jest.requireActual<typeof InventoryModule>(
     "../../../model/inventory/Inventory"
-  ).sumAmountForUpdate,
-  getUserOwnCountByItemId: jest.requireActual<typeof InventoryModule>(
-    "../../../model/inventory/Inventory"
-  ).getUserOwnCountByItemId,
+  ).findStarForUpdate,
+  findStar: jest.requireActual<typeof InventoryModule>("../../../model/inventory/Inventory")
+    .findStar,
   create: jest.fn(),
   deleteUserItem: jest.fn(),
 }));
@@ -96,8 +95,7 @@ const SELLER = "U" + "1".repeat(32);
 const BUYER = "U" + "2".repeat(32);
 
 /** 持有檢查；交易內的那次多了 for update */
-const OWNED_SQL =
-  "select sum(`itemAmount`) as `amount` from `inventory` where `userId` = ? and `itemId` = ? limit ?";
+const OWNED_SQL = "select `star` from `inventory` where `userId` = ? and `itemId` = ? limit ?";
 const LOCKED_OWNED_SQL = `${OWNED_SQL} for update`;
 const lockedOwnedReads = () => rawQuery.mock.calls.filter(([sql]) => sql === LOCKED_OWNED_SQL);
 
@@ -128,9 +126,9 @@ function stubInventoryReads({
     }
     readOrder.push(itemId);
     if (owns) {
-      return Promise.resolve([[{ amount: owns[userId] === true ? 1 : 0 }]]);
+      return Promise.resolve([owns[userId] === true ? [{ star: 3 }] : []]);
     }
-    return Promise.resolve([[{ amount: buyerOwns ? 1 : 0 }]]);
+    return Promise.resolve([buyerOwns ? [{ star: 3 }] : []]);
   });
 
   return readOrder;
@@ -225,10 +223,6 @@ describe("委託方向解析", () => {
 });
 
 describe("升星不轉移", () => {
-  it("attributes 用 gacha_pool 的基礎星數，不是賣家的升星值", () => {
-    expect(Service.baseAttributes({ Star: "3" })).toBe(JSON.stringify([{ key: "star", value: 3 }]));
-  });
-
   it("查無角色資料時退回 1 星，不會寫入 NaN", () => {
     expect(Service.baseStarOf(null)).toBe(1);
     expect(Service.baseStarOf({ Star: "" })).toBe(1);
@@ -882,8 +876,7 @@ describe("購買競態（賣單）", () => {
       expect.objectContaining({
         userId: BUYER,
         itemId: 101,
-        itemAmount: 1,
-        attributes: JSON.stringify([{ key: "star", value: 3 }]),
+        star: 3,
       }),
       expect.anything()
     );
@@ -934,7 +927,7 @@ describe("履約收購單（fulfill）", () => {
     // 角色從履約者移到收購方
     expect(InventoryModel.deleteUserItem).toHaveBeenCalledWith(SELLER, 101, expect.anything());
     expect(InventoryModel.create).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: BUYER, itemId: 101, itemAmount: 1 }),
+      expect.objectContaining({ userId: BUYER, itemId: 101, star: 3 }),
       expect.anything()
     );
 
@@ -976,7 +969,7 @@ describe("履約收購單（fulfill）", () => {
     expect(InventoryModel.create).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: BUYER,
-        attributes: JSON.stringify([{ key: "star", value: 3 }]),
+        star: 3,
         note: "public_market:buy_order:fulfill:55",
       }),
       expect.anything()

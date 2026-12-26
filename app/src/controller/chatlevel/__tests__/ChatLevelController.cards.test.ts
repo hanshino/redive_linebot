@@ -346,7 +346,7 @@ describe("showStatus", () => {
     jest.spyOn(GachaRecord, "findLatestWithNew").mockResolvedValue(undefined);
     jest.spyOn(GachaRecord, "countBetween").mockResolvedValue(0);
     jest.spyOn(UserModel, "getId").mockResolvedValue(null);
-    jest.spyOn(InventoryModel, "getAllUserOwnCharacters").mockResolvedValue([]);
+    jest.spyOn(InventoryModel, "listOwned").mockResolvedValue([]);
     jest.spyOn(SubscriptionService, "listActive").mockResolvedValue([]);
   });
 

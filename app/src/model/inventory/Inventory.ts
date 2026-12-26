@@ -10,18 +10,10 @@ import type { Inventory as InventoryTable } from "../schema.generated";
 export type InventoryRow = Selectable<InventoryTable>;
 export type NewInventoryRow = Pick<
   Insertable<InventoryTable>,
-  "userId" | "itemId" | "itemAmount" | "attributes" | "note"
+  "userId" | "itemId" | "star" | "note"
 >;
 
-export interface OwnedItem {
-  itemId: number;
-  /** SUM over an INT column is a DECIMAL, which mysql2 returns as a string. */
-  amount: number | string;
-  name: string;
-  headImage: string;
-}
-
-export interface OwnedCharacter extends Pick<InventoryRow, "itemId" | "attributes"> {
+export interface OwnedItem extends Pick<InventoryRow, "itemId" | "star"> {
   name: string;
   headImage: string;
 }
@@ -42,35 +34,19 @@ export async function fetchUserOwnItems(
     .execute();
 }
 
-export async function getAllUserOwn(userId: string, trx?: Executor | null): Promise<OwnedItem[]> {
-  return await queryBuilder(trx)
-    .selectFrom("inventory")
-    .innerJoin("gacha_pool", "gacha_pool.ID", "inventory.itemId")
-    .select(eb => [
-      "inventory.itemId",
-      eb.fn.sum<number | string>("inventory.itemAmount").as("amount"),
-      "gacha_pool.Name as name",
-      "gacha_pool.HeadImage_Url as headImage",
-    ])
-    .where("inventory.userId", "=", userId)
-    .groupBy("inventory.itemId")
-    .execute();
-}
-
-export async function getAllUserOwnCharacters(
-  userId: string,
-  trx?: Executor | null
-): Promise<OwnedCharacter[]> {
+/** Everything the player has, in item order. */
+export async function listOwned(userId: string, trx?: Executor | null): Promise<OwnedItem[]> {
   return await queryBuilder(trx)
     .selectFrom("inventory")
     .innerJoin("gacha_pool", "gacha_pool.ID", "inventory.itemId")
     .select([
       "inventory.itemId",
+      "inventory.star",
       "gacha_pool.Name as name",
       "gacha_pool.HeadImage_Url as headImage",
-      "inventory.attributes",
     ])
     .where("inventory.userId", "=", userId)
+    .orderBy("inventory.itemId")
     .execute();
 }
 
@@ -116,82 +92,52 @@ export async function listItemIds(userId: string, trx?: Executor | null): Promis
   return rows.map(row => row.itemId);
 }
 
-/** Locks the player's rows of one item and returns the attributes of the first. */
-export async function findAttributesForUpdate(
+/** @returns the star of the player's item, or undefined when they do not have it */
+export async function findStar(
   userId: string,
   itemId: number,
-  trx: Executor
-): Promise<Pick<InventoryRow, "attributes"> | undefined> {
-  return await queryBuilder(trx)
-    .selectFrom("inventory")
-    .select("attributes")
-    .where("userId", "=", userId)
-    .where(eb => eb("itemId", "=", itemId))
-    .limit(1)
-    .forUpdate()
-    .executeTakeFirst();
+  trx?: Executor | null
+): Promise<number | undefined> {
+  const row = await starQuery(userId, itemId, trx).executeTakeFirst();
+  return row?.star;
 }
 
 /**
- * Locks the player's rows of one item and returns how many of it they hold. Reads the latest
- * committed rows, so of two transactions the later one waits here and sees what the first wrote.
+ * The same under a lock. Reads the latest committed row, so of two transactions the later one
+ * waits here and sees what the first wrote.
  */
-export async function sumAmountForUpdate(
+export async function findStarForUpdate(
   userId: string,
   itemId: number,
   trx: Executor
-): Promise<number | string> {
-  const row = await queryBuilder(trx)
+): Promise<number | undefined> {
+  const row = await starQuery(userId, itemId, trx).forUpdate().executeTakeFirst();
+  return row?.star;
+}
+
+function starQuery(userId: string, itemId: number, trx?: Executor | null) {
+  return queryBuilder(trx)
     .selectFrom("inventory")
-    .select(eb => eb.fn.sum<number | string | null>("itemAmount").as("amount"))
+    .select("star")
     .where("userId", "=", userId)
     .where(eb => eb("itemId", "=", itemId))
-    .limit(1)
-    .forUpdate()
-    .executeTakeFirst();
-  return row?.amount ?? 0;
+    .limit(1);
 }
 
 /** @returns how many rows were updated */
-export async function editAttributesByItemId(
+export async function setStar(
   userId: string,
   itemId: number,
-  attributes: readonly unknown[],
+  star: number,
   trx?: Executor | null
 ): Promise<number> {
   const result = await queryBuilder(trx)
     .updateTable("inventory")
-    .set({ attributes: JSON.stringify(attributes) })
+    .set({ star })
     .where("userId", "=", userId)
     .where(eb => eb("itemId", "=", itemId))
     .executeTakeFirstOrThrow();
   return Number(result.numUpdatedRows);
-}
-
-/**
- * SUM(itemAmount) 在該 userId+itemId 完全沒有任何 inventory 列時，MySQL 回傳一列
- * `{ amount: null }`（聚合函式對空集合的定義行為），不是「查無此列」。過去呼叫端
- * `const { amount = 0 } = await getUserOwnCountByItemId(...)` 的解構預設值只對 `undefined`
- * 生效，對 `null` 無效，導致 `parseInt(null)` = `NaN`，餘額檢查 `NaN < cost` 恆為
- * false，跳過餘額檢查（production bug：從未持有女神石的玩家可以扣成負數）。
- *
- * 這裡只把 `amount === null` 正規化成 `0`；其餘數值（含 DECIMAL 以字串型式回傳、
- * 負數）原樣保留，不經 `Number()`/`parseInt()`，避免大數精度流失或把非法值吞成 0。
- * 聚合查詢恆回一列；若真的沒有列就回 `undefined`，不替「查無此列」發明新的回傳形狀。
- */
-export async function getUserOwnCountByItemId(
-  userId: string,
-  itemId: number,
-  trx?: Executor | null
-): Promise<{ amount: number | string } | undefined> {
-  const row = await queryBuilder(trx)
-    .selectFrom("inventory")
-    .select(eb => eb.fn.sum<number | string | null>("itemAmount").as("amount"))
-    .where("userId", "=", userId)
-    .where(eb => eb("itemId", "=", itemId))
-    .limit(1)
-    .executeTakeFirst();
-  return row && { amount: row.amount ?? 0 };
 }
 
 /** @returns the new row's id */

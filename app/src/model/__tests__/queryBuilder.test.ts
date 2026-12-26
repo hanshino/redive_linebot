@@ -14,10 +14,10 @@ function fakeTransaction(): Knex {
 }
 
 async function addItem(userId: string, trx?: Knex): Promise<void> {
-  await queryBuilder(trx).insertInto("inventory").values({ userId, itemId: 1 }).execute();
+  await queryBuilder(trx).insertInto("inventory").values({ userId, itemId: 1, star: 3 }).execute();
 }
 
-const INSERT = "insert into `inventory` (`userId`, `itemId`) values (?, ?)";
+const INSERT = "insert into `inventory` (`userId`, `itemId`, `star`) values (?, ?, ?)";
 
 describe("queryBuilder transaction scoping", () => {
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe("queryBuilder transaction scoping", () => {
 
   it("runs on the pool when no transaction is passed", async () => {
     await addItem("U1");
-    expect(mysql.raw).toHaveBeenCalledWith(INSERT, ["U1", 1]);
+    expect(mysql.raw).toHaveBeenCalledWith(INSERT, ["U1", 1, 3]);
   });
 
   it("runs on the passed transaction and never touches the pool", async () => {
@@ -35,7 +35,7 @@ describe("queryBuilder transaction scoping", () => {
     await addItem("U1", trx);
 
     expect(trx.raw).toHaveBeenCalledTimes(1);
-    expect(trx.raw).toHaveBeenCalledWith(INSERT, ["U1", 1]);
+    expect(trx.raw).toHaveBeenCalledWith(INSERT, ["U1", 1, 3]);
     expect(mysql.raw).not.toHaveBeenCalled();
   });
 
@@ -44,8 +44,8 @@ describe("queryBuilder transaction scoping", () => {
     const trxB = fakeTransaction();
     await Promise.all([addItem("UA", trxA), addItem("UB", trxB)]);
 
-    expect(jest.mocked(trxA.raw).mock.calls).toEqual([[INSERT, ["UA", 1]]]);
-    expect(jest.mocked(trxB.raw).mock.calls).toEqual([[INSERT, ["UB", 1]]]);
+    expect(jest.mocked(trxA.raw).mock.calls).toEqual([[INSERT, ["UA", 1, 3]]]);
+    expect(jest.mocked(trxB.raw).mock.calls).toEqual([[INSERT, ["UB", 1, 3]]]);
     expect(mysql.raw).not.toHaveBeenCalled();
 
     await addItem("U1");
