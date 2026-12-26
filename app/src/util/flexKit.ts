@@ -3,7 +3,7 @@
  * paper ground, framed panels and pill buttons. See the "LINE Flex cards" section of
  * DESIGN.md. It lives in util because the queued prestige announcements are built in a service.
  */
-import { avatarUrl } from "./flexAsset";
+import { avatarUrl, flexAsset } from "./flexAsset";
 import type { FlexBubble, FlexNode } from "./flexNode";
 import { ACTION, AWNING, PAPER, REWARD } from "./flexTheme";
 
@@ -93,9 +93,8 @@ export function progressBar(
   );
 }
 
-/** A small pill hugging its text. */
-export function chip(text: string, bg: string, color: string, extra: Extra = {}): FlexNode {
-  return column([{ type: "text", text, size: "xs", weight: "bold", color, align: "center" }], {
+function chipBox(content: FlexNode, bg: string, extra: Extra): FlexNode {
+  return column([content], {
     flex: 0,
     backgroundColor: bg,
     cornerRadius: "10px",
@@ -105,6 +104,39 @@ export function chip(text: string, bg: string, color: string, extra: Extra = {})
     paddingBottom: "2px",
     ...extra,
   });
+}
+
+/** A small pill hugging its text. */
+export function chip(text: string, bg: string, color: string, extra: Extra = {}): FlexNode {
+  return chipBox(
+    { type: "text", text, size: "xs", weight: "bold", color, align: "center" },
+    bg,
+    extra
+  );
+}
+
+/** The goddess stone in front of a text node, on its baseline. Never write the 💎 emoji for it. */
+export function withStone(text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
+  return {
+    type: "box",
+    layout: "baseline",
+    contents: [{ type: "icon", url: flexAsset("stone.png"), size }, text],
+    spacing: "xs",
+    ...extra,
+  };
+}
+
+/** A chip about goddess stones. */
+export function stoneChip(
+  text: string,
+  bg: string = REWARD.bg,
+  color: string = REWARD.ink
+): FlexNode {
+  return chipBox(
+    withStone({ type: "text", text, size: "xs", weight: "bold", color, flex: 0 }),
+    bg,
+    {}
+  );
 }
 
 /** A cocoa-framed panel. */
@@ -131,11 +163,15 @@ export function hint(text: string, extra: Extra = {}): FlexNode {
 }
 
 /** One figure over its name; put two or three in a row. */
-export function statCell(value: string, name: string, color: string = PAPER.text): FlexNode {
+export function statCell(
+  value: string,
+  name: string | FlexNode,
+  color: string = PAPER.text
+): FlexNode {
   return column(
     [
       { type: "text", text: value, size: "md", weight: "bold", align: "center", color },
-      note(name, { align: "center" }),
+      typeof name === "string" ? note(name, { align: "center" }) : name,
     ],
     {
       flex: 1,

@@ -1,6 +1,16 @@
-import { card, chip, column, heading, note, panel, primaryButton, row } from "../../util/flexKit";
+import { flexAsset } from "../../util/flexAsset";
+import {
+  card,
+  column,
+  heading,
+  note,
+  panel,
+  primaryButton,
+  row,
+  stoneChip,
+} from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
-import { PAPER, REWARD } from "../common/theme";
+import { PAPER } from "../common/theme";
 
 export interface TransferOrder {
   sourceName: string;
@@ -34,8 +44,9 @@ export function generateTransferOrderBubble({
   return card({
     size: "kilo",
     title: "轉帳申請",
+    hero: { type: "image", url: flexAsset("transfer.jpg"), size: "full", aspectRatio: "3:1" },
     body: [
-      row([chip(`💎 ${amount} 女神石`, REWARD.bg, REWARD.ink)], { justifyContent: "center" }),
+      row([stoneChip(`${amount} 女神石`)], { justifyContent: "center" }),
       panel([
         row(
           [

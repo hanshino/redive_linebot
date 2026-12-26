@@ -1,4 +1,13 @@
-import { card, chip, column, heading, note, openUri, primaryButton, row } from "../../util/flexKit";
+import {
+  card,
+  column,
+  heading,
+  note,
+  openUri,
+  primaryButton,
+  row,
+  stoneChip,
+} from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
 import { PAPER, REWARD } from "../common/theme";
 
@@ -46,7 +55,7 @@ export function genShopItem({ itemId, image, name, price, star }: ShopItemCard):
     hero: hero(image),
     body: [
       heading(name, { size: "md", wrap: true }),
-      row([stars(star), chip(`💎 ${price.toLocaleString("en-US")}`, REWARD.bg, REWARD.ink)], {
+      row([stars(star), stoneChip(price.toLocaleString("en-US"))], {
         alignItems: "center",
       }),
     ],

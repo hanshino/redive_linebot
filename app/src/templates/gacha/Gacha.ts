@@ -1,5 +1,17 @@
 import { chunk } from "lodash";
-import { card, chip, column, keyValue, note, panel, progressBar, row } from "../../util/flexKit";
+import { flexAsset } from "../../util/flexAsset";
+import {
+  card,
+  chip,
+  column,
+  keyValue,
+  label,
+  note,
+  panel,
+  progressBar,
+  row,
+  withStone,
+} from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
 import { ACTION, CHERRY, PAPER, RARITY, REWARD } from "../common/theme";
 
@@ -43,10 +55,23 @@ export function generateDailyGachaInfo({
     ...(costGodStone === 0
       ? []
       : [keyValue("消耗", `-${formatCount(costGodStone)}`, { color: CHERRY.main })]),
-    keyValue("女神石", `💎 ${formatCount(ownGodStone + gainGodStoneAmount - costGodStone)}`),
+    row(
+      [
+        note("女神石", { flex: 0, wrap: false, gravity: "center" }),
+        withStone(
+          label(formatCount(ownGodStone + gainGodStoneAmount - costGodStone), {
+            weight: "bold",
+            flex: 0,
+          }),
+          { flex: 1, justifyContent: "flex-end" }
+        ),
+      ],
+      { spacing: "md" }
+    ),
   ];
   return card({
     title: "每日一抽",
+    hero: { type: "image", url: flexAsset("dailyGacha.jpg"), size: "full", aspectRatio: "3:1" },
     body: [
       ...(newNames === ""
         ? []

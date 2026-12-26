@@ -7,6 +7,7 @@ import {
   progressBar,
   row,
   statCell,
+  withStone,
 } from "../../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
 import { CHERRY, REWARD, SUCCESS } from "../../common/theme";
@@ -68,8 +69,12 @@ export function build({
     body: [
       row(
         [
-          statCell(stones(godStone), "💎 女神石", REWARD.ink),
-          statCell(stones(paidStone), "💰 付費贊助", REWARD.ink),
+          statCell(
+            stones(godStone),
+            withStone(note("女神石", { flex: 0 }), { justifyContent: "center" }),
+            REWARD.ink
+          ),
+          statCell(stones(paidStone), "付費贊助", REWARD.ink),
         ],
         { spacing: "sm" }
       ),

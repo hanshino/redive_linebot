@@ -14,6 +14,8 @@ import {
   rich,
   row,
   span,
+  stoneChip,
+  withStone,
 } from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
 import { ACTION, CHERRY, PAPER, RARITY, REWARD, SUCCESS } from "../common/theme";
@@ -156,11 +158,11 @@ function tierBar(
   );
 }
 
-// 「1 XP = 💎1」 reads like machinery; at 1:1 say it in words. Any other rate
+// 「1 XP = 1 女神石」 reads like machinery; at 1:1 say it in words. Any other rate
 // keeps the numeric form, which is the only way it stays true.
 function alchemyRateText(rate: number | null): string {
   if (rate === null || rate === 0) return "經驗鍊成女神石";
-  return rate === 1 ? "經驗 1:1 鍊成女神石" : `${String(rate)} XP 鍊成 💎1`;
+  return rate === 1 ? "經驗 1:1 鍊成女神石" : `${String(rate)} XP 鍊成 1 女神石`;
 }
 
 function toneChip(text: string, { bg, fg }: Tone): FlexNode {
@@ -198,7 +200,7 @@ function buildLastEventChips(ev: LastEvent): FlexNode[] {
     out.push(
       ev.weather_protected === true
         ? toneChip("🛡 成長護符 · 正常入帳", TONES.good)
-        : toneChip("💎 鍊成女神石", TONES.alchemy)
+        : stoneChip("鍊成女神石", TONES.alchemy.bg, TONES.alchemy.fg)
     );
   }
   if (out.length === 0) out.push(toneChip("正常獲取", TONES.plain));
@@ -256,13 +258,18 @@ function yieldText({ raw_exp, effective_exp }: TodayXp, alchemy: Alchemy | null)
   // thousands and step the size down before the suffix gets squeezed off.
   const stoneText = groupDigits(alchemy.stones);
   const size = stoneText.length >= 7 ? "lg" : stoneText.length >= 5 ? "xl" : "xxl";
-  return rich([
-    span("💎 ", { color: ALCHEMY, size: "md" }),
-    span(stoneText, { weight: "bold", color: ALCHEMY, size }),
-    // At 1:1 the XP figure is the same number again: spend the line on the
-    // trade-off instead, which is the part the player cannot see elsewhere.
-    span(alchemy.rate === 1 ? "  今日經驗不累積等級" : `  由 ${groupDigits(alchemy.exp)} XP 鍊成`),
-  ]);
+  const line = rich(
+    [
+      span(stoneText, { weight: "bold", color: ALCHEMY, size }),
+      // At 1:1 the XP figure is the same number again: spend the line on the
+      // trade-off instead, which is the part the player cannot see elsewhere.
+      span(
+        alchemy.rate === 1 ? "  今日經驗不累積等級" : `  由 ${groupDigits(alchemy.exp)} XP 鍊成`
+      ),
+    ],
+    { flex: 1 }
+  );
+  return withStone(line, {}, size);
 }
 
 function todaySection(today: TodayXp): FlexNode {
