@@ -46,6 +46,19 @@ export async function find(id: Id, trx?: Executor | null): Promise<GachaPoolRow 
     .executeTakeFirst();
 }
 
+/** The names of these characters; one no longer in the pool is left out. */
+export async function listNames(
+  ids: readonly number[],
+  trx?: Executor | null
+): Promise<{ id: number; name: string }[]> {
+  if (ids.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("gacha_pool")
+    .select(["ID as id", "Name as name"])
+    .where("ID", "in", ids)
+    .execute();
+}
+
 export async function getDatabasePool(trx?: Executor | null): Promise<PoolCharacter[]> {
   return await queryBuilder(trx)
     .selectFrom("gacha_pool")

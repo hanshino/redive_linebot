@@ -20,6 +20,7 @@ import RequireLogin from "@/components/RequireLogin";
 const Achievements = lazy(() => import("@/pages/Achievements"));
 const Collection = lazy(() => import("@/pages/Collection"));
 const Level = lazy(() => import("@/pages/Level"));
+const Stones = lazy(() => import("@/pages/Stones"));
 const Auto = lazy(() => import("@/pages/Auto"));
 const Janken = lazy(() => import("@/pages/Janken"));
 const Manual = lazy(() => import("@/pages/Manual"));
@@ -126,6 +127,7 @@ export default function App() {
             <Route element={<RequireLogin />}>
               <Route path="bag" element={<Collection />} />
               <Route path="prestige" element={<Level />} />
+              <Route path="stones" element={<Stones />} />
               {/* 自動化三頁合成一頁；LINE「自動設定」指令連的是 /auto/settings */}
               <Route path="auto/settings" element={<Auto />} />
               <Route path="auto/*" element={<Navigate to="/auto/settings" replace />} />

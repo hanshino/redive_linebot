@@ -24,6 +24,7 @@ import * as SigninHandler from "../handler/user/SigninHandler";
 import * as SupportRankingHandler from "../handler/subscription/SupportRankingHandler";
 import * as TopicHandler from "../handler/topic/TopicHandler";
 import * as WeatherHandler from "../handler/chatlevel/WeatherHandler";
+import * as StoneStatementHandler from "../handler/stone/StoneStatementHandler";
 import * as XpHistoryHandler from "../handler/chatlevel/XpHistoryHandler";
 import * as YearRecapHandler from "../handler/yearrecap/YearRecapHandler";
 import { apiErrorHandler, quietErrors, translateErrors } from "../middleware/apiError";
@@ -79,6 +80,10 @@ router.get("/me/signins", verifyToken, SigninHandler.getCalendar);
 router.post("/me/signins/makeup", verifyToken, SigninHandler.makeup);
 
 router.get("/me/today", verifyToken, MeHandler.today);
+
+router.get("/me/stones", verifyToken, StoneStatementHandler.overview);
+router.get("/me/stones/:month/categories", verifyToken, StoneStatementHandler.categories);
+router.get("/me/stones/:month/entries", verifyToken, StoneStatementHandler.entries);
 
 router.get("/me/recap", verifyToken, YearRecapHandler.apiGetLatest);
 
