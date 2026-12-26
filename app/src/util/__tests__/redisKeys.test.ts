@@ -6,6 +6,8 @@ const KEYS: Record<keyof typeof redisKeys, readonly [built: string, name: string
   achievementRanking: [redisKeys.achievementRanking, "achievement:ranking:v2"],
   achievementTracked: [redisKeys.achievementTracked("U1", 7), "achievement:tracked:U1:7"],
   adminList: [redisKeys.adminList, "admin:list"],
+  aiPrivacyNotice: [redisKeys.aiPrivacyNotice("U1"), "ai:privacy-notice:U1"],
+  aiReplyCount: [redisKeys.aiReplyCount("U1"), "ai:reply-count:U1"],
   alias: [redisKeys.alias("a"), "alias:a"],
   aliasPrefix: [redisKeys.aliasPrefix, "alias:"],
   authSession: [redisKeys.authSession("0f"), "auth:session:0f"],

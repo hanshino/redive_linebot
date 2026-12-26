@@ -29,12 +29,12 @@ export function App(): unknown {
       withTiming("transfer", transfer),
       withTiming("HandlePostback", HandlePostback),
       withTiming("rateLimit", rateLimit),
+      withTiming("recordSession", recordSession),
       withTiming("alias", alias),
       withTiming("GlobalOrderBase", GlobalOrderBase),
       withTiming("OrderBased", OrderBased),
       withTiming("CustomerOrderBased", CustomerOrderBased),
       withTiming("interactWithBot", interactWithBot),
-      withTiming("recordSession", recordSession),
       Nothing,
     ])
   );

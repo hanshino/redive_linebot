@@ -1,9 +1,10 @@
 import { sample } from "lodash";
-import { route, router, withProps, type BotAction, type Route } from "../../lib/bot";
+import { route, router, type BotAction, type Route } from "../../lib/bot";
 import * as GroupSpeakerService from "../../service/group/GroupSpeakerService";
 import * as i18n from "../../util/i18n";
 import * as OpenaiController from "./OpenaiController";
 import { command, tracked } from "../common/tracked";
+import { mentionText } from "./mentionText";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -16,15 +17,15 @@ interface BotContext {
   replyText: (message: string, options?: object) => unknown;
 }
 
-/** Matches a text that mentions the bot and contains `keyword`. */
-const askBot = (keyword: string | RegExp, action: BotAction): Route =>
-  route(({ event }) => {
-    if (!event.isText) return false;
-    const mentionees = event.message?.mention?.mentionees ?? [];
-    if (!mentionees.some(mentionee => mentionee.isSelf === true)) return false;
+type PrivateContext = Pick<BotContext, "platform"> &
+  Parameters<typeof OpenaiController.chatPrivately>[0];
 
-    const message = event.text ?? "";
-    return typeof keyword === "string" ? message.includes(keyword) : keyword.test(message);
+/** Matches a text that mentions the bot and says `pattern` to it. */
+const askBot = (pattern: RegExp, action: BotAction): Route =>
+  route(({ event }) => {
+    if (!event.isText || !event.message) return false;
+    const said = mentionText(event.message);
+    return said !== null && pattern.test(said);
   }, action);
 
 /** 標記機器人、或群組閒聊觸發的回應；其餘交給下一個 middleware */
@@ -33,9 +34,9 @@ export function interactWithBot(
   { next }: { next: BotAction }
 ): ReturnType<typeof router> {
   return router([
-    askBot("你好", tracked("bot_greet", greet)),
+    askBot(/^你好[啊呀嗎！!～~。\s]*$/, tracked("bot_greet", greet)),
     command("whos_problem", /(誰的問題|誰在搞)/, whosProblem),
-    askBot(/.*/, withProps(OpenaiController.naturalLanguageUnderstanding, { next })),
+    askBot(/^/, OpenaiController.answerMention),
     route("*", next),
   ]);
 }
@@ -75,9 +76,9 @@ async function whosProblem(context: BotContext): Promise<void> {
   ]);
 }
 
-/** 私訊沒有符合任何指令時的回應 */
-export async function Nothing(context: BotContext): Promise<void> {
-  if (context.platform === "line" && context.event.source.type === "user") {
-    await context.replyText("沒有任何符合的指令");
-  }
+/** 私訊沒有符合任何指令時：文字拿來跟布丁閒聊，其他的說明沒有這個指令 */
+export async function Nothing(context: PrivateContext): Promise<void> {
+  if (context.platform !== "line" || context.event.source.type !== "user") return;
+  if (context.event.isText && (await OpenaiController.chatPrivately(context))) return;
+  await context.replyText("沒有任何符合的指令，輸入「#使用說明」看看我會什麼");
 }

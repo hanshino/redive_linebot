@@ -13,6 +13,8 @@ jest.mock("../src/util/redis", () => ({
     hGetAll: jest.fn().mockResolvedValue({}),
     exists: jest.fn().mockResolvedValue(0),
     expire: jest.fn().mockResolvedValue(1),
+    incr: jest.fn().mockResolvedValue(1),
+    pTTL: jest.fn().mockResolvedValue(-2),
     lPush: jest.fn().mockResolvedValue(0),
     rPush: jest.fn().mockResolvedValue(0),
     rPop: jest.fn().mockResolvedValue(null),

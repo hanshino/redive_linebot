@@ -245,6 +245,17 @@ describe("Context contract", () => {
     expect(messages[4]).toBe(custom);
   });
 
+  test("onReplySent gets the ids of the sent messages, after they are sent", async () => {
+    const ctx = make();
+    const listener = jest.fn().mockResolvedValue(undefined);
+    ctx.onReplySent(listener);
+    ctx.client.reply.mockResolvedValue({ sentMessages: [{ id: "m1" }, { id: "m2" }] });
+    void ctx.replyText("text");
+    expect(listener).not.toHaveBeenCalled();
+    await ctx.handlerDidEnd();
+    expect(listener).toHaveBeenCalledWith(["m1", "m2"]);
+  });
+
   test.each([true, false])(
     "late reply uses immediate path even after batch flush=%p",
     async queued => {
