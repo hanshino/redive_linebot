@@ -161,5 +161,3 @@ Where the implementation differs from, or adds to, the design above:
 - **Point of no return**: the first 分錄 written by the new version. From then on the old
   `inventory` rows are stale, so reverting the code would hand players their pre-cutover 餘額.
   After that point problems are fixed forward.
-- `bin/rollback-prestige-system.js` still deletes `inventory` rows by note; after the switch that
-  no longer takes 女神石 back, so it must not be relied on for that.
