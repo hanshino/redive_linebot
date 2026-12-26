@@ -1,4 +1,5 @@
 import { getClient } from "../../lib/bot";
+import * as lineUtil from "../../lib/line";
 import * as UserModel from "../../model/user/User";
 import type { LineProfileFields } from "../../model/user/User";
 import { errorInfo } from "../../util/errorInfo";
@@ -21,6 +22,8 @@ export const FALLBACK_CACHE_TTL_SEC = 60;
 // webhook-side middleware caps at 200ms to keep the reply budget tight,
 // but the API endpoint has a more relaxed budget and can afford to wait.
 const LINE_PROFILE_TIMEOUT_MS = 2000;
+
+const UNKNOWN_PLAYER = "玩家";
 
 export function fallbackProfile(userId: string): { displayName: string; pictureUrl: null } {
   return {
@@ -116,6 +119,40 @@ export async function resolveProfile(userId: string): Promise<CachedProfile> {
   const fallback = fallbackProfile(userId);
   void writeProfileToRedis(userId, fallback, FALLBACK_CACHE_TTL_SEC);
   return fallback;
+}
+
+/**
+ * The player as an announcement names them: MySQL, which their messages keep fresh, then
+ * LINE as a member of the group, then LINE by id. Someone who never spoke to the bot has no row.
+ * Never throws; a player nobody knows is 玩家.
+ */
+export async function lookUpPlayer(
+  userId: string,
+  groupId?: string | null
+): Promise<UserModel.UserProfile> {
+  const lookups: (() => Promise<LineProfileFields | null>)[] = [
+    () => UserModel.getProfile(userId),
+    async () =>
+      groupId === undefined || groupId === null || groupId === ""
+        ? null
+        : toLineProfile(
+            await withTimeout(
+              lineUtil.getGroupMemberProfile(groupId, userId),
+              LINE_PROFILE_TIMEOUT_MS
+            )
+          ),
+    () => fetchLineProfile(userId),
+  ];
+  for (const lookup of lookups) {
+    const profile = await lookup().catch(() => null);
+    const displayName = profile?.displayName ?? "";
+    if (displayName !== "") {
+      const pictureUrl = profile?.pictureUrl ?? "";
+      return { displayName, pictureUrl: pictureUrl === "" ? null : pictureUrl };
+    }
+  }
+  DefaultLogger.warn(`No display name for ${userId}, falling back to ${UNKNOWN_PLAYER}`);
+  return { displayName: UNKNOWN_PLAYER, pictureUrl: null };
 }
 
 async function readProfileFromDb(userId: string): Promise<UserModel.UserProfile | null> {

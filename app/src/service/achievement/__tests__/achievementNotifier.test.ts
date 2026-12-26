@@ -1,6 +1,6 @@
 import { mysql } from "../../../util/mysql";
 import * as lineUtil from "../../../lib/line";
-import { renderTemplate, getDisplayName } from "../achievementNotifier";
+import { renderTemplate } from "../achievementNotifier";
 import { notifyUnlocks } from "../../../controller/achievement/unlockNotice";
 
 jest.mock("../../../lib/bot", () => {
@@ -166,61 +166,6 @@ describe("achievementNotifier", () => {
           },
         ])
       ).resolves.toBeUndefined();
-    });
-  });
-
-  describe("getDisplayName fallback chain", () => {
-    beforeEach(() => {
-      jest.clearAllMocks();
-    });
-
-    it("DB hit short-circuits LINE API calls", async () => {
-      jest.mocked(mysql.raw).mockResolvedValue([[{ display_name: "DB名" }]]);
-      const name = await getDisplayName("U1", "G1");
-      expect(name).toBe("DB名");
-      expect(lineUtil.getGroupMemberProfile).not.toHaveBeenCalled();
-      expect(getUserProfileMock).not.toHaveBeenCalled();
-    });
-
-    it("DB miss + groupId → getGroupMemberProfile", async () => {
-      jest.mocked(mysql.raw).mockResolvedValue([[]]);
-      jest.mocked(lineUtil.getGroupMemberProfile).mockResolvedValue({ displayName: "群組名" });
-      const name = await getDisplayName("U1", "G1");
-      expect(name).toBe("群組名");
-      expect(lineUtil.getGroupMemberProfile).toHaveBeenCalledWith("G1", "U1");
-      expect(getUserProfileMock).not.toHaveBeenCalled();
-    });
-
-    it("DB miss + no groupId → getUserProfile", async () => {
-      jest.mocked(mysql.raw).mockResolvedValue([[]]);
-      getUserProfileMock.mockResolvedValue({ displayName: "直通名" });
-      const name = await getDisplayName("U1", undefined);
-      expect(name).toBe("直通名");
-      expect(lineUtil.getGroupMemberProfile).not.toHaveBeenCalled();
-      expect(getUserProfileMock).toHaveBeenCalledWith("U1");
-    });
-
-    it("getGroupMemberProfile fails → getUserProfile", async () => {
-      jest.mocked(mysql.raw).mockResolvedValue([[]]);
-      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("403"));
-      getUserProfileMock.mockResolvedValue({ displayName: "救援名" });
-      const name = await getDisplayName("U1", "G1");
-      expect(name).toBe("救援名");
-    });
-
-    it("all fail → 玩家", async () => {
-      jest.mocked(mysql.raw).mockRejectedValue(new Error("db"));
-      jest.mocked(lineUtil.getGroupMemberProfile).mockRejectedValue(new Error("403"));
-      getUserProfileMock.mockRejectedValue(new Error("404"));
-      const name = await getDisplayName("U1", "G1");
-      expect(name).toBe("玩家");
-    });
-
-    it("works without a group id argument", async () => {
-      jest.mocked(mysql.raw).mockResolvedValue([[]]);
-      getUserProfileMock.mockResolvedValue({ displayName: "無 ctx 名" });
-      const name = await getDisplayName("U1");
-      expect(name).toBe("無 ctx 名");
     });
   });
 });

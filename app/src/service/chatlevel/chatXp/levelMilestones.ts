@@ -1,8 +1,8 @@
 // Group announcements for the level milestones a batch of chat XP crossed (Lv.50 and Lv.100).
 // Reads only; the XP write itself is pipeline.ts.
 
-import { getClient } from "../../../lib/bot";
 import * as broadcastQueue from "../../../util/broadcastQueue";
+import { lookUpPlayer } from "../../user/ProfileService";
 import * as Lv100CTA from "../prestigeAnnouncement/Lv100CTA";
 import * as Lv100NoTrialCTA from "../prestigeAnnouncement/Lv100NoTrialCTA";
 import * as Lv50CTA from "../prestigeAnnouncement/Lv50CTA";
@@ -16,63 +16,7 @@ export interface LevelChange {
   hadActiveTrial: boolean;
 }
 
-interface ProfileClient {
-  getGroupMemberProfile: (groupId: string, userId: string) => Promise<unknown>;
-  getUserProfile: (userId: string) => Promise<unknown>;
-}
-
-interface PlayerProfile {
-  displayName: string;
-  pictureUrl: string | undefined;
-}
-
-const lineClient: unknown = getClient("line");
-
 const PRESTIGE_LIFF_PATH = "prestige";
-const NO_PROFILE: PlayerProfile = { displayName: "玩家", pictureUrl: undefined };
-
-function canLookUpProfiles(client: unknown): client is ProfileClient {
-  return (
-    typeof client === "object" &&
-    client !== null &&
-    "getGroupMemberProfile" in client &&
-    typeof client.getGroupMemberProfile === "function" &&
-    "getUserProfile" in client &&
-    typeof client.getUserProfile === "function"
-  );
-}
-
-function readProfile(profile: unknown): PlayerProfile {
-  if (typeof profile !== "object" || profile === null) return NO_PROFILE;
-  const name = "displayName" in profile ? profile.displayName : undefined;
-  const picture = "pictureUrl" in profile ? profile.pictureUrl : undefined;
-  return {
-    displayName: typeof name === "string" && name !== "" ? name : NO_PROFILE.displayName,
-    pictureUrl: typeof picture === "string" ? picture : undefined,
-  };
-}
-
-function hasName(profile: unknown): boolean {
-  return (
-    typeof profile === "object" &&
-    profile !== null &&
-    "displayName" in profile &&
-    Boolean(profile.displayName)
-  );
-}
-
-async function resolveProfile(groupId: string, userId: string): Promise<PlayerProfile> {
-  try {
-    if (!canLookUpProfiles(lineClient)) return NO_PROFILE;
-    if (groupId !== "") {
-      const member = await lineClient.getGroupMemberProfile(groupId, userId);
-      if (hasName(member)) return readProfile(member);
-    }
-    return readProfile(await lineClient.getUserProfile(userId));
-  } catch {
-    return NO_PROFILE;
-  }
-}
 
 /** The name of the passed trial waiting to be consumed, or null (also when it cannot be read). */
 async function readyTrialName(userId: string): Promise<string | null> {
@@ -103,7 +47,7 @@ export async function announce(
 
   if (!fireLv50 && !fireLv100) return;
 
-  const { displayName, pictureUrl } = await resolveProfile(groupId, userId);
+  const { displayName, pictureUrl } = await lookUpPlayer(userId, groupId);
   const liffUri = `https://liff.line.me/${String(process.env["LINE_LIFF_ID"])}/${PRESTIGE_LIFF_PATH}`;
   const { prestigeCount } = batchResult;
 
