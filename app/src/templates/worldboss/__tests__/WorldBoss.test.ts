@@ -1,5 +1,5 @@
 import type { FlexNode } from "../../common";
-import { ACTION, CHERRY, STAGE, STAGE_VEIL, SUCCESS } from "../../common/theme";
+import { ACTION, CHERRY, PAPER, PAPER_VEIL, REWARD, SUCCESS } from "../../common/theme";
 import { partial } from "../../../../__tests__/helpers/partial";
 import * as WorldBoss from "../WorldBoss";
 
@@ -77,7 +77,7 @@ function percentNode(node: unknown): FlexView | undefined {
 
 /** The HP bar: the box whose fill is its only child. */
 function hpTrack(bubble: FlexView): FlexView | undefined {
-  return nodesOfType(bubble.body, "box").find(node => node.height === "8px");
+  return nodesOfType(bubble.body, "box").find(node => node.height === "10px");
 }
 
 function must<T>(value: T | undefined): T {
@@ -261,7 +261,7 @@ describe("WorldBoss Flex production contract", () => {
     });
     expect(JSON.parse(must(attackButton).action.data)).toMatchObject({ attackType: "skill" });
     // 戰況板是第二層級：不用主要按鈕的顏色，不與攻擊鈕搶視覺權重。
-    expect(board).toMatchObject({ type: "box", backgroundColor: STAGE.raised });
+    expect(board).toMatchObject({ type: "box", backgroundColor: PAPER.card });
   });
 
   it("excludes every personal field from the public board", () => {
@@ -310,7 +310,7 @@ describe("WorldBoss Flex production contract", () => {
     // 已擊破仍保留戰況板入口，玩家才看得到後續戰況。
     expect(uriActions(cleared)).toHaveLength(1);
     expect(cleared.footer.contents).toHaveLength(1);
-    expect(cleared.footer.contents[0]).toMatchObject({ borderColor: STAGE.line });
+    expect(cleared.footer.contents[0]).toMatchObject({ borderColor: PAPER.frame });
     // 已擊破卡不再顯示血條或百分比。
     expect(percentNode(cleared)).toBeUndefined();
     expect(text(cleared).some(value => value.startsWith("0 / "))).toBe(true);
@@ -322,7 +322,7 @@ describe("WorldBoss Flex production contract", () => {
     expect(footer.contents).toHaveLength(1);
     expect(footer.contents[0]).toMatchObject({
       type: "box",
-      borderColor: STAGE.line,
+      borderColor: PAPER.frame,
       action: { type: "uri", label: "開啟戰況板" },
     });
   });
@@ -343,11 +343,11 @@ describe("WorldBoss Flex production contract", () => {
 
     expect(bubble).not.toHaveProperty("hero");
     expect(text(bubble)).toContain("敬請期待下一次全服討伐。");
-    expect(bubble.footer.contents[0]).toMatchObject({ borderColor: STAGE.line });
+    expect(bubble.footer.contents[0]).toMatchObject({ borderColor: PAPER.frame });
     expect(uriActions(bubble)).toHaveLength(1);
   });
 
-  it("paints every surface dark so no bubble falls back to a white block", () => {
+  it("paints every surface in the paper ground so no bubble falls back to LINE's white", () => {
     const reply = worldBossReply({
       status: makeStatus({ image: httpsImage }),
       liffUri: LIFF,
@@ -356,8 +356,8 @@ describe("WorldBoss Flex production contract", () => {
 
     [...reply.contents, noSeasonBubble(partial<NoSeasonCard>({ liffUri: LIFF }))].forEach(
       bubble => {
-        expect(bubble.body.backgroundColor).toBe(STAGE.bg);
-        expect(bubble.footer.backgroundColor).toBe(STAGE.bg);
+        expect(bubble.body.backgroundColor).toBe(PAPER.bg);
+        expect(bubble.footer.backgroundColor).toBe(PAPER.bg);
       }
     );
   });
@@ -406,25 +406,25 @@ describe("WorldBoss Flex production contract", () => {
     const clearedHero = must(reply.contents[1]).hero;
 
     expect(images(clearedHero).map(image => image.url)).toEqual([httpsImage(2)]);
-    expect(clearedHero.contents.some(node => node.backgroundColor === STAGE_VEIL)).toBe(true);
+    expect(clearedHero.contents.some(node => node.backgroundColor === PAPER_VEIL)).toBe(true);
     // Flex images have no opacity property; the veil must be a real box.
     expect(images(clearedHero).every(image => image.opacity === undefined)).toBe(true);
     expect(text(clearedHero)).toContain("已擊破");
     expect(actions(reply.contents[1])).toHaveLength(0);
 
     const liveHero = must(reply.contents[0]).hero;
-    expect(liveHero.contents.some(node => node.backgroundColor === STAGE_VEIL)).toBe(false);
+    expect(liveHero.contents.some(node => node.backgroundColor === PAPER_VEIL)).toBe(false);
     expect(text(liveHero)).not.toContain("已擊破");
   });
 
   it.each([
-    [100, SUCCESS.onStage],
-    [61, SUCCESS.onStage],
-    [60, STAGE.accent],
-    [31, STAGE.accent],
-    [30, CHERRY.onStage],
-    [1, CHERRY.onStage],
-  ])("colors the %s%% hp bar by tier", (percent, color) => {
+    [100, SUCCESS.main, SUCCESS.main],
+    [61, SUCCESS.main, SUCCESS.main],
+    [60, REWARD.ink, REWARD.main],
+    [31, REWARD.ink, REWARD.main],
+    [30, CHERRY.main, CHERRY.main],
+    [1, CHERRY.main, CHERRY.main],
+  ])("colors the %s%% hp bar by tier", (percent, color, barColor) => {
     const bubble = bubbleFor({ max_hp: "100", current_hp: String(percent) });
     const spans = must(percentNode(bubble)).contents;
 
@@ -433,7 +433,7 @@ describe("WorldBoss Flex production contract", () => {
       ["3xl", color],
       ["sm", color],
     ]);
-    expect(must(hpTrack(bubble)).contents[0]?.backgroundColor).toBe(color);
+    expect(must(hpTrack(bubble)).contents[0]?.backgroundColor).toBe(barColor);
   });
 
   it("keeps a sliver of hp bar visible for a boss that is nearly dead but still alive", () => {
@@ -470,7 +470,7 @@ describe("WorldBoss Flex production contract", () => {
       wrap: true,
       maxLines: 2,
       size: "xs",
-      color: STAGE.textMuted,
+      color: PAPER.textMuted,
     });
 
     // 沒有描述時整個 text node 不能存在，否則會多出一塊空白。

@@ -18,7 +18,7 @@ import {
 } from "../../util/flexKit";
 import { getRankImageKey, getRankLabel } from "../../util/jankenRank";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
-import { CHERRY, REWARD, STAGE, SUCCESS } from "../common/theme";
+import { CHERRY, PAPER, REWARD, SUCCESS } from "../common/theme";
 
 type HandType = "rock" | "scissors" | "paper" | "random";
 
@@ -43,7 +43,7 @@ function picture(baseUrl: string, name: string, size: string): FlexNode {
 /** The three hands and the random button under them; `actionOf` is what pressing one sends. */
 function handPicker(baseUrl: string, actionOf: (type: HandType) => FlexNode): FlexNode[] {
   const handButton = (type: HandType): FlexNode =>
-    panel([picture(baseUrl, type, "72px")], "stage", {
+    panel([picture(baseUrl, type, "72px")], {
       flex: 1,
       alignItems: "center",
       action: actionOf(type),
@@ -56,7 +56,7 @@ function handPicker(baseUrl: string, actionOf: (type: HandType) => FlexNode): Fl
 }
 
 function rankingButton(text: string): FlexNode {
-  return secondaryButton(text, openUri(text, getLiffUri("full", "/janken")), "stage");
+  return secondaryButton(text, openUri(text, getLiffUri("full", "/janken")));
 }
 
 export interface DuelCard {
@@ -84,14 +84,13 @@ export function generateDuelCard({
 }: DuelCard): FlexBubble {
   const hasBet = betAmount > 0;
   return card({
-    ground: "stage",
     title: title === "" ? "猜拳對決" : title,
     body: [
       row(
         [
-          avatar(p1IconUrl, "80px", STAGE.accent),
+          avatar(p1IconUrl, "80px", PAPER.frame),
           picture(baseUrl, "vs", "60px"),
-          avatar(p2IconUrl, "80px", STAGE.accent),
+          avatar(p2IconUrl, "80px", PAPER.frame),
         ],
         { justifyContent: "space-evenly", alignItems: "center" }
       ),
@@ -112,7 +111,7 @@ export function generateDuelCard({
           betAmount,
         })
       ),
-      ...(hasBet ? [] : [note("試試 /決鬥 @對手 金額 來下注對決！", "stage", { align: "center" })]),
+      ...(hasBet ? [] : [note("試試 /決鬥 @對手 金額 來下注對決！", { align: "center" })]),
     ],
   });
 }
@@ -135,10 +134,9 @@ export function generateArenaCard({
   baseUrl,
 }: ArenaCard): FlexBubble {
   return card({
-    ground: "stage",
     title: title === "" ? "猜拳擂台" : title,
     body: [
-      row([avatar(iconUrl, "96px", STAGE.accent)], { justifyContent: "center" }),
+      row([avatar(iconUrl, "96px", PAPER.frame)], { justifyContent: "center" }),
       ...handPicker(baseUrl, type =>
         postbackAction(type, { action: "challenge", type, userId, groupId })
       ),
@@ -167,11 +165,6 @@ export interface ResultCard {
   p2NewElo?: number | null;
 }
 
-const RESULT_COLORS: Readonly<Record<MatchResult, string>> = {
-  win: STAGE.accent,
-  lose: STAGE.accent,
-  draw: STAGE.text,
-};
 const OPPOSITE: Readonly<Record<MatchResult, MatchResult>> = {
   win: "lose",
   lose: "win",
@@ -191,11 +184,11 @@ function rankAfterMatch(baseUrl: string, elo: number, change: number): FlexNode[
   const gained = change >= 0;
   return [
     picture(baseUrl, getRankImageKey(elo), "32px"),
-    note(getRankLabel(elo), "stage", { align: "center" }),
-    label(`${gained ? "+" : ""}${String(change)}`, "stage", {
+    note(getRankLabel(elo), { align: "center" }),
+    label(`${gained ? "+" : ""}${String(change)}`, {
       align: "center",
       weight: "bold",
-      color: gained ? SUCCESS.onStage : CHERRY.onStage,
+      color: gained ? SUCCESS.main : CHERRY.main,
     }),
   ];
 }
@@ -208,11 +201,10 @@ function playerColumn(
   return panel(
     [
       picture(baseUrl, result, "56px"),
-      label(name, "stage", { align: "center", weight: "bold" }),
+      label(name, { align: "center", weight: "bold" }),
       picture(baseUrl, choice, "72px"),
       ...(elo === null ? [] : rankAfterMatch(baseUrl, elo, eloChange)),
     ],
-    "stage",
     { flex: 1, alignItems: "center" }
   );
 }
@@ -236,11 +228,11 @@ export function generateResultCard({
 }: ResultCard): FlexBubble {
   const isDraw = resultType === "draw";
   const body: FlexNode[] = [
-    heading(isDraw ? "平手！" : `${winnerName} 贏了！`, "stage", {
+    heading(isDraw ? "平手！" : `${winnerName} 贏了！`, {
       align: "center",
       size: "xl",
       wrap: true,
-      color: RESULT_COLORS[resultType],
+      color: isDraw ? PAPER.text : REWARD.ink,
     }),
     row(
       [
@@ -266,11 +258,11 @@ export function generateResultCard({
     const outcome = isDraw
       ? "賭注已退回雙方"
       : `${winnerName} 贏得了 ${String(betWinAmount)} 女神石！`;
-    body.push(label(outcome, "stage", { align: "center", wrap: true, color: STAGE.accent }));
+    body.push(label(outcome, { align: "center", wrap: true, color: REWARD.ink }));
   }
   if (winnerStreak >= 2) {
     body.push(
-      label(`🔥 ${winnerName} ${String(winnerStreak)} 連勝中！`, "stage", {
+      label(`🔥 ${winnerName} ${String(winnerStreak)} 連勝中！`, {
         align: "center",
         weight: "bold",
         wrap: true,
@@ -278,7 +270,6 @@ export function generateResultCard({
     );
   }
   return card({
-    ground: "stage",
     title: "對戰結果",
     body,
     actions: [rankingButton("查看競技場排行")],
@@ -317,23 +308,23 @@ function rankRows({
   lifetime = null,
   todayReward = null,
 }: RankCard): FlexNode[] {
-  const accent = { color: STAGE.accent };
+  const accent = { color: REWARD.ink };
   const rows = [
-    keyValue("懸賞金", `${String(bounty)} 女神石`, "stage"),
-    keyValue("最大下注", `${String(maxBet)} 女神石`, "stage"),
+    keyValue("懸賞金", `${String(bounty)} 女神石`),
+    keyValue("最大下注", `${String(maxBet)} 女神石`),
   ];
-  if (serverRank !== null) rows.push(keyValue("全服排名", `第 ${String(serverRank)} 名`, "stage"));
+  if (serverRank !== null) rows.push(keyValue("全服排名", `第 ${String(serverRank)} 名`));
   if (eloToNext !== null) {
-    rows.push(keyValue("距下一段位", `還差 ${String(eloToNext)} 積分`, "stage", accent));
+    rows.push(keyValue("距下一段位", `還差 ${String(eloToNext)} 積分`, accent));
   }
-  if (seasonId !== null) rows.push(keyValue("賽季", `第 ${String(seasonId)} 賽季`, "stage"));
+  if (seasonId !== null) rows.push(keyValue("賽季", `第 ${String(seasonId)} 賽季`));
   if (lifetime) {
     const { win, lose, draw } = lifetime;
     const record = `${String(win)} 勝 / ${String(lose)} 敗 / ${String(draw)} 平`;
-    rows.push(keyValue("生涯戰績", record, "stage"));
+    rows.push(keyValue("生涯戰績", record));
   }
   if (todayReward) {
-    rows.push(keyValue("今日獎勵", `+${String(todayReward.amount)} 女神石`, "stage", accent));
+    rows.push(keyValue("今日獎勵", `+${String(todayReward.amount)} 女神石`, accent));
   }
   return rows;
 }
@@ -342,7 +333,6 @@ function rankRows({
 export function generateRankCard(rankCard: RankCard): FlexBubble {
   const { displayName = "", rankLabel, rankImageKey, baseUrl } = rankCard;
   return card({
-    ground: "stage",
     title: displayName === "" ? "猜拳段位" : displayName,
     body: [
       row(
@@ -350,9 +340,9 @@ export function generateRankCard(rankCard: RankCard): FlexBubble {
           picture(baseUrl, rankImageKey, "88px"),
           column(
             [
-              heading(rankLabel, "stage", { size: "xl", wrap: true }),
-              label(`積分：${String(rankCard.elo)}`, "stage"),
-              note(`勝率：${String(rankCard.winRate)}%`, "stage"),
+              heading(rankLabel, { size: "xl", wrap: true }),
+              label(`積分：${String(rankCard.elo)}`),
+              note(`勝率：${String(rankCard.winRate)}%`),
             ],
             { flex: 1, spacing: "xs" }
           ),
@@ -361,20 +351,20 @@ export function generateRankCard(rankCard: RankCard): FlexBubble {
       ),
       row(
         [
-          statCell(String(rankCard.winCount), "勝", "stage", SUCCESS.onStage),
-          statCell(String(rankCard.loseCount), "敗", "stage", CHERRY.onStage),
-          statCell(String(rankCard.drawCount), "平", "stage"),
+          statCell(String(rankCard.winCount), "勝", SUCCESS.main),
+          statCell(String(rankCard.loseCount), "敗", CHERRY.main),
+          statCell(String(rankCard.drawCount), "平"),
         ],
         { spacing: "sm" }
       ),
       row(
         [
-          statCell(String(rankCard.streak), "目前連勝", "stage", STAGE.accent),
-          statCell(String(rankCard.maxStreak), "最高連勝", "stage", STAGE.accent),
+          statCell(String(rankCard.streak), "目前連勝", REWARD.ink),
+          statCell(String(rankCard.maxStreak), "最高連勝", REWARD.ink),
         ],
         { spacing: "sm" }
       ),
-      divider("stage"),
+      divider(),
       ...rankRows(rankCard),
     ],
     actions: [rankingButton("查看完整排行")],

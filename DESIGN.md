@@ -408,8 +408,10 @@ A read-only drawer: bottom sheet on phones (rounded top, drag handle, `max-h-[85
 The bot's cards in chat are the same shop. Colours live in `app/src/util/flexTheme.ts`, the parts in `app/src/util/flexKit.ts`, and pictures in `app/assets/flex` (PNG or JPEG: LINE does not show WebP). A template composes the kit and never writes a hex value or its own button.
 
 - **Header:** every card opens with `awning`: aqua, cocoa title, one small fact at the right end, a row of cream stripes below. `playerAwning` is the same header for a card about one player.
-- **Ground:** `paper` for information (settings, records, trades, manuals), `stage` for matches (猜拳, 賽馬, 世界王, 轉職) and prestige. One carousel uses one ground.
-- **Panels:** white with a 2px cocoa frame on paper, raised night blue without a frame on stage. `hint` is the ghost-blue "what to do next" block.
+- **Ground:** one cream paper ground for every card, games and prestige included. The night-blue stage belongs to the LIFF pages only; a match gets its excitement from its pictures, hands, medals and HP colours.
+- **Panels:** white with a 2px cocoa frame. `hint` is the ghost-blue "what to do next" block.
+- **Bars:** `progressBar` is a white track in a 1px cocoa frame, because custard and aqua fills are too close to a pale track to show where it ends.
+- **Custard is a fill, never text:** reward figures and highlighted words on paper use `REWARD.ink`.
 - **Buttons:** 44px pills in the footer. One honey `primaryButton` per card, the rest `secondaryButton`; `lockedButton` when there is nothing to press yet. A card that only links onward from a result uses `secondaryButton` alone.
 - **Entry cards** (a command that just opens a LIFF page) all use `genEntryCard`: picture, one sentence, one button.
 - **Meaning of colour:** custard is reward and progress, cherry is urgent, missed or lost, green is done or won, and rarity and medal colours only mark rarity and rank.

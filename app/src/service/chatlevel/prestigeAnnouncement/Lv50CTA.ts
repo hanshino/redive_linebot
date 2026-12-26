@@ -27,13 +27,12 @@ const TRIALS = [
 
 function trialsBubble(showHoneymoon: boolean): FlexBubble {
   return card({
-    ground: "stage",
     title: "五項試煉",
     aside: "通過後永久強化",
     body: [
       ...TRIALS.map(({ star, name, desc }) => featureRow(`★${String(star)}`, name, desc)),
-      note("自由選順序 · 60 天為期 · 期間 XP 同時計入等級與試煉進度", "stage"),
-      ...(showHoneymoon ? [hint("🌱 蜜月加成中 · XP +20%", "stage")] : []),
+      note("自由選順序 · 60 天為期 · 期間 XP 同時計入等級與試煉進度"),
+      ...(showHoneymoon ? [hint("🌱 蜜月加成中 · XP +20%")] : []),
     ],
   });
 }
@@ -59,10 +58,10 @@ export function build({
           headline: "✨ 轉生系統解放",
           subtitle: "你的試煉之路已開啟",
           body: [
-            note("Lv.100 達標後可挑戰試煉並選擇祝福，完成後等級歸零、獲得永久強化。", "stage", {
+            note("Lv.100 達標後可挑戰試煉並選擇祝福，完成後等級歸零、獲得永久強化。", {
               size: "sm",
             }),
-            note("累計 5 次轉生 → ✨ 覺醒者（最終態，封頂）。", "stage", { size: "sm" }),
+            note("累計 5 次轉生 → ✨ 覺醒者（最終態，封頂）。", { size: "sm" }),
           ],
           button: { text: "前往挑戰試煉", uri: liffUri },
         }),

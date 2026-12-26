@@ -31,9 +31,9 @@ const BLESSINGS = [
 
 function occasionHint(prestigeCount: number): FlexNode[] {
   if (prestigeCount === PRESTIGE_CAP - 1) {
-    return [hint("✨ 此為最終轉生 — 完成後達成覺醒", "stage")];
+    return [hint("✨ 此為最終轉生 — 完成後達成覺醒")];
   }
-  return prestigeCount === 0 ? [hint("🌱 蜜月加成將在首次轉生後消失", "stage")] : [];
+  return prestigeCount === 0 ? [hint("🌱 蜜月加成將在首次轉生後消失")] : [];
 }
 
 function blessingsBubble(prestigeCount: number): FlexBubble {
@@ -43,13 +43,9 @@ function blessingsBubble(prestigeCount: number): FlexBubble {
       ? `自由挑選 · 永久效果 · 後續轉生陸續解鎖剩餘 ${String(remaining)} 個`
       : "自由挑選 · 永久效果 · 此為最後一個祝福";
   return card({
-    ground: "stage",
     title: "七大祝福",
     aside: "擇一永久強化",
-    body: [
-      ...BLESSINGS.map(({ name, desc }) => featureRow("✦", name, desc)),
-      note(footnote, "stage"),
-    ],
+    body: [...BLESSINGS.map(({ name, desc }) => featureRow("✦", name, desc)), note(footnote)],
   });
 }
 
@@ -79,17 +75,14 @@ export function build({
             ? `${passedTrialName} 試煉的成果即將收割`
             : "準備好邁向下一個階段了嗎？",
           body: [
-            heading("轉生後會發生什麼？", "stage"),
-            steps(
-              [
-                "等級歸零，但 7 選 1 的祝福永久保留",
-                "已通過試煉的成果（永久加成）保留下來",
-                `累計 ${String(PRESTIGE_CAP)} 次轉生 → 覺醒終態（封頂）`,
-              ],
-              "stage"
-            ),
-            keyValue("轉生進度", `${String(safeCount)} / ${String(PRESTIGE_CAP)}`, "stage"),
-            progressBar((safeCount / PRESTIGE_CAP) * 100, "stage"),
+            heading("轉生後會發生什麼？"),
+            steps([
+              "等級歸零，但 7 選 1 的祝福永久保留",
+              "已通過試煉的成果（永久加成）保留下來",
+              `累計 ${String(PRESTIGE_CAP)} 次轉生 → 覺醒終態（封頂）`,
+            ]),
+            keyValue("轉生進度", `${String(safeCount)} / ${String(PRESTIGE_CAP)}`),
+            progressBar((safeCount / PRESTIGE_CAP) * 100),
             ...occasionHint(safeCount),
           ],
           button: { text: "前往選擇祝福", uri: liffUri },

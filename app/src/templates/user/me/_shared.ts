@@ -80,13 +80,12 @@ export function buildSubPanel({
       row(
         [
           chip(titleText, tagBg, tagFg),
-          note(`${expireText} 到期`, "paper", { align: "end", gravity: "center", flex: 1 }),
+          note(`${expireText} 到期`, { align: "end", gravity: "center", flex: 1 }),
         ],
         { spacing: "sm", alignItems: "center" }
       ),
       ...lines,
     ],
-    "paper",
     { backgroundColor: bg, borderColor: border }
   );
 }

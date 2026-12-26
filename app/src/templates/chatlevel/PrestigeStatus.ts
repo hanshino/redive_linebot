@@ -22,7 +22,7 @@ import {
 } from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
 import { humanNumber } from "../../util/humanNumber";
-import { STAGE, SUCCESS } from "../common/theme";
+import { ACTION, PAPER, REWARD, SUCCESS } from "../common/theme";
 
 interface ReadyTrial {
   star: number;
@@ -123,29 +123,26 @@ function formatTrialRestriction(restrictionMeta: unknown): { label: string; valu
 function statRow(name: string, spans: readonly FlexNode[]): FlexNode {
   return row(
     [
-      note(name, "stage", { flex: 0, wrap: false, gravity: "center" }),
-      rich(spans, "stage", { align: "end", gravity: "center", flex: 1 }),
+      note(name, { flex: 0, wrap: false, gravity: "center" }),
+      rich(spans, { align: "end", gravity: "center", flex: 1 }),
     ],
     { alignItems: "center", spacing: "sm" }
   );
 }
 
-function strong(text: string, color: string = STAGE.accent): FlexNode {
+function strong(text: string, color: string = REWARD.ink): FlexNode {
   return span(text, { weight: "bold", size: "sm", color });
 }
 
 function honeymoonPanel(): FlexNode {
-  return panel(
-    [
-      statRow("🌱 蜜月加成", [strong("+20%", SUCCESS.onStage), span(" XP")]),
-      note("首次轉生前限定 · 達 Lv.100 後選擇試煉、再轉生即可永久強化", "stage"),
-    ],
-    "stage"
-  );
+  return panel([
+    statRow("🌱 蜜月加成", [strong("+20%", SUCCESS.main), span(" XP")]),
+    note("首次轉生前限定 · 達 Lv.100 後選擇試煉、再轉生即可永久強化"),
+  ]);
 }
 
 function awakenedPanel(): FlexNode {
-  return panel([statRow("✨ 覺醒態", [strong("永久"), span(" · 無試煉")])], "stage");
+  return panel([statRow("✨ 覺醒態", [strong("永久"), span(" · 無試煉")])]);
 }
 
 function activeTrialPanel(
@@ -163,49 +160,42 @@ function activeTrialPanel(
   const percent = required_exp > 0 ? Math.round((activeTrialProgress / required_exp) * 100) : 0;
   const deadline =
     activeTrialDeadlineLabel === null ? " 天" : ` 天 · 至 ${activeTrialDeadlineLabel}`;
-  return panel(
-    [
-      row(
-        [
-          heading(`⚔️ ★${String(star)} ${display_name}`, "stage", { flex: 1 }),
-          ...(restriction
-            ? [
-                rich([span(restriction.label), strong(` ${restriction.value}`)], "stage", {
-                  align: "end",
-                  flex: 0,
-                }),
-              ]
-            : []),
-        ],
-        { alignItems: "center" }
-      ),
-      statRow("進度", [
-        strong(activeTrialProgress.toLocaleString("en-US")),
-        span(` / ${required_exp.toLocaleString("en-US")}`),
-      ]),
-      progressBar(percent, "stage"),
-      statRow("剩餘", [strong(String(activeTrialRemainingDays ?? 0)), span(deadline)]),
-    ],
-    "stage"
-  );
+  return panel([
+    row(
+      [
+        heading(`⚔️ ★${String(star)} ${display_name}`, { flex: 1 }),
+        ...(restriction
+          ? [
+              rich([span(restriction.label), strong(` ${restriction.value}`)], {
+                align: "end",
+                flex: 0,
+              }),
+            ]
+          : []),
+      ],
+      { alignItems: "center" }
+    ),
+    statRow("進度", [
+      strong(activeTrialProgress.toLocaleString("en-US")),
+      span(` / ${required_exp.toLocaleString("en-US")}`),
+    ]),
+    progressBar(percent),
+    statRow("剩餘", [strong(String(activeTrialRemainingDays ?? 0)), span(deadline)]),
+  ]);
 }
 
 function readyTrialPanel({ star, display_name }: ReadyTrial, atMaxLevel: boolean): FlexNode {
-  return panel(
-    [
-      row([
-        heading(`🪄 ★${String(star)} ${display_name} 已通過`, "stage", { flex: 1 }),
-        label("✓", "stage", { color: SUCCESS.onStage, weight: "bold", flex: 0 }),
-      ]),
-      note(
-        atMaxLevel
-          ? "消費這次通過記錄即可轉生 · 等級歸零，再選一個祝福永久強化"
-          : "通過記錄已保留 · 達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化",
-        "stage"
-      ),
-    ],
-    "stage"
-  );
+  return panel([
+    row([
+      heading(`🪄 ★${String(star)} ${display_name} 已通過`, { flex: 1 }),
+      label("✓", { color: SUCCESS.main, weight: "bold", flex: 0 }),
+    ]),
+    note(
+      atMaxLevel
+        ? "消費這次通過記錄即可轉生 · 等級歸零，再選一個祝福永久強化"
+        : "通過記錄已保留 · 達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
+    ),
+  ]);
 }
 
 /** One bar per blessing, in BLESSING_ICONS order; a ready player's next slot is outlined. */
@@ -218,8 +208,9 @@ function blessingBars(ownedSlugs: readonly string[], isReady: boolean): FlexNode
         height: "8px",
         flex: 1,
         cornerRadius: "4px",
-        backgroundColor: ownedSlugs.includes(slug) ? STAGE.accent : STAGE.inset,
-        ...(slug === nextSlug ? { borderColor: STAGE.accent, borderWidth: "1px" } : {}),
+        backgroundColor: ownedSlugs.includes(slug) ? REWARD.main : PAPER.card,
+        borderWidth: slug === nextSlug ? "2px" : "1px",
+        borderColor: slug === nextSlug ? ACTION.bg : PAPER.frame,
       })
     ),
     { spacing: "xs" }
@@ -229,9 +220,9 @@ function blessingBars(ownedSlugs: readonly string[], isReady: boolean): FlexNode
 function blessingCount(count: number, isReady: boolean, isAwakened: boolean): FlexNode[] {
   const outOf = ` / ${String(TOTAL_BLESSINGS)}`;
   if (isAwakened) {
-    return [strong(`✓ ${String(count)}`, SUCCESS.onStage), span(`${outOf}  ·  全收集`)];
+    return [strong(`✓ ${String(count)}`, SUCCESS.main), span(`${outOf}  ·  全收集`)];
   }
-  if (count === 0) return [strong("0", STAGE.textMuted), span(outOf)];
+  if (count === 0) return [strong("0", PAPER.textMuted), span(outOf)];
   return [strong(String(count)), span(isReady ? `${outOf}  ·  下一個 +1` : outOf)];
 }
 
@@ -241,26 +232,26 @@ function blessingName({ slug, display_name }: Blessing): string {
 
 function blessingRows(blessings: readonly Blessing[], isAwakened: boolean): FlexNode[] {
   if (blessings.length === 0) {
-    return [note("○ 尚未獲得任何祝福", "stage", { align: "center" })];
+    return [note("○ 尚未獲得任何祝福", { align: "center" })];
   }
   if (isAwakened) {
     return [
       ...chunk(blessings, AWAKENED_BLESSINGS_PER_ROW).map(group =>
-        note(group.map(blessingName).join("  "), "stage", { color: STAGE.text })
+        note(group.map(blessingName).join("  "), { color: PAPER.text })
       ),
-      note("全部祝福已永久生效", "stage"),
+      note("全部祝福已永久生效"),
     ];
   }
   return blessings.map(blessing =>
     row(
       [
-        note(blessingName(blessing), "stage", {
-          color: STAGE.text,
+        note(blessingName(blessing), {
+          color: PAPER.text,
           weight: "bold",
           wrap: false,
           flex: 0,
         }),
-        note(BLESSING_SHORT_DESC[blessing.slug] ?? blessing.display_name, "stage", {
+        note(BLESSING_SHORT_DESC[blessing.slug] ?? blessing.display_name, {
           align: "end",
           flex: 1,
         }),
@@ -278,17 +269,17 @@ function footerButton(
   switch (scenario) {
     case "honeymoon":
     case "between":
-      return lockedButton("達 Lv.100 解鎖試煉", "stage");
+      return lockedButton("達 Lv.100 解鎖試煉");
     case "ready":
       // Passed the trial but not yet Lv.100: prestige() will reject (NOT_LEVEL_100),
       // so don't offer the actionable CTA — point them at the remaining level grind.
       return atMaxLevel
         ? primaryButton("🪄 立即轉生", openUri("立即轉生", liffUri))
-        : lockedButton("達 Lv.100 即可轉生", "stage");
+        : lockedButton("達 Lv.100 即可轉生");
     case "awakened":
-      return secondaryButton("了解祝福組合", openUri("了解祝福組合", liffUriSummary), "stage");
+      return secondaryButton("了解祝福組合", openUri("了解祝福組合", liffUriSummary));
     case "active":
-      return secondaryButton("了解試煉詳情", openUri("了解試煉詳情", liffUri), "stage");
+      return secondaryButton("了解試煉詳情", openUri("了解試煉詳情", liffUri));
   }
 }
 
@@ -366,7 +357,7 @@ export function build(input: PrestigeStatusCard): { altText: string; contents: F
     column(
       [
         statRow("EXP", [strong(expText(input, readyAtMax))]),
-        progressBar(readyAtMax ? 100 : input.expRate, "stage"),
+        progressBar(readyAtMax ? 100 : input.expRate),
       ],
       { spacing: "xs" }
     ),
@@ -388,7 +379,6 @@ export function build(input: PrestigeStatusCard): { altText: string; contents: F
   return {
     altText: `${nameOf(input.displayName)} 的轉生狀態`,
     contents: card({
-      ground: "stage",
       title: playerAwning({
         displayName: nameOf(input.displayName),
         pictureUrl: input.pictureUrl,

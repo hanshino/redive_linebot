@@ -1,7 +1,7 @@
 import { flexAsset } from "../../util/flexAsset";
 import { awning, card, heading, keyValue, note, panel, primaryButton } from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
-import { AWNING, STAGE } from "../common/theme";
+import { AWNING, PAPER, REWARD } from "../common/theme";
 
 interface JobIntro {
   name: string;
@@ -56,19 +56,15 @@ function postback(label: string, data: Readonly<Record<string, unknown>>): FlexN
 
 function jobCard({ name, image, story, goal, style, skill, action }: JobIntro): FlexBubble {
   return card({
-    ground: "stage",
     title: `${name}轉職`,
     hero: { type: "image", url: image, size: "full", aspectMode: "cover", aspectRatio: "16:9" },
     body: [
-      note(story, "stage", { color: STAGE.text }),
-      panel(
-        [
-          keyValue("考驗", goal, "stage", { color: STAGE.accent, wrap: true }),
-          keyValue("戰鬥方式", style, "stage"),
-          keyValue("習得技能", skill, "stage"),
-        ],
-        "stage"
-      ),
+      note(story, { color: PAPER.text }),
+      panel([
+        keyValue("考驗", goal, { color: REWARD.ink, wrap: true }),
+        keyValue("戰鬥方式", style),
+        keyValue("習得技能", skill),
+      ]),
     ],
     actions: [primaryButton("開始挑戰", postback("開始挑戰", { action }))],
   });
@@ -77,7 +73,6 @@ function jobCard({ name, image, story, goal, style, skill, action }: JobIntro): 
 export const changeJob: FlexNode = { type: "carousel", contents: JOBS.map(jobCard) };
 
 export const swordmanMission: FlexBubble = card({
-  ground: "stage",
   title: "劍士考驗",
   aside: "限時 10 分鐘",
   hero: {
@@ -88,9 +83,9 @@ export const swordmanMission: FlexBubble = card({
     aspectRatio: "16:9",
   },
   body: [
-    heading("寒風熊魔", "stage", { size: "md" }),
-    keyValue("目標", "10 次攻擊內討伐", "stage"),
-    keyValue("HP", "???? / ????", "stage"),
+    heading("寒風熊魔", { size: "md" }),
+    keyValue("目標", "10 次攻擊內討伐"),
+    keyValue("HP", "???? / ????"),
   ],
   actions: [primaryButton("攻擊", postback("攻擊", { action: "swordmanChangeJobMission" }))],
 });
@@ -105,7 +100,7 @@ function pictureMission(title: string, contents: FlexNode[], paddingAll: string)
       layout: "vertical",
       contents,
       paddingAll,
-      backgroundColor: STAGE.bg,
+      backgroundColor: PAPER.bg,
     },
   };
 }

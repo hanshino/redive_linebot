@@ -1,6 +1,6 @@
 import { card, chip, column, heading, note, openUri, primaryButton, row } from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
-import { MEDAL, PAPER, REWARD } from "../common/theme";
+import { PAPER, REWARD } from "../common/theme";
 
 /** What the card of one item shows. */
 export interface ShopItemCard {
@@ -15,7 +15,7 @@ const MAX_STAR = 5;
 
 function hero(image: string | null): FlexNode {
   if (image === null || image === "") {
-    return column([note("尚未設定圖片", "paper", { align: "center" })], {
+    return column([note("尚未設定圖片", { align: "center" })], {
       height: "170px",
       justifyContent: "center",
       backgroundColor: PAPER.inset,
@@ -27,7 +27,7 @@ function hero(image: string | null): FlexNode {
 function stars(star: string): FlexNode {
   const lit = Math.max(0, Math.min(MAX_STAR, Number(star)));
   const spans = [
-    { text: "★".repeat(lit), color: MEDAL.gold },
+    { text: "★".repeat(lit), color: REWARD.ink },
     { text: "★".repeat(MAX_STAR - lit), color: PAPER.line },
   ].filter(({ text }) => text !== "");
   return {
@@ -45,7 +45,7 @@ export function genShopItem({ itemId, image, name, price, star }: ShopItemCard):
     title: "女神石商店",
     hero: hero(image),
     body: [
-      heading(name, "paper", { size: "md", wrap: true }),
+      heading(name, { size: "md", wrap: true }),
       row([stars(star), chip(`💎 ${price.toLocaleString("en-US")}`, REWARD.bg, REWARD.ink)], {
         alignItems: "center",
       }),

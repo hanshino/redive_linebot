@@ -77,8 +77,8 @@ export function generateSummaryFlex({
       [
         row(
           [
-            heading(`${String(unlocked)} / ${String(total)}`, "paper", { size: "xxl", flex: 1 }),
-            note(`${String(percentage)}% 完成`, "paper", {
+            heading(`${String(unlocked)} / ${String(total)}`, { size: "xxl", flex: 1 }),
+            note(`${String(percentage)}% 完成`, {
               flex: 0,
               wrap: false,
               gravity: "bottom",
@@ -111,7 +111,7 @@ function recentRow({ icon, name, rarity, unlocked_at }: RecentUnlock): FlexNode 
   return row(
     [
       iconText(icon),
-      column([label(name, "paper", { weight: "bold" }), note(getTimeAgo(unlocked_at))], {
+      column([label(name, { weight: "bold" }), note(getTimeAgo(unlocked_at))], {
         flex: 1,
       }),
       rarityChip(rarity),
@@ -128,8 +128,8 @@ function nearRow({ icon, name, current_value, target_value }: NearCompletion): F
       column(
         [
           row([
-            label(name, "paper", { weight: "bold", flex: 1 }),
-            note(`${String(percent)}%`, "paper", { flex: 0, wrap: false, gravity: "center" }),
+            label(name, { weight: "bold", flex: 1 }),
+            note(`${String(percent)}%`, { flex: 0, wrap: false, gravity: "center" }),
           ]),
           progressBar(percent),
         ],
@@ -142,13 +142,10 @@ function nearRow({ icon, name, current_value, target_value }: NearCompletion): F
 
 export function generateTitlesFlex(titles: readonly TitleItem[]): FlexBubble {
   const rows = titles.map(({ icon, name, rarity }) =>
-    row(
-      [iconText(icon), label(name, "paper", { flex: 1, gravity: "center" }), rarityChip(rarity)],
-      {
-        spacing: "md",
-        alignItems: "center",
-      }
-    )
+    row([iconText(icon), label(name, { flex: 1, gravity: "center" }), rarityChip(rarity)], {
+      spacing: "md",
+      alignItems: "center",
+    })
   );
   return card({ title: "我的稱號", aside: `${String(titles.length)} 個`, body: [listPanel(rows)] });
 }

@@ -15,9 +15,9 @@ export interface TransferOrder {
 function party(role: string, name: string): FlexNode {
   return column(
     [
-      note(role, "paper", { align: "center" }),
+      note(role, { align: "center" }),
       // LINE rejects an empty text, and a profile can come back without a name.
-      heading(name === "" ? "玩家" : name, "paper", { align: "center", wrap: true }),
+      heading(name === "" ? "玩家" : name, { align: "center", wrap: true }),
     ],
     { flex: 1 }
   );
@@ -46,7 +46,7 @@ export function generateTransferOrderBubble({
           { spacing: "sm", alignItems: "center" }
         ),
       ]),
-      note("由付款人按下確定後才會轉出", "paper", { align: "center" }),
+      note("由付款人按下確定後才會轉出", { align: "center" }),
     ],
     actions: [
       primaryButton("確定轉帳", {

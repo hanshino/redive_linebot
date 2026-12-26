@@ -1,45 +1,13 @@
 /**
  * The parts every Flex card is built from, so all of them share one look: an awning header, a
- * paper or a stage ground, framed panels and pill buttons. See the "LINE Flex cards" section of
+ * paper ground, framed panels and pill buttons. See the "LINE Flex cards" section of
  * DESIGN.md. It lives in util because the queued prestige announcements are built in a service.
  */
 import { avatarUrl } from "./flexAsset";
 import type { FlexBubble, FlexNode } from "./flexNode";
-import { ACTION, AWNING, PAPER, REWARD, STAGE } from "./flexTheme";
+import { ACTION, AWNING, PAPER, REWARD } from "./flexTheme";
 
-type Ground = "paper" | "stage";
 type Extra = Readonly<Record<string, unknown>>;
-
-interface GroundStyle {
-  bg: string;
-  panel: string;
-  track: string;
-  line: string;
-  frame: string;
-  text: string;
-  textMuted: string;
-}
-
-const GROUNDS: Readonly<Record<Ground, GroundStyle>> = {
-  paper: {
-    bg: PAPER.bg,
-    panel: PAPER.card,
-    track: PAPER.inset,
-    line: PAPER.line,
-    frame: PAPER.frame,
-    text: PAPER.text,
-    textMuted: PAPER.textMuted,
-  },
-  stage: {
-    bg: STAGE.bg,
-    panel: STAGE.raised,
-    track: STAGE.inset,
-    line: STAGE.raised,
-    frame: STAGE.line,
-    text: STAGE.text,
-    textMuted: STAGE.textMuted,
-  },
-};
 
 const GUTTER = "16px";
 const STRIPES = 9;
@@ -52,18 +20,18 @@ export function column(contents: readonly FlexNode[], extra: Extra = {}): FlexNo
   return { type: "box", layout: "vertical", contents, ...extra };
 }
 
-/** Body text: sm, in the ground's ink. */
-export function label(text: string, ground: Ground = "paper", extra: Extra = {}): FlexNode {
-  return { type: "text", text, size: "sm", color: GROUNDS[ground].text, ...extra };
+/** Body text: sm, in cocoa. */
+export function label(text: string, extra: Extra = {}): FlexNode {
+  return { type: "text", text, size: "sm", color: PAPER.text, ...extra };
 }
 
 /** Secondary text: xs, muted, wrapping. */
-export function note(text: string, ground: Ground = "paper", extra: Extra = {}): FlexNode {
+export function note(text: string, extra: Extra = {}): FlexNode {
   return {
     type: "text",
     text,
     size: "xs",
-    color: GROUNDS[ground].textMuted,
+    color: PAPER.textMuted,
     wrap: true,
     ...extra,
   };
@@ -73,61 +41,56 @@ export function span(text: string, extra: Extra = {}): FlexNode {
   return { type: "span", text, ...extra };
 }
 
-/** One line of text in several styles; a span without a colour gets the ground's muted one. */
-export function rich(
-  spans: readonly FlexNode[],
-  ground: Ground = "paper",
-  extra: Extra = {}
-): FlexNode {
-  const { textMuted } = GROUNDS[ground];
+/** One line of text in several styles; a span without a colour is muted. */
+export function rich(spans: readonly FlexNode[], extra: Extra = {}): FlexNode {
   return {
     type: "text",
     size: "xs",
-    contents: spans.map(part => ({ color: textMuted, ...part })),
+    contents: spans.map(part => ({ color: PAPER.textMuted, ...part })),
     ...extra,
   };
 }
 
 /** The heading of a part of a card. */
-export function heading(text: string, ground: Ground = "paper", extra: Extra = {}): FlexNode {
-  const color = ground === "stage" ? STAGE.accent : PAPER.text;
-  return { type: "text", text, size: "sm", weight: "bold", color, ...extra };
+export function heading(text: string, extra: Extra = {}): FlexNode {
+  return { type: "text", text, size: "sm", weight: "bold", color: PAPER.text, ...extra };
 }
 
-export function divider(ground: Ground = "paper", extra: Extra = {}): FlexNode {
-  return { type: "separator", color: GROUNDS[ground].line, ...extra };
+export function divider(extra: Extra = {}): FlexNode {
+  return { type: "separator", color: PAPER.line, ...extra };
 }
 
 /** A name on the left and its value on the right. */
-export function keyValue(
-  name: string,
-  value: string,
-  ground: Ground = "paper",
-  valueExtra: Extra = {}
-): FlexNode {
+export function keyValue(name: string, value: string, valueExtra: Extra = {}): FlexNode {
   return row(
     [
-      note(name, ground, { flex: 0, wrap: false, gravity: "center" }),
-      label(value, ground, { align: "end", weight: "bold", flex: 1, ...valueExtra }),
+      note(name, { flex: 0, wrap: false, gravity: "center" }),
+      label(value, { align: "end", weight: "bold", flex: 1, ...valueExtra }),
     ],
     { spacing: "md" }
   );
 }
 
-/** A bar filled to `percent` (clamped to 0–100), pudding yellow unless told otherwise. */
+/** A bar filled to `percent` (clamped to 0–100), pudding yellow unless told otherwise.
+ * The frame shows how far it can go: no fill stands out enough from a pale track by itself. */
 export function progressBar(
   percent: number,
-  ground: Ground = "paper",
   color: string = REWARD.main,
   extra: Extra = {}
 ): FlexNode {
   const width = Math.max(0, Math.min(100, Number.isNaN(percent) ? 0 : percent));
-  const shape = { height: "8px", cornerRadius: "4px" };
-  return column([column([], { ...shape, width: `${String(width)}%`, backgroundColor: color })], {
-    ...shape,
-    backgroundColor: GROUNDS[ground].track,
-    ...extra,
-  });
+  const shape = { cornerRadius: "5px" };
+  return column(
+    [column([], { ...shape, height: "8px", width: `${String(width)}%`, backgroundColor: color })],
+    {
+      ...shape,
+      height: "10px",
+      backgroundColor: PAPER.card,
+      borderWidth: "1px",
+      borderColor: PAPER.frame,
+      ...extra,
+    }
+  );
 }
 
 /** A small pill hugging its text. */
@@ -144,27 +107,23 @@ export function chip(text: string, bg: string, color: string, extra: Extra = {})
   });
 }
 
-/** A cocoa-framed panel on paper, a raised one on the stage. */
-export function panel(
-  contents: readonly FlexNode[],
-  ground: Ground = "paper",
-  extra: Extra = {}
-): FlexNode {
-  const style = GROUNDS[ground];
+/** A cocoa-framed panel. */
+export function panel(contents: readonly FlexNode[], extra: Extra = {}): FlexNode {
   return column(contents, {
-    backgroundColor: style.panel,
+    backgroundColor: PAPER.card,
     cornerRadius: "14px",
     paddingAll: "12px",
     spacing: "sm",
-    ...(ground === "paper" ? { borderWidth: "2px", borderColor: style.frame } : {}),
+    borderWidth: "2px",
+    borderColor: PAPER.frame,
     ...extra,
   });
 }
 
 /** A quiet block for a hint or a warning. */
-export function hint(text: string, ground: Ground = "paper", extra: Extra = {}): FlexNode {
-  return column([note(text, ground, { color: GROUNDS[ground].text })], {
-    backgroundColor: ground === "paper" ? PAPER.slot : STAGE.raised,
+export function hint(text: string, extra: Extra = {}): FlexNode {
+  return column([note(text, { color: PAPER.text })], {
+    backgroundColor: PAPER.slot,
     cornerRadius: "12px",
     paddingAll: "10px",
     ...extra,
@@ -172,20 +131,15 @@ export function hint(text: string, ground: Ground = "paper", extra: Extra = {}):
 }
 
 /** One figure over its name; put two or three in a row. */
-export function statCell(
-  value: string,
-  name: string,
-  ground: Ground = "paper",
-  color: string = GROUNDS[ground].text
-): FlexNode {
+export function statCell(value: string, name: string, color: string = PAPER.text): FlexNode {
   return column(
     [
       { type: "text", text: value, size: "md", weight: "bold", align: "center", color },
-      note(name, ground, { align: "center" }),
+      note(name, { align: "center" }),
     ],
     {
       flex: 1,
-      backgroundColor: ground === "paper" ? PAPER.inset : STAGE.raised,
+      backgroundColor: PAPER.inset,
       cornerRadius: "12px",
       paddingAll: "8px",
     }
@@ -193,13 +147,13 @@ export function statCell(
 }
 
 /** Numbered lines. */
-export function steps(lines: readonly string[], ground: Ground = "paper"): FlexNode {
+export function steps(lines: readonly string[]): FlexNode {
   return column(
     lines.map((line, index) =>
       row(
         [
-          heading(String(index + 1), ground, { flex: 0, size: "xs" }),
-          note(line, ground, { color: GROUNDS[ground].text, flex: 1 }),
+          heading(String(index + 1), { flex: 0, size: "xs" }),
+          note(line, { color: PAPER.text, flex: 1 }),
         ],
         { spacing: "md" }
       )
@@ -253,21 +207,20 @@ export function primaryButton(text: string, action: FlexNode): FlexNode {
   return pill(text, action, { color: ACTION.text, backgroundColor: ACTION.bg });
 }
 
-export function secondaryButton(
-  text: string,
-  action: FlexNode,
-  ground: Ground = "paper"
-): FlexNode {
-  const { panel: backgroundColor, frame, text: color } = GROUNDS[ground];
-  return pill(text, action, { color, backgroundColor, borderColor: frame, borderWidth: "2px" });
+export function secondaryButton(text: string, action: FlexNode): FlexNode {
+  return pill(text, action, {
+    color: PAPER.text,
+    backgroundColor: PAPER.card,
+    borderColor: PAPER.frame,
+    borderWidth: "2px",
+  });
 }
 
 /** Where a button would be when there is nothing to press yet. */
-export function lockedButton(text: string, ground: Ground = "paper"): FlexNode {
-  const { track, textMuted } = GROUNDS[ground];
+export function lockedButton(text: string): FlexNode {
   return column(
-    [{ type: "text", text, size: "sm", weight: "bold", align: "center", color: textMuted }],
-    { height: "44px", cornerRadius: "22px", justifyContent: "center", backgroundColor: track }
+    [{ type: "text", text, size: "sm", weight: "bold", align: "center", color: PAPER.textMuted }],
+    { height: "44px", cornerRadius: "22px", justifyContent: "center", backgroundColor: PAPER.inset }
   );
 }
 
@@ -356,7 +309,6 @@ export function playerAwning({ displayName, pictureUrl, badge, detail }: PlayerA
 }
 
 export interface Card {
-  ground?: Ground;
   size?: "deca" | "kilo" | "mega" | "giga";
   /** The title on the awning, or a whole awning. */
   title: string | FlexNode;
@@ -368,27 +320,18 @@ export interface Card {
   actions?: readonly FlexNode[];
 }
 
-export function card({
-  ground = "paper",
-  size = "mega",
-  title,
-  aside,
-  hero,
-  body,
-  actions = [],
-}: Card): FlexBubble {
-  const backgroundColor = GROUNDS[ground].bg;
+export function card({ size = "mega", title, aside, hero, body, actions = [] }: Card): FlexBubble {
   const header = typeof title === "string" ? awning([titleRow(title, aside)]) : title;
   return {
     type: "bubble",
     size,
     header,
     ...(hero ? { hero } : {}),
-    body: column(body, { backgroundColor, paddingAll: GUTTER, spacing: "md" }),
+    body: column(body, { backgroundColor: PAPER.bg, paddingAll: GUTTER, spacing: "md" }),
     ...(actions.length > 0
       ? {
           footer: column(actions, {
-            backgroundColor,
+            backgroundColor: PAPER.bg,
             paddingAll: GUTTER,
             paddingTop: "none",
             spacing: "sm",

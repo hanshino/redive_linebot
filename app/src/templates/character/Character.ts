@@ -29,8 +29,8 @@ export function generateRankupBubble({
         ],
         { spacing: "lg", alignItems: "center", justifyContent: "center" }
       ),
-      heading(unitName, "paper", { align: "center", size: "md" }),
-      note("複製後貼到聊天室送出，就會執行", "paper", { align: "center" }),
+      heading(unitName, { align: "center", size: "md" }),
+      note("複製後貼到聊天室送出，就會執行", { align: "center" }),
     ],
     actions: [
       primaryButton("複製指令", {

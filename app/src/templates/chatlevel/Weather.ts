@@ -52,14 +52,14 @@ export function generateWeatherBubble({
   const body: FlexNode[] = [
     row(
       [
-        heading(weather.name, "paper", { size: "lg", flex: 1, wrap: true }),
+        heading(weather.name, { size: "lg", flex: 1, wrap: true }),
         chip(isDebuff ? "減益" : "增益", isDebuff ? CHERRY.main : SUCCESS.main, ACTION.text),
       ],
       { spacing: "md", alignItems: "center" }
     ),
     note(weather.flavor_text),
     panel([
-      label(`效果：${effectText}`, "paper", {
+      label(`效果：${effectText}`, {
         wrap: true,
         weight: "bold",
         ...(activeProtection ? { color: PAPER.textMuted, decoration: "line-through" } : {}),

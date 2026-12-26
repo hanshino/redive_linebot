@@ -15,7 +15,7 @@ import {
   span,
 } from "../../util/flexKit";
 import type { FlexNode } from "../common";
-import { CHERRY, STAGE, STAGE_VEIL, SUCCESS } from "../common/theme";
+import { CHERRY, PAPER, PAPER_VEIL, REWARD, SUCCESS } from "../common/theme";
 
 /** The boss as the season snapshot holds it. */
 interface BossCard {
@@ -70,9 +70,10 @@ const MIN_HP_BAR_PERCENT = 2;
  * nearly down. The lowest tier also covers 0% on a boss that is still alive (a rounding
  * artefact on a huge HP pool).
  */
-function hpColor(percent: number): string {
-  if (percent > 60) return SUCCESS.onStage;
-  return percent > 30 ? STAGE.accent : CHERRY.onStage;
+function hpColors(percent: number): { ink: string; bar: string } {
+  if (percent > 60) return { ink: SUCCESS.main, bar: SUCCESS.main };
+  if (percent > 30) return { ink: REWARD.ink, bar: REWARD.main };
+  return { ink: CHERRY.main, bar: CHERRY.main };
 }
 
 function formatNumber(value: bigint): string {
@@ -147,13 +148,13 @@ function validateRound(round: RoundCard): Hp {
 
 /** Over the art of a cleared boss: Flex images have no opacity, so a real box dims it. */
 function clearedStamp(): FlexNode {
-  return column([row([chip("已擊破", SUCCESS.onStage, STAGE.inset)])], {
+  return column([row([chip("已擊破", SUCCESS.main, PAPER.card)])], {
     position: "absolute",
     width: "100%",
     height: "100%",
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: STAGE_VEIL,
+    backgroundColor: PAPER_VEIL,
   });
 }
 
@@ -175,7 +176,7 @@ function bossHero(image: unknown, cleared: boolean): FlexNode | null {
 
 function hpBlock({ currentHp, maxHp }: Hp): FlexNode {
   const percent = roundedPercent(currentHp, maxHp);
-  const color = hpColor(percent);
+  const { ink: color, bar } = hpColors(percent);
   return column(
     [
       row(
@@ -185,10 +186,9 @@ function hpBlock({ currentHp, maxHp }: Hp): FlexNode {
               span(String(percent), { size: "3xl", weight: "bold", color }),
               span("%", { size: "sm", weight: "bold", color }),
             ],
-            "stage",
             { flex: 0 }
           ),
-          note(`${formatNumber(currentHp)}\n/ ${formatNumber(maxHp)}`, "stage", {
+          note(`${formatNumber(currentHp)}\n/ ${formatNumber(maxHp)}`, {
             align: "end",
             gravity: "bottom",
             flex: 1,
@@ -196,22 +196,19 @@ function hpBlock({ currentHp, maxHp }: Hp): FlexNode {
         ],
         { alignItems: "flex-end" }
       ),
-      progressBar(Math.max(percent, MIN_HP_BAR_PERCENT), "stage", color),
+      progressBar(Math.max(percent, MIN_HP_BAR_PERCENT), bar),
     ],
     { spacing: "sm" }
   );
 }
 
 function clearedPanel(maxHp: bigint): FlexNode {
-  return panel(
-    [
-      row([
-        heading("✓ 討伐完成", "stage", { color: SUCCESS.onStage, flex: 0 }),
-        note(`0 / ${formatNumber(maxHp)}`, "stage", { align: "end", gravity: "center", flex: 1 }),
-      ]),
-    ],
-    "stage"
-  );
+  return panel([
+    row([
+      heading("✓ 討伐完成", { color: SUCCESS.main, flex: 0 }),
+      note(`0 / ${formatNumber(maxHp)}`, { align: "end", gravity: "center", flex: 1 }),
+    ]),
+  ]);
 }
 
 function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode[] {
@@ -221,7 +218,7 @@ function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode[] {
   ]
     .filter(({ count }) => count > 0)
     .map(({ name, count }) => `${name} ×${String(count)}`);
-  return labels.length > 0 ? [note(`待接力：${labels.join("、")}`, "stage")] : [];
+  return labels.length > 0 ? [note(`待接力：${labels.join("、")}`)] : [];
 }
 
 // Only one attack action exists in the UI. The postback still sends attackType:
@@ -254,20 +251,15 @@ export function generateBattleStatusBubble({
   const description = truncateUtf8(boss.description, MAX_BOSS_DESCRIPTION_BYTES);
   const cleared = hp.currentHp === 0n || Boolean(round.cleared_at);
   const hero = bossHero(boss.image, cleared);
-  const board = secondaryButton(
-    "開啟戰況板",
-    openUri("開啟戰況板", worldBossUri(liffUri)),
-    "stage"
-  );
+  const board = secondaryButton("開啟戰況板", openUri("開啟戰況板", worldBossUri(liffUri)));
 
   return card({
-    ground: "stage",
     size: "kilo",
     title: boss.name,
     aside: `第 ${String(round.cycle_no)} 輪 · ${String(boss.position)} 號`,
     ...(hero ? { hero } : {}),
     body: [
-      ...(description === "" ? [] : [note(description, "stage", { maxLines: 2 })]),
+      ...(description === "" ? [] : [note(description, { maxLines: 2 })]),
       cleared ? clearedPanel(hp.maxHp) : hpBlock(hp),
       ...(!cleared && round.pending_effects ? pendingEffectsRow(round.pending_effects) : []),
     ],
@@ -286,17 +278,14 @@ export function generateNoActiveSeasonBubble({
   const detail = ended ? "結算完成後可在戰況頁查看最新結果。" : "敬請期待下一次全服討伐。";
 
   return card({
-    ground: "stage",
     size: "kilo",
     title: "世界王",
     body: [
       { type: "image", url: flexAsset("miyakoSleep.png"), size: "120px", aspectRatio: "1:1" },
-      heading(headline, "stage", { align: "center", wrap: true }),
-      note(detail, "stage", { align: "center" }),
+      heading(headline, { align: "center", wrap: true }),
+      note(detail, { align: "center" }),
     ],
-    actions: [
-      secondaryButton("查看世界王戰況", openUri("查看世界王戰況", worldBossUri(liffUri)), "stage"),
-    ],
+    actions: [secondaryButton("查看世界王戰況", openUri("查看世界王戰況", worldBossUri(liffUri)))],
   });
 }
 

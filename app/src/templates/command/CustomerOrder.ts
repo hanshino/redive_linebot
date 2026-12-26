@@ -34,7 +34,7 @@ function manualCard({ title, syntax, parts, rules }: Manual): FlexBubble {
     title,
     body: [
       panel([
-        heading(syntax, "paper", { size: "md", align: "center" }),
+        heading(syntax, { size: "md", align: "center" }),
         divider(),
         ...parts.map(([name, meaning]) => keyValue(name, meaning)),
       ]),
@@ -94,7 +94,7 @@ function deleteRow(
           flex: 1,
           spacing: "xs",
         }),
-        column([heading("刪除", "paper", { color: CHERRY.main, align: "center" })], {
+        column([heading("刪除", { color: CHERRY.main, align: "center" })], {
           flex: 0,
           width: "64px",
           height: "44px",

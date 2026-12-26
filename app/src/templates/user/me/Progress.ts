@@ -37,10 +37,9 @@ export interface ProgressCard extends Wallet {
 }
 
 function collection(name: string, value: string, percent: number, detail: string): FlexNode {
-  return column(
-    [keyValue(name, value), progressBar(percent), note(detail, "paper", { align: "end" })],
-    { spacing: "xs" }
-  );
+  return column([keyValue(name, value), progressBar(percent), note(detail, { align: "end" })], {
+    spacing: "xs",
+  });
 }
 
 function daysAgo(days: number | string | null | undefined): string {
@@ -69,8 +68,8 @@ export function build({
     body: [
       row(
         [
-          statCell(stones(godStone), "💎 女神石", "paper", REWARD.ink),
-          statCell(stones(paidStone), "💰 付費贊助", "paper", REWARD.ink),
+          statCell(stones(godStone), "💎 女神石", REWARD.ink),
+          statCell(stones(paidStone), "💰 付費贊助", REWARD.ink),
         ],
         { spacing: "sm" }
       ),
@@ -87,8 +86,8 @@ export function build({
         `上次出新 ${daysAgo(lastHasNewDays)}`
       ),
       row([
-        heading("猜拳戰績", "paper", { flex: 1 }),
-        note(`勝率 ${rate === null ? "-" : `${String(rate)}%`}`, "paper", {
+        heading("猜拳戰績", { flex: 1 }),
+        note(`勝率 ${rate === null ? "-" : `${String(rate)}%`}`, {
           flex: 0,
           wrap: false,
           gravity: "center",
@@ -96,8 +95,8 @@ export function build({
       ]),
       row(
         [
-          statCell(String(win), "勝", "paper", SUCCESS.main),
-          statCell(String(lose), "敗", "paper", CHERRY.main),
+          statCell(String(win), "勝", SUCCESS.main),
+          statCell(String(lose), "敗", CHERRY.main),
           statCell(String(draw), "平"),
         ],
         { spacing: "sm" }

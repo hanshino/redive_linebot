@@ -39,10 +39,10 @@ export function generateDailyGachaInfo({
 }: DailyGachaInfo): FlexBubble {
   const newNames = newCharacters.map(({ name }) => name).join("、");
   const stoneRows = [
-    keyValue("重複獎勵", `+${formatCount(gainGodStoneAmount)}`, "paper", { color: REWARD.ink }),
+    keyValue("重複獎勵", `+${formatCount(gainGodStoneAmount)}`, { color: REWARD.ink }),
     ...(costGodStone === 0
       ? []
-      : [keyValue("消耗", `-${formatCount(costGodStone)}`, "paper", { color: CHERRY.main })]),
+      : [keyValue("消耗", `-${formatCount(costGodStone)}`, { color: CHERRY.main })]),
     keyValue("女神石", `💎 ${formatCount(ownGodStone + gainGodStoneAmount - costGodStone)}`),
   ];
   return card({
@@ -55,7 +55,7 @@ export function generateDailyGachaInfo({
               row(
                 [
                   chip("NEW", CHERRY.main, ACTION.text),
-                  note(newNames, "paper", { color: PAPER.text, weight: "bold", flex: 1 }),
+                  note(newNames, { color: PAPER.text, weight: "bold", flex: 1 }),
                 ],
                 { spacing: "md" }
               ),
@@ -117,7 +117,7 @@ export function generateGachaResult({
     body: [
       panel(rows),
       ...(rares.length > 0 ? [row(rares, { spacing: "sm", justifyContent: "center" })] : []),
-      ...(hasCooldown ? [note("群組內每人 120 秒可抽一次", "paper", { align: "center" })] : []),
+      ...(hasCooldown ? [note("群組內每人 120 秒可抽一次", { align: "center" })] : []),
     ],
   });
 }

@@ -1,7 +1,7 @@
 // LINE Flex bubble announcing that a player has just entered a prestige trial.
 
 import { card, heading, keyValue, note } from "../../../util/flexKit";
-import { STAGE } from "../../../util/flexTheme";
+import { REWARD } from "../../../util/flexTheme";
 import { type FlexAnnouncement, playerName } from "./_shared";
 
 export interface TrialEnterInput {
@@ -66,16 +66,15 @@ export function build({
   return {
     altText: `${safeName} 踏入了 ★${String(star)} ${trialName} 試煉`,
     contents: card({
-      ground: "stage",
       size: "deca",
       title: `★${String(star)} ${trialName}`,
       aside: slug === "awakening" ? "最終試煉" : "試煉開始",
       body: [
-        heading(`${safeName} 踏入了試煉`, "stage", { wrap: true }),
-        note(slogan, "stage", { margin: "xs" }),
-        keyValue("限制", restriction, "stage", wrapped),
-        keyValue("獎勵", reward, "stage", { ...wrapped, color: STAGE.accent }),
-        keyValue("期限", `60 天 · 至 ${deadline}`, "stage", wrapped),
+        heading(`${safeName} 踏入了試煉`, { wrap: true }),
+        note(slogan, { margin: "xs" }),
+        keyValue("限制", restriction, wrapped),
+        keyValue("獎勵", reward, { ...wrapped, color: REWARD.ink }),
+        keyValue("期限", `60 天 · 至 ${deadline}`, wrapped),
       ],
     }),
   };

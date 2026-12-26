@@ -16,7 +16,7 @@ import {
   secondaryButton,
 } from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
-import { MEDAL, REWARD, STAGE, SUCCESS } from "../common/theme";
+import { MEDAL, PAPER, REWARD, SUCCESS } from "../common/theme";
 
 type RaceStatus = "betting" | "running" | "finished";
 
@@ -132,20 +132,17 @@ function progressText({ status, round, betting_end_at }: RaceData): string {
 }
 
 function championPanel({ avatar_url, character_name }: Runner): FlexNode {
-  return panel(
-    [
-      row(
-        [
-          avatar(avatar_url, "48px", MEDAL.gold),
-          column([note("🏆 冠軍", "stage"), heading(character_name, "stage", { size: "md" })], {
-            flex: 1,
-          }),
-        ],
-        { spacing: "md", alignItems: "center" }
-      ),
-    ],
-    "stage"
-  );
+  return panel([
+    row(
+      [
+        avatar(avatar_url, "48px", MEDAL.gold),
+        column([note("🏆 冠軍"), heading(character_name, { size: "md" })], {
+          flex: 1,
+        }),
+      ],
+      { spacing: "md", alignItems: "center" }
+    ),
+  ]);
 }
 
 function generateTrackBubble(
@@ -159,11 +156,10 @@ function generateTrackBubble(
   const oddsMap = new Map(odds.map(o => [o.runnerId, o.odds]));
 
   return card({
-    ground: "stage",
     title: "🏆 蘭德索爾盃",
     aside: STATUS_LABEL[status],
     body: [
-      note(progressText(raceData), "stage"),
+      note(progressText(raceData)),
       ...(winner ? [championPanel(winner)] : []),
       ...rankedRunners.map((runner, index) =>
         generateTrackRow(runner, index, oddsMap.get(runner.id), status === "betting")
@@ -181,7 +177,7 @@ function numberBadge(text: string, color: string | undefined): FlexNode {
         size: "xs",
         weight: "bold",
         align: "center",
-        color: color === undefined ? STAGE.text : REWARD.onMain,
+        color: color === undefined ? PAPER.text : REWARD.onMain,
       },
     ],
     {
@@ -190,7 +186,7 @@ function numberBadge(text: string, color: string | undefined): FlexNode {
       flex: 0,
       cornerRadius: "11px",
       justifyContent: "center",
-      backgroundColor: color ?? STAGE.raised,
+      backgroundColor: color ?? PAPER.inset,
     }
   );
 }
@@ -213,23 +209,22 @@ function generateTrackRow(
       row(
         [
           badge,
-          avatar(avatar_url, "32px", STAGE.line),
-          label(`${character_name}${statusIcon}`, "stage", {
+          avatar(avatar_url, "32px", PAPER.frame),
+          label(`${character_name}${statusIcon}`, {
             flex: 1,
             gravity: "center",
             weight: isLeading ? "bold" : "regular",
           }),
           ...(odds === undefined
             ? []
-            : [label(`${odds}x`, "stage", { color: STAGE.accent, weight: "bold", flex: 0 })]),
-          note(`⚡${String(stamina)}`, "stage", { flex: 0, wrap: false, gravity: "center" }),
+            : [label(`${odds}x`, { color: REWARD.ink, weight: "bold", flex: 0 })]),
+          note(`⚡${String(stamina)}`, { flex: 0, wrap: false, gravity: "center" }),
         ],
         { spacing: "sm", alignItems: "center" }
       ),
       progressBar(
         Math.round((position / trackLength) * 100),
-        "stage",
-        isLeading ? STAGE.accent : SUCCESS.onStage
+        isLeading ? REWARD.main : SUCCESS.main
       ),
     ],
     { spacing: "sm" }
@@ -250,8 +245,8 @@ function historyRow({ winner_name, winner_avatar, finished_at, round }: Finished
       avatar(winner_avatar, "40px", MEDAL.gold),
       column(
         [
-          label(`🏆 ${winner_name}`, "stage", { weight: "bold" }),
-          note(`${finishedAt} · ${String(round)} 回合`, "stage"),
+          label(`🏆 ${winner_name}`, { weight: "bold" }),
+          note(`${finishedAt} · ${String(round)} 回合`),
         ],
         { flex: 1 }
       ),
@@ -262,11 +257,10 @@ function historyRow({ winner_name, winner_avatar, finished_at, round }: Finished
 
 function generateHistoryBubble(recentFinished: readonly FinishedRace[]): FlexBubble {
   return card({
-    ground: "stage",
     title: "歷史戰績",
     aside: `最近 ${String(recentFinished.length)} 場`,
     body: recentFinished.flatMap((race, index) =>
-      index === 0 ? [historyRow(race)] : [divider("stage"), historyRow(race)]
+      index === 0 ? [historyRow(race)] : [divider(), historyRow(race)]
     ),
   });
 }
@@ -285,10 +279,10 @@ function eventRow(event: RaceEvent, runners: readonly Runner[]): FlexNode {
   const avatarUrl = runners.find(r => r.id === targetId)?.avatar_url ?? "";
   return row(
     [
-      chip(`R${String(event.round)}`, STAGE.raised, STAGE.accent),
-      ...(avatarUrl === "" ? [] : [avatar(avatarUrl, "32px", STAGE.line)]),
+      chip(`R${String(event.round)}`, PAPER.inset, REWARD.ink),
+      ...(avatarUrl === "" ? [] : [avatar(avatarUrl, "32px", PAPER.frame)]),
       // LINE rejects an empty text.
-      note(event.description ?? "—", "stage", { color: STAGE.text, flex: 1, gravity: "center" }),
+      note(event.description ?? "—", { color: PAPER.text, flex: 1, gravity: "center" }),
     ],
     { spacing: "sm", alignItems: "center" }
   );
@@ -304,10 +298,9 @@ function generateEventBubble(
     .reverse()
     .map(event => eventRow(event, runners));
   return card({
-    ground: "stage",
     title: "戰況播報",
     aside: `共 ${String(events.length)} 則事件`,
-    body: rows.length > 0 ? rows : [note("尚無事件", "stage")],
+    body: rows.length > 0 ? rows : [note("尚無事件")],
     actions: [raceButton(raceData)],
   });
 }
@@ -315,11 +308,7 @@ function generateEventBubble(
 function raceButton({ status }: RaceData): FlexNode {
   return status === "betting"
     ? primaryButton("前往下注", openUri("前往下注", getLiffUri("tall", "/race")))
-    : secondaryButton(
-        "查看完整資訊",
-        openUri("查看完整資訊", getLiffUri("full", "/race")),
-        "stage"
-      );
+    : secondaryButton("查看完整資訊", openUri("查看完整資訊", getLiffUri("full", "/race")));
 }
 
 // ─── Rules: Game Explanation ─────────────────────────────────
@@ -352,21 +341,14 @@ function generateRulesBubble(): FlexBubble {
     ]),
   ];
   return card({
-    ground: "stage",
     title: "遊戲說明",
     aside: "蘭德索爾盃",
-    body: sections.flatMap((section, index) =>
-      index === 0 ? [section] : [divider("stage"), section]
-    ),
+    body: sections.flatMap((section, index) => (index === 0 ? [section] : [divider(), section])),
   });
 }
 
 function ruleSection(title: string, items: readonly string[]): FlexNode {
-  return column(
-    [
-      heading(title, "stage"),
-      ...items.map(item => note(`· ${item}`, "stage", { color: STAGE.text })),
-    ],
-    { spacing: "xs" }
-  );
+  return column([heading(title), ...items.map(item => note(`· ${item}`, { color: PAPER.text }))], {
+    spacing: "xs",
+  });
 }

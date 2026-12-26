@@ -40,7 +40,7 @@ function genListBubble(
   return card({
     title,
     aside: `${String(members.length)} 位`,
-    body: [panel(rows.length > 0 ? rows : [note(emptyText, "paper", { align: "center" })])],
+    body: [panel(rows.length > 0 ? rows : [note(emptyText, { align: "center" })])],
   });
 }
 
@@ -48,10 +48,7 @@ function memberRow({ displayName, createDTM }: FinishMember): FlexNode {
   if (!createDTM) return label(displayName);
   const time = `${pad(createDTM.getMonth() + 1)}/${pad(createDTM.getDate())} ${pad(createDTM.getHours())}:${pad(createDTM.getMinutes())}`;
   return row(
-    [
-      label(displayName, "paper", { flex: 1 }),
-      note(time, "paper", { flex: 0, wrap: false, gravity: "center" }),
-    ],
+    [label(displayName, { flex: 1 }), note(time, { flex: 0, wrap: false, gravity: "center" })],
     {
       spacing: "md",
     }

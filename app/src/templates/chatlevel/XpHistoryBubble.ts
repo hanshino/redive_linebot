@@ -151,8 +151,8 @@ function tierBar(
   return row(
     segments
       .filter(({ flex }) => flex > 0)
-      .map(({ flex, color }) => column([], { flex, backgroundColor: color, cornerRadius: "4px" })),
-    { spacing: "xs", height: "8px" }
+      .map(({ flex, color }) => column([], { flex, backgroundColor: color })),
+    { height: "10px", cornerRadius: "5px", borderWidth: "1px", borderColor: PAPER.frame }
   );
 }
 
@@ -208,7 +208,7 @@ function buildLastEventChips(ev: LastEvent): FlexNode[] {
 const CHIPS_PER_ROW = 2;
 
 function lastEventPanel(ev: LastEvent | null, groupName: string | null): FlexNode {
-  if (!ev) return panel([note("今日尚無聊天紀錄", "paper", { align: "center" })]);
+  if (!ev) return panel([note("今日尚無聊天紀錄", { align: "center" })]);
 
   const time = moment(ev.ts).format("HH:mm");
   const groupLabel =
@@ -228,7 +228,6 @@ function lastEventPanel(ev: LastEvent | null, groupName: string | null): FlexNod
             span(time, { weight: "bold", color: PAPER.text, size: "sm" }),
             span(`  ·  ${groupLabel}`),
           ],
-          "paper",
           { flex: 1 }
         ),
         rich(
@@ -237,7 +236,6 @@ function lastEventPanel(ev: LastEvent | null, groupName: string | null): FlexNod
             span(" → "),
             span(String(ev.effective_exp), { weight: "bold", color, size: "md" }),
           ],
-          "paper",
           { align: "end", flex: 0 }
         ),
       ],
@@ -279,12 +277,12 @@ function todaySection(today: TodayXp): FlexNode {
   return column(
     [
       row([
-        note(alchemy ? "今日鍊成" : "累計實得", "paper", { flex: 1 }),
-        note(`${String(today.msg_count)} 則訊息`, "paper", { flex: 0, wrap: false }),
+        note(alchemy ? "今日鍊成" : "累計實得", { flex: 1 }),
+        note(`${String(today.msg_count)} 則訊息`, { flex: 0, wrap: false }),
       ]),
       yieldText(today, alchemy),
       alchemy ? tierBar(today, ALCHEMY, PAPER.textMuted) : tierBar(today, REWARD.main, REWARD.ink),
-      note(status.text, "paper", { color: status.color, weight: "bold" }),
+      note(status.text, { color: status.color, weight: "bold" }),
     ],
     { spacing: "sm" }
   );

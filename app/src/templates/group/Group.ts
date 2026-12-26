@@ -27,7 +27,6 @@ function tile(icon: string, name: string, uri: string): FlexNode {
       { type: "text", text: icon, size: "xl", align: "center" },
       { type: "text", text: name, size: "sm", weight: "bold", align: "center", color: PAPER.text },
     ],
-    "paper",
     { flex: 1, spacing: "xs", action: openUri(name, uri) }
   );
 }
@@ -58,7 +57,7 @@ export function generateGroupStatusBubble({
                 color: AWNING.text,
                 wrap: true,
               },
-              note(`${members} 位成員`, "paper", { color: AWNING.text }),
+              note(`${members} 位成員`, { color: AWNING.text }),
             ],
             { flex: 1 }
           ),

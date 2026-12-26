@@ -15,7 +15,7 @@ import {
   row,
 } from "../../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
-import { STAGE } from "../../../util/flexTheme";
+import { REWARD } from "../../../util/flexTheme";
 
 /** What broadcastQueue.pushEvent takes as `flex`. */
 export interface FlexAnnouncement {
@@ -59,7 +59,6 @@ export function milestoneCard({
   button,
 }: Milestone): FlexBubble {
   return card({
-    ground: "stage",
     title: playerAwning({
       displayName,
       pictureUrl,
@@ -67,8 +66,8 @@ export function milestoneCard({
       detail: `達成 Lv.${String(level)}`,
     }),
     body: [
-      heading(headline, "stage", { size: "xl", wrap: true }),
-      note(subtitle, "stage", { margin: "xs" }),
+      heading(headline, { size: "xl", wrap: true }),
+      note(subtitle, { margin: "xs" }),
       ...body,
     ],
     actions: [primaryButton(button.text, openUri(button.text, button.uri))],
@@ -81,14 +80,13 @@ export function featureRow(mark: string, name: string, desc: string): FlexNode {
     [
       row(
         [
-          heading(mark, "stage", { flex: 0 }),
-          heading(name, "stage", { flex: 0, color: STAGE.text }),
-          note(desc, "stage", { flex: 1, align: "end", gravity: "center" }),
+          heading(mark, { flex: 0, color: REWARD.ink }),
+          heading(name, { flex: 0 }),
+          note(desc, { flex: 1, align: "end", gravity: "center" }),
         ],
         { spacing: "sm" }
       ),
     ],
-    "stage",
     { paddingAll: "10px" }
   );
 }

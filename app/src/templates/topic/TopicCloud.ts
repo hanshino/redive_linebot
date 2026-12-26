@@ -57,16 +57,16 @@ function keywordRow({ keyword, count }: KeywordRow, rankIndex: number, maxCount:
     [
       row(
         [
-          heading(String(rankIndex + 1), "paper", {
+          heading(String(rankIndex + 1), {
             flex: 0,
             color: onPodium ? REWARD.ink : PAPER.textMuted,
           }),
-          label(keyword, "paper", { weight: "bold", flex: 1 }),
-          note(String(count), "paper", { flex: 0, wrap: false, gravity: "center" }),
+          label(keyword, { weight: "bold", flex: 1 }),
+          note(String(count), { flex: 0, wrap: false, gravity: "center" }),
         ],
         { spacing: "sm" }
       ),
-      progressBar(fillPct(count, maxCount), "paper", onPodium ? REWARD.main : AWNING.bg),
+      progressBar(fillPct(count, maxCount), onPodium ? REWARD.main : AWNING.bg),
     ],
     { spacing: "xs" }
   );

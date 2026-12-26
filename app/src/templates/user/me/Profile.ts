@@ -74,12 +74,9 @@ const NO_SIGNIN: SigninCounts = { streak: 0, monthCount: 0, daysInMonth: 0, tota
 const WEEKLY_QUESTS = 7;
 
 function meter(name: string, value: string, percent: number, color?: string): FlexNode {
-  return column(
-    [keyValue(name, value, "paper", { size: "xs" }), progressBar(percent, "paper", color)],
-    {
-      spacing: "xs",
-    }
-  );
+  return column([keyValue(name, value, { size: "xs" }), progressBar(percent, color)], {
+    spacing: "xs",
+  });
 }
 
 function dailyCap({ dailyRaw = 0, tier1Upper = 0, tier2Upper = 0 }: DailyCap): FlexNode[] {
@@ -100,7 +97,7 @@ function dailyCap({ dailyRaw = 0, tier1Upper = 0, tier2Upper = 0 }: DailyCap): F
 
 function questRow({ gacha, janken, weeklyCompleted }: TodayQuests): FlexNode {
   const daily = (done: boolean, name: string): FlexNode =>
-    statCell(done ? "✓" : "未完成", name, "paper", done ? SUCCESS.main : CHERRY.main);
+    statCell(done ? "✓" : "未完成", name, done ? SUCCESS.main : CHERRY.main);
   const weekly = String(Math.min(weeklyCompleted, WEEKLY_QUESTS));
   return row(
     [
@@ -113,10 +110,11 @@ function questRow({ gacha, janken, weeklyCompleted }: TodayQuests): FlexNode {
 }
 
 function linkRow(text: string, actionLabel: string, uri: string): FlexNode {
-  return row(
-    [label(text, "paper", { flex: 1 }), label("›", "paper", { flex: 0, color: PAPER.textMuted })],
-    { height: "32px", alignItems: "center", action: openUri(actionLabel, uri) }
-  );
+  return row([label(text, { flex: 1 }), label("›", { flex: 0, color: PAPER.textMuted })], {
+    height: "32px",
+    alignItems: "center",
+    action: openUri(actionLabel, uri),
+  });
 }
 
 function signinPanel(
@@ -127,18 +125,17 @@ function signinPanel(
   return panel([
     row(
       [
-        heading("連續簽到", "paper", { flex: 1, gravity: "center" }),
+        heading("連續簽到", { flex: 1, gravity: "center" }),
         rich(
           [span(String(streak), { weight: "bold", color: REWARD.ink, size: "lg" }), span(" 天")],
-          "paper",
           { align: "end", flex: 0 }
         ),
       ],
       { alignItems: "center" }
     ),
     row([
-      note(`本月 ${String(monthCount)}/${String(daysInMonth)} 天`, "paper", { flex: 1 }),
-      note(`累積 ${String(total)} 天`, "paper", { align: "end", flex: 1 }),
+      note(`本月 ${String(monthCount)}/${String(daysInMonth)} 天`, { flex: 1 }),
+      note(`累積 ${String(total)} 天`, { align: "end", flex: 1 }),
     ]),
     divider(),
     linkRow("簽到月曆", "查看簽到月曆", signinUri),

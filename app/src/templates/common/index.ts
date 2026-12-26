@@ -93,7 +93,7 @@ export function genLinkMenu({ title, items }: LinkMenu): FlexBubble {
   const rows = items.flatMap((item, index) =>
     index === 0 ? [menuRow(item)] : [divider(), menuRow(item)]
   );
-  return card({ title, body: [panel(rows, "paper", { paddingAll: "none", spacing: "none" })] });
+  return card({ title, body: [panel(rows, { paddingAll: "none", spacing: "none" })] });
 }
 
 /** 入口卡：一張圖、一句話、一顆開 LIFF 頁的按鈕。 */
@@ -110,7 +110,7 @@ export function genEntryCard({ art, title, subtitle, cta, url }: EntryCard): Fle
             flex: 0,
             cornerRadius: "14px",
           }),
-          note(subtitle, "paper", { size: "sm", gravity: "center", flex: 1 }),
+          note(subtitle, { size: "sm", gravity: "center", flex: 1 }),
         ],
         { spacing: "lg", alignItems: "center", action: openUri(cta, url) }
       ),

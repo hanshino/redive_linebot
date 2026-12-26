@@ -5,7 +5,7 @@
  * the parts every card is built from.
  *
  * - AWNING: the header of every card. Always cocoa text on it.
- * - PAPER: information cards. STAGE: matches (janken, race, world boss) and prestige.
+ * - PAPER: the ground of every card, games included.
  * - ACTION: the one primary button of a card.
  * - REWARD: stones, EXP, prizes. CHERRY: urgent, missed, lost. SUCCESS: done, won.
  */
@@ -24,16 +24,6 @@ export const PAPER = {
   textMuted: "#76594B",
 };
 
-export const STAGE = {
-  bg: "#27283E",
-  raised: "#383A58",
-  inset: "#1A1B2E",
-  line: "#6F7196",
-  text: "#FFF4E2",
-  textMuted: "#C9C1B9",
-  accent: "#F4C542",
-};
-
 export const ACTION = { bg: "#B84A18", text: "#FFFFFF" };
 
 export const REWARD = {
@@ -44,8 +34,8 @@ export const REWARD = {
   bg: "#FFF1C9",
 };
 
-export const CHERRY = { main: "#C81E3A", onStage: "#FF94A3" };
-export const SUCCESS = { main: "#2E7D32", onStage: "#7BD88F" };
+export const CHERRY = { main: "#C81E3A" };
+export const SUCCESS = { main: "#2A7430" };
 
 /** 普通 / 稀有 / 史詩 / 傳說, readable as text on paper. */
 export const RARITY = {
@@ -56,7 +46,7 @@ export const RARITY = {
 };
 
 /** Rank 1 / 2 / 3. */
-export const MEDAL = { gold: "#E3A400", silver: "#A7A9AC", bronze: "#B8733A" };
+export const MEDAL = { gold: "#E3A400", silver: "#A7A9AC", bronze: "#D9985F" };
 
-/** The stage colour, mostly opaque, to dim a picture. */
-export const STAGE_VEIL = "#27283ED9";
+/** The paper colour, mostly opaque, to fade a picture. */
+export const PAPER_VEIL = "#FFFAF2CC";
