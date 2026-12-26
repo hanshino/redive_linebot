@@ -15,12 +15,21 @@ const ALLOWED_FIELDS: ReadonlySet<string> = new Set([
   "tag",
 ]);
 const REQUIRED_FIELD_COUNT = 5;
+const STARS: ReadonlySet<unknown> = new Set([1, 2, 3, "1", "2", "3"]);
 
 const refuse = (message: string): ApiError => new ApiError(400, { message });
 
 function validateRate(value: unknown): void {
   const rate = parseFloat(String(value));
   if (Number.isNaN(rate) || rate < 0) throw refuse("rate must be a valid number >= 0");
+}
+
+/** Checks every spelling of `star` that was sent: the model takes field names in any letter case. */
+function validateStar(fields: Record<string, unknown>, { required }: { required: boolean }): void {
+  const sent = Object.entries(fields).filter(([name]) => name.toLowerCase() === "star");
+  if ((required && sent.length === 0) || !sent.every(([, value]) => STARS.has(value))) {
+    throw refuse("star must be 1, 2 or 3");
+  }
 }
 
 function sanitizeImageUrl(url: unknown): string {
@@ -61,6 +70,7 @@ export async function updateCharacter(req: Request, res: Response): Promise<void
 
   const fields = characterFields(data);
   if (fields["rate"] !== undefined) validateRate(fields["rate"]);
+  validateStar(fields, { required: false });
 
   await GachaPoolService.updateCharacter(id, withCleanImageUrl(fields));
   res.json({});
@@ -73,6 +83,7 @@ export async function insertCharacter(req: Request, res: Response): Promise<void
   const fields = characterFields(data);
   if (Object.keys(fields).length < REQUIRED_FIELD_COUNT) throw refuse("Parameter Leak");
   validateRate(fields["rate"]);
+  validateStar(fields, { required: true });
 
   await GachaPoolService.insertCharacter(withCleanImageUrl(fields));
   res.json({});
