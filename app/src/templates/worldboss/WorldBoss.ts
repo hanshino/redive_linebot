@@ -225,11 +225,15 @@ function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode[] {
 // "skill" — the backend keeps accepting the retired "standard" value purely so old
 // Flex cards already sitting in LINE chat history don't silently stop responding.
 function attackButton(roundId: RoundCard["id"]): FlexNode {
-  return primaryButton("⚔️ 攻擊", {
-    type: "postback",
-    label: "⚔️ 攻擊",
-    data: JSON.stringify({ action: "worldBossAttack", roundId, attackType: "skill" }),
-  });
+  return primaryButton(
+    "攻擊",
+    {
+      type: "postback",
+      label: "攻擊",
+      data: JSON.stringify({ action: "worldBossAttack", roundId, attackType: "skill" }),
+    },
+    "swords"
+  );
 }
 
 /**

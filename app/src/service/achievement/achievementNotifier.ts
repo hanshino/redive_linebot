@@ -13,8 +13,8 @@ export interface UnlockedAchievement extends NotifiableAchievement {
   notify_on_unlock: number | boolean;
 }
 
-const DEFAULT_TEMPLATE_WITH_REWARD = "🎉 {user} 解鎖成就「{icon} {name}」！獲得 {reward} 顆女神石";
-const DEFAULT_TEMPLATE_NO_REWARD = "🎉 {user} 解鎖成就「{icon} {name}」！";
+const DEFAULT_TEMPLATE_WITH_REWARD = "{user} 解鎖成就「{icon} {name}」！獲得 {reward} 顆女神石";
+const DEFAULT_TEMPLATE_NO_REWARD = "{user} 解鎖成就「{icon} {name}」！";
 
 export function renderTemplate(achievement: NotifiableAchievement, userName: string): string {
   const { notify_message: custom, reward_stones: reward } = achievement;

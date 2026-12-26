@@ -13,9 +13,10 @@ import {
   playerAwning,
   primaryButton,
   row,
+  withIcon,
 } from "../../../util/flexKit";
+import type { IconName } from "../../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
-import { REWARD } from "../../../util/flexTheme";
 
 /** What broadcastQueue.pushEvent takes as `flex`. */
 export interface FlexAnnouncement {
@@ -42,6 +43,7 @@ export interface Milestone {
   displayName: string;
   pictureUrl: string | null | undefined;
   level: number;
+  icon: IconName;
   headline: string;
   subtitle: string;
   body: readonly FlexNode[];
@@ -53,6 +55,7 @@ export function milestoneCard({
   displayName,
   pictureUrl,
   level,
+  icon,
   headline,
   subtitle,
   body,
@@ -66,7 +69,7 @@ export function milestoneCard({
       detail: `達成 Lv.${String(level)}`,
     }),
     body: [
-      heading(headline, { size: "xl", wrap: true }),
+      withIcon(icon, heading(headline, { size: "xl", wrap: true }), { spacing: "sm" }, "xl"),
       note(subtitle, { margin: "xs" }),
       ...body,
     ],
@@ -75,12 +78,12 @@ export function milestoneCard({
 }
 
 /** A trial or a blessing: its mark, its name and what it does. */
-export function featureRow(mark: string, name: string, desc: string): FlexNode {
+export function featureRow(mark: FlexNode, name: string, desc: string): FlexNode {
   return panel(
     [
       row(
         [
-          heading(mark, { flex: 0, color: REWARD.ink }),
+          mark,
           heading(name, { flex: 0 }),
           note(desc, { flex: 1, align: "end", gravity: "center" }),
         ],

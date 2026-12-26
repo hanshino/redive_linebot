@@ -15,6 +15,7 @@ import {
   row,
   secondaryButton,
   statCell,
+  hint,
 } from "../../util/flexKit";
 import { getRankImageKey, getRankLabel } from "../../util/jankenRank";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
@@ -261,13 +262,7 @@ export function generateResultCard({
     body.push(label(outcome, { align: "center", wrap: true, color: REWARD.ink }));
   }
   if (winnerStreak >= 2) {
-    body.push(
-      label(`🔥 ${winnerName} ${String(winnerStreak)} 連勝中！`, {
-        align: "center",
-        weight: "bold",
-        wrap: true,
-      })
-    );
+    body.push(hint(`${winnerName} ${String(winnerStreak)} 連勝中！`, "flame"));
   }
   return card({
     title: "對戰結果",

@@ -1,9 +1,9 @@
 import {
   card,
-  chip,
   column,
   divider,
   heading,
+  iconChip,
   keyValue,
   label,
   note,
@@ -16,6 +16,7 @@ import {
   span,
   statCell,
 } from "../../../util/flexKit";
+import type { IconName } from "../../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
 import { humanNumber } from "../../../util/humanNumber";
 import { CHERRY, PAPER, REWARD, SUCCESS } from "../../common/theme";
@@ -28,6 +29,11 @@ interface DailyCap {
   tier2Upper?: number | undefined;
 }
 
+export interface PrestigeFlag {
+  icon?: IconName;
+  text: string;
+}
+
 interface Hero extends DailyCap {
   displayName: string;
   pictureUrl: string;
@@ -37,8 +43,8 @@ interface Hero extends DailyCap {
   expCurrent: number;
   /** 0 at the level cap */
   expNext: number;
-  /** Prestige status flags ("✨ 覺醒者", "⚔️ ★N 試煉中", …); empty entries are skipped. */
-  flags?: readonly (string | null | undefined)[];
+  /** Prestige status flags ("覺醒者", "★N 試煉中", …), shown behind the icon of the first. */
+  flags?: readonly PrestigeFlag[];
 }
 
 interface TodayQuests {
@@ -83,13 +89,13 @@ function dailyCap({ dailyRaw = 0, tier1Upper = 0, tier2Upper = 0 }: DailyCap): F
   if (tier1Upper === 0 || tier2Upper <= tier1Upper) return [];
 
   const raw = Math.max(0, Math.floor(dailyRaw));
-  let value = `${String(raw)} · 🔴 3% 微量`;
+  let value = `${String(raw)} · 3% 微量`;
   let color = CHERRY.main;
   if (raw < tier1Upper) {
-    value = `${String(raw)} / ${String(tier1Upper)} · 🟢 滿速`;
+    value = `${String(raw)} / ${String(tier1Upper)} · 滿速`;
     color = SUCCESS.main;
   } else if (raw < tier2Upper) {
-    value = `${String(raw)} / ${String(tier2Upper)} · 🟡 30%`;
+    value = `${String(raw)} / ${String(tier2Upper)} · 30%`;
     color = REWARD.main;
   }
   return [meter("今日經驗區段", value, Math.round((raw / tier2Upper) * 100), color)];
@@ -162,13 +168,14 @@ export function build({
 }: ProfileCard): FlexBubble {
   const isMax = expNext === 0 && level > 0;
   const expText = isMax ? "MAX" : `${humanNumber(expCurrent)} / ${humanNumber(expNext)}`;
-  const shownFlags = flags.filter(flag => typeof flag === "string" && flag !== "");
 
   const subscription: FlexNode[] = [];
   if (subscriptionPanel) {
     subscription.push(buildSubPanel(subscriptionPanel));
   } else if (subscriptionBadge) {
-    subscription.push(row([chip(`🎟 訂閱中 · ${subscriptionBadge.text}`, REWARD.bg, REWARD.ink)]));
+    subscription.push(
+      row([iconChip("ticket", `訂閱中 · ${subscriptionBadge.text}`, REWARD.bg, REWARD.ink)])
+    );
   }
 
   return card({
@@ -176,7 +183,8 @@ export function build({
       displayName,
       pictureUrl,
       badge: `Lv.${String(level)}`,
-      detail: shownFlags.join(" · "),
+      detail: flags.map(({ text }) => text).join(" · "),
+      detailIcon: flags[0]?.icon,
     }),
     body: [
       meter("EXP", expText, isMax ? 100 : expRate),

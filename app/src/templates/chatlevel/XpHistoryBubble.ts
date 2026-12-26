@@ -7,6 +7,7 @@ import {
   chip,
   column,
   heading,
+  iconChip,
   note,
   openUri,
   panel,
@@ -15,8 +16,10 @@ import {
   row,
   span,
   stoneChip,
+  withIcon,
   withStone,
 } from "../../util/flexKit";
+import type { IconName } from "../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
 import { ACTION, CHERRY, PAPER, RARITY, REWARD, SUCCESS } from "../common/theme";
 
@@ -70,6 +73,12 @@ interface Tone {
   fg: string;
 }
 
+interface StatusLine {
+  icon?: IconName;
+  text: string;
+  color: string;
+}
+
 interface Segment {
   flex: number;
   color: string;
@@ -119,17 +128,22 @@ function alchemyState({
   return exp > 0 ? { exp, rate, stones } : null;
 }
 
-function tierStatusLine({ tier, tier1_upper, raw_exp }: TodayXp): { text: string; color: string } {
+function tierStatusLine({ tier, tier1_upper, raw_exp }: TodayXp): StatusLine {
   if (tier === 1) {
     return { text: `滿速 0–${String(tier1_upper)} · 尚未進入遞減`, color: SUCCESS.main };
   }
   if (tier === 2) {
     return {
-      text: `⚠ 已進入遞減第 2 階 · 經驗 ×0.30 · 原始 ${String(raw_exp)}`,
+      icon: "triangle-alert",
+      text: `已進入遞減第 2 階 · 經驗 ×0.30 · 原始 ${String(raw_exp)}`,
       color: REWARD.ink,
     };
   }
-  return { text: `⚠ 遞減第 3 階 · 幾乎不漲 · 原始 ${String(raw_exp)}`, color: CHERRY.main };
+  return {
+    icon: "triangle-alert",
+    text: `遞減第 3 階 · 幾乎不漲 · 原始 ${String(raw_exp)}`,
+    color: CHERRY.main,
+  };
 }
 
 /** Today's raw exp split by tier: full speed, reduced and nearly nothing. */
@@ -165,8 +179,8 @@ function alchemyRateText(rate: number | null): string {
   return rate === 1 ? "經驗 1:1 鍊成女神石" : `${String(rate)} XP 鍊成 1 女神石`;
 }
 
-function toneChip(text: string, { bg, fg }: Tone): FlexNode {
-  return chip(text, bg, fg);
+function toneChip(text: string, { bg, fg }: Tone, icon?: IconName): FlexNode {
+  return icon === undefined ? chip(text, bg, fg) : iconChip(icon, text, bg, fg);
 }
 
 function buildLastEventChips(ev: LastEvent): FlexNode[] {
@@ -175,13 +189,13 @@ function buildLastEventChips(ev: LastEvent): FlexNode[] {
   }
   const out: FlexNode[] = [];
   if (ev.honeymoon_mult !== null && ev.honeymoon_mult > 1)
-    out.push(toneChip(`🌱 蜜月 ×${ev.honeymoon_mult.toFixed(2)}`, TONES.good));
+    out.push(toneChip(`蜜月 ×${ev.honeymoon_mult.toFixed(2)}`, TONES.good, "heart"));
   const star = trialStar(ev.modifiers["active_trial_star"]);
   if (star !== null && ev.trial_mult !== null) {
     out.push(toneChip(`★${star} ×${ev.trial_mult.toFixed(2)}`, TONES.reward));
   }
   if (ev.blessing1_mult !== null && ev.blessing1_mult > 1)
-    out.push(toneChip(`🗣 暖流 ×${ev.blessing1_mult.toFixed(2)}`, TONES.bonus));
+    out.push(toneChip(`暖流 ×${ev.blessing1_mult.toFixed(2)}`, TONES.bonus, "languages"));
   if (ev.group_bonus !== null && ev.group_bonus > 1)
     out.push(toneChip(`群組 ×${ev.group_bonus.toFixed(2)}`, TONES.bonus));
   if (ev.diminish_factor !== null && ev.diminish_factor < 1) {
@@ -199,7 +213,7 @@ function buildLastEventChips(ev: LastEvent): FlexNode[] {
   if (isAlchemy) {
     out.push(
       ev.weather_protected === true
-        ? toneChip("🛡 成長護符 · 正常入帳", TONES.good)
+        ? toneChip("成長護符 · 正常入帳", TONES.good, "shield")
         : stoneChip("鍊成女神石", TONES.alchemy.bg, TONES.alchemy.fg)
     );
   }
@@ -277,9 +291,10 @@ function todaySection(today: TodayXp): FlexNode {
   // stone count so the card never reads as "0 of something". Diminishing returns
   // still apply, so the bar keeps its maths and only changes colour.
   const alchemy = alchemyState(today);
-  const status = alchemy
-    ? { text: `🌫 鍊金之霧 · ${alchemyRateText(alchemy.rate)}`, color: ALCHEMY }
+  const status: StatusLine = alchemy
+    ? { icon: "cloud-fog", text: `鍊金之霧 · ${alchemyRateText(alchemy.rate)}`, color: ALCHEMY }
     : tierStatusLine(today);
+  const statusText = note(status.text, { color: status.color, weight: "bold" });
 
   return column(
     [
@@ -289,7 +304,7 @@ function todaySection(today: TodayXp): FlexNode {
       ]),
       yieldText(today, alchemy),
       alchemy ? tierBar(today, ALCHEMY, PAPER.textMuted) : tierBar(today, REWARD.main, REWARD.ink),
-      note(status.text, { color: status.color, weight: "bold" }),
+      status.icon === undefined ? statusText : withIcon(status.icon, statusText),
     ],
     { spacing: "sm" }
   );
@@ -303,13 +318,11 @@ export function build({ summary, groupName, liffUri }: XpHistoryCard): {
   const day = moment(today.date);
   const star = trialStar(today.active_trial_star);
   return {
-    altText: "📊 今日經驗歷程",
+    altText: "今日經驗歷程",
     contents: card({
       title: "今日經驗",
       aside:
-        star === null
-          ? `${day.format("MM/DD")} ${WEEKDAYS.charAt(day.day())}`
-          : `⚔ ★${star} 試煉中`,
+        star === null ? `${day.format("MM/DD")} ${WEEKDAYS.charAt(day.day())}` : `★${star} 試煉中`,
       body: [todaySection(today), heading("最近一則"), lastEventPanel(last_event, groupName)],
       actions: [primaryButton("查看完整歷程", openUri("查看完整歷程", liffUri))],
     }),

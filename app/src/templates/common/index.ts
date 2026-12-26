@@ -9,12 +9,14 @@ import {
   column,
   divider,
   heading,
+  iconImage,
   note,
   openUri,
   panel,
   primaryButton,
   row,
 } from "../../util/flexKit";
+import type { IconName } from "../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
 import { PAPER } from "./theme";
 
@@ -22,7 +24,7 @@ export type { FlexBubble, FlexNode };
 
 /** One link of genLinkMenu. */
 export interface LinkMenuItem {
-  icon: string;
+  icon: IconName;
   title: string;
   subtitle: string;
   url: string;
@@ -73,7 +75,7 @@ export function getLiffUri(type: string, path = ""): string {
 function menuRow({ icon, title, subtitle, url }: LinkMenuItem): FlexNode {
   return row(
     [
-      column([{ type: "text", text: icon, align: "center", size: "lg" }], {
+      column([iconImage(icon, "22px")], {
         width: "36px",
         height: "36px",
         flex: 0,

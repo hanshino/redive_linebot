@@ -42,11 +42,11 @@ export function generateWelcomeBubble({
       ),
     ],
     actions: [
-      primaryButton("使用手冊", openUri("使用手冊", manualUri)),
-      secondaryButton("首頁", openUri("首頁", homeUri)),
+      primaryButton("使用手冊", openUri("使用手冊", manualUri), "book-open"),
+      secondaryButton("首頁", openUri("首頁", homeUri), "house"),
       row(
         [
-          secondaryButton("GitHub", openUri("GitHub", githubUri)),
+          secondaryButton("GitHub", openUri("GitHub", githubUri), "github"),
           secondaryButton("巴哈姆特", openUri("巴哈姆特", bahamutUri)),
         ],
         { spacing: "sm" }

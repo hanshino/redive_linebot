@@ -1,4 +1,4 @@
-import { chip, note, panel, rich, row, span } from "../../../util/flexKit";
+import { chip, note, panel, rich, row, span, withIcon } from "../../../util/flexKit";
 import type { FlexNode } from "../../../util/flexNode";
 import * as i18n from "../../../util/i18n";
 import { AWNING, PAPER, REWARD } from "../../common/theme";
@@ -74,7 +74,9 @@ export function buildSubPanel({
 }: SubscriptionPanel): FlexNode {
   const { tagBg, tagFg, bg, border } = panelStyle(key, paused);
   const lines =
-    paused === null ? effects.map(buildEffectLine) : [note(i18n.__(PAUSED_TEXT_KEY[paused]))];
+    paused === null
+      ? effects.map(buildEffectLine)
+      : [withIcon("pause", note(i18n.__(PAUSED_TEXT_KEY[paused])))];
   return panel(
     [
       row(

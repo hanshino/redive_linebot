@@ -24,10 +24,11 @@ export function build({
       displayName: safeName,
       pictureUrl,
       level: 100,
-      headline: "🪧 但是，少了試煉",
+      icon: "signpost",
+      headline: "但是，少了試煉",
       subtitle: isFirst ? "等級已封頂，但你還沒挑過任何試煉" : "新一輪等級已封頂，請挑選下一個試煉",
       body: [
-        hint("⚠️ XP 已封頂，多餘訊息不再累計"),
+        hint("XP 已封頂，多餘訊息不再累計", "triangle-alert"),
         heading("為什麼要試煉？"),
         steps([
           "通過任一試煉才能進行轉生",

@@ -207,8 +207,8 @@ export function clearText(displayName: string, result: ClearedAttack): string {
   const position = String(result.boss.position);
   const cycle = String(result.attackedCycleNo);
   return result.cycleAdvanced
-    ? `🎊 ${displayName} 擊破第 ${cycle} 輪最後一隻王「${position} 號 ${name}」，本周回五王全滅！`
-    : `⚔️ ${displayName} 擊破了第 ${cycle} 輪 ${position} 號王「${name}」！`;
+    ? `${displayName} 擊破第 ${cycle} 輪最後一隻王「${position} 號 ${name}」，本周回五王全滅！`
+    : `${displayName} 擊破了第 ${cycle} 輪 ${position} 號王「${name}」！`;
 }
 
 async function announceClear({

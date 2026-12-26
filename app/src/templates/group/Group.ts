@@ -1,4 +1,15 @@
-import { avatar, awning, card, column, note, openUri, panel, row } from "../../util/flexKit";
+import type { IconName } from "../../util/flexIcon";
+import {
+  avatar,
+  awning,
+  card,
+  column,
+  iconImage,
+  note,
+  openUri,
+  panel,
+  row,
+} from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
 import { AWNING, PAPER } from "../common/theme";
 
@@ -21,10 +32,10 @@ export interface GroupSwitches {
   PrincessInformation?: string;
 }
 
-function tile(icon: string, name: string, uri: string): FlexNode {
+function tile(icon: IconName, name: string, uri: string): FlexNode {
   return panel(
     [
-      { type: "text", text: icon, size: "xl", align: "center" },
+      iconImage(icon, "26px"),
       { type: "text", text: name, size: "sm", weight: "bold", align: "center", color: PAPER.text },
     ],
     { flex: 1, spacing: "xs", action: openUri(name, uri) }
@@ -66,23 +77,29 @@ export function generateGroupStatusBubble({
       ),
     ]),
     body: [
-      row([tile("🥁", "說話排行", `${group}/record`), tile("📜", "戰隊簽到", `${group}/battle`)], {
-        spacing: "md",
-      }),
       row(
         [
-          tile("📝", "自訂指令", `${liffUri}/source/${groupId}/customer/orders`),
-          tile("🔧", "群組設定", `${group}/config`),
+          tile("message-circle", "說話排行", `${group}/record`),
+          tile("clipboard-check", "戰隊簽到", `${group}/battle`),
+        ],
+        {
+          spacing: "md",
+        }
+      ),
+      row(
+        [
+          tile("pencil", "自訂指令", `${liffUri}/source/${groupId}/customer/orders`),
+          tile("settings", "群組設定", `${group}/config`),
         ],
         { spacing: "md" }
       ),
-      row([tile("🏠", "布丁首頁", liffUri)]),
+      row([tile("house", "布丁首頁", liffUri)]),
     ],
   });
 }
 
-function switchIcon(value: string | undefined): string {
-  return value === "Y" ? "✔" : "❌";
+function switchText(value: string | undefined): string {
+  return value === "Y" ? "開" : "關";
 }
 
 export function generateGroupConfigText(group: GroupSummary, switches: GroupSwitches): string {
@@ -90,12 +107,12 @@ export function generateGroupConfigText(group: GroupSummary, switches: GroupSwit
     `ID:${String(group.groupId)}`,
     `群組名字:${String(group.groupName)}`,
     `群組人數:${String(group.count)}`,
-    `轉蛋功能:${switchIcon(switches.Gacha)}`,
-    `戰隊功能:${switchIcon(switches.Battle)}`,
-    `世界王攻擊:${switchIcon(switches.WorldBossAttack)}`,
-    `公主指令:${switchIcon(switches.GlobalOrder)}`,
-    `自訂指令:${switchIcon(switches.CustomerOrder)}`,
-    `公主查詢:${switchIcon(switches.PrincessCharacter)}`,
-    `公主資訊:${switchIcon(switches.PrincessInformation)}`,
+    `轉蛋功能:${switchText(switches.Gacha)}`,
+    `戰隊功能:${switchText(switches.Battle)}`,
+    `世界王攻擊:${switchText(switches.WorldBossAttack)}`,
+    `公主指令:${switchText(switches.GlobalOrder)}`,
+    `自訂指令:${switchText(switches.CustomerOrder)}`,
+    `公主查詢:${switchText(switches.PrincessCharacter)}`,
+    `公主資訊:${switchText(switches.PrincessInformation)}`,
   ].join("\n");
 }

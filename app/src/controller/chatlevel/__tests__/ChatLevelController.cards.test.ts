@@ -369,7 +369,7 @@ describe("showStatus", () => {
         expCurrent: 105,
         expNext: 210,
         expRate: 50,
-        flags: ["★ 轉生 1 次"],
+        flags: [{ text: "★ 轉生 1 次" }],
         dailyRaw: 123,
         godStone: 5000,
       })
@@ -381,7 +381,10 @@ describe("showStatus", () => {
       status({ prestigeCount: 0, activeTrial: { id: 3, star: 3, displayName: "律動" } })
     );
 
-    expect(input.flags).toEqual(["⚔️ ★3 試煉中", "🌱 蜜月 +20% XP"]);
+    expect(input.flags).toEqual([
+      { icon: "swords", text: "★3 試煉中" },
+      { icon: "heart", text: "蜜月 +20% XP" },
+    ]);
   });
 
   it("flags an awakened player only as awakened", async () => {
@@ -389,7 +392,7 @@ describe("showStatus", () => {
       status({ prestigeCount: 5, awakened: true, activeTrial: { id: 5, star: 5 } })
     );
 
-    expect(input.flags).toEqual(["✨ 覺醒者"]);
+    expect(input.flags).toEqual([{ icon: "sparkles", text: "覺醒者" }]);
   });
 
   it("shows the player's active subscriptions, with a superseded card marked as paused", async () => {

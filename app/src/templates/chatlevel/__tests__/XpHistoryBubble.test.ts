@@ -67,7 +67,7 @@ describe("XpHistory Bubble", () => {
     expect(JSON.stringify(out.contents)).toMatch(/遞減第 3 階/);
   });
 
-  test("active trial → header pill shows ⚔ ★N 試煉中", () => {
+  test("active trial → header pill shows ★N 試煉中", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.today.active_trial_star = 5;
     const out = Bubble.build({ summary, groupName: null, liffUri: "u" });

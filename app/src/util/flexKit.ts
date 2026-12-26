@@ -4,6 +4,7 @@
  * DESIGN.md. It lives in util because the queued prestige announcements are built in a service.
  */
 import { avatarUrl, flexAsset } from "./flexAsset";
+import { flexIcon, type IconName } from "./flexIcon";
 import type { FlexBubble, FlexNode } from "./flexNode";
 import { ACTION, AWNING, PAPER, REWARD } from "./flexTheme";
 
@@ -115,15 +116,45 @@ export function chip(text: string, bg: string, color: string, extra: Extra = {})
   );
 }
 
-/** The goddess stone in front of a text node, on its baseline. Never write the 💎 emoji for it. */
-export function withStone(text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
+function beforeText(url: string, text: FlexNode, extra: Extra, size: string): FlexNode {
   return {
     type: "box",
     layout: "baseline",
-    contents: [{ type: "icon", url: flexAsset("stone.png"), size }, text],
+    contents: [{ type: "icon", url, size }, text],
     spacing: "xs",
     ...extra,
   };
+}
+
+/** An icon in front of a text node, on its baseline. Cards use these instead of emoji. */
+export function withIcon(icon: IconName, text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
+  return beforeText(flexIcon(icon, text["color"]), text, extra, size);
+}
+
+/** An icon by itself. */
+export function iconImage(icon: IconName, size: string): FlexNode {
+  return {
+    type: "image",
+    url: flexIcon(icon),
+    size,
+    aspectRatio: "1:1",
+    flex: 0,
+    gravity: "center",
+  };
+}
+
+/** A chip that starts with an icon. */
+export function iconChip(icon: IconName, text: string, bg: string, color: string): FlexNode {
+  return chipBox(
+    withIcon(icon, { type: "text", text, size: "xs", weight: "bold", color, flex: 0 }, {}, "xs"),
+    bg,
+    {}
+  );
+}
+
+/** The goddess stone in front of a text node, on its baseline. */
+export function withStone(text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
+  return beforeText(flexAsset("stone.png"), text, extra, size);
 }
 
 /** A chip about goddess stones. */
@@ -153,12 +184,12 @@ export function panel(contents: readonly FlexNode[], extra: Extra = {}): FlexNod
 }
 
 /** A quiet block for a hint or a warning. */
-export function hint(text: string, extra: Extra = {}): FlexNode {
-  return column([note(text, { color: PAPER.text })], {
+export function hint(text: string, icon?: IconName): FlexNode {
+  const line = note(text, { color: PAPER.text });
+  return column([icon === undefined ? line : withIcon(icon, line, { spacing: "sm" })], {
     backgroundColor: PAPER.slot,
     cornerRadius: "12px",
     paddingAll: "10px",
-    ...extra,
   });
 }
 
@@ -225,9 +256,14 @@ export function avatar(
   );
 }
 
-function pill(text: string, action: FlexNode, style: Extra): FlexNode {
+function pill(text: string, action: FlexNode, style: Extra, icon?: IconName): FlexNode {
   const { color, ...box } = style;
-  return column([{ type: "text", text, size: "sm", weight: "bold", align: "center", color }], {
+  const words = { type: "text", text, size: "sm", weight: "bold", color };
+  const content =
+    icon === undefined
+      ? { ...words, align: "center" }
+      : withIcon(icon, { ...words, flex: 0 }, { justifyContent: "center", spacing: "sm" });
+  return column([content], {
     height: "44px",
     cornerRadius: "22px",
     justifyContent: "center",
@@ -239,17 +275,18 @@ function pill(text: string, action: FlexNode, style: Extra): FlexNode {
 }
 
 /** The one main action of a card. */
-export function primaryButton(text: string, action: FlexNode): FlexNode {
-  return pill(text, action, { color: ACTION.text, backgroundColor: ACTION.bg });
+export function primaryButton(text: string, action: FlexNode, icon?: IconName): FlexNode {
+  return pill(text, action, { color: ACTION.text, backgroundColor: ACTION.bg }, icon);
 }
 
-export function secondaryButton(text: string, action: FlexNode): FlexNode {
-  return pill(text, action, {
+export function secondaryButton(text: string, action: FlexNode, icon?: IconName): FlexNode {
+  const style = {
     color: PAPER.text,
     backgroundColor: PAPER.card,
     borderColor: PAPER.frame,
     borderWidth: "2px",
-  });
+  };
+  return pill(text, action, style, icon);
 }
 
 /** Where a button would be when there is nothing to press yet. */
@@ -279,17 +316,18 @@ export function awning(contents: readonly FlexNode[]): FlexNode {
   );
 }
 
-function titleRow(title: string, aside: string | undefined): FlexNode {
+function titleRow(title: string, aside: string | undefined, icon: IconName | undefined): FlexNode {
+  const text: FlexNode = {
+    type: "text",
+    text: title,
+    size: "lg",
+    weight: "bold",
+    color: AWNING.text,
+    flex: 1,
+    wrap: true,
+  };
   const contents: FlexNode[] = [
-    {
-      type: "text",
-      text: title,
-      size: "lg",
-      weight: "bold",
-      color: AWNING.text,
-      flex: 1,
-      wrap: true,
-    },
+    icon === undefined ? text : withIcon(icon, text, { flex: 1, spacing: "sm" }, "lg"),
   ];
   if (aside !== undefined && aside !== "") {
     contents.push({
@@ -312,11 +350,18 @@ interface PlayerAwning {
   badge: string;
   /** A line under the name. */
   detail?: string | null;
+  detailIcon?: IconName | undefined;
 }
 
 /** An awning that names whose card this is. */
-export function playerAwning({ displayName, pictureUrl, badge, detail }: PlayerAwning): FlexNode {
-  const lines = [
+export function playerAwning({
+  displayName,
+  pictureUrl,
+  badge,
+  detail,
+  detailIcon,
+}: PlayerAwning): FlexNode {
+  const lines: FlexNode[] = [
     row(
       [
         {
@@ -334,7 +379,8 @@ export function playerAwning({ displayName, pictureUrl, badge, detail }: PlayerA
     ),
   ];
   if (detail !== undefined && detail !== null && detail !== "") {
-    lines.push({ type: "text", text: detail, size: "xs", color: AWNING.text, wrap: true });
+    const line = note(detail, { color: AWNING.text });
+    lines.push(detailIcon === undefined ? line : withIcon(detailIcon, line));
   }
   return awning([
     row([avatar(pictureUrl, "48px", AWNING.stripe), column(lines, { flex: 1, spacing: "xs" })], {
@@ -348,6 +394,8 @@ export interface Card {
   size?: "deca" | "kilo" | "mega" | "giga";
   /** The title on the awning, or a whole awning. */
   title: string | FlexNode;
+  /** In front of a text title. */
+  icon?: IconName;
   /** Small text at the right end of the awning. */
   aside?: string;
   hero?: FlexNode;
@@ -356,8 +404,16 @@ export interface Card {
   actions?: readonly FlexNode[];
 }
 
-export function card({ size = "mega", title, aside, hero, body, actions = [] }: Card): FlexBubble {
-  const header = typeof title === "string" ? awning([titleRow(title, aside)]) : title;
+export function card({
+  size = "mega",
+  title,
+  icon,
+  aside,
+  hero,
+  body,
+  actions = [],
+}: Card): FlexBubble {
+  const header = typeof title === "string" ? awning([titleRow(title, aside, icon)]) : title;
   return {
     type: "bubble",
     size,

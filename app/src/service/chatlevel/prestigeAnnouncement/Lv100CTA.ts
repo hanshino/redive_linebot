@@ -1,6 +1,16 @@
 // LINE Flex carousel for the "you've hit Lv.100, time to prestige" broadcast.
 
-import { card, heading, hint, keyValue, note, progressBar, steps } from "../../../util/flexKit";
+import {
+  card,
+  heading,
+  hint,
+  iconImage,
+  keyValue,
+  note,
+  progressBar,
+  steps,
+} from "../../../util/flexKit";
+import { BLESSING_ICONS } from "../../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
 import {
   type AnnouncedPlayer,
@@ -20,20 +30,20 @@ export interface Lv100CTAInput extends AnnouncedPlayer {
 }
 
 const BLESSINGS = [
-  { name: "語言天賦", desc: "每則訊息 +8% XP" },
-  { name: "迅雷語速", desc: "冷卻速度提升" },
-  { name: "燃燒餘熱", desc: "中段 tier ↑" },
-  { name: "絮語之心", desc: "群組門檻降低" },
-  { name: "節律之泉", desc: "連續發話加成" },
-  { name: "群星加護", desc: "群組加成 slope ↑" },
-  { name: "溫室之語", desc: "小群組 +30%" },
+  { icon: BLESSING_ICONS.language_gift, name: "語言天賦", desc: "每則訊息 +8% XP" },
+  { icon: BLESSING_ICONS.swift_tongue, name: "迅雷語速", desc: "冷卻速度提升" },
+  { icon: BLESSING_ICONS.ember_afterglow, name: "燃燒餘熱", desc: "中段 tier ↑" },
+  { icon: BLESSING_ICONS.whispering, name: "絮語之心", desc: "群組門檻降低" },
+  { icon: BLESSING_ICONS.rhythm_spring, name: "節律之泉", desc: "連續發話加成" },
+  { icon: BLESSING_ICONS.star_guard, name: "群星加護", desc: "群組加成 slope ↑" },
+  { icon: BLESSING_ICONS.greenhouse, name: "溫室之語", desc: "小群組 +30%" },
 ];
 
 function occasionHint(prestigeCount: number): FlexNode[] {
   if (prestigeCount === PRESTIGE_CAP - 1) {
-    return [hint("✨ 此為最終轉生 — 完成後達成覺醒")];
+    return [hint("此為最終轉生 — 完成後達成覺醒", "sparkles")];
   }
-  return prestigeCount === 0 ? [hint("🌱 蜜月加成將在首次轉生後消失")] : [];
+  return prestigeCount === 0 ? [hint("蜜月加成將在首次轉生後消失", "heart")] : [];
 }
 
 function blessingsBubble(prestigeCount: number): FlexBubble {
@@ -45,7 +55,10 @@ function blessingsBubble(prestigeCount: number): FlexBubble {
   return card({
     title: "七大祝福",
     aside: "擇一永久強化",
-    body: [...BLESSINGS.map(({ name, desc }) => featureRow("✦", name, desc)), note(footnote)],
+    body: [
+      ...BLESSINGS.map(({ icon, name, desc }) => featureRow(iconImage(icon, "18px"), name, desc)),
+      note(footnote),
+    ],
   });
 }
 
@@ -70,7 +83,8 @@ export function build({
           displayName: safeName,
           pictureUrl,
           level: 100,
-          headline: "⚡ 轉生時刻來臨",
+          icon: "zap",
+          headline: "轉生時刻來臨",
           subtitle: hasTrialName
             ? `${passedTrialName} 試煉的成果即將收割`
             : "準備好邁向下一個階段了嗎？",

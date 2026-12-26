@@ -28,7 +28,7 @@ export interface WordCloud {
   rows: readonly KeywordRow[];
   /** 期間說明（如「近 30 天」） */
   period: string;
-  /** 標題（如「📊 我的文字雲」） */
+  /** 標題（如「我的文字雲」） */
   title: string;
   /** 副標（如「共 1,234 次發言用字」） */
   subtitle?: string;
@@ -89,6 +89,7 @@ export function generateWordCloudFlex({
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   return card({
     size: "giga",
+    icon: "cloud",
     title,
     aside: period,
     body: [
@@ -111,6 +112,7 @@ export function generateNoDataFlex({
 }: { title?: string; period?: string } = {}): FlexBubble {
   return card({
     size: "kilo",
+    icon: "cloud",
     title,
     body: [note(`${period}還沒有足夠的發言用字，多聊聊天再來看看吧！`)],
   });

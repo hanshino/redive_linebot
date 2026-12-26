@@ -46,27 +46,27 @@ export async function showLinks(context: BotContext): Promise<void> {
   const bubble = genLinkMenu({
     title: "實用連結",
     items: [
-      { icon: "🏠", title: "首頁", subtitle: "主選單總覽", url: liffUri },
+      { icon: "house", title: "首頁", subtitle: "主選單總覽", url: liffUri },
       {
-        icon: "🏆",
+        icon: "trophy",
         title: "排行榜",
         subtitle: "活躍度與戰力榜",
         url: `${liffUri}/rankings`,
       },
       {
-        icon: "📑",
+        icon: "book-open",
         title: "指令集",
         subtitle: "完整指令手冊",
         url: `${liffUri}/panel/manual`,
       },
       {
-        icon: "📰",
+        icon: "newspaper",
         title: "巴哈更新",
         subtitle: "官方公告討論串",
         url: config.get<string>("links.bahamut"),
       },
       {
-        icon: "💻",
+        icon: "github",
         title: "GitHub",
         subtitle: "原始碼與回報",
         url: config.get<string>("links.github"),

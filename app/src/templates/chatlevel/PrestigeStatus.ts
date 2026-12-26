@@ -19,7 +19,9 @@ import {
   row,
   secondaryButton,
   span,
+  withIcon,
 } from "../../util/flexKit";
+import { BLESSING_ICONS, type IconName } from "../../util/flexIcon";
 import type { FlexBubble, FlexNode } from "../../util/flexNode";
 import { humanNumber } from "../../util/humanNumber";
 import { ACTION, PAPER, REWARD, SUCCESS } from "../common/theme";
@@ -76,16 +78,6 @@ type Scenario = "awakened" | "ready" | "active" | "honeymoon" | "between";
 const TOTAL_BLESSINGS = 7;
 const AWAKENED_BLESSINGS_PER_ROW = 3;
 
-const BLESSING_ICONS: Readonly<Record<string, string>> = {
-  language_gift: "🗣",
-  swift_tongue: "⚡",
-  ember_afterglow: "🔥",
-  whispering: "💬",
-  rhythm_spring: "💧",
-  star_guard: "✦",
-  greenhouse: "🌿",
-};
-
 const BLESSING_SHORT_DESC: Readonly<Record<string, string>> = {
   language_gift: "單句基礎 XP +8%",
   swift_tongue: "冷卻滿速 6s → 5s",
@@ -98,10 +90,6 @@ const BLESSING_SHORT_DESC: Readonly<Record<string, string>> = {
 
 function nameOf(displayName: string): string {
   return displayName === "" ? "玩家" : displayName;
-}
-
-function blessingIcon(slug: string): string {
-  return BLESSING_ICONS[slug] ?? "·";
 }
 
 function formatTrialRestriction(restrictionMeta: unknown): { label: string; value: string } | null {
@@ -120,10 +108,11 @@ function formatTrialRestriction(restrictionMeta: unknown): { label: string; valu
 }
 
 /** `name` on the left, a line of emphasised and muted parts on the right. */
-function statRow(name: string, spans: readonly FlexNode[]): FlexNode {
+function statRow(name: string, spans: readonly FlexNode[], icon?: IconName): FlexNode {
+  const title = note(name, { flex: 0, wrap: false, gravity: "center" });
   return row(
     [
-      note(name, { flex: 0, wrap: false, gravity: "center" }),
+      icon === undefined ? title : withIcon(icon, title, { flex: 0 }),
       rich(spans, { align: "end", gravity: "center", flex: 1 }),
     ],
     { alignItems: "center", spacing: "sm" }
@@ -136,13 +125,13 @@ function strong(text: string, color: string = REWARD.ink): FlexNode {
 
 function honeymoonPanel(): FlexNode {
   return panel([
-    statRow("🌱 蜜月加成", [strong("+20%", SUCCESS.main), span(" XP")]),
+    statRow("蜜月加成", [strong("+20%", SUCCESS.main), span(" XP")], "heart"),
     note("首次轉生前限定 · 達 Lv.100 後選擇試煉、再轉生即可永久強化"),
   ]);
 }
 
 function awakenedPanel(): FlexNode {
-  return panel([statRow("✨ 覺醒態", [strong("永久"), span(" · 無試煉")])]);
+  return panel([statRow("覺醒態", [strong("永久"), span(" · 無試煉")], "sparkles")]);
 }
 
 function activeTrialPanel(
@@ -163,7 +152,7 @@ function activeTrialPanel(
   return panel([
     row(
       [
-        heading(`⚔️ ★${String(star)} ${display_name}`, { flex: 1 }),
+        withIcon("swords", heading(`★${String(star)} ${display_name}`), { flex: 1 }),
         ...(restriction
           ? [
               rich([span(restriction.label), strong(` ${restriction.value}`)], {
@@ -187,7 +176,7 @@ function activeTrialPanel(
 function readyTrialPanel({ star, display_name }: ReadyTrial, atMaxLevel: boolean): FlexNode {
   return panel([
     row([
-      heading(`🪄 ★${String(star)} ${display_name} 已通過`, { flex: 1 }),
+      withIcon("wand-sparkles", heading(`★${String(star)} ${display_name} 已通過`), { flex: 1 }),
       label("✓", { color: SUCCESS.main, weight: "bold", flex: 0 }),
     ]),
     note(
@@ -200,7 +189,7 @@ function readyTrialPanel({ star, display_name }: ReadyTrial, atMaxLevel: boolean
 
 /** One bar per blessing, in BLESSING_ICONS order; a ready player's next slot is outlined. */
 function blessingBars(ownedSlugs: readonly string[], isReady: boolean): FlexNode {
-  const slugs = Object.keys(BLESSING_ICONS);
+  const slugs: string[] = Object.keys(BLESSING_ICONS);
   const nextSlug = isReady ? slugs.find(slug => !ownedSlugs.includes(slug)) : undefined;
   return row(
     slugs.map(slug =>
@@ -226,8 +215,13 @@ function blessingCount(count: number, isReady: boolean, isAwakened: boolean): Fl
   return [strong(String(count)), span(isReady ? `${outOf}  ·  下一個 +1` : outOf)];
 }
 
-function blessingName({ slug, display_name }: Blessing): string {
-  return `${blessingIcon(slug)} ${display_name}`;
+function blessingIcon(slug: string): IconName {
+  return new Map<string, IconName>(Object.entries(BLESSING_ICONS)).get(slug) ?? "sparkles";
+}
+
+function blessingName({ slug, display_name }: Blessing, flex: number, weight: string): FlexNode {
+  const name = note(display_name, { color: PAPER.text, weight, wrap: false, flex });
+  return withIcon(blessingIcon(slug), name, { flex });
 }
 
 function blessingRows(blessings: readonly Blessing[], isAwakened: boolean): FlexNode[] {
@@ -237,7 +231,10 @@ function blessingRows(blessings: readonly Blessing[], isAwakened: boolean): Flex
   if (isAwakened) {
     return [
       ...chunk(blessings, AWAKENED_BLESSINGS_PER_ROW).map(group =>
-        note(group.map(blessingName).join("  "), { color: PAPER.text })
+        row(
+          group.map(blessing => blessingName(blessing, 1, "regular")),
+          { spacing: "sm" }
+        )
       ),
       note("全部祝福已永久生效"),
     ];
@@ -245,12 +242,7 @@ function blessingRows(blessings: readonly Blessing[], isAwakened: boolean): Flex
   return blessings.map(blessing =>
     row(
       [
-        note(blessingName(blessing), {
-          color: PAPER.text,
-          weight: "bold",
-          wrap: false,
-          flex: 0,
-        }),
+        blessingName(blessing, 0, "bold"),
         note(BLESSING_SHORT_DESC[blessing.slug] ?? blessing.display_name, {
           align: "end",
           flex: 1,
@@ -274,7 +266,7 @@ function footerButton(
       // Passed the trial but not yet Lv.100: prestige() will reject (NOT_LEVEL_100),
       // so don't offer the actionable CTA — point them at the remaining level grind.
       return atMaxLevel
-        ? primaryButton("🪄 立即轉生", openUri("立即轉生", liffUri))
+        ? primaryButton("立即轉生", openUri("立即轉生", liffUri), "wand-sparkles")
         : lockedButton("達 Lv.100 即可轉生");
     case "awakened":
       return secondaryButton("了解祝福組合", openUri("了解祝福組合", liffUriSummary));
@@ -309,6 +301,13 @@ function resolveScenario({
   return "between"; // prestige 1+ but no active trial yet
 }
 
+const SCENARIO_ICONS: Readonly<Partial<Record<Scenario, IconName>>> = {
+  awakened: "sparkles",
+  ready: "wand-sparkles",
+  active: "swords",
+  honeymoon: "heart",
+};
+
 function buildFlag({
   scenario,
   prestigeCount,
@@ -325,11 +324,11 @@ function buildFlag({
     case "awakened":
       return "★★★★★ 轉生 5 次 · 試煉旅程已完成";
     case "ready":
-      return `🪄 試煉通過 · ${atMaxLevel ? "可立即轉生" : "達 Lv.100 後可轉生"}${countSuffix}`;
+      return `試煉通過 · ${atMaxLevel ? "可立即轉生" : "達 Lv.100 後可轉生"}${countSuffix}`;
     case "active":
-      return `⚔️ ★${String(activeTrial?.star)} 試煉中${countSuffix}`;
+      return `★${String(activeTrial?.star)} 試煉中${countSuffix}`;
     case "honeymoon":
-      return "🌱 蜜月期";
+      return "蜜月期";
     case "between":
       return count;
   }
@@ -350,7 +349,7 @@ export function build(input: PrestigeStatusCard): { altText: string; contents: F
   const readyAtMax = isReady && atMaxLevel;
 
   let badge = `Lv.${String(input.level)}`;
-  if (isAwakened) badge = "✨ 覺醒者";
+  if (isAwakened) badge = "覺醒者";
   else if (readyAtMax) badge = "Lv.100 MAX";
 
   const body: FlexNode[] = [
@@ -389,6 +388,7 @@ export function build(input: PrestigeStatusCard): { altText: string; contents: F
           activeTrial,
           atMaxLevel,
         }),
+        detailIcon: SCENARIO_ICONS[scenario],
       }),
       body,
       actions: [footerButton(scenario, atMaxLevel, input)],

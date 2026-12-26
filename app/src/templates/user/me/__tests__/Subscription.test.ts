@@ -52,17 +52,17 @@ const PLUS: SubscriptionPanel = {
   effects: [
     { text: "+ 每日寶石 +500", exclusive: false },
     { text: "+ 每日單抽次數 +2", exclusive: false },
-    { text: "✨ 每日自動抽卡", exclusive: false },
-    { text: "✨ 猜拳自動代打", exclusive: false },
-    { text: "✨ 每日自動配對猜拳", exclusive: true },
+    { text: "+ 每日自動抽卡", exclusive: false },
+    { text: "+ 猜拳自動代打", exclusive: false },
+    { text: "+ 每日自動配對猜拳", exclusive: true },
   ],
   paused: null,
 };
 const MONTH_RESUME: SubscriptionPanel = { ...MONTH, expireText: "2027-02-10", paused: "resume" };
 const MONTH_EXPIRE: SubscriptionPanel = { ...MONTH, paused: "expire" };
 
-const RESUME = "⏸ Plus 到期後恢復發放";
-const EXPIRE = "⏸ Plus 期間不發放，天數照常倒數";
+const RESUME = "Plus 到期後恢復發放";
+const EXPIRE = "Plus 期間不發放，天數照常倒數";
 
 /** A node of the cards under test, with the fields these tests read. */
 interface CardNode extends FlexNode {
@@ -118,14 +118,14 @@ describe("Me subscription rendering", () => {
       n => n.type === "text" && n.contents?.some(s => s.text === "  Plus 專屬") === true
     );
     expect(exclusiveLine).toHaveLength(1);
-    expect(exclusiveLine[0]?.contents?.[0]?.text).toBe("✨ 每日自動配對猜拳");
+    expect(exclusiveLine[0]?.contents?.[0]?.text).toBe("+ 每日自動配對猜拳");
   });
 
   it("3a. plus + month (month outlives plus): resume copy, muted month, paused count", () => {
     const bubbles = build([PLUS, MONTH_RESUME]);
     expect(bubbles).toHaveLength(3);
     const [profile, sub] = bubbles;
-    expect(texts(profile)).toContain("🎟 訂閱中 · 月卡 Plus + 月卡");
+    expect(texts(profile)).toContain("訂閱中 · 月卡 Plus + 月卡");
     const t = texts(sub);
     expect(t).toContain("2 張・1 張暫停");
     expect(t).toContain(RESUME);
@@ -156,7 +156,7 @@ describe("Me subscription rendering", () => {
 
   it("5. plus + season + month: order kept, badge lists all names", () => {
     const [profile, sub] = build([PLUS, SEASON, MONTH_EXPIRE]);
-    expect(texts(profile)).toContain("🎟 訂閱中 · 月卡 Plus + 季卡 + 月卡");
+    expect(texts(profile)).toContain("訂閱中 · 月卡 Plus + 季卡 + 月卡");
     const t = texts(sub);
     expect(t).toContain("3 張・1 張暫停");
     expect(t).toContain(EXPIRE);

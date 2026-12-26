@@ -14,6 +14,7 @@ import {
   progressBar,
   row,
   secondaryButton,
+  withIcon,
 } from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
 import { MEDAL, PAPER, REWARD, SUCCESS } from "../common/theme";
@@ -114,7 +115,7 @@ export function generateRaceCarousel(
 
   return {
     type: "flex",
-    altText: `🏆 蘭德索爾盃 - ${altStatus}`,
+    altText: `蘭德索爾盃 - ${altStatus}`,
     contents: {
       type: "carousel",
       contents: bubbles,
@@ -136,9 +137,12 @@ function championPanel({ avatar_url, character_name }: Runner): FlexNode {
     row(
       [
         avatar(avatar_url, "48px", MEDAL.gold),
-        column([note("🏆 冠軍"), heading(character_name, { size: "md" })], {
-          flex: 1,
-        }),
+        column(
+          [withIcon("trophy", note("冠軍"), {}, "xs"), heading(character_name, { size: "md" })],
+          {
+            flex: 1,
+          }
+        ),
       ],
       { spacing: "md", alignItems: "center" }
     ),
@@ -156,7 +160,8 @@ function generateTrackBubble(
   const oddsMap = new Map(odds.map(o => [o.runnerId, o.odds]));
 
   return card({
-    title: "🏆 蘭德索爾盃",
+    icon: "trophy",
+    title: "蘭德索爾盃",
     aside: STATUS_LABEL[status],
     body: [
       note(progressText(raceData)),
@@ -191,13 +196,18 @@ function numberBadge(text: string, color: string | undefined): FlexNode {
   );
 }
 
+/** What is holding a runner back. */
+function statusLine(status: string): FlexNode[] {
+  if (status === "stunned") return [withIcon("tornado", note("暈眩"), {}, "xs")];
+  return status === "slowed" ? [withIcon("snail", note("減速"), {}, "xs")] : [];
+}
+
 function generateTrackRow(
   { lane, position, stamina, status, character_name, avatar_url }: Runner,
   rankIndex: number,
   odds: string | undefined,
   isBetting: boolean
 ): FlexNode {
-  const statusIcon = status === "stunned" ? " 💫" : status === "slowed" ? " 🐌" : "";
   const isLeading = !isBetting && rankIndex === 0;
   // Betting phase: show character number so users can type .賽跑下注 {number} {amount}
   const badge = isBetting
@@ -210,15 +220,17 @@ function generateTrackRow(
         [
           badge,
           avatar(avatar_url, "32px", PAPER.frame),
-          label(`${character_name}${statusIcon}`, {
-            flex: 1,
-            gravity: "center",
-            weight: isLeading ? "bold" : "regular",
-          }),
+          column(
+            [
+              label(character_name, { weight: isLeading ? "bold" : "regular" }),
+              ...statusLine(status),
+            ],
+            { flex: 1 }
+          ),
           ...(odds === undefined
             ? []
             : [label(`${odds}x`, { color: REWARD.ink, weight: "bold", flex: 0 })]),
-          note(`⚡${String(stamina)}`, { flex: 0, wrap: false, gravity: "center" }),
+          withIcon("zap", note(String(stamina), { flex: 0, wrap: false }), { flex: 0 }, "xs"),
         ],
         { spacing: "sm", alignItems: "center" }
       ),
@@ -245,7 +257,7 @@ function historyRow({ winner_name, winner_avatar, finished_at, round }: Finished
       avatar(winner_avatar, "40px", MEDAL.gold),
       column(
         [
-          label(`🏆 ${winner_name}`, { weight: "bold" }),
+          withIcon("trophy", label(winner_name, { weight: "bold" })),
           note(`${finishedAt} · ${String(round)} 回合`),
         ],
         { flex: 1 }
