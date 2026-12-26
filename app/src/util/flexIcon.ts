@@ -1,6 +1,6 @@
 import { flexAsset } from "./flexAsset";
 
-/** The pictures in app/assets/flex/icon, each in cocoa and in white (`<name>-white.png`). */
+/** The pictures in app/bot-assets/flex/icon, each in cocoa and in white (`<name>-white.png`). */
 export const ICON_NAMES = [
   "book-open",
   "clipboard-check",

@@ -2,7 +2,7 @@ import packageJson from "../../package.json";
 import { envText } from "./env";
 
 /**
- * The public URL of a picture in app/assets/flex. LINE only shows PNG and JPEG over HTTPS.
+ * The public URL of a picture in app/bot-assets/flex. LINE only shows PNG and JPEG over HTTPS.
  * The version is the package's, so LINE fetches a picture again after a release, not per message.
  */
 export function flexAsset(name: string): string {

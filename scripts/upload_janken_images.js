@@ -17,7 +17,7 @@ const client = new ImgurClient({
   clientId: process.env.IMGUR_CLIENT_ID,
 });
 
-const ASSETS_DIR = path.resolve(__dirname, "../app/assets/janken");
+const ASSETS_DIR = path.resolve(__dirname, "../app/bot-assets/janken");
 
 async function uploadImage(filePath) {
   const base64 = fs.readFileSync(filePath).toString("base64");

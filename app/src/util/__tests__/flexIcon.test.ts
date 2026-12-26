@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { flexIcon, ICON_NAMES } from "../flexIcon";
 
-const DIRECTORY = path.join(__dirname, "../../../assets/flex/icon");
+const DIRECTORY = path.join(__dirname, "../../../bot-assets/flex/icon");
 
 describe("flexIcon", () => {
   it.each(ICON_NAMES)("has %s in cocoa and in white", name => {
