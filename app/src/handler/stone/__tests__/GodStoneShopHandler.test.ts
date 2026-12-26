@@ -10,8 +10,8 @@ import * as Inventory from "../../../model/inventory/Inventory";
 import * as GachaModule from "../../../model/gacha/GachaPool";
 import * as GodStoneShopModule from "../../../model/stone/GodStoneShop";
 import type { ShopRow } from "../../../model/stone/GodStoneShop";
-import * as AchievementEngineModule from "../../../service/achievement/AchievementEngine";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as AchievementEngineServiceModule from "../../../service/achievement/AchievementEngineService";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import { mysql } from "../../../util/mysql";
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 
@@ -24,7 +24,7 @@ jest.mock("../../../model/inventory/Inventory", () => ({
   create: jest.fn(),
 }));
 
-jest.mock("../../../service/stone/StoneLedger", () => ({
+jest.mock("../../../service/stone/StoneLedgerService", () => ({
   grant: jest.fn(),
   deduct: jest.fn(),
   transfer: jest.fn(),
@@ -41,15 +41,15 @@ jest.mock("../../../model/gacha/GachaPool", () => ({
   find: jest.fn(),
 }));
 
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
 const InventoryModel = jest.mocked(Inventory);
 const GodStoneShopModel = jest.mocked(GodStoneShopModule);
 const GachaModel = jest.mocked(GachaModule);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const raw = jest.mocked(mysql.raw);
 
 const USER = "U" + "a".repeat(32);
@@ -99,7 +99,7 @@ const ownedReads = () => raw.mock.calls.filter(([sql]) => sql === OWNED_SQL);
 function stubTrxReads({ balance = 0, owns = false } = {}) {
   const order: unknown[] = [];
 
-  StoneLedger.lockBalance.mockImplementation(() => {
+  StoneLedgerService.lockBalance.mockImplementation(() => {
     order.push(999);
     return Promise.resolve(balance);
   });
@@ -123,19 +123,19 @@ beforeEach(() => {
 
   InventoryModel.fetchUserOwnItems.mockResolvedValue([]);
   InventoryModel.create.mockResolvedValue(1);
-  StoneLedger.lockBalance.mockResolvedValue(0);
-  StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
+  StoneLedgerService.lockBalance.mockResolvedValue(0);
+  StoneLedgerService.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   GodStoneShopModel.findByItemId.mockResolvedValue(partial<ShopRow>({ item_id: 101, price: 3000 }));
   GachaModel.find.mockResolvedValue(partial<GachaRow>({ ID: 101, Name: "佩可莉ーヌ", Star: "3" }));
-  AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+  AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
 });
 
 const req = () => ({ profile: { userId: USER }, body: { itemId: 101, itemCount: 1 } });
 
 function expectNothingWritten() {
   expect(InventoryModel.create).not.toHaveBeenCalled();
-  expect(StoneLedger.deduct).not.toHaveBeenCalled();
-  expect(StoneLedger.grant).not.toHaveBeenCalled();
+  expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
+  expect(StoneLedgerService.grant).not.toHaveBeenCalled();
 }
 
 describe("itemCount 信任邊界", () => {
@@ -198,7 +198,7 @@ describe("itemCount 信任邊界", () => {
       createRes()
     );
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(
       USER,
       "shop_exchange",
       expect.objectContaining({ spend: 3000 })
@@ -290,9 +290,9 @@ describe("重複持有的權威檢查", () => {
     await exchangeItem(req(), createRes());
 
     // 餘額一次（帳本的 lockBalance）+ 持有一次（FOR UPDATE），兩次都要鎖
-    expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(1);
-    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
-    expect(StoneLedger.getBalance).not.toHaveBeenCalled();
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledWith(USER, mysql);
+    expect(StoneLedgerService.getBalance).not.toHaveBeenCalled();
     expect(ownedReads()).toHaveLength(1);
   });
 
@@ -325,8 +325,8 @@ describe("女神石兌換金流", () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toMatchObject({ userId: USER, itemId: 101, remainGodStone: 2000 });
 
-    expect(StoneLedger.deduct).toHaveBeenCalledTimes(1);
-    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+    expect(StoneLedgerService.deduct).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith({
       userId: USER,
       amount: 3000,
       kind: "god_stone_shop_exchange",
@@ -344,7 +344,7 @@ describe("女神石兌換金流", () => {
     await exchangeItem(req(), createRes());
 
     expect(mysql.transaction).toHaveBeenCalled();
-    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(USER, mysql);
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledWith(USER, mysql);
     expect(ownedReads()).toHaveLength(1);
   });
 
@@ -376,7 +376,7 @@ describe("女神石兌換金流", () => {
       order.push(["create", trx != null]);
       return Promise.resolve(1);
     });
-    StoneLedger.deduct.mockImplementation(({ trx }) => {
+    StoneLedgerService.deduct.mockImplementation(({ trx }) => {
       order.push(["decrease", trx != null]);
       return Promise.resolve({ balanceBefore: 5000, balanceAfter: 2000 });
     });
@@ -391,12 +391,12 @@ describe("女神石兌換金流", () => {
 
   it("成就在交易之後結算，且爆炸不影響已完成的兌換", async () => {
     stubTrxReads({ balance: 5000 });
-    AchievementEngine.evaluate.mockRejectedValue(new Error("boom"));
+    AchievementEngineService.evaluate.mockRejectedValue(new Error("boom"));
     const res = createRes();
 
     await exchangeItem(req(), res);
 
     expect(res.statusCode).toBe(200);
-    expect(AchievementEngine.evaluate).toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).toHaveBeenCalled();
   });
 });

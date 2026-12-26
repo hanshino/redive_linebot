@@ -1,8 +1,8 @@
 import * as PublicMarketService from "../../service/market/PublicMarketService";
 import type { Summary } from "../../service/market/PublicMarketService";
 import { generateMarketBubble } from "../../templates/market/PublicMarket";
-import { DefaultLogger } from "../../util/Logger";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { command } from "../common/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {

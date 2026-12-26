@@ -4,8 +4,8 @@ import type * as Redis from "../../../util/redis";
 import { getClient, type LineClient } from "./client";
 import type * as Server from "./server";
 import type { WebhookOptions, WebhookReceiver } from "./server";
-import type * as StateStoreModule from "./state-store";
-import type { StateStore } from "./state-store";
+import type * as StateStoreModule from "./stateStore";
+import type { StateStore } from "./stateStore";
 
 export { Context, LineContext } from "./context";
 export { chain, line, route, router, run, text, withProps } from "./router";
@@ -19,7 +19,7 @@ const load = createRequire(__filename);
 let stateStore: StateStore | undefined;
 function getStateStore(): StateStore {
   if (!stateStore) {
-    const { createStateStore } = load("./state-store") as typeof StateStoreModule;
+    const { createStateStore } = load("./stateStore") as typeof StateStoreModule;
     const { redis } = load("../../../util/redis") as typeof Redis;
     stateStore = createStateStore({ redis });
   }

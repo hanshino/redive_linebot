@@ -1,5 +1,5 @@
 import * as broadcastQueueModule from "../../src/util/broadcastQueue";
-import { DefaultLogger } from "../../src/util/Logger";
+import { DefaultLogger } from "../../src/util/logger";
 import type { BotEvent } from "../../src/service/system/botEvents/event";
 import { __testing } from "../EventDequeue";
 

@@ -1,5 +1,5 @@
 import axios from "axios";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 
 export interface WebhookMessage {
   content: string;

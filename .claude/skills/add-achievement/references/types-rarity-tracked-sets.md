@@ -20,7 +20,7 @@
 
 ## Tracked Sets (for unique-count achievements)
 
-For achievements that count unique items (e.g. "chat in 5 different groups"), register the key in `TRACKED_CONTEXT_KEYS` in `app/src/service/achievement/AchievementEngine.ts`, naming the context field that holds the item:
+For achievements that count unique items (e.g. "chat in 5 different groups"), register the key in `TRACKED_CONTEXT_KEYS` in `app/src/service/achievement/AchievementEngineService.ts`, naming the context field that holds the item:
 
 ```ts
 const TRACKED_CONTEXT_KEYS = Object.freeze({
@@ -33,6 +33,6 @@ const TRACKED_CONTEXT_KEYS = Object.freeze({
 Then:
 
 - Add the key to `EVENT_ACHIEVEMENT_MAP`, and give it a no-op entry in `ACHIEVEMENT_STRATEGY` (`my_unique_achievement: cv => cv`), as `chat_multi_group` has.
-- Pass the item in the context: `AchievementEngine.evaluate(userId, "some_event", { groupId })`.
+- Pass the item in the context: `AchievementEngineService.evaluate(userId, "some_event", { groupId })`.
 
 `handleTrackedSetInTransaction()` stores the distinct items in MySQL. Do not change the context field of an existing key: the engine throws on a revision mismatch.

@@ -1,5 +1,5 @@
 import moment from "moment";
-import * as AchievementEngine from "../../service/achievement/AchievementEngine";
+import * as AchievementEngineService from "../../service/achievement/AchievementEngineService";
 import * as DailyRationService from "../../service/quest/DailyRationService";
 import * as GachaService from "../../service/gacha/GachaService";
 import * as SubscribeCardExchangeService from "../../service/subscription/SubscribeCardExchangeService";
@@ -7,9 +7,9 @@ import type { Redemption } from "../../service/subscription/SubscribeCardExchang
 import * as SubscriptionService from "../../service/subscription/SubscriptionService";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
-import { notifyUnlocks } from "../achievement/unlockNotice";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { notifyUnlocks } from "../common/unlockNotice";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -51,7 +51,7 @@ function contactAdminText(userId: string, errorKey: string): string {
 }
 
 async function announceSubscribeUnlocks(context: BotContext, userId: string): Promise<void> {
-  const { unlocked } = await AchievementEngine.evaluate(userId, "subscribe").catch(() => ({
+  const { unlocked } = await AchievementEngineService.evaluate(userId, "subscribe").catch(() => ({
     unlocked: [],
   }));
   await notifyUnlocks(context, userId, unlocked);

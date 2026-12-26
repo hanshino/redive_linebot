@@ -4,10 +4,10 @@ import type { ListingStatus, NamedListing, OrderType } from "../../model/market/
 import * as GachaPoolModel from "../../model/gacha/GachaPool";
 import { transaction, type Executor } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import { resolveDisplayName } from "../user/ProfileService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 export type { OrderType };
 
@@ -228,7 +228,9 @@ export function baseStarOf(character: Starred | null | undefined): number {
 
 /** 帶 trx 時鎖住餘額，讓同一使用者的並發扣款排隊，避免用同一筆餘額付兩次。 */
 export async function getBalance(userId: string, trx?: Executor | null): Promise<number> {
-  return await (trx ? StoneLedger.lockBalance(userId, trx) : StoneLedger.getBalance(userId));
+  return await (trx
+    ? StoneLedgerService.lockBalance(userId, trx)
+    : StoneLedgerService.getBalance(userId));
 }
 
 /**
@@ -632,7 +634,7 @@ async function createBuyOrder(
       trx
     );
 
-    await StoneLedger.deduct({
+    await StoneLedgerService.deduct({
       userId: buyerId,
       amount: price,
       kind: "public_market_buy_order_reserve",
@@ -725,7 +727,7 @@ export async function cancelListing(id: number, userId: string): Promise<CancelR
       }
 
       const price = listing.price;
-      await StoneLedger.grant({
+      await StoneLedgerService.grant({
         userId,
         amount: price,
         kind: "public_market_buy_order_refund_cancel",
@@ -794,7 +796,10 @@ export async function purchase(id: number, buyerId: string): Promise<PurchaseRes
       // 帳本的固定順序一次取齊；否則跟另一筆同時付款給這兩人的交易（賽馬結算、互相
       // 購買）會互等而死鎖。
       let balance = 0;
-      for (const playerId of StoneLedger.inLockOrder([buyerId, sellerId], player => player)) {
+      for (const playerId of StoneLedgerService.inLockOrder(
+        [buyerId, sellerId],
+        player => player
+      )) {
         const locked = await getBalance(playerId, trx);
         if (playerId === buyerId) balance = locked;
       }
@@ -834,7 +839,7 @@ export async function purchase(id: number, buyerId: string): Promise<PurchaseRes
         trx
       );
 
-      await StoneLedger.deduct({
+      await StoneLedgerService.deduct({
         userId: buyerId,
         amount: price,
         kind: "public_market_buy",
@@ -844,7 +849,7 @@ export async function purchase(id: number, buyerId: string): Promise<PurchaseRes
 
       // 手續費銷毀：賣家只入帳 price - fee，沒有任何第三方收到 fee。
       if (price - fee > 0) {
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId: sellerId,
           amount: price - fee,
           kind: "public_market_sell",
@@ -884,8 +889,10 @@ export async function purchase(id: number, buyerId: string): Promise<PurchaseRes
   // 而且成就自己的寫入會把掛單的行鎖一路撐住。失敗一律吞掉，不能反過來弄壞已成交的交易。
   if (result.ok) {
     await Promise.all([
-      AchievementEngine.evaluate(buyerId, "trade_complete", {}).catch(() => undefined),
-      AchievementEngine.evaluate(result.sellerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngineService.evaluate(buyerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngineService.evaluate(result.sellerId, "trade_complete", {}).catch(
+        () => undefined
+      ),
     ]);
   }
 
@@ -945,7 +952,7 @@ export async function fulfill(id: number, sellerId: string): Promise<FulfillResu
           return { ok: false, code: "ALREADY_TAKEN" };
         }
 
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId: buyerId,
           amount: price,
           kind: "public_market_buy_order_refund_buyer_owned",
@@ -977,7 +984,7 @@ export async function fulfill(id: number, sellerId: string): Promise<FulfillResu
 
       // 買家不再扣款 —— 發單時已經預扣過，這裡再扣一次就是收兩次錢。
       if (price - fee > 0) {
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId: sellerId,
           amount: price - fee,
           kind: "public_market_buy_order_payout",
@@ -1013,8 +1020,10 @@ export async function fulfill(id: number, sellerId: string): Promise<FulfillResu
 
   if (result.ok) {
     await Promise.all([
-      AchievementEngine.evaluate(sellerId, "trade_complete", {}).catch(() => undefined),
-      AchievementEngine.evaluate(result.buyerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngineService.evaluate(sellerId, "trade_complete", {}).catch(() => undefined),
+      AchievementEngineService.evaluate(result.buyerId, "trade_complete", {}).catch(
+        () => undefined
+      ),
     ]);
   }
 

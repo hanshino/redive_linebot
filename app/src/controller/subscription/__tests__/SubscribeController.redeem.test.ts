@@ -23,10 +23,10 @@ import type * as Bot from "../../../lib/bot";
 import { grantDailyRations } from "../../../service/quest/DailyRationService";
 import * as GachaService from "../../../service/gacha/GachaService";
 import type * as SponsorshipServiceModule from "../../../service/subscription/SponsorshipService";
-import type * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import type * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import { envText } from "../../../util/env";
 import { errorInfo } from "../../../util/errorInfo";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import type * as MysqlModule from "../../../util/mysql";
 import type * as SubscribeControllerModule from "../SubscribeController";
 
@@ -84,10 +84,10 @@ jest.mock("../../../service/gacha/GachaService", () => ({
 jest.mock("../../../service/quest/DailyRationService", () => ({
   grantDailyRations: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({
+jest.mock("../../common/unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 // uuid-random 只在「發卡失敗回滾」情境被強制回傳既有序號，讓真 DB 的唯一鍵去拒絕 INSERT。
@@ -99,8 +99,8 @@ jest.mock("uuid-random", () => {
 
 const uuid = uuidRandom as typeof uuidRandom & { forced: string[] };
 // 這些模組會讀 util/mysql，必須等上面的測試 DB 建好、router symbols 換好之後才載入。
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>(
-  "../../../service/stone/StoneLedger"
+const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../../service/stone/StoneLedgerService"
 );
 const SubscribeController =
   jest.requireActual<typeof SubscribeControllerModule>("../SubscribeController");
@@ -720,23 +720,23 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(uuid.forced).toHaveLength(0);
     });
 
-    it("issue 真插入成功後 StoneLedger.deduct 失敗：交易外查無新序號、無扣款列、餘額不變（雙回滾）", async () => {
+    it("issue 真插入成功後 StoneLedgerService.deduct 失敗：交易外查無新序號、無扣款列、餘額不變（雙回滾）", async () => {
       const user = LINE("b").replace(/b/g, "e");
       await seedBuyer(user, cost);
       const maxBefore = await maxCouponId();
       const couponsBefore = await count("subscribe_card_coupon");
       const sponsorshipsBefore = await count("sponsorship");
       const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
-      const original = StoneLedger.deduct;
+      const original = StoneLedgerService.deduct;
       // 交易內觀察到的中間狀態（用同一個 trx 查，證明 issue 與真 debit 都已寫進交易再被回滾）。
       const insideTrx = { coupons: -1, debits: -1, sameTrx: false };
-      const spy = jest.spyOn(StoneLedger, "deduct").mockImplementation(async args => {
+      const spy = jest.spyOn(StoneLedgerService, "deduct").mockImplementation(async args => {
         // buyMonthCards hands deduct its own knex transaction.
         const trx = args.trx as Knex.Transaction;
         insideTrx.sameTrx = trx.isTransaction === true;
         insideTrx.coupons = (await trx("subscribe_card_coupon").where("id", ">", maxBefore)).length;
         // 真的把扣款列也寫進交易，再丟錯 → 證明 issue + debit 兩者一起回滾。
-        await original.call(StoneLedger, args);
+        await original.call(StoneLedgerService, args);
         insideTrx.debits = (await stonesFor(trx).entries(user, { kind: "buy_month_card" })).length;
         throw Object.assign(new Error("debit failed after issue"), { code: "TEST_DEBIT_FAIL" });
       });
@@ -773,8 +773,8 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(repliesOf(c)).not.toContain("buy_month_card_success");
       expect(repliesOf(c)).not.toContain("give_serial_nubmer");
       expect(repliesOf(c)).not.toContain("not_enough_money");
-      // spy 已還原：後續 case 走真正的 StoneLedger.deduct。
-      expect(StoneLedger.deduct).toBe(original);
+      // spy 已還原：後續 case 走真正的 StoneLedgerService.deduct。
+      expect(StoneLedgerService.deduct).toBe(original);
     });
 
     it("餘額不足：不發卡、不扣款，回 not_enough_money", async () => {

@@ -1,6 +1,6 @@
 import type { BotState } from "./src/lib/bot/native/context";
 
-// State TTL is 3600 seconds, configured in src/lib/bot/native/state-store.ts.
+// State TTL is 3600 seconds, configured in src/lib/bot/native/stateStore.ts.
 export const initialState: BotState = {
   userDatas: {},
   groupDatas: {},

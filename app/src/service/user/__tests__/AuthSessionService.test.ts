@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import axiosModule from "axios";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis as redisClient } from "../../../util/redis";
 import * as AuthSessionService from "../AuthSessionService";
 import type { AuthErrorCode } from "../AuthSessionService";

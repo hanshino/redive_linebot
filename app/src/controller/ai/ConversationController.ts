@@ -3,7 +3,7 @@ import { route, router, withProps, type BotAction, type Route } from "../../lib/
 import * as GroupSpeakerService from "../../service/group/GroupSpeakerService";
 import * as i18n from "../../util/i18n";
 import * as OpenaiController from "./OpenaiController";
-import { command, tracked } from "../command/tracked";
+import { command, tracked } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

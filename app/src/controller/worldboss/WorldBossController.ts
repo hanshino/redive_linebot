@@ -6,8 +6,8 @@ import type { BattleStatus } from "../../service/worldboss/WorldBossSeasonServic
 import * as WorldBossTemplate from "../../templates/worldboss/WorldBoss";
 import { getLiffUri } from "../../templates/common";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

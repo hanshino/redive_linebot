@@ -1,6 +1,6 @@
 import { stub } from "../../../../../__tests__/helpers/partial";
 import type { BotState } from "../context";
-import { createStateStore, type StateStore } from "../state-store";
+import { createStateStore, type StateStore } from "../stateStore";
 
 interface ChatState {
   userDatas: Record<string, unknown>;

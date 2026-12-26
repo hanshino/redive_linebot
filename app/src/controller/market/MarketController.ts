@@ -1,13 +1,13 @@
 import { getMentionName, trimMentionees, type Mentionee } from "../../lib/line";
 import { resolveDisplayName } from "../../service/user/ProfileService";
-import * as StoneLedger from "../../service/stone/StoneLedger";
+import * as StoneLedgerService from "../../service/stone/StoneLedgerService";
 import * as StoneTransferService from "../../service/stone/StoneTransferService";
 import * as marketTemplate from "../../templates/market/Market";
 import { humanNumber } from "../../util/humanNumber";
 import * as i18n from "../../util/i18n";
 import { isLineUserId, removeOrder } from "../../util/string";
-import { notifyUnlocks } from "../achievement/unlockNotice";
-import { command } from "../command/tracked";
+import { notifyUnlocks } from "../common/unlockNotice";
+import { command } from "../common/tracked";
 
 interface BotSource {
   userId: string;
@@ -72,7 +72,7 @@ async function transferMoney(context: CommandContext): Promise<void> {
   const { targetId, targetName, amount } = parsed;
   const { userId, displayName } = context.event.source;
 
-  if (amount > (await StoneLedger.getBalance(userId))) {
+  if (amount > (await StoneLedgerService.getBalance(userId))) {
     await context.replyText(i18n.__("message.trade.transfer_money_not_enough"));
     return;
   }

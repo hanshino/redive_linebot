@@ -2,7 +2,7 @@ import uuid from "uuid-random";
 import * as CustomerOrder from "../../model/command/CustomerOrder";
 import type { CustomerOrderRow } from "../../model/command/CustomerOrder";
 import { transaction } from "../../model/queryBuilder";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { optionalText, requiredText } from "../../util/optionalText";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";

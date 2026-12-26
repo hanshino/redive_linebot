@@ -9,9 +9,9 @@ import type {
 import * as CategoryModule from "../../../model/achievement/AchievementCategory";
 import * as UserAchievementModule from "../../../model/achievement/UserAchievement";
 import * as UserProgressModule from "../../../model/achievement/UserAchievementProgress";
-import * as AchievementEngine from "../AchievementEngine";
-import * as StoneLedger from "../../stone/StoneLedger";
-import { DefaultLogger as Logger } from "../../../util/Logger";
+import * as AchievementEngineService from "../AchievementEngineService";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
+import { DefaultLogger as Logger } from "../../../util/logger";
 import { mysql as knexMock } from "../../../util/mysql";
 import { partial } from "../../../../__tests__/helpers/partial";
 
@@ -44,7 +44,7 @@ jest.mock("../../../model/achievement/UserAchievementProgress", () => ({
 jest.mock("../../../model/achievement/AchievementCategory", () => ({
   all: jest.fn(),
 }));
-jest.mock("../../../util/Logger", () => ({
+jest.mock("../../../util/logger", () => ({
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock("../../../util/redis", () => ({
@@ -60,7 +60,7 @@ jest.mock("../../../util/date", () => ({
   toUtc8Date: jest.fn(),
   daysAgoUtc8: jest.fn(),
 }));
-jest.mock("../../stone/StoneLedger", () => ({
+jest.mock("../../stone/StoneLedgerService", () => ({
   grant: jest.fn().mockResolvedValue({ granted: true, balanceAfter: 0 }),
 }));
 jest.mock("../../../util/mysql", () => {
@@ -111,14 +111,14 @@ const CACHE_DATA = partial<AchievementWithCategory[]>([
   { id: 2, key: "chat_1000", type: "milestone", target_value: 1000, reward_stones: 200 },
 ]);
 
-describe("AchievementEngine", () => {
+describe("AchievementEngineService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // clearAllMocks 會清掉 mock 的預設回傳值；unlock 現在的契約是
     // 「回傳這次是否真的 INSERT」，預設要是 true，否則所有解鎖都會被當成 race 輸家。
     UserAchievementModel.unlock.mockResolvedValue(true);
     // Force cache refresh by mocking allWithCategories — getCache() will call it
-    AchievementEngine._setCache(null);
+    AchievementEngineService._setCache(null);
     AchievementModel.allWithCategories.mockResolvedValue(CACHE_DATA);
   });
 
@@ -127,7 +127,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set([1, 2]));
       UserProgressModel.getProgress.mockResolvedValue(undefined);
 
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(UserAchievementModel.getUnlockedIds).toHaveBeenCalled();
       expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe("AchievementEngine", () => {
       );
       UserProgressModel.upsert.mockResolvedValue();
 
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       // Should not have logged any errors
       expect(DefaultLogger.error).not.toHaveBeenCalled();
@@ -172,7 +172,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue(1);
 
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(DefaultLogger.error).not.toHaveBeenCalled();
       // chat_100: 99 + 1 = 100, equals target → unlock
@@ -181,7 +181,7 @@ describe("AchievementEngine", () => {
     });
 
     it("should not throw on event with no mapped achievements", async () => {
-      await AchievementEngine.evaluate("user1", "unknown_event", {});
+      await AchievementEngineService.evaluate("user1", "unknown_event", {});
       expect(DefaultLogger.error).not.toHaveBeenCalled();
     });
 
@@ -195,7 +195,7 @@ describe("AchievementEngine", () => {
         ])
       );
 
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       // N+1 collapse: one write for the whole pass, carrying both rows.
       expect(UserProgressModel.upsertMany).toHaveBeenCalledTimes(1);
@@ -211,7 +211,7 @@ describe("AchievementEngine", () => {
     it("does not call upsertMany when no candidate value changes", async () => {
       // instant-to-target achievement already at/over target → strategy returns
       // currentValue unchanged, so nothing is collected to write.
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           { id: 1, key: "gacha_first", type: "milestone", target_value: 1, reward_stones: 0 },
         ])
@@ -219,14 +219,14 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[1, 1]]));
 
-      await AchievementEngine.evaluate("user1", "gacha_pull", {});
+      await AchievementEngineService.evaluate("user1", "gacha_pull", {});
 
       expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
     });
 
     it("rolls back the pass when the batched progress write fails", async () => {
       // chat_100 (id1) and chat_1000 (id2) both cross their target this pass.
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           { id: 1, key: "chat_100", target_value: 100, reward_stones: 50, condition: null },
           { id: 2, key: "chat_1000", target_value: 1000, reward_stones: 200, condition: null },
@@ -243,7 +243,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue(1);
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       // KTD6: core errors abort the transaction; legacy evaluate catches only at the outer edge.
       expect(DefaultLogger.error).toHaveBeenCalledWith(
@@ -255,7 +255,7 @@ describe("AchievementEngine", () => {
     });
 
     it("aborts remaining unlocks when one unlock fails", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           { id: 1, key: "chat_100", target_value: 100, reward_stones: 50, condition: null },
           { id: 2, key: "chat_1000", target_value: 1000, reward_stones: 200, condition: null },
@@ -273,7 +273,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue(1);
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(DefaultLogger.error).toHaveBeenCalledTimes(1);
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("user1", 1, expect.any(Function));
@@ -288,7 +288,7 @@ describe("AchievementEngine", () => {
 
   describe("evaluate return value", () => {
     it("returns { unlocked: [] } when no achievement crosses threshold", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 1,
@@ -305,7 +305,7 @@ describe("AchievementEngine", () => {
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[1, 1]]));
       UserProgressModel.upsert.mockResolvedValue();
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(result).toEqual({ unlocked: [] });
     });
@@ -322,14 +322,14 @@ describe("AchievementEngine", () => {
         icon: "💬",
         name: "百句達人",
       };
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([achievement]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([achievement]));
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[2, 99]]));
       UserProgressModel.upsert.mockResolvedValue();
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue(1);
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(result.unlocked).toHaveLength(1);
       expect(result.unlocked[0]?.key).toBe("chat_100");
@@ -345,16 +345,16 @@ describe("AchievementEngine", () => {
         notify_message: null,
         condition: null,
       };
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([achievement]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([achievement]));
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[2, 99]]));
       UserProgressModel.upsert.mockResolvedValue();
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.delete.mockResolvedValue(1);
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
-      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
-      expect(StoneLedger.grant).toHaveBeenCalledWith({
+      expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedgerService.grant).toHaveBeenCalledWith({
         userId: "user1",
         amount: 50,
         kind: "achievement_reward",
@@ -363,7 +363,7 @@ describe("AchievementEngine", () => {
     });
 
     it("returns { unlocked: [] } when inner error is swallowed", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 3,
@@ -378,7 +378,7 @@ describe("AchievementEngine", () => {
       );
       UserAchievementModel.getUnlockedIds.mockRejectedValue(new Error("db down"));
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(result).toEqual({ unlocked: [] });
     });
@@ -396,7 +396,7 @@ describe("AchievementEngine", () => {
     };
 
     beforeEach(() => {
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([achievement]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([achievement]));
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[7, 99]]));
       UserProgressModel.delete.mockResolvedValue(1);
@@ -405,11 +405,11 @@ describe("AchievementEngine", () => {
     it("credits stones and reports the unlock when the INSERT won (affectedRows=1)", async () => {
       UserAchievementModel.unlock.mockResolvedValue(true);
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(result.unlocked.map(a => a.id)).toEqual([7]);
-      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
-      expect(StoneLedger.grant).toHaveBeenCalledWith({
+      expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedgerService.grant).toHaveBeenCalledWith({
         userId: "user1",
         amount: 50,
         kind: "achievement_reward",
@@ -420,18 +420,18 @@ describe("AchievementEngine", () => {
     it("pays nothing and reports no unlock when another pass won (affectedRows=0)", async () => {
       UserAchievementModel.unlock.mockResolvedValue(false);
 
-      const result = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const result = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       // 併發下的輸家：不得重複發獎，也不得再送一次解鎖通知
       expect(result.unlocked).toEqual([]);
-      expect(StoneLedger.grant).not.toHaveBeenCalled();
+      expect(StoneLedgerService.grant).not.toHaveBeenCalled();
       expect(DefaultLogger.error).not.toHaveBeenCalled();
     });
 
     it("still clears the progress row for the losing pass", async () => {
       UserAchievementModel.unlock.mockResolvedValue(false);
 
-      await AchievementEngine.evaluate("user1", "chat_message", {});
+      await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       // progress 已無意義，不論誰贏都該清掉
       expect(UserProgressModel.delete).toHaveBeenCalledWith("user1", 7, expect.any(Function));
@@ -441,32 +441,32 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserAchievementModel.unlock.mockResolvedValue(false);
 
-      const result = await AchievementEngine.unlockByKey("user1", "chat_100");
+      const result = await AchievementEngineService.unlockByKey("user1", "chat_100");
 
       expect(result).toEqual({ unlocked: false, reason: "already_unlocked" });
-      expect(StoneLedger.grant).not.toHaveBeenCalled();
+      expect(StoneLedgerService.grant).not.toHaveBeenCalled();
     });
 
     it("unlockByKey pays exactly once when it wins the race", async () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserAchievementModel.unlock.mockResolvedValue(true);
 
-      const result = await AchievementEngine.unlockByKey("user1", "chat_100");
+      const result = await AchievementEngineService.unlockByKey("user1", "chat_100");
 
       expect(result.unlocked).toBe(true);
-      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
     });
 
     it("does not credit stones twice across two sequential evaluate passes", async () => {
       // 第一次贏、第二次輸（真實 INSERT IGNORE 的行為）
       UserAchievementModel.unlock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
 
-      const first = await AchievementEngine.evaluate("user1", "chat_message", {});
-      const second = await AchievementEngine.evaluate("user1", "chat_message", {});
+      const first = await AchievementEngineService.evaluate("user1", "chat_message", {});
+      const second = await AchievementEngineService.evaluate("user1", "chat_message", {});
 
       expect(first.unlocked).toHaveLength(1);
       expect(second.unlocked).toHaveLength(0);
-      expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+      expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -484,7 +484,7 @@ describe("AchievementEngine", () => {
     };
 
     beforeEach(() => {
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([baseAchievement]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([baseAchievement]));
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgress.mockResolvedValue(undefined);
       UserProgressModel.upsert.mockResolvedValue();
@@ -513,7 +513,7 @@ describe("AchievementEngine", () => {
     it("unlocks when all target userIds are mentioned and all keywords are present", async () => {
       const ctx = { mentionedUserIds: ["Uadmin"], text: "嗨 大大好 今天過得如何" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked.map(a => a.key)).toEqual(["mention_admin_hi"]);
     });
@@ -521,7 +521,7 @@ describe("AchievementEngine", () => {
     it("does not unlock when mention is missing", async () => {
       const ctx = { mentionedUserIds: [], text: "大大好" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
@@ -529,24 +529,24 @@ describe("AchievementEngine", () => {
     it("does not unlock when keyword is missing", async () => {
       const ctx = { mentionedUserIds: ["Uadmin"], text: "嗨" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
 
     it("does not unlock when condition is null", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([{ ...baseAchievement, condition: null }])
       );
       const ctx = { mentionedUserIds: ["Uadmin"], text: "大大好" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
 
     it("requires ALL target userIds (not just one)", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             ...baseAchievement,
@@ -556,13 +556,13 @@ describe("AchievementEngine", () => {
       );
       const ctx = { mentionedUserIds: ["Uadmin"], text: "大大好" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
 
     it("unlocks when keywords is empty and all target userIds are mentioned", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             ...baseAchievement,
@@ -572,13 +572,13 @@ describe("AchievementEngine", () => {
       );
       const ctx = { mentionedUserIds: ["Uadmin"], text: "隨便打什麼都行" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked.map(a => a.key)).toEqual(["mention_admin_hi"]);
     });
 
     it("does not unlock when mentionTargetUserIds is empty even if keywords is also empty", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             ...baseAchievement,
@@ -588,13 +588,13 @@ describe("AchievementEngine", () => {
       );
       const ctx = { mentionedUserIds: ["Uadmin"], text: "隨便" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
 
     it("requires ALL keywords (not just one)", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             ...baseAchievement,
@@ -604,7 +604,7 @@ describe("AchievementEngine", () => {
       );
       const ctx = { mentionedUserIds: ["Uadmin"], text: "大大好" };
 
-      const result = await AchievementEngine.evaluate("user1", "mention_keyword", ctx);
+      const result = await AchievementEngineService.evaluate("user1", "mention_keyword", ctx);
 
       expect(result.unlocked).toEqual([]);
     });
@@ -647,9 +647,9 @@ describe("AchievementEngine", () => {
     });
 
     it("tracks streak from context and unlocks at target", async () => {
-      AchievementEngine._setCache([makeDef("streak", 7)]);
+      AchievementEngineService._setCache([makeDef("streak", 7)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", {
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", {
         source: "normal",
         date: "2026-08-07",
         streak: 7,
@@ -663,9 +663,9 @@ describe("AchievementEngine", () => {
     });
 
     it("records streak progress without unlocking below target", async () => {
-      AchievementEngine._setCache([makeDef("streak", 30)]);
+      AchievementEngineService._setCache([makeDef("streak", 30)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 5 });
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 5 });
 
       expect(result.unlocked).toEqual([]);
       expect(UserProgressModel.upsertMany).toHaveBeenCalledWith(
@@ -675,9 +675,9 @@ describe("AchievementEngine", () => {
     });
 
     it("tracks total independently of streak", async () => {
-      AchievementEngine._setCache([makeDef("total", 100)]);
+      AchievementEngineService._setCache([makeDef("total", 100)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", {
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", {
         streak: 1,
         total: 100,
       });
@@ -686,16 +686,16 @@ describe("AchievementEngine", () => {
     });
 
     it("full_month unlocks only when fullMonth is true", async () => {
-      AchievementEngine._setCache([makeDef("full_month", 1)]);
+      AchievementEngineService._setCache([makeDef("full_month", 1)]);
 
-      const miss = await AchievementEngine.evaluate("Ualice", "signin", {
+      const miss = await AchievementEngineService.evaluate("Ualice", "signin", {
         fullMonth: false,
         monthCount: 30,
         daysInMonth: 31,
       });
       expect(miss.unlocked).toEqual([]);
 
-      const hit = await AchievementEngine.evaluate("Ualice", "signin", {
+      const hit = await AchievementEngineService.evaluate("Ualice", "signin", {
         fullMonth: true,
         monthCount: 31,
         daysInMonth: 31,
@@ -704,9 +704,9 @@ describe("AchievementEngine", () => {
     });
 
     it("treats makeup signins the same as normal ones", async () => {
-      AchievementEngine._setCache([makeDef("streak", 3)]);
+      AchievementEngineService._setCache([makeDef("streak", 3)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", {
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", {
         source: "makeup",
         streak: 3,
       });
@@ -715,9 +715,9 @@ describe("AchievementEngine", () => {
     });
 
     it("skips and warns on an unknown metric instead of throwing", async () => {
-      AchievementEngine._setCache([makeDef("phase_of_the_moon", 1)]);
+      AchievementEngineService._setCache([makeDef("phase_of_the_moon", 1)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 99 });
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 99 });
 
       expect(result.unlocked).toEqual([]);
       expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
@@ -725,22 +725,22 @@ describe("AchievementEngine", () => {
     });
 
     it("still honours the eligibility gate for condition-driven rows", async () => {
-      AchievementEngine._setCache([
+      AchievementEngineService._setCache([
         makeDef("streak", 1, { eligibility: { excludeUserIds: ["Ualice"] } }),
       ]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 10 });
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 10 });
 
       expect(result.unlocked).toEqual([]);
       expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
     });
 
     it("ignores definitions whose condition.event names a different event", async () => {
-      AchievementEngine._setCache([
+      AchievementEngineService._setCache([
         { ...makeDef("streak", 1), condition: { event: "janken_win", metric: "streak" } },
       ]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 10 });
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 10 });
 
       expect(result.unlocked).toEqual([]);
     });
@@ -756,9 +756,9 @@ describe("AchievementEngine", () => {
         reward_stones: 0,
         condition: { event: "signin", metric: "streak" },
       };
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([hijacked]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([hijacked]));
 
-      const viaSignin = await AchievementEngine.evaluate("Ualice", "signin", {
+      const viaSignin = await AchievementEngineService.evaluate("Ualice", "signin", {
         source: "normal",
         streak: 1,
       });
@@ -767,14 +767,14 @@ describe("AchievementEngine", () => {
       expect(UserAchievementModel.unlock).not.toHaveBeenCalled();
 
       // 原本的 gacha 路徑不受影響。
-      const viaGacha = await AchievementEngine.evaluate("Ualice", "gacha_pull", {});
+      const viaGacha = await AchievementEngineService.evaluate("Ualice", "gacha_pull", {});
       expect(viaGacha.unlocked.map(a => a.id)).toEqual([901]);
     });
 
     it("keeps a hardcoded key off a foreign event that happens to share a context field", async () => {
       // janken_streak_5 的 strategy 讀 context.streak —— 簽到 context 剛好也有 streak。
       // 這是最危險的重疊：若被誤選中，簽到連續天數會直接灌進猜拳連勝進度。
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 902,
@@ -786,7 +786,7 @@ describe("AchievementEngine", () => {
         ])
       );
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", {
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", {
         source: "normal",
         streak: 9,
         total: 9,
@@ -799,9 +799,9 @@ describe("AchievementEngine", () => {
 
     it("still evaluates condition-driven rows whose key has no hardcoded strategy", async () => {
       // 排除規則只針對「已有 strategy 的 key」，不能誤傷正常的 DB 驅動成就。
-      AchievementEngine._setCache([makeDef("streak", 3)]);
+      AchievementEngineService._setCache([makeDef("streak", 3)]);
 
-      const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 3 });
+      const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 3 });
 
       expect(result.unlocked.map(a => a.id)).toEqual([900]);
     });
@@ -818,9 +818,9 @@ describe("AchievementEngine", () => {
       });
 
       it("completes full_month when context.month matches", async () => {
-        AchievementEngine._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
+        AchievementEngineService._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
 
-        const result = await AchievementEngine.evaluate(
+        const result = await AchievementEngineService.evaluate(
           "Ualice",
           "signin",
           fullMonthCtx("2026-08")
@@ -830,9 +830,9 @@ describe("AchievementEngine", () => {
       });
 
       it("does not complete full_month when context.month differs", async () => {
-        AchievementEngine._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
+        AchievementEngineService._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
 
-        const result = await AchievementEngine.evaluate(
+        const result = await AchievementEngineService.evaluate(
           "Ualice",
           "signin",
           fullMonthCtx("2026-09")
@@ -844,9 +844,9 @@ describe("AchievementEngine", () => {
       });
 
       it("does not complete a month-pinned full_month when the month is not yet full", async () => {
-        AchievementEngine._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
+        AchievementEngineService._setCache([makeDef("full_month", 1, { month: "2026-08" })]);
 
-        const result = await AchievementEngine.evaluate(
+        const result = await AchievementEngineService.evaluate(
           "Ualice",
           "signin",
           fullMonthCtx("2026-08", false)
@@ -856,9 +856,9 @@ describe("AchievementEngine", () => {
       });
 
       it("accepts any month when condition.month is absent", async () => {
-        AchievementEngine._setCache([makeDef("full_month", 1)]);
+        AchievementEngineService._setCache([makeDef("full_month", 1)]);
 
-        const result = await AchievementEngine.evaluate(
+        const result = await AchievementEngineService.evaluate(
           "Ualice",
           "signin",
           fullMonthCtx("2029-12")
@@ -869,9 +869,9 @@ describe("AchievementEngine", () => {
 
       it("does not gate streak on condition.month", async () => {
         // streak 是累積型，綁月份沒有意義；即使 row 上帶了 month 也不該擋。
-        AchievementEngine._setCache([makeDef("streak", 5, { month: "2026-01" })]);
+        AchievementEngineService._setCache([makeDef("streak", 5, { month: "2026-01" })]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", {
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", {
           month: "2026-08",
           streak: 5,
         });
@@ -880,9 +880,9 @@ describe("AchievementEngine", () => {
       });
 
       it("does not gate total on condition.month", async () => {
-        AchievementEngine._setCache([makeDef("total", 10, { month: "2026-01" })]);
+        AchievementEngineService._setCache([makeDef("total", 10, { month: "2026-01" })]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", {
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", {
           month: "2026-08",
           total: 10,
         });
@@ -893,9 +893,9 @@ describe("AchievementEngine", () => {
 
     describe("condition.availableFrom", () => {
       it("excludes a row whose availableFrom is still in the future", async () => {
-        AchievementEngine._setCache([makeDef("streak", 1, { availableFrom: "2026-08-08" })]);
+        AchievementEngineService._setCache([makeDef("streak", 1, { availableFrom: "2026-08-08" })]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 99 });
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 99 });
 
         expect(result.unlocked).toEqual([]);
         expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
@@ -903,30 +903,30 @@ describe("AchievementEngine", () => {
       });
 
       it("includes a row on its availableFrom day (boundary is inclusive)", async () => {
-        AchievementEngine._setCache([makeDef("streak", 1, { availableFrom: "2026-08-07" })]);
+        AchievementEngineService._setCache([makeDef("streak", 1, { availableFrom: "2026-08-07" })]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 1 });
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 1 });
 
         expect(result.unlocked.map(a => a.id)).toEqual([900]);
       });
 
       it("includes a row whose availableFrom has passed", async () => {
-        AchievementEngine._setCache([makeDef("streak", 1, { availableFrom: "2026-01-01" })]);
+        AchievementEngineService._setCache([makeDef("streak", 1, { availableFrom: "2026-01-01" })]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 1 });
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 1 });
 
         expect(result.unlocked.map(a => a.id)).toEqual([900]);
       });
 
       it("still applies the eligibility gate alongside availableFrom", async () => {
-        AchievementEngine._setCache([
+        AchievementEngineService._setCache([
           makeDef("streak", 1, {
             availableFrom: "2026-01-01",
             eligibility: { excludeUserIds: ["Ualice"] },
           }),
         ]);
 
-        const result = await AchievementEngine.evaluate("Ualice", "signin", { streak: 9 });
+        const result = await AchievementEngineService.evaluate("Ualice", "signin", { streak: 9 });
 
         expect(result.unlocked).toEqual([]);
       });
@@ -953,7 +953,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getRecentByUser.mockResolvedValue([]);
       UserProgressModel.getNearCompletion.mockResolvedValue([]);
 
-      const summary = await AchievementEngine.getUserSummary("user1");
+      const summary = await AchievementEngineService.getUserSummary("user1");
 
       expect(summary).toHaveProperty("total", 2);
       expect(summary).toHaveProperty("unlocked", 1);
@@ -992,12 +992,12 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getRecentByUser.mockResolvedValue([]);
       UserProgressModel.getNearCompletion.mockResolvedValue([]);
 
-      const vipSummary = await AchievementEngine.getUserSummary("Uvip");
+      const vipSummary = await AchievementEngineService.getUserSummary("Uvip");
       expect(vipSummary.total).toBe(2);
       expect(vipSummary.categories[0]?.total).toBe(2);
       expect(vipSummary.categories[0]?.achievements.map(a => a.key)).toEqual(["a1", "a3"]);
 
-      const plebSummary = await AchievementEngine.getUserSummary("Upleb");
+      const plebSummary = await AchievementEngineService.getUserSummary("Upleb");
       expect(plebSummary.total).toBe(2);
       expect(plebSummary.categories[0]?.achievements.map(a => a.key)).toEqual(["a1", "a2"]);
     });
@@ -1035,7 +1035,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getRecentByUser.mockResolvedValue([]);
       UserProgressModel.getNearCompletion.mockResolvedValue([]);
 
-      const summary = await AchievementEngine.getUserSummary("Ualice");
+      const summary = await AchievementEngineService.getUserSummary("Ualice");
 
       expect(summary.total).toBe(2);
       expect(summary.percentage).toBe(50);
@@ -1093,7 +1093,7 @@ describe("AchievementEngine", () => {
       });
 
       it("strips internal fields from category achievements", async () => {
-        const summary = await AchievementEngine.getUserSummary("Ualice");
+        const summary = await AchievementEngineService.getUserSummary("Ualice");
         const row = summary.categories[0]?.achievements[0];
 
         PRIVATE_KEYS.forEach(k => {
@@ -1102,7 +1102,7 @@ describe("AchievementEngine", () => {
       });
 
       it("strips internal fields from recentUnlocks and nearCompletion", async () => {
-        const summary = await AchievementEngine.getUserSummary("Ualice");
+        const summary = await AchievementEngineService.getUserSummary("Ualice");
 
         PRIVATE_KEYS.forEach(k => {
           expect(summary.recentUnlocks[0]).not.toHaveProperty(k);
@@ -1111,7 +1111,7 @@ describe("AchievementEngine", () => {
       });
 
       it("keeps every field the achievement UI renders", async () => {
-        const summary = await AchievementEngine.getUserSummary("Ualice");
+        const summary = await AchievementEngineService.getUserSummary("Ualice");
         const row = summary.categories[0]?.achievements[0];
 
         expect(row).toMatchObject({
@@ -1134,7 +1134,7 @@ describe("AchievementEngine", () => {
       });
 
       it("keeps the fields the LINE flex card reads on recent/near rows", async () => {
-        const summary = await AchievementEngine.getUserSummary("Ualice");
+        const summary = await AchievementEngineService.getUserSummary("Ualice");
 
         expect(summary.recentUnlocks[0]).toMatchObject({
           icon: "🗝",
@@ -1150,7 +1150,7 @@ describe("AchievementEngine", () => {
       });
 
       it("serialises to JSON with no trace of the secret condition", async () => {
-        const summary = await AchievementEngine.getUserSummary("Ualice");
+        const summary = await AchievementEngineService.getUserSummary("Ualice");
         const json = JSON.stringify(summary);
 
         expect(json).not.toContain("condition");
@@ -1162,7 +1162,7 @@ describe("AchievementEngine", () => {
   });
 
   describe("isEligible", () => {
-    const { _isEligible } = AchievementEngine;
+    const { _isEligible } = AchievementEngineService;
 
     it("returns true when no eligibility block set", () => {
       expect(_isEligible("Uany", { condition: null })).toBe(true);
@@ -1216,7 +1216,7 @@ describe("AchievementEngine", () => {
 
   describe("evaluate with eligibility filter", () => {
     it("does not touch progress for excluded users", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 50,
@@ -1236,7 +1236,7 @@ describe("AchievementEngine", () => {
       UserProgressModel.getProgress.mockResolvedValue(undefined);
 
       // The excluded user mentions themselves (which would otherwise pass the gate).
-      const result = await AchievementEngine.evaluate("Uadmin", "mention_keyword", {
+      const result = await AchievementEngineService.evaluate("Uadmin", "mention_keyword", {
         mentionedUserIds: ["Uadmin"],
         text: "",
       });
@@ -1264,7 +1264,7 @@ describe("AchievementEngine", () => {
     };
 
     beforeEach(() => {
-      AchievementEngine._setCache(partial<AchievementWithCategory[]>([sister]));
+      AchievementEngineService._setCache(partial<AchievementWithCategory[]>([sister]));
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.upsert.mockResolvedValue();
       UserAchievementModel.unlock.mockResolvedValue(true);
@@ -1279,7 +1279,7 @@ describe("AchievementEngine", () => {
     it("increments progress for the tagged mentionee when keywords match", async () => {
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[60, 3]]));
 
-      await AchievementEngine.evaluate("Uadmin", "received_mention", {
+      await AchievementEngineService.evaluate("Uadmin", "received_mention", {
         mentionedByUserId: "Ufan",
         text: "大大鬆餅祝福你",
       });
@@ -1296,7 +1296,7 @@ describe("AchievementEngine", () => {
     it("unlocks when cumulative mentions reach target_value", async () => {
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[60, 9]]));
 
-      const result = await AchievementEngine.evaluate("Uadmin", "received_mention", {
+      const result = await AchievementEngineService.evaluate("Uadmin", "received_mention", {
         mentionedByUserId: "Ufan",
         text: "鬆餅祝福",
       });
@@ -1307,7 +1307,7 @@ describe("AchievementEngine", () => {
     it("does not increment when mentioned by self (self-farming block)", async () => {
       UserProgressModel.getProgress.mockResolvedValue(partial<ProgressRow>({ current_value: 3 }));
 
-      await AchievementEngine.evaluate("Uadmin", "received_mention", {
+      await AchievementEngineService.evaluate("Uadmin", "received_mention", {
         mentionedByUserId: "Uadmin",
         text: "鬆餅祝福",
       });
@@ -1318,7 +1318,7 @@ describe("AchievementEngine", () => {
     it("does not increment when keywords are missing", async () => {
       UserProgressModel.getProgress.mockResolvedValue(partial<ProgressRow>({ current_value: 3 }));
 
-      await AchievementEngine.evaluate("Uadmin", "received_mention", {
+      await AchievementEngineService.evaluate("Uadmin", "received_mention", {
         mentionedByUserId: "Ufan",
         text: "哈囉",
       });
@@ -1329,7 +1329,7 @@ describe("AchievementEngine", () => {
     it("does not fire for users outside includeUserIds (eligibility gate)", async () => {
       UserProgressModel.getProgress.mockResolvedValue(undefined);
 
-      const result = await AchievementEngine.evaluate("Uother", "received_mention", {
+      const result = await AchievementEngineService.evaluate("Uother", "received_mention", {
         mentionedByUserId: "Ufan",
         text: "鬆餅祝福",
       });
@@ -1358,7 +1358,7 @@ describe("AchievementEngine", () => {
     ]);
 
     beforeEach(() => {
-      AchievementEngine._setCache(PRESTIGE_CACHE);
+      AchievementEngineService._setCache(PRESTIGE_CACHE);
     });
 
     it("unlocks and grants the reward on first call", async () => {
@@ -1366,12 +1366,12 @@ describe("AchievementEngine", () => {
       UserAchievementModel.unlock.mockResolvedValueOnce(true);
 
       const result: { unlocked: boolean; achievement?: { key: string } } =
-        await AchievementEngine.unlockByKey("Uabc", "prestige_departure");
+        await AchievementEngineService.unlockByKey("Uabc", "prestige_departure");
 
       expect(result.unlocked).toBe(true);
       expect(result.achievement?.key).toBe("prestige_departure");
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Uabc", 101, expect.any(Function));
-      expect(StoneLedger.grant).toHaveBeenCalledWith({
+      expect(StoneLedgerService.grant).toHaveBeenCalledWith({
         userId: "Uabc",
         amount: 100,
         kind: "achievement_reward",
@@ -1382,14 +1382,14 @@ describe("AchievementEngine", () => {
     it("is a no-op when already unlocked", async () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValueOnce(new Set([101]));
 
-      const result = await AchievementEngine.unlockByKey("Uabc", "prestige_departure");
+      const result = await AchievementEngineService.unlockByKey("Uabc", "prestige_departure");
 
       expect(result).toEqual({ unlocked: false, reason: "already_unlocked" });
       expect(UserAchievementModel.unlock).not.toHaveBeenCalled();
     });
 
     it("logs warn and no-ops on unknown key", async () => {
-      const result = await AchievementEngine.unlockByKey("Uabc", "nonexistent_key");
+      const result = await AchievementEngineService.unlockByKey("Uabc", "nonexistent_key");
 
       expect(result).toEqual({ unlocked: false, reason: "unknown_key" });
       expect(DefaultLogger.warn).toHaveBeenCalledWith(expect.stringContaining("nonexistent_key"));
@@ -1400,14 +1400,14 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValueOnce(new Set());
       UserAchievementModel.unlock.mockRejectedValueOnce(new Error("db down"));
 
-      const result = await AchievementEngine.unlockByKey("Uabc", "prestige_awakening");
+      const result = await AchievementEngineService.unlockByKey("Uabc", "prestige_awakening");
 
       expect(result).toEqual({ unlocked: false, reason: "error" });
       expect(DefaultLogger.error).toHaveBeenCalled();
     });
 
     it("respects eligibility gate (excludeUserIds)", async () => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 201,
@@ -1420,7 +1420,7 @@ describe("AchievementEngine", () => {
         ])
       );
 
-      const result = await AchievementEngine.unlockByKey("Uabc", "restricted");
+      const result = await AchievementEngineService.unlockByKey("Uabc", "restricted");
 
       expect(result).toEqual({ unlocked: false, reason: "ineligible" });
       expect(UserAchievementModel.unlock).not.toHaveBeenCalled();
@@ -1431,7 +1431,7 @@ describe("AchievementEngine", () => {
     it.each([true, false])(
       "compares the isAllIn=%s flag with the row's minValue",
       async isAllIn => {
-        AchievementEngine._setCache(
+        AchievementEngineService._setCache(
           partial<AchievementWithCategory[]>([
             {
               id: 302,
@@ -1446,7 +1446,9 @@ describe("AchievementEngine", () => {
         UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
         UserProgressModel.getProgressByIds.mockResolvedValue(new Map());
 
-        const result = await AchievementEngine.evaluate("Uabc", "race_bet_placed", { isAllIn });
+        const result = await AchievementEngineService.evaluate("Uabc", "race_bet_placed", {
+          isAllIn,
+        });
 
         expect(result.unlocked.map(a => a.key)).toEqual(isAllIn ? ["race_all_in"] : []);
       }
@@ -1455,7 +1457,7 @@ describe("AchievementEngine", () => {
 
   describe("prestige_5 strategy", () => {
     it.each([4, 5, 6])("uses the prestige threshold for prestigeCount=%i", async prestigeCount => {
-      AchievementEngine._setCache(
+      AchievementEngineService._setCache(
         partial<AchievementWithCategory[]>([
           {
             id: 301,
@@ -1470,7 +1472,7 @@ describe("AchievementEngine", () => {
       UserAchievementModel.getUnlockedIds.mockResolvedValue(new Set());
       UserProgressModel.getProgressByIds.mockResolvedValue(new Map());
 
-      const result = await AchievementEngine.evaluate("Uabc", "prestige_complete", {
+      const result = await AchievementEngineService.evaluate("Uabc", "prestige_complete", {
         prestigeCount,
       });
 
@@ -1504,14 +1506,14 @@ describe("AchievementEngine", () => {
     }
 
     beforeEach(() => {
-      AchievementEngine._setCache(CHAT_CACHE);
+      AchievementEngineService._setCache(CHAT_CACHE);
       UserAchievementModel.unlock.mockResolvedValue(true);
       UserProgressModel.upsert.mockResolvedValue();
     });
 
     it("uses prestige_count * ? + current_exp AS lifetime_exp via mysql.raw with LV_MAX_TOTAL_EXP binding", async () => {
       stubMysqlChain([]);
-      await AchievementEngine.batchEvaluate();
+      await AchievementEngineService.batchEvaluate();
       expect(mysql.raw).toHaveBeenCalledWith(
         expect.stringContaining("prestige_count * ? + current_exp"),
         [130000]
@@ -1521,7 +1523,7 @@ describe("AchievementEngine", () => {
     it("unlocks chat_100 when lifetime_exp reaches 100 (prestige_count=0, exp=150)", async () => {
       stubMysqlChain([{ user_id: "Ualice", lifetime_exp: 150 }]);
 
-      await AchievementEngine.batchEvaluate();
+      await AchievementEngineService.batchEvaluate();
 
       expect(UserProgressModel.upsert).toHaveBeenCalledWith("Ualice", 1, 150, expect.any(Function));
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Ualice", 1, expect.any(Function));
@@ -1535,7 +1537,7 @@ describe("AchievementEngine", () => {
     it("unlocks all three chat tiers for a user with banked-cycle XP (>= 5000)", async () => {
       stubMysqlChain([{ user_id: "Ubob", lifetime_exp: 130000 }]);
 
-      await AchievementEngine.batchEvaluate();
+      await AchievementEngineService.batchEvaluate();
 
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Ubob", 1, expect.any(Function));
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Ubob", 2, expect.any(Function));
@@ -1545,7 +1547,7 @@ describe("AchievementEngine", () => {
     it("unlocks chat_100+chat_1000 but not chat_5000 at mid-tier lifetime_exp", async () => {
       stubMysqlChain([{ user_id: "Umid", lifetime_exp: 2500 }]);
 
-      await AchievementEngine.batchEvaluate();
+      await AchievementEngineService.batchEvaluate();
 
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Umid", 1, expect.any(Function));
       expect(UserAchievementModel.unlock).toHaveBeenCalledWith("Umid", 2, expect.any(Function));
@@ -1558,7 +1560,7 @@ describe("AchievementEngine", () => {
         [{ user_id: "Ucarl", achievement_id: 1 }]
       );
 
-      await AchievementEngine.batchEvaluate();
+      await AchievementEngineService.batchEvaluate();
 
       expect(UserAchievementModel.unlock).not.toHaveBeenCalledWith(
         "Ucarl",

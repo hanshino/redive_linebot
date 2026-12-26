@@ -66,18 +66,35 @@ const isSpelledOut = (node, scope, seen = new Set()) => {
   }
 };
 
+const nameProblem = (place, rest, { name: pattern, expected }) => {
+  const name = rest[rest.length - 1].replace(/\.[jt]s$/, "");
+  return pattern.test(name) ? null : ["name", { name, layer: place, expected }];
+};
+
+/** A layer without domains: only the file name is checked. */
+const flatProblem = (place, rest, layer) =>
+  rest.includes("__tests__") || layer.except?.includes(rest.join("/"))
+    ? null
+    : nameProblem(place, rest, layer);
+
 // `file` is relative to the app root, with forward slashes. Returns [messageId, data] or null.
-const layoutProblem = (file, { domains, layers, topLevelTests }) => {
+const layoutProblem = (file, { domains, layers, topLevelTests, apiTest, helper }) => {
   const parts = file.split("/");
   if (parts[0] === "__tests__") {
     const ok = parts.length === 2 || topLevelTests.includes(parts[1]);
-    return ok ? null : ["testPlace", { dir: parts[1] }];
+    if (!ok) return ["testPlace", { dir: parts[1] }];
+    const test = parts[parts.length - 1].replace(/\.test\.[jt]s$/, "");
+    return parts[1] !== "api" || apiTest.test(test)
+      ? null
+      : ["name", { name: test, layer: "__tests__/api", expected: "kebab-case, as in the URL" }];
   }
+  if (parts[0] === "bin") return flatProblem("bin", parts.slice(1), layers.bin);
   if (parts[0] !== "src") return null;
   if (parts[1] === "__tests__") return ["testPlace", { dir: "src/__tests__" }];
 
   const layer = layers[parts[1]];
   if (!layer) return null;
+  if (layer.flat) return flatProblem(`src/${parts[1]}`, parts.slice(2), layer);
   const isTest = parts.includes("__tests__");
   const [domain, ...rest] = parts.slice(2);
   // The layer root: the few files that serve every domain, and their tests.
@@ -89,13 +106,10 @@ const layoutProblem = (file, { domains, layers, topLevelTests }) => {
     return ["domain", { domain, layer: parts[1] }];
   }
   const inside = rest.join("/");
-  if (isTest || layer.shared?.includes(domain) || layer.except?.includes(`${domain}/${inside}`)) {
-    return null;
-  }
-  const name = rest[rest.length - 1].replace(/\.[jt]s$/, "");
-  return layer.name.test(name)
-    ? null
-    : ["name", { name, layer: parts[1], expected: layer.expected }];
+  if (isTest || layer.except?.includes(`${domain}/${inside}`)) return null;
+  return layer.shared?.includes(domain)
+    ? nameProblem(`src/${parts[1]}/${domain}`, rest, { name: helper, expected: "camelCase" })
+    : nameProblem(`src/${parts[1]}`, rest, layer);
 };
 
 const FUNCTIONS = "FunctionDeclaration, FunctionExpression, ArrowFunctionExpression";
@@ -130,7 +144,7 @@ module.exports = {
           root: "src/{{layer}}/{{file}} belongs to a domain: move it to src/{{layer}}/<domain>/.",
           domain:
             "'{{domain}}' is not a domain (src/{{layer}}): use one from DOMAINS in eslint/architecture.js.",
-          name: "'{{name}}' does not follow the naming of src/{{layer}}: {{expected}}.",
+          name: "'{{name}}' does not follow the naming of {{layer}}: {{expected}}.",
           testPlace:
             "Put a unit test in the __tests__/ beside the module it covers; '{{dir}}' is not a place for tests.",
         },

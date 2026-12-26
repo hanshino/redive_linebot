@@ -2,7 +2,7 @@ import { chunk } from "lodash";
 import * as GodStoneShopService from "../../service/stone/GodStoneShopService";
 import { genShopItem } from "../../templates/stone/GodStoneShop";
 import * as i18n from "../../util/i18n";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {

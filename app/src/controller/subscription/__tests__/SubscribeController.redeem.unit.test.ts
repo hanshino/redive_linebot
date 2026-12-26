@@ -18,7 +18,7 @@ import type { SubscribeUserRow } from "../../../model/subscription/SubscribeUser
 import * as UserAutoPreferenceModule from "../../../model/user/UserAutoPreference";
 import type { UserAutoPreferenceRow } from "../../../model/user/UserAutoPreference";
 import * as GachaServiceModule from "../../../service/gacha/GachaService";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { mysql } from "../../../util/mysql";
 import type * as SubscribeControllerModule from "../SubscribeController";
 
@@ -45,10 +45,10 @@ jest.mock("../../../model/user/UserAutoPreference", () => ({
 jest.mock("../../../model/inventory/Inventory", () => ({}));
 jest.mock("../../../service/gacha/GachaService", () => ({ clearDailyQuotaCache: jest.fn() }));
 jest.mock("../../../service/quest/DailyRationService", () => ({ grantDailyRations: jest.fn() }));
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({
+jest.mock("../../common/unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
@@ -438,7 +438,7 @@ describe("subscribeCouponExchange：重試分類與次數上限", () => {
 });
 
 describe("subscribeCouponExchange：副作用在交易之外", () => {
-  it("成功後才呼叫 clearDailyQuotaCache / AchievementEngine.evaluate", async () => {
+  it("成功後才呼叫 clearDailyQuotaCache / AchievementEngineService.evaluate", async () => {
     SubscribeCardCoupon.lockBySerialNumber.mockResolvedValue(
       coupon({ id: 1, status: 0, subscribe_card_key: "month" })
     );

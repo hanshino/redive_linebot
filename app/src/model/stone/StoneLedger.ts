@@ -1,7 +1,7 @@
 // The SQL of the 女神石帳本: `stone_ledger_entry` (分錄, append-only) and `stone_balance` (one
 // 餘額 row per player). This is the only file that may name those tables (eslint.config.js).
 //
-// Only src/service/stone/StoneLedger may call the functions that write or lock: it holds the rules
+// Only src/service/stone/StoneLedgerService may call the functions that write or lock: it holds the rules
 // (餘額 lock, once-only grants, never below zero). Going around it breaks the 帳本.
 import { sql, type Insertable, type RawBuilder, type Selectable } from "kysely";
 import { queryBuilder, type Executor, type Id } from "../queryBuilder";
@@ -177,7 +177,7 @@ export async function listEntries(
   return await query.orderBy("id", "desc").limit(limit).execute();
 }
 
-// --- Reconciliation (src/service/stone/StoneLedgerReconciliation): read-only whole-table checks. ---
+// --- Reconciliation (src/service/stone/StoneLedgerReconciliationService): read-only whole-table checks. ---
 
 export interface LedgerTotals {
   players: Amount;

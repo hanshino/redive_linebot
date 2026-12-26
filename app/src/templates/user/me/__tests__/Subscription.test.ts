@@ -1,8 +1,8 @@
 // setup.js mocks i18n to echo keys; use the real locale so copy is asserted too.
 import * as Me from "..";
-import { PANEL_STYLES } from "../_shared";
+import { PANEL_STYLES } from "../shared";
 import type { FlexNode } from "../../../common";
-import type { SubscriptionPanel } from "../_shared";
+import type { SubscriptionPanel } from "../shared";
 
 jest.unmock("../../../../util/i18n");
 

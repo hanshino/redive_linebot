@@ -10,7 +10,7 @@ import type {
 } from "../../../model/achievement/Achievement";
 import { envText } from "../../../util/env";
 import { redis as redisClient } from "../../../util/redis";
-import * as AchievementEngine from "../AchievementEngine";
+import * as AchievementEngineService from "../AchievementEngineService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 
@@ -98,7 +98,7 @@ function unlocks(userId: string) {
   });
 }
 
-describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", () => {
+describe("AchievementEngineService durable tracked marker (isolated DB + mock Redis)", () => {
   beforeAll(async () => {
     const databaseName = await testDatabase.setup();
     expect(databaseName).toMatch(/^Princess_wbtest_ach_marker_/);
@@ -112,7 +112,7 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
 
   beforeEach(() => {
     jest.clearAllMocks();
-    AchievementEngine._setCache([trackedDefinition()]);
+    AchievementEngineService._setCache([trackedDefinition()]);
     redis.get.mockResolvedValue(null);
   });
 
@@ -156,7 +156,7 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     redis.get.mockResolvedValueOnce(JSON.stringify(["synthetic-a", "synthetic-b"]));
 
     await expect(
-      AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" })
+      AchievementEngineService.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" })
     ).resolves.toEqual({ unlocked: [] });
 
     expect(await markers(userId)).toHaveLength(3);
@@ -180,14 +180,14 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     await seedProgress(userId, 5);
     redis.get.mockResolvedValueOnce(JSON.stringify(["synthetic-same"]));
 
-    await AchievementEngine.evaluateStrict(userId, "chat_message", {
+    await AchievementEngineService.evaluateStrict(userId, "chat_message", {
       groupId: "synthetic-same",
     });
     expect(await markers(userId)).toHaveLength(1);
     expect(await progress(userId)).toMatchObject({ current_value: 5 });
     expect(await migration(userId)).toBeDefined();
 
-    await AchievementEngine.evaluateStrict(userId, "chat_message", {
+    await AchievementEngineService.evaluateStrict(userId, "chat_message", {
       groupId: "synthetic-next",
     });
     expect(redis.get).toHaveBeenCalledTimes(1);
@@ -200,7 +200,9 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     await seedProgress(userId, 2);
     redis.get.mockResolvedValueOnce(null);
 
-    await AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-new" });
+    await AchievementEngineService.evaluateStrict(userId, "chat_message", {
+      groupId: "synthetic-new",
+    });
 
     expect(await migration(userId)).toMatchObject({
       redis_found: 0,
@@ -214,13 +216,13 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
   test("GET 後 reward 失敗：migration/marker/progress/unlock/reward 全 rollback；retry 會再 GET", async () => {
     const userId = U("d");
     await seedProgress(userId, 5);
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       trackedDefinition({ target_value: 6, reward_stones: 2147483648 }),
     ]);
     redis.get.mockResolvedValue(JSON.stringify(["synthetic-a", "synthetic-b"]));
 
     await expect(
-      AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" })
+      AchievementEngineService.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" })
     ).rejects.toBeDefined();
     expect(await migration(userId)).toBeUndefined();
     expect(await markers(userId)).toHaveLength(0);
@@ -230,8 +232,10 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
       await mysql("stone_ledger_entry").where({ user_id: userId, kind: "achievement_reward" })
     ).toHaveLength(0);
 
-    AchievementEngine._setCache([trackedDefinition({ target_value: 99, reward_stones: 0 })]);
-    await AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-c" });
+    AchievementEngineService._setCache([trackedDefinition({ target_value: 99, reward_stones: 0 })]);
+    await AchievementEngineService.evaluateStrict(userId, "chat_message", {
+      groupId: "synthetic-c",
+    });
     expect(redis.get).toHaveBeenCalledTimes(2);
     expect(await migration(userId)).toBeDefined();
     expect(await markers(userId)).toHaveLength(3);
@@ -248,7 +252,7 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
       return Promise.resolve(observed);
     });
 
-    await AchievementEngine.evaluateStrict(userId, "chat_message", {
+    await AchievementEngineService.evaluateStrict(userId, "chat_message", {
       groupId: "synthetic-observed",
     });
     expect(legacyValue).toBeNull();
@@ -274,10 +278,12 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     }
 
     await expect(
-      AchievementEngine.evaluateStrict(strictUser, "chat_message", { groupId: "synthetic-new" })
+      AchievementEngineService.evaluateStrict(strictUser, "chat_message", {
+        groupId: "synthetic-new",
+      })
     ).rejects.toThrow("revision mismatch");
     await expect(
-      AchievementEngine.evaluate(legacyUser, "chat_message", { groupId: "synthetic-new" })
+      AchievementEngineService.evaluate(legacyUser, "chat_message", { groupId: "synthetic-new" })
     ).resolves.toEqual({ unlocked: [] });
 
     expect(redis.get).not.toHaveBeenCalled();
@@ -297,19 +303,21 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
 
     redis.get.mockRejectedValueOnce(new Error("synthetic Redis error"));
     await expect(
-      AchievementEngine.evaluateStrict(errorUser, "chat_message", { groupId: "synthetic-new" })
+      AchievementEngineService.evaluateStrict(errorUser, "chat_message", {
+        groupId: "synthetic-new",
+      })
     ).rejects.toThrow("synthetic Redis error");
 
     redis.get.mockResolvedValueOnce("not-json");
     await expect(
-      AchievementEngine.evaluateStrict(malformedUser, "chat_message", {
+      AchievementEngineService.evaluateStrict(malformedUser, "chat_message", {
         groupId: "synthetic-new",
       })
     ).rejects.toThrow("malformed");
 
     redis.get.mockRejectedValueOnce(new Error("synthetic legacy Redis error"));
     await expect(
-      AchievementEngine.evaluate(legacyErrorUser, "chat_message", {
+      AchievementEngineService.evaluate(legacyErrorUser, "chat_message", {
         groupId: "synthetic-new",
       })
     ).resolves.toEqual({ unlocked: [] });
@@ -329,8 +337,12 @@ describe("AchievementEngine durable tracked marker (isolated DB + mock Redis)", 
     redis.get.mockResolvedValue(null);
 
     await Promise.all([
-      AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-race" }),
-      AchievementEngine.evaluateStrict(userId, "chat_message", { groupId: "synthetic-race" }),
+      AchievementEngineService.evaluateStrict(userId, "chat_message", {
+        groupId: "synthetic-race",
+      }),
+      AchievementEngineService.evaluateStrict(userId, "chat_message", {
+        groupId: "synthetic-race",
+      }),
     ]);
 
     expect(await markers(userId)).toHaveLength(1);

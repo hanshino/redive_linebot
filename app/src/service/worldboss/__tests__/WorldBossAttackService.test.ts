@@ -2,9 +2,9 @@ import { partial, stub, type DeepPartial } from "../../../../__tests__/helpers/p
 import * as UserModelModule from "../../../model/user/User";
 import type { UserProfile } from "../../../model/user/User";
 import * as broadcastQueueModule from "../../../util/broadcastQueue";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis as redisClient } from "../../../util/redis";
-import * as AchievementEngineModule from "../../achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
 import * as EquipmentServiceModule from "../../inventory/EquipmentService";
 import type { EquipmentBonuses } from "../../inventory/EquipmentService";
 import * as MinigameServiceModule from "../../job/MinigameService";
@@ -24,7 +24,7 @@ jest.mock("../../job/MinigameService", () => ({
   createByUserId: jest.fn(),
 }));
 jest.mock("../../inventory/EquipmentService", () => ({ getEquipmentBonuses: jest.fn() }));
-jest.mock("../../achievement/AchievementEngine", () => ({ evaluate: jest.fn() }));
+jest.mock("../../achievement/AchievementEngineService", () => ({ evaluate: jest.fn() }));
 jest.mock("../../job/RPGCharacterService", () => ({ make: jest.fn() }));
 jest.mock("../../../model/user/User", () => ({ getProfile: jest.fn() }));
 jest.mock("../../../util/broadcastQueue", () => ({ pushEvent: jest.fn() }));
@@ -45,7 +45,7 @@ const BattleService = jest.mocked(BattleServiceModule);
 const SeasonService = jest.mocked(SeasonServiceModule);
 const MinigameService = jest.mocked(MinigameServiceModule);
 const EquipmentService = jest.mocked(EquipmentServiceModule);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
 const RPGCharacter = jest.mocked(RPGCharacterModule);
 const UserModel = jest.mocked(UserModelModule);
 const broadcastQueue = jest.mocked(broadcastQueueModule);
@@ -137,7 +137,7 @@ beforeEach(() => {
   RPGCharacter.make.mockReturnValue(character());
   BattleService.attack.mockResolvedValue(result());
   SeasonService.getLatestSettledResult.mockResolvedValue(undefined);
-  AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+  AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
   UserModel.getProfile.mockResolvedValue(null);
   broadcastQueue.pushEvent.mockResolvedValue(true);
 });
@@ -489,13 +489,13 @@ describe("WorldBossAttackService — the shared attack seam", () => {
       announcementQueued: false,
       latestReward: reward,
     });
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(USER, "boss_attack", {
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(USER, "boss_attack", {
       feature: "world_boss",
     });
   });
 
   it("keeps the attack successful when achievement evaluation and reward lookup fail", async () => {
-    AchievementEngine.evaluate.mockRejectedValue(new Error("achievement down"));
+    AchievementEngineService.evaluate.mockRejectedValue(new Error("achievement down"));
     SeasonService.getLatestSettledResult.mockRejectedValue(new Error("reward down"));
 
     const response = await AttackService.attack({
@@ -1059,7 +1059,7 @@ describe("WorldBossAttackService.autoAttack — cron-only, no cooldown", () => {
   it("still evaluates achievements exactly like attack() (post-commit, same event/context)", async () => {
     await AttackService.autoAttack({ userId: USER, roundId: 2, attackType: "standard" });
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(USER, "boss_attack", {
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(USER, "boss_attack", {
       feature: "world_boss",
     });
   });

@@ -4,9 +4,9 @@ import * as CouponService from "../../service/subscription/CouponService";
 import type { RedeemResult } from "../../service/subscription/CouponService";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
-import { notifyUnlocks } from "../achievement/unlockNotice";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { notifyUnlocks } from "../common/unlockNotice";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

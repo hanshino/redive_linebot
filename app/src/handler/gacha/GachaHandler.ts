@@ -3,7 +3,7 @@ import * as GachaPoolService from "../../service/gacha/GachaPoolService";
 import * as GachaRankService from "../../service/gacha/GachaRankService";
 import { ApiError } from "../../util/ApiError";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { bodyFields } from "../../util/requestBody";
 
 const ALLOWED_FIELDS: ReadonlySet<string> = new Set([

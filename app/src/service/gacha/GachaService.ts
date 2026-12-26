@@ -13,12 +13,12 @@ import * as GachaRecordDetail from "../../model/gacha/GachaRecordDetail";
 import { transaction, type Executor, type Transaction } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { time } from "../../util/timing";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EvaluationResult } from "../achievement/AchievementEngine";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../achievement/AchievementEngineService";
 import {
   applyBannerRateUp,
   filterPool,
@@ -28,10 +28,10 @@ import {
   parseRate,
   play,
   summarizePool,
-} from "./gachaDrawUtil";
+} from "./gachaDraw";
 import * as SigninService from "../user/SigninService";
-import * as StoneLedger from "../stone/StoneLedger";
-import type { StoneKind } from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
+import type { StoneKind } from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 import type { ActiveSubscription } from "../subscription/SubscriptionService";
 
@@ -402,7 +402,7 @@ async function recordDraw(
 
   if (cost.amount > 0 && cost.kind !== null) {
     // Throws InsufficientStoneError and rolls the whole draw back when the player cannot pay.
-    await StoneLedger.deduct({ userId, amount: cost.amount, kind: cost.kind, trx });
+    await StoneLedgerService.deduct({ userId, amount: cost.amount, kind: cost.kind, trx });
   }
 
   await Inventory.createMany(
@@ -416,7 +416,12 @@ async function recordDraw(
   );
 
   if (repeatReward > 0) {
-    await StoneLedger.grant({ userId, amount: repeatReward, kind: "gacha_repeat_reward", trx });
+    await StoneLedgerService.grant({
+      userId,
+      amount: repeatReward,
+      kind: "gacha_repeat_reward",
+      trx,
+    });
   }
 
   const gachaRecordId = await GachaRecord.insert(
@@ -460,10 +465,10 @@ function unlockedOf(result: Partial<EvaluationResult>): AchievementWithCategory[
 
 async function evaluateDraw(
   userId: string,
-  context: Parameters<typeof AchievementEngine.evaluate>[2]
+  context: Parameters<typeof AchievementEngineService.evaluate>[2]
 ): Promise<AchievementWithCategory[]> {
   try {
-    return unlockedOf(await AchievementEngine.evaluate(userId, "gacha_pull", context));
+    return unlockedOf(await AchievementEngineService.evaluate(userId, "gacha_pull", context));
   } catch (err) {
     DefaultLogger.warn(
       `GachaService.runDailyDraw achievement.evaluate failed user=${userId}: ${String(errorInfo(err).message)}`
@@ -482,13 +487,13 @@ function pullTypeOf({ pickup, ensure, europe }: DrawFlags): string | undefined {
  * 每日一抽：入場（今日額度）、扣款、抽卡、入帳，一次完成。不涉及任何 bot context / reply。
  * 呼叫端只需要說「這個人用這個模式抽一次」，並處理兩種拒絕：
  *   - DailyQuotaExhaustedError：今日額度已用完，什麼都沒寫入。
- *   - StoneLedger.InsufficientStoneError：女神石不足，什麼都沒寫入。
+ *   - StoneLedgerService.InsufficientStoneError：女神石不足，什麼都沒寫入。
  * 額度在抽卡交易內、鎖住玩家後才計數，所以 bot 指令與排程同時抽也不會超額。
  * 群組冷卻、成功後的回覆與 notifyUnlocks 仍由呼叫端負責。
  *
  * @param userId LINE User ID
  * @throws {DailyQuotaExhaustedError}
- * @throws {StoneLedger.InsufficientStoneError}
+ * @throws {StoneLedgerService.InsufficientStoneError}
  */
 export async function runDailyDraw(
   userId: string,

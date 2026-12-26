@@ -15,7 +15,7 @@ import * as ChatUserData from "../../../model/chatlevel/ChatUserData";
 import type { ChatUserDataChanges } from "../../../model/chatlevel/ChatUserData";
 import { transaction, type Transaction } from "../../../model/queryBuilder";
 import { todayUtc8 } from "../../../util/date";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis } from "../../../util/redis";
 import { redisKeys } from "../../../util/redisKeys";
 import * as chatUserState from "../chatUserState";
@@ -23,7 +23,7 @@ import type { ChatUserState } from "../chatUserState";
 import * as ChatWeatherService from "../ChatWeatherService";
 import type { DailyWeather } from "../ChatWeatherService";
 import * as PrestigeService from "../PrestigeService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import { computeCatchupMult, type CatchupConfig } from "./catchupMult";
 import { computeEventXp } from "./computeEventXp";
 import * as LevelMilestones from "./levelMilestones";
@@ -367,7 +367,7 @@ async function writeBatch(
       mintedStones = Math.floor(newAlchemy / rate) - Math.floor(prevAlchemy / rate);
     }
     if (mintedStones > 0) {
-      await StoneLedger.grant({ userId, amount: mintedStones, kind: "alchemy_mist" });
+      await StoneLedgerService.grant({ userId, amount: mintedStones, kind: "alchemy_mist" });
     }
   }
 

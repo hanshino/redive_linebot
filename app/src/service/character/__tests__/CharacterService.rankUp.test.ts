@@ -2,7 +2,7 @@
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
 import type * as CharacterServiceModule from "../CharacterService";
-import type * as StoneLedgerModule from "../../stone/StoneLedger";
+import type * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
@@ -19,7 +19,9 @@ const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
 
 const CharacterService = jest.requireActual<typeof CharacterServiceModule>("../CharacterService");
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger");
+const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../stone/StoneLedgerService"
+);
 const stones = stonesOf(mysql);
 
 jest.setTimeout(90000);
@@ -82,13 +84,13 @@ describe("CharacterService rank-up (isolated DB)", () => {
   });
 
   test("quote reports the cost and target star without changing anything", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: 1000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 1000, kind: "daily_quest" });
 
     const result = await CharacterService.quoteRankUp({ userId: ALICE, name: "可可蘿" });
 
     expect(result).toMatchObject({ status: "quote", fromStar: 1, toStar: 2, cost: COST_1_TO_2 });
     await expect(starOf(kokkoroId)).resolves.toBe(1);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(1000);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(1000);
   });
 
   test("quote says so when the player cannot afford it", async () => {
@@ -97,28 +99,28 @@ describe("CharacterService rank-up (isolated DB)", () => {
   });
 
   test("rank-up raises the star and pays for it", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: 1000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 1000, kind: "daily_quest" });
 
     const result = await CharacterService.rankUp({ userId: ALICE, name: "可可蘿" });
 
     expect(result).toMatchObject({ status: "done", fromStar: 1, toStar: 2, cost: COST_1_TO_2 });
     await expect(starOf(kokkoroId)).resolves.toBe(2);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(1000 - COST_1_TO_2);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(1000 - COST_1_TO_2);
   });
 
   test("rank-up the player cannot afford changes nothing", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: COST_1_TO_2 - 1, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: COST_1_TO_2 - 1, kind: "daily_quest" });
 
     const result = await CharacterService.rankUp({ userId: ALICE, name: "可可蘿" });
 
     expect(result.status).toBe("not_enough_stone");
     await expect(starOf(kokkoroId)).resolves.toBe(1);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(COST_1_TO_2 - 1);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(COST_1_TO_2 - 1);
   });
 
   test("full rank-up goes straight to five stars", async () => {
     await own(pecoId, 3);
-    await StoneLedger.grant({ userId: ALICE, amount: 20000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 20000, kind: "daily_quest" });
 
     const result = await CharacterService.rankUp({ userId: ALICE, name: "佩可莉姆", full: true });
 
@@ -129,7 +131,7 @@ describe("CharacterService rank-up (isolated DB)", () => {
       cost: COST_FULL_FROM_3,
     });
     await expect(starOf(pecoId)).resolves.toBe(5);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(20000 - COST_FULL_FROM_3);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(20000 - COST_FULL_FROM_3);
   });
 
   test("full rank-up from four stars costs the same as the single step", async () => {
@@ -143,31 +145,31 @@ describe("CharacterService rank-up (isolated DB)", () => {
     ).resolves.toMatchObject({ status: "not_enough_stone" });
     await expect(starOf(pecoId)).resolves.toBe(4);
 
-    await StoneLedger.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
     const result = await CharacterService.rankUp({ userId: ALICE, name: "佩可莉姆", full: true });
 
     expect(result).toMatchObject({ status: "done", fromStar: 4, toStar: 5, cost: COST_4_TO_5 });
     await expect(starOf(pecoId)).resolves.toBe(5);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(5000 - COST_4_TO_5);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(5000 - COST_4_TO_5);
   });
 
   test("full rank-up from one star adds up every step", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
 
     const result = await CharacterService.rankUp({ userId: ALICE, name: "可可蘿", full: true });
 
     expect(result).toMatchObject({ status: "done", fromStar: 1, toStar: 5, cost: 3000 });
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(2000);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(2000);
   });
 
   test("a five-star character cannot rank up", async () => {
     await own(pecoId, 5);
-    await StoneLedger.grant({ userId: ALICE, amount: 20000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 20000, kind: "daily_quest" });
 
     await expect(
       CharacterService.rankUp({ userId: ALICE, name: "佩可莉姆" })
     ).resolves.toMatchObject({ status: "rank_max" });
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(20000);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(20000);
   });
 
   test("an unknown name is not found; an ambiguous partial name is refused", async () => {
@@ -186,7 +188,7 @@ describe("CharacterService rank-up (isolated DB)", () => {
   });
 
   test("two simultaneous rank-ups of one character are paid for once", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: 5000, kind: "daily_quest" });
 
     const results = await Promise.all([
       CharacterService.rankUp({ userId: ALICE, name: "可可蘿" }),
@@ -195,6 +197,6 @@ describe("CharacterService rank-up (isolated DB)", () => {
 
     expect(results.map(r => r.status).sort()).toEqual(["changed", "done"]);
     await expect(starOf(kokkoroId)).resolves.toBe(2);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(5000 - COST_1_TO_2);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(5000 - COST_1_TO_2);
   });
 });

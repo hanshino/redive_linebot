@@ -5,10 +5,10 @@ import type { MarketDetailRow, MarketListing } from "../../model/market/MarketDe
 import * as TradeHistory from "../../model/market/TradeHistory";
 import { transaction } from "../../model/queryBuilder";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import { resolveDisplayName } from "../user/ProfileService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 const SELL_TO_PLAYER = 1;
 
@@ -131,7 +131,8 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
   const { seller_id: sellerId, price } = trade;
 
   // Fast path only; the 帳本 re-checks under lock when the trade is written.
-  if ((await StoneLedger.getBalance(userId)) < price) return { ok: false, code: "notEnoughMoney" };
+  if ((await StoneLedgerService.getBalance(userId)) < price)
+    return { ok: false, code: "notEnoughMoney" };
 
   const itemId = itemIdOf(trade);
   if ((await Inventory.findStar(userId, itemId)) !== undefined)
@@ -144,11 +145,14 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
       const claimed = await MarketDetail.setSold(id, trx);
       if (claimed === 0) throw new TradeNoLongerOpenError();
 
-      // Lock both 餘額 in a fixed order first (the order StoneLedger.transfer uses), so two
+      // Lock both 餘額 in a fixed order first (the order StoneLedgerService.transfer uses), so two
       // players buying from each other at once queue up instead of deadlocking.
       if (price > 0) {
-        for (const playerId of StoneLedger.inLockOrder([userId, sellerId], player => player)) {
-          await StoneLedger.lockBalance(playerId, trx);
+        for (const playerId of StoneLedgerService.inLockOrder(
+          [userId, sellerId],
+          player => player
+        )) {
+          await StoneLedgerService.lockBalance(playerId, trx);
         }
       }
 
@@ -171,14 +175,14 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
 
       // 3、4. 買方付款、賣方收款；價格為 0 的贈與不產生分錄
       if (price > 0) {
-        await StoneLedger.deduct({
+        await StoneLedgerService.deduct({
           userId,
           amount: price,
           kind: "private_market_buy",
           ref: id,
           trx,
         });
-        await StoneLedger.grant({
+        await StoneLedgerService.grant({
           userId: sellerId,
           amount: price,
           kind: "private_market_sell",
@@ -195,7 +199,7 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
       if (historyId === 0) throw transactionError("createTradeHistoryFailed");
     });
   } catch (error) {
-    if (error instanceof StoneLedger.InsufficientStoneError) {
+    if (error instanceof StoneLedgerService.InsufficientStoneError) {
       return { ok: false, code: "notEnoughMoney" };
     }
     if (error instanceof TradeNoLongerOpenError) return { ok: false, code: "notOpen" };
@@ -204,7 +208,7 @@ export async function buy(userId: string, id: string): Promise<{ ok: true } | Re
 
   await Promise.all(
     [userId, sellerId].map(player =>
-      AchievementEngine.evaluate(player, "trade_complete", {}).catch(() => undefined)
+      AchievementEngineService.evaluate(player, "trade_complete", {}).catch(() => undefined)
     )
   );
 

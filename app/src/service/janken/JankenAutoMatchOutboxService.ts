@@ -4,9 +4,9 @@ import type { OutboxRow } from "../../model/janken/JankenAutoMatchOutbox";
 import { transaction, type Id } from "../../model/queryBuilder";
 import { toUtc8Date } from "../../util/date";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EventContext } from "../achievement/AchievementEngine";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EventContext } from "../achievement/AchievementEngineService";
 
 const EVENT_NAMES: ReadonlySet<string> = new Set(JankenAutoMatchOutbox.EVENT_NAMES);
 const DEFAULT_LIMIT = 100;
@@ -66,10 +66,10 @@ function parsePayload(payload: unknown): { streak?: unknown; feature?: unknown }
 function eventContext(row: OutboxRow): EventContext {
   const payload = parsePayload(row.payload);
   return {
-    // `date` follows AchievementEngine's existing dated-context convention (SigninService).
+    // `date` follows AchievementEngineService's existing dated-context convention (SigninService).
     date: toUtc8Date(row.run_date),
     occurredAt: new Date(row.occurred_at),
-    // AchievementEngine 的既有猜拳 strategy 只讀這兩個 payload 欄位；不透傳任意 JSON。
+    // AchievementEngineService 的既有猜拳 strategy 只讀這兩個 payload 欄位；不透傳任意 JSON。
     ...(row.event_name === "janken_win" && payload.streak !== undefined
       ? { streak: payload.streak }
       : {}),
@@ -78,7 +78,8 @@ function eventContext(row: OutboxRow): EventContext {
 }
 
 async function ensureUserLockOutsideTransaction(userId: string): Promise<void> {
-  if (!(await AchievementUserLock.exists(userId))) await AchievementEngine.ensureUserLock(userId);
+  if (!(await AchievementUserLock.exists(userId)))
+    await AchievementEngineService.ensureUserLock(userId);
 }
 
 function backoffMs(attempts: number, baseBackoffMs: number): number {
@@ -112,7 +113,7 @@ async function processCandidate(candidateId: Id, now: Date): Promise<ProcessedEv
       throw new Error("unsupported janken auto-match outbox event");
     }
 
-    await AchievementEngine.evaluateInTransaction(
+    await AchievementEngineService.evaluateInTransaction(
       trx,
       row.user_id,
       row.event_name,

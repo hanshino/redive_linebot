@@ -3,8 +3,8 @@ import * as GachaPool from "../../model/gacha/GachaPool";
 import * as GodStoneShop from "../../model/stone/GodStoneShop";
 import type { ShopItem, ShopItemFields } from "../../model/stone/GodStoneShop";
 import { transaction, type Id } from "../../model/queryBuilder";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import * as StoneLedger from "./StoneLedger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import * as StoneLedgerService from "./StoneLedgerService";
 
 /** 角色一人一隻，價格也是「一份」的價格。 */
 const EXCHANGE_QUANTITY = 1;
@@ -41,7 +41,7 @@ export async function exchange(userId: string, itemId: number): Promise<Exchange
   //
   // 鎖序：先鎖餘額再鎖 itemId（持有），與 PublicMarketService 一致，兩邊交錯執行不會反向取鎖。
   const outcome = await transaction<ExchangeResult>(async trx => {
-    const godStone = await StoneLedger.lockBalance(userId, trx);
+    const godStone = await StoneLedgerService.lockBalance(userId, trx);
 
     // 權威的重複持有檢查。交易外那次是快取式的 fast-path，讀的是自己交易開始前的
     // 快照，兩個並發請求會雙雙看到「還沒有」而各寫入一次，同一角色拿到兩隻。
@@ -63,7 +63,7 @@ export async function exchange(userId: string, itemId: number): Promise<Exchange
 
     // A free item (price 0) is exchanged without a 分錄.
     if (price > 0) {
-      await StoneLedger.deduct({
+      await StoneLedgerService.deduct({
         userId,
         amount: price,
         kind: "god_stone_shop_exchange",
@@ -76,7 +76,7 @@ export async function exchange(userId: string, itemId: number): Promise<Exchange
   });
 
   if (outcome.ok) {
-    await AchievementEngine.evaluate(userId, "shop_exchange", {
+    await AchievementEngineService.evaluate(userId, "shop_exchange", {
       spend: price * EXCHANGE_QUANTITY,
     }).catch(() => undefined);
   }
@@ -92,7 +92,7 @@ export async function getHistory(userId: string): Promise<{
   const shopList = (await GodStoneShop.all()).map(item => item.itemId);
   const [holdingList, godStone] = await Promise.all([
     Inventory.fetchUserOwnItems(userId, shopList),
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
   ]);
   return { holdingList, shopList, godStone };
 }

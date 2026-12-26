@@ -6,10 +6,10 @@ import type { UserWeatherProtectionRow } from "../../model/chatlevel/UserWeather
 import { transaction } from "../../model/queryBuilder";
 import { todayUtc8 } from "../../util/date";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { weatherConfig } from "./chatXp/weatherConfig";
 import { pickWeather, type WeatherEffects } from "./chatXp/weatherEffects";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 /** A day's weather, with its effects read out of their JSON. */
 export type DailyWeather = Omit<ChatDailyWeatherRow, "effects"> & { effects: WeatherEffects };
@@ -86,7 +86,7 @@ export async function getTodayStatus(userId: string): Promise<WeatherStatus> {
   const weather = await getWeatherForDate(date);
   const [protection, godStoneBalance] = await Promise.all([
     getUserProtection(userId, date),
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
   ]);
   const { enabled, purchaseEnabled } = weatherConfig();
   return {
@@ -120,7 +120,7 @@ export async function purchaseTodayProtection(
 
   try {
     await transaction(async trx => {
-      await StoneLedger.deduct({
+      await StoneLedgerService.deduct({
         userId,
         amount: cost,
         kind: "weather_protection",
@@ -142,7 +142,7 @@ export async function purchaseTodayProtection(
     });
   } catch (e) {
     if (errorInfo(e).code === "ER_DUP_ENTRY") return { ok: false, code: "ALREADY_PROTECTED" };
-    if (e instanceof StoneLedger.InsufficientStoneError) {
+    if (e instanceof StoneLedgerService.InsufficientStoneError) {
       return { ok: false, code: "INSUFFICIENT_STONE", balance: e.balance, cost };
     }
     throw e;

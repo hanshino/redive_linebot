@@ -5,7 +5,7 @@ import type {
 import { mysql } from "../../src/util/mysql";
 import * as ChatUserData from "../../src/model/chatlevel/ChatUserData";
 import * as chatUserState from "../../src/service/chatlevel/chatUserState";
-import { DefaultLogger } from "../../src/util/Logger";
+import { DefaultLogger } from "../../src/util/logger";
 import { main } from "../TrialExpiryCheck";
 import { stub } from "../../__tests__/helpers/partial";
 

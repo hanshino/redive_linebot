@@ -319,7 +319,7 @@ router.get("/achievements", AchievementHandler.getAll);
 router.get("/achievements/rankings", AchievementHandler.getRanking);
 /**
  * 刻意公開：v1/v2 成就頁支援 ?userId= 看別人的收藏。回應只走
- * AchievementEngine.getUserSummary → achievementPublicView 的 allowlist
+ * AchievementEngineService.getUserSummary → achievementPublicView 的 allowlist
  * （不含 condition / notify_message / eligibility 名單；未解鎖的不給 description），
  * 外加暱稱與頭像——都是排行榜上本來就公開的東西。
  */

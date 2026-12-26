@@ -3,10 +3,10 @@ import * as lineAPI from "../../lib/line";
 import * as CustomerOrderService from "../../service/command/CustomerOrderService";
 import * as GroupConfigService from "../../service/group/GroupConfigService";
 import { assemble } from "../../templates/common";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { fieldsOf } from "../../util/requestBody";
 import { showHelp } from "../command/HelpController";
-import { tracked } from "../command/tracked";
+import { tracked } from "../common/tracked";
 
 const lineClient = getClient("line");
 

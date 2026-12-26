@@ -6,9 +6,9 @@ import {
   isAllowedOrigin,
   readSessionToken,
 } from "../service/user/AuthSessionService";
-import { isSponsorshipOwner, sponsorshipOwnerId } from "../service/subscription/SponsorshipOwner";
+import { isSponsorshipOwner, sponsorshipOwnerId } from "../service/subscription/sponsorshipOwner";
 import { errorInfo } from "../util/errorInfo";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 import { callerOf, type SessionProfile } from "../util/sessionProfile";
 
 type Guard = (req: Request, res: Response, next: NextFunction) => void;

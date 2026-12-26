@@ -4,8 +4,8 @@ import * as Inventory from "../../../model/inventory/Inventory";
 import * as MarketDetail from "../../../model/market/MarketDetail";
 import type { MarketListing } from "../../../model/market/MarketDetail";
 import * as TradeHistory from "../../../model/market/TradeHistory";
-import * as AchievementEngine from "../../achievement/AchievementEngine";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import * as TradeService from "../TradeService";
 import { mysql } from "../../../util/mysql";
 
@@ -53,16 +53,18 @@ describe("TradeService.buy", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(MarketDetail, "getById").mockResolvedValue(openTrade());
-    jest.spyOn(StoneLedger, "getBalance").mockResolvedValue(1000);
-    jest.spyOn(StoneLedger, "lockBalance").mockResolvedValue(1000);
-    jest.spyOn(StoneLedger, "deduct").mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
-    jest.spyOn(StoneLedger, "grant").mockResolvedValue({ granted: true, balanceAfter: 500 });
+    jest.spyOn(StoneLedgerService, "getBalance").mockResolvedValue(1000);
+    jest.spyOn(StoneLedgerService, "lockBalance").mockResolvedValue(1000);
+    jest
+      .spyOn(StoneLedgerService, "deduct")
+      .mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
+    jest.spyOn(StoneLedgerService, "grant").mockResolvedValue({ granted: true, balanceAfter: 500 });
     jest.spyOn(Inventory, "findStar").mockResolvedValue(undefined);
     jest.spyOn(Inventory, "findStarForUpdate").mockResolvedValue(5);
     jest.spyOn(Inventory, "deleteUserItem").mockResolvedValue(1);
     jest.spyOn(Inventory, "create").mockResolvedValue(11);
     jest.spyOn(TradeHistory, "create").mockResolvedValue(21);
-    jest.spyOn(AchievementEngine, "evaluate").mockResolvedValue({ unlocked: [] });
+    jest.spyOn(AchievementEngineService, "evaluate").mockResolvedValue({ unlocked: [] });
   });
 
   it("claims the trade before anything moves, then moves the item and the 女神石", async () => {
@@ -72,11 +74,11 @@ describe("TradeService.buy", () => {
 
     const claimedAt = jest.mocked(MarketDetail.setSold).mock.invocationCallOrder[0] ?? Infinity;
     for (const write of [
-      StoneLedger.lockBalance,
+      StoneLedgerService.lockBalance,
       Inventory.deleteUserItem,
       Inventory.create,
-      StoneLedger.deduct,
-      StoneLedger.grant,
+      StoneLedgerService.deduct,
+      StoneLedgerService.grant,
       TradeHistory.create,
     ]) {
       expect(jest.mocked(write).mock.invocationCallOrder[0]).toBeGreaterThan(claimedAt);
@@ -102,7 +104,7 @@ describe("TradeService.buy", () => {
 
     await expect(TradeService.buy(BUYER, "7")).rejects.toThrow();
     expect(Inventory.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   it("refuses, and moves nothing, when another request took the trade first", async () => {
@@ -112,10 +114,10 @@ describe("TradeService.buy", () => {
 
     expect(Inventory.deleteUserItem).not.toHaveBeenCalled();
     expect(Inventory.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
     expect(TradeHistory.create).not.toHaveBeenCalled();
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 });
 

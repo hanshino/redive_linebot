@@ -51,10 +51,10 @@ Object.assign(mockBot, {
 jest.mock("../../../service/quest/DailyRationService", () => ({
   grantDailyRations: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({
+jest.mock("../../common/unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 

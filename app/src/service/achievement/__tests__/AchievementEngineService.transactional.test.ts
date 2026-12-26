@@ -1,4 +1,4 @@
-// U6 / KTD6：AchievementEngine transaction core 與 per-user mutex 的真實 MySQL 證據。
+// U6 / KTD6：AchievementEngineService transaction core 與 per-user mutex 的真實 MySQL 證據。
 // worldBossFixture 只會建立隨機 Princess_wbtest_ach_tx_* DB、跑 migration、最後 DROP 自己。
 // Redis 使用 Jest 全域 mock；本檔不連既有 Redis，不 monkeypatch mysql.transaction。
 import { execFileSync } from "node:child_process";
@@ -11,8 +11,8 @@ import type {
 } from "../../../model/achievement/Achievement";
 import { envText } from "../../../util/env";
 import { redis as redisClient } from "../../../util/redis";
-import * as AchievementEngine from "../AchievementEngine";
-import type { EvaluationResult } from "../AchievementEngine";
+import * as AchievementEngineService from "../AchievementEngineService";
+import type { EvaluationResult } from "../AchievementEngineService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 
@@ -134,7 +134,7 @@ async function waitUntil(predicate: () => boolean, { timeout = 15000, interval =
 }
 
 async function provePathUsesMutex<T>(userId: string, action: () => Promise<T>): Promise<T> {
-  await AchievementEngine.ensureUserLock(userId);
+  await AchievementEngineService.ensureUserLock(userId);
   const holder = await mysql.transaction();
   let pending: Promise<T> | undefined;
   try {
@@ -157,7 +157,7 @@ async function provePathUsesMutex<T>(userId: string, action: () => Promise<T>): 
   }
 }
 
-describe("AchievementEngine transactional core (isolated DB)", () => {
+describe("AchievementEngineService transactional core (isolated DB)", () => {
   beforeAll(async () => {
     const databaseName = await testDatabase.setup();
     expect(databaseName).toMatch(/^Princess_wbtest_ach_tx_/);
@@ -186,15 +186,15 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
 
   test("兩真實連線同 user 併發 evaluateStrict：mutex 序列化，increment 無 lost update", async () => {
     const userId = U("a");
-    AchievementEngine._setCache([definition(incrementAchievement, { target_value: 99 })]);
-    await AchievementEngine.ensureUserLock(userId);
+    AchievementEngineService._setCache([definition(incrementAchievement, { target_value: 99 })]);
+    await AchievementEngineService.ensureUserLock(userId);
     const holder = await mysql.transaction();
     let pending: Promise<[EvaluationResult, EvaluationResult]>;
     try {
       await holder("achievement_user_lock").where({ user_id: userId }).forUpdate().first();
       pending = Promise.all([
-        AchievementEngine.evaluateStrict(userId, "chat_message"),
-        AchievementEngine.evaluateStrict(userId, "chat_message"),
+        AchievementEngineService.evaluateStrict(userId, "chat_message"),
+        AchievementEngineService.evaluateStrict(userId, "chat_message"),
       ]);
       // 兩個 autocommit ensure 都已送到不同 pool connection，且同時等待 holder 的 mutex row。
       const overlapped = await waitUntil(
@@ -218,7 +218,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
     const strictUser = U("b");
     const legacyUser = U("c");
     const tooLargeForEntryInt = 2147483648;
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(incrementAchievement, {
         target_value: 1,
         reward_stones: tooLargeForEntryInt,
@@ -230,7 +230,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
     ]);
 
     await expect(
-      AchievementEngine.evaluateStrict(strictUser, "chat_message")
+      AchievementEngineService.evaluateStrict(strictUser, "chat_message")
     ).rejects.toBeDefined();
     expect(await progress(strictUser, incrementAchievement.id)).toMatchObject({ current_value: 0 });
     expect(
@@ -241,7 +241,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
     ).toHaveLength(0);
     expect(await rewards(strictUser)).toHaveLength(0);
 
-    await expect(AchievementEngine.evaluate(legacyUser, "chat_message")).resolves.toEqual({
+    await expect(AchievementEngineService.evaluate(legacyUser, "chat_message")).resolves.toEqual({
       unlocked: [],
     });
     expect(await progress(legacyUser, incrementAchievement.id)).toMatchObject({ current_value: 0 });
@@ -256,7 +256,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
 
   test("被 mention 者沒有 user row：獨立 mutex 仍可建立並累加 progress", async () => {
     const mentioneeId = U("d");
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(mentionAchievement, {
         target_value: 10,
         condition: { keywords: ["synthetic"] },
@@ -265,7 +265,7 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
     expect(await mysql("user").where({ platform_id: mentioneeId }).first()).toBeUndefined();
 
     await expect(
-      AchievementEngine.evaluateStrict(mentioneeId, "received_mention", {
+      AchievementEngineService.evaluateStrict(mentioneeId, "received_mention", {
         mentionedByUserId: U("e"),
         text: "synthetic",
       })
@@ -285,29 +285,31 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
     const batchUser = U("i");
     const directAchievement = await createSyntheticAchievement("u6_direct_fixture");
 
-    AchievementEngine._setCache([]);
+    AchievementEngineService._setCache([]);
     await expect(
-      provePathUsesMutex(legacyUser, () => AchievementEngine.evaluate(legacyUser, "unknown_event"))
-    ).resolves.toEqual({ unlocked: [] });
-
-    AchievementEngine._setCache([]);
-    await expect(
-      provePathUsesMutex(strictUser, () =>
-        AchievementEngine.evaluateStrict(strictUser, "unknown_event")
+      provePathUsesMutex(legacyUser, () =>
+        AchievementEngineService.evaluate(legacyUser, "unknown_event")
       )
     ).resolves.toEqual({ unlocked: [] });
 
-    AchievementEngine._setCache([definition(directAchievement, { target_value: 1 })]);
+    AchievementEngineService._setCache([]);
+    await expect(
+      provePathUsesMutex(strictUser, () =>
+        AchievementEngineService.evaluateStrict(strictUser, "unknown_event")
+      )
+    ).resolves.toEqual({ unlocked: [] });
+
+    AchievementEngineService._setCache([definition(directAchievement, { target_value: 1 })]);
     await expect(
       provePathUsesMutex(directUser, () =>
-        AchievementEngine.unlockByKey(directUser, directAchievement.key)
+        AchievementEngineService.unlockByKey(directUser, directAchievement.key)
       )
     ).resolves.toMatchObject({ unlocked: true });
 
     await mysql("chat_user_data").insert({ user_id: batchUser, current_exp: 1 });
-    AchievementEngine._setCache([definition(incrementAchievement, { target_value: 99 })]);
+    AchievementEngineService._setCache([definition(incrementAchievement, { target_value: 99 })]);
     await expect(
-      provePathUsesMutex(batchUser, () => AchievementEngine.batchEvaluate())
+      provePathUsesMutex(batchUser, () => AchievementEngineService.batchEvaluate())
     ).resolves.toBeUndefined();
     expect(await progress(batchUser, incrementAchievement.id)).toMatchObject({ current_value: 1 });
     await mysql("chat_user_data").where({ user_id: batchUser }).delete();
@@ -316,12 +318,16 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
   test("direct unlockByKey：unlock 與 reward 同 trx commit，重複呼叫不二付", async () => {
     const userId = U("j");
     const achievement = await createSyntheticAchievement("u6_direct_reward_fixture");
-    AchievementEngine._setCache([definition(achievement, { target_value: 1, reward_stones: 7 })]);
+    AchievementEngineService._setCache([
+      definition(achievement, { target_value: 1, reward_stones: 7 }),
+    ]);
 
-    await expect(AchievementEngine.unlockByKey(userId, achievement.key)).resolves.toMatchObject({
+    await expect(
+      AchievementEngineService.unlockByKey(userId, achievement.key)
+    ).resolves.toMatchObject({
       unlocked: true,
     });
-    await expect(AchievementEngine.unlockByKey(userId, achievement.key)).resolves.toEqual({
+    await expect(AchievementEngineService.unlockByKey(userId, achievement.key)).resolves.toEqual({
       unlocked: false,
       reason: "already_unlocked",
     });
@@ -334,11 +340,11 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
   test("batchEvaluate reward 失敗：該 user 的 progress / unlock / reward 全 rollback", async () => {
     const userId = U("k");
     await mysql("chat_user_data").insert({ user_id: userId, current_exp: 1 });
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(incrementAchievement, { target_value: 1, reward_stones: 2147483648 }),
     ]);
 
-    await expect(AchievementEngine.batchEvaluate()).rejects.toBeDefined();
+    await expect(AchievementEngineService.batchEvaluate()).rejects.toBeDefined();
     expect(await progress(userId, incrementAchievement.id)).toBeUndefined();
     expect(
       await mysql("user_achievements").where({
@@ -357,9 +363,9 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
       achievement_id: incrementAchievement.id,
       current_value: 5,
     });
-    AchievementEngine._setCache([definition(incrementAchievement, { target_value: 99 })]);
+    AchievementEngineService._setCache([definition(incrementAchievement, { target_value: 99 })]);
 
-    await AchievementEngine.batchEvaluate();
+    await AchievementEngineService.batchEvaluate();
 
     expect(await progress(userId, incrementAchievement.id)).toMatchObject({ current_value: 5 });
     await mysql("chat_user_data").where({ user_id: userId }).delete();
@@ -367,12 +373,12 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
 
   test("外部 transaction 可直接呼叫 evaluateInTransaction（U4 contract）", async () => {
     const userId = U("l");
-    AchievementEngine._setCache([definition(incrementAchievement, { target_value: 99 })]);
-    await AchievementEngine.ensureUserLock(userId);
+    AchievementEngineService._setCache([definition(incrementAchievement, { target_value: 99 })]);
+    await AchievementEngineService.ensureUserLock(userId);
 
     await expect(
       mysql.transaction(trx =>
-        AchievementEngine.evaluateInTransaction(trx, userId, "chat_message", {})
+        AchievementEngineService.evaluateInTransaction(trx, userId, "chat_message", {})
       )
     ).resolves.toEqual({ unlocked: [] });
     expect(await progress(userId, incrementAchievement.id)).toMatchObject({ current_value: 1 });
@@ -380,14 +386,14 @@ describe("AchievementEngine transactional core (isolated DB)", () => {
 
   test("外部 caller 在 core 成功後 rollback：progress / unlock / reward 仍不落地", async () => {
     const userId = U("m");
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(incrementAchievement, { target_value: 1, reward_stones: 7 }),
     ]);
-    await AchievementEngine.ensureUserLock(userId);
+    await AchievementEngineService.ensureUserLock(userId);
 
     await expect(
       mysql.transaction(async trx => {
-        const result = await AchievementEngine.evaluateInTransaction(
+        const result = await AchievementEngineService.evaluateInTransaction(
           trx,
           userId,
           "chat_message",

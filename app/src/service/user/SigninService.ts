@@ -5,11 +5,11 @@ import type { SigninSource } from "../../model/user/SigninLedger";
 import { transaction, type Executor } from "../../model/queryBuilder";
 import { todayUtc8 } from "../../util/date";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
-import * as AchievementEngine from "../achievement/AchievementEngine";
-import type { EvaluationResult } from "../achievement/AchievementEngine";
+import { DefaultLogger } from "../../util/logger";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../achievement/AchievementEngineService";
 import { toUnlockNoticeList, type UnlockNotice } from "../achievement/achievementPublicView";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 export const MAKEUP_COST = 20000;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,7 +139,7 @@ export async function makeup(userId: string, date: unknown): Promise<MakeupResul
       // 讓同一人的補簽序列化 —— 餘額讀取與扣款落在同一把鎖內，
       // 兩筆併發不會各自通過餘額檢查後重複扣。
       // 沒有任何帳列 = 餘額 0，必然被 INSUFFICIENT_STONES 擋下，不需另外鎖。
-      balance = await StoneLedger.lockBalance(userId, trx);
+      balance = await StoneLedgerService.lockBalance(userId, trx);
 
       // 先看有沒有簽過：已簽的人該拿到 ALREADY_SIGNED，不該被餘額不足蓋掉。
       if (await SigninLedger.exists({ userId, date }, trx)) throw new SigninError("ALREADY_SIGNED");
@@ -150,7 +150,7 @@ export async function makeup(userId: string, date: unknown): Promise<MakeupResul
       // 扣款那列跟著不存在 —— 重複補簽絕不會重複扣女神石。
       await SigninLedger.insert({ userId, date, source: "makeup", costStones: MAKEUP_COST }, trx);
 
-      await StoneLedger.deduct({
+      await StoneLedgerService.deduct({
         userId,
         amount: MAKEUP_COST,
         kind: "signin_makeup",
@@ -211,7 +211,7 @@ export async function getCalendar(userId: string): Promise<SigninCalendar> {
 
   const [rows, godStoneBalance] = await Promise.all([
     SigninLedger.listBetween(userId, { start, end }),
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
   ]);
 
   return {
@@ -244,7 +244,7 @@ export async function evaluateAchievements(
 ): Promise<EvaluationResult> {
   try {
     const summary = await getSummary(userId);
-    return await AchievementEngine.evaluate(userId, "signin", {
+    return await AchievementEngineService.evaluate(userId, "signin", {
       source: meta.source,
       date: meta.date,
       // 當前月份（UTC+8 的 YYYY-MM）—— 讓 definition 能用 condition.month 綁定

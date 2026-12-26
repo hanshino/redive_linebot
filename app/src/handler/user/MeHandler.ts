@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as AdminService from "../../service/system/AdminService";
-import { isSponsorshipOwner } from "../../service/subscription/SponsorshipOwner";
+import { isSponsorshipOwner } from "../../service/subscription/sponsorshipOwner";
 import * as TodayService from "../../service/user/TodayService";
 import { callerOf } from "../../util/sessionProfile";
 

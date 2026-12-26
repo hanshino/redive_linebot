@@ -1,9 +1,9 @@
 import * as InventoryService from "../../service/inventory/InventoryService";
-import * as StoneLedger from "../../service/stone/StoneLedger";
+import * as StoneLedgerService from "../../service/stone/StoneLedgerService";
 import { getLiffUri } from "../../templates/common";
 import * as StoneBalance from "../../templates/stone/StoneBalance";
 import * as i18n from "../../util/i18n";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -19,7 +19,7 @@ export const router = [
 
 /** 查詢我的女神石 */
 async function godStone(context: BotContext): Promise<void> {
-  const balance = await StoneLedger.getBalance(context.event.source.userId);
+  const balance = await StoneLedgerService.getBalance(context.event.source.userId);
   await context.replyFlex(
     `你有 ${balance.toLocaleString("en-US")} 女神石`,
     StoneBalance.build({ balance, liffUri: getLiffUri("full", "/stones") })

@@ -2,7 +2,7 @@ import type { FlexBubble } from "../../../util/flexNode";
 import * as Profile from "./Profile";
 import * as Progress from "./Progress";
 import * as Subscription from "./Subscription";
-import type { SubscriptionPanel } from "./_shared";
+import type { SubscriptionPanel } from "./shared";
 
 export interface MeCards
   extends

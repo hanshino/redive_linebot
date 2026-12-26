@@ -3,7 +3,7 @@ import * as lineUtil from "../../lib/line";
 import * as UserModel from "../../model/user/User";
 import type { LineProfileFields } from "../../model/user/User";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 

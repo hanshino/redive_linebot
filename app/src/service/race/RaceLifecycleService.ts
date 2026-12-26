@@ -1,5 +1,5 @@
 import * as Race from "../../model/race/Race";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { raceConfig } from "./raceConfig";
 import * as RaceService from "./RaceService";
 

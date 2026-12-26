@@ -1,5 +1,5 @@
 import { processQueued } from "../src/service/chatlevel/chatXp/queue";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 let running = false;
 

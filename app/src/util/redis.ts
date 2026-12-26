@@ -1,6 +1,6 @@
 import { createClient } from "redis";
 import { envText } from "./env";
-import { DefaultLogger } from "./Logger";
+import { DefaultLogger } from "./logger";
 
 export const redis = createClient({
   socket: {

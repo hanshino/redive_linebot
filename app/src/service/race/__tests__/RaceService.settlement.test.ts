@@ -10,7 +10,7 @@ jest.mock("../../../model/race/RaceBet", () => ({
   getBetStats: jest.fn(),
 }));
 jest.mock("../../../util/mysql", () => ({ mysql: {} }));
-jest.mock("../../achievement/AchievementEngine", () => ({ evaluate: jest.fn() }));
+jest.mock("../../achievement/AchievementEngineService", () => ({ evaluate: jest.fn() }));
 
 const mockBet = jest.mocked(RaceBetModule);
 

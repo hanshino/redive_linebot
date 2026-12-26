@@ -8,7 +8,7 @@ jest.mock("../../util/redis", () => ({
     set: jest.fn().mockResolvedValue("OK"),
   },
 }));
-jest.mock("../../util/Logger", () => ({
+jest.mock("../../util/logger", () => ({
   DefaultLogger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));
 jest.mock("../../lib/line", () => ({

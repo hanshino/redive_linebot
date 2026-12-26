@@ -2,7 +2,7 @@ import * as CustomerOrder from "../../model/command/CustomerOrder";
 import * as Guild from "../../model/group/Guild";
 import * as GuildConfig from "../../model/group/GuildConfig";
 import { transaction } from "../../model/queryBuilder";
-import { CustomLogger } from "../../util/Logger";
+import { CustomLogger } from "../../util/logger";
 
 function daysAgo(days: number): Date {
   const date = new Date();

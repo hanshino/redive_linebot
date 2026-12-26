@@ -4,7 +4,7 @@ import type { UserAutoPreferenceRow } from "../../../model/user/UserAutoPreferen
 import * as UserAutoPreferenceModule from "../../../model/user/UserAutoPreference";
 import * as JankenAutoFateLogModule from "../../../model/janken/JankenAutoFateLog";
 import * as SubscriptionServiceModule from "../../subscription/SubscriptionService";
-import * as StoneLedgerModule from "../../stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 import * as JankenService from "../JankenService";
 import { partial } from "../../../../__tests__/helpers/partial";
 
@@ -35,7 +35,7 @@ jest.mock("../../subscription/SubscriptionService", () => ({
   hasEffect: jest.fn(),
 }));
 
-jest.mock("../../stone/StoneLedger", () => ({
+jest.mock("../../stone/StoneLedgerService", () => ({
   grant: jest.fn().mockResolvedValue(undefined),
   deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
   transfer: jest.fn(),
@@ -47,7 +47,7 @@ const config = jest.requireMock<{ __reset: () => void }>("config");
 const UserAutoPreference = jest.mocked(UserAutoPreferenceModule);
 const JankenAutoFateLog = jest.mocked(JankenAutoFateLogModule);
 const SubscriptionService = jest.mocked(SubscriptionServiceModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 
 describe("JankenService.autoFateIfEligible", () => {
   beforeEach(() => {
@@ -151,8 +151,8 @@ describe("JankenService.autoFateIfEligible", () => {
         })
       );
       // First redis.set is tryEscrowOnce's NX lock acquiring → "OK"; escrowBet then
-      // calls StoneLedger.lockBalance which returns insufficient balance.
-      StoneLedger.lockBalance.mockResolvedValueOnce(10);
+      // calls StoneLedgerService.lockBalance which returns insufficient balance.
+      StoneLedgerService.lockBalance.mockResolvedValueOnce(10);
       jest.mocked(redis.set).mockResolvedValue("OK"); // escrow NX succeeds
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b2", "p2", {
@@ -162,7 +162,7 @@ describe("JankenService.autoFateIfEligible", () => {
       });
       expect(result).toEqual({ eligible: false, reason: "insufficient_funds_for_bet" });
       expect(JankenAutoFateLog.create).not.toHaveBeenCalled();
-      expect(StoneLedger.deduct).not.toHaveBeenCalled();
+      expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     });
 
     it("bet match: with_bet=1 and escrow succeeds → proceed with auto-fate", async () => {
@@ -173,7 +173,7 @@ describe("JankenService.autoFateIfEligible", () => {
           auto_janken_fate_with_bet: 1,
         })
       );
-      StoneLedger.lockBalance.mockResolvedValueOnce(10000);
+      StoneLedgerService.lockBalance.mockResolvedValueOnce(10000);
       jest.mocked(redis.set).mockResolvedValue("OK");
 
       const result = await JankenService.autoFateIfEligible("Up2", "match-b3", "p2", {
@@ -184,7 +184,7 @@ describe("JankenService.autoFateIfEligible", () => {
       expect(result.eligible).toBe(true);
       if (!result.eligible) throw new Error(result.reason);
       expect(["rock", "paper", "scissors"]).toContain(result.choice);
-      expect(StoneLedger.deduct).toHaveBeenCalledWith(
+      expect(StoneLedgerService.deduct).toHaveBeenCalledWith(
         expect.objectContaining({ userId: "Up2", amount: 1000, kind: "janken_bet_escrow" })
       );
       expect(JankenAutoFateLog.create).toHaveBeenCalled();

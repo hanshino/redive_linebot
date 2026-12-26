@@ -13,7 +13,7 @@ import * as GachaBanner from "../../model/gacha/GachaBanner";
 import { transaction } from "../../model/queryBuilder";
 import * as GachaService from "../gacha/GachaService";
 import type { DailyQuota } from "../gacha/GachaService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 import * as WorldBossAttackService from "../worldboss/WorldBossAttackService";
 import { DAILY_COST_LIMIT } from "../worldboss/worldBossConfig";
@@ -114,7 +114,7 @@ async function loadPreference(userId: string): Promise<AutoPreference> {
  */
 async function loadGachaContext(userId: string): Promise<GachaContext> {
   const [stoneBalance, quota, europeBanners] = await Promise.all([
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
     GachaService.getRemainingDailyQuota(userId),
     GachaBanner.getActiveBannersWithCharacters({ type: "europe" }),
   ]);

@@ -6,13 +6,13 @@
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 import type * as Bot from "../../../lib/bot";
 import type { NewSubscribeCardCoupon } from "../../../model/subscription/SubscribeCardCoupon";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import * as SubscribeCardCouponServiceModule from "../../../service/subscription/SubscribeCardCouponService";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { mysql } from "../../../util/mysql";
 import type * as SubscribeControllerModule from "../SubscribeController";
 
-jest.mock("../../../service/stone/StoneLedger", () => ({
+jest.mock("../../../service/stone/StoneLedgerService", () => ({
   grant: jest.fn(),
   deduct: jest.fn(),
   transfer: jest.fn(),
@@ -22,18 +22,18 @@ jest.mock("../../../service/stone/StoneLedger", () => ({
 jest.mock("../../../service/subscription/SubscribeCardCouponService", () => ({
   issue: jest.fn(),
 }));
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({
+jest.mock("../../common/unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
 
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 // 餘額解析（DECIMAL 字串、null、壞值）是帳本的責任；這裡借用真的 lockBalance 讀一條假的 trx，
 // 讓 controller 在「帳本實際會回什麼」之上做決策，而不是在測試裡自己假設解析結果。
-const { lockBalance: realLockBalance } = jest.requireActual<typeof StoneLedgerModule>(
-  "../../../service/stone/StoneLedger"
+const { lockBalance: realLockBalance } = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../../service/stone/StoneLedgerService"
 );
 const SubscribeCardCouponService = jest.mocked(SubscribeCardCouponServiceModule);
 const transaction = jest.mocked(mysql.transaction);
@@ -70,7 +70,7 @@ function callBuyMonthCard(context: FakeContext, number: string): Promise<void> {
 
 // amount 以字串傳入，模擬 mysql2 回傳字串型態的數值；null 代表讀不到數值。
 function setBalance(amount: string | null): void {
-  StoneLedger.lockBalance.mockImplementation(userId =>
+  StoneLedgerService.lockBalance.mockImplementation(userId =>
     realLockBalance(userId, stub({ raw: () => Promise.resolve([[{ balance: amount }]]) }))
   );
 }
@@ -87,7 +87,7 @@ function firstCallOrder(mock: { mock: { invocationCallOrder: number[] } }): numb
 beforeEach(() => {
   jest.clearAllMocks();
   setBalance(String(300 * 10000));
-  StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
+  StoneLedgerService.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
   SubscribeCardCouponService.issue.mockResolvedValue([
     partial<NewSubscribeCardCoupon>({ serial_number: "s1" }),
   ]);
@@ -106,7 +106,7 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ cardKey: "month", count: 1, issuedBy: "system" }),
       expect.anything()
     );
-    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: c.event.source.userId,
         amount: 50 * 10000,
@@ -123,7 +123,7 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ count: 3 }),
       expect.anything()
     );
-    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 135 * 10000, kind: "buy_month_card" })
     );
   });
@@ -136,7 +136,7 @@ describe("SubscribeController.buyMonthCard", () => {
       expect.objectContaining({ count: 5 }),
       expect.anything()
     );
-    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 220 * 10000, kind: "buy_month_card" })
     );
   });
@@ -148,7 +148,7 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
   });
 
@@ -172,7 +172,7 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith("message.subscribe.not_enough_money");
   });
 
@@ -184,7 +184,7 @@ describe("SubscribeController.buyMonthCard", () => {
     await callBuyMonthCard(c, "1");
 
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     // 帳本對讀不懂的餘額直接丟例外，所以這是系統錯誤，不是「女神石不足」。
     expect(c.replyText).toHaveBeenCalledWith(
       expect.stringContaining("message.error_contact_admin")
@@ -200,9 +200,9 @@ describe("SubscribeController.buyMonthCard", () => {
 
     await callBuyMonthCard(c, "1");
 
-    expect(StoneLedger.lockBalance).not.toHaveBeenCalled();
+    expect(StoneLedgerService.lockBalance).not.toHaveBeenCalled();
     expect(SubscribeCardCouponService.issue).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith(
       expect.stringContaining("message.error_contact_admin")
     );
@@ -218,15 +218,15 @@ describe("SubscribeController.buyMonthCard", () => {
     expect(userLock.mock.calls[0]?.[0]).toMatch(/from `user`.*for update/i);
     const order = [
       firstCallOrder(userLock),
-      firstCallOrder(StoneLedger.lockBalance),
+      firstCallOrder(StoneLedgerService.lockBalance),
       firstCallOrder(SubscribeCardCouponService.issue),
-      firstCallOrder(StoneLedger.deduct),
+      firstCallOrder(StoneLedgerService.deduct),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(mysql.transaction).toHaveBeenCalledTimes(1);
     // 全域 mock 的 transaction 把 mysql 本身當 trx 傳入；餘額讀取與扣款都必須拿到同一個 trx。
-    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(expect.any(String), mysql);
-    expect(StoneLedger.deduct).toHaveBeenCalledWith(expect.objectContaining({ trx: mysql }));
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledWith(expect.any(String), mysql);
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith(expect.objectContaining({ trx: mysql }));
     expect(SubscribeCardCouponService.issue).toHaveBeenCalledWith(expect.anything(), mysql);
   });
 
@@ -236,14 +236,14 @@ describe("SubscribeController.buyMonthCard", () => {
 
     await callBuyMonthCard(c, "1");
 
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     expect(c.replyText).toHaveBeenCalledWith(
       expect.stringContaining("message.error_contact_admin")
     );
   });
 
   it("deduct 失敗時：mysql.transaction 的 callback reject，視為整筆回滾", async () => {
-    StoneLedger.deduct.mockRejectedValue(new Error("insufficient"));
+    StoneLedgerService.deduct.mockRejectedValue(new Error("insufficient"));
     const c = ctx();
 
     await callBuyMonthCard(c, "1");

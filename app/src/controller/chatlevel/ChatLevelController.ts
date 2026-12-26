@@ -7,9 +7,9 @@ import * as PrestigeStatusTemplate from "../../templates/chatlevel/PrestigeStatu
 import * as XpHistoryBubble from "../../templates/chatlevel/XpHistoryBubble";
 import { getLiffUri } from "../../templates/common";
 import { avatarUrl } from "../../util/flexAsset";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { time } from "../../util/timing";
-import { groupNameOrNull, memberProfile, memberProfileOrNull } from "../group/lineProfiles";
+import { groupNameOrNull, memberProfile, memberProfileOrNull } from "../common/lineProfiles";
 
 /** What these commands use of the bot context. */
 interface BotContext {

@@ -3,11 +3,11 @@ import * as GachaModule from "../../../model/gacha/GachaPool";
 import type { PoolCharacter } from "../../../model/gacha/GachaPool";
 import * as GachaBannerModule from "../../../model/gacha/GachaBanner";
 import type { GachaBannerWithCharacters } from "../../../model/gacha/GachaBanner";
-import * as AchievementEngineModule from "../../achievement/AchievementEngine";
-import type { EvaluationResult } from "../../achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../../achievement/AchievementEngineService";
 import * as GachaService from "../GachaService";
 import * as SigninServiceModule from "../../user/SigninService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import { mysql as knexMock } from "../../../util/mysql";
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 
@@ -64,7 +64,7 @@ jest.mock("../../user/SigninService", () => ({
 }));
 
 // The 帳本 has its own real-DB suite; here we only check what the draw asks of it.
-jest.mock("../../stone/StoneLedger", () => ({
+jest.mock("../../stone/StoneLedgerService", () => ({
   deduct: jest.fn().mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 }),
   grant: jest.fn().mockResolvedValue(undefined),
   InsufficientStoneError: class InsufficientStoneError extends Error {},
@@ -75,7 +75,7 @@ jest.mock("../../subscription/SubscriptionService", () => ({
   parseEffects: jest.fn((effects: unknown) => effects ?? []),
 }));
 
-jest.mock("../../achievement/AchievementEngine", () => ({
+jest.mock("../../achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
@@ -97,7 +97,7 @@ jest.mock("config", () => ({
 const GachaModel = jest.mocked(GachaModule);
 const GachaBanner = jest.mocked(GachaBannerModule);
 const mysql = jest.mocked(knexMock);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
 const signinService = jest.mocked(SigninServiceModule);
 
 function makePool(): PoolCharacter[] {
@@ -157,14 +157,14 @@ describe("GachaService.runDailyDraw", () => {
     expect(result).not.toHaveProperty("message");
   });
 
-  it("invokes recordNormal and AchievementEngine.evaluate without legacy daily queue", async () => {
+  it("invokes recordNormal and AchievementEngineService.evaluate without legacy daily queue", async () => {
     await GachaService.runDailyDraw("Uabc");
 
     expect(signinService.recordNormal).toHaveBeenCalledTimes(1);
     expect(signinService.recordNormal).toHaveBeenCalledWith("Uabc", { trx: currentTrx });
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(1);
-    const [userIdArg, eventArg, metaArg] = AchievementEngine.evaluate.mock.calls[0] ?? [];
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledTimes(1);
+    const [userIdArg, eventArg, metaArg] = AchievementEngineService.evaluate.mock.calls[0] ?? [];
     expect(userIdArg).toBe("Uabc");
     expect(eventArg).toBe("gacha_pull");
     expect(metaArg).toHaveProperty("threeStarCount");
@@ -197,11 +197,11 @@ describe("GachaService.runDailyDraw", () => {
 
       expect(signinService.evaluateAchievements).not.toHaveBeenCalled();
       // 轉蛋成就仍照跑 —— 每日額度內的第二抽不該被簽到狀態影響。
-      expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(1);
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledTimes(1);
     });
 
     it("merges signin unlocks with gacha unlocks in the returned unlocks array", async () => {
-      AchievementEngine.evaluate.mockResolvedValue(
+      AchievementEngineService.evaluate.mockResolvedValue(
         partial<EvaluationResult>({ unlocked: [{ key: "gacha_first" }] })
       );
       signinService.evaluateAchievements.mockResolvedValue(
@@ -216,7 +216,7 @@ describe("GachaService.runDailyDraw", () => {
     });
 
     it("still returns a result when signin achievement evaluation yields nothing", async () => {
-      AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+      AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
       signinService.evaluateAchievements.mockResolvedValue({ unlocked: [] });
       const result = await GachaService.runDailyDraw("Uempty");
       expect(result.unlocks).toEqual([]);
@@ -258,7 +258,7 @@ describe("GachaService.runDailyDraw", () => {
   it("sets godStoneCost=0 when no special draw flags are passed", async () => {
     const result = await GachaService.runDailyDraw("Ufree");
     expect(result.godStoneCost).toBe(0);
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   describe("Mode specific tests", () => {
@@ -268,7 +268,7 @@ describe("GachaService.runDailyDraw", () => {
       expect(result.rewards.every(r => r.star == "3")).toBe(true);
       expect(result.rareCount["3"]).toBe(10);
 
-      expect(StoneLedger.deduct).toHaveBeenCalledWith({
+      expect(StoneLedgerService.deduct).toHaveBeenCalledWith({
         userId: "Ueuro",
         amount: 5000,
         kind: "gacha_europe_cost",

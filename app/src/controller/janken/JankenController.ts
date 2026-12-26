@@ -4,10 +4,10 @@ import * as JankenStandingsService from "../../service/janken/JankenStandingsSer
 import * as jankenTemplate from "../../templates/janken/Janken";
 import { avatarUrl } from "../../util/flexAsset";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
-import { memberProfile, memberProfileOrNull } from "../group/lineProfiles";
-import { notifyUnlocks } from "../achievement/unlockNotice";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { memberProfile, memberProfileOrNull } from "../common/lineProfiles";
+import { notifyUnlocks } from "../common/unlockNotice";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

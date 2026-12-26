@@ -13,7 +13,7 @@ import * as UserAutoPreference from "../../model/user/UserAutoPreference";
 import * as UserModel from "../../model/user/User";
 import { transaction, type Transaction } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscribeCardCouponService from "./SubscribeCardCouponService";
 import * as SubscriptionService from "./SubscriptionService";
 
@@ -85,14 +85,14 @@ export async function buyMonthCards(
   return await transaction(async trx => {
     if (!(await UserModel.lockByPlatformId(userId, trx))) throw fail("USER_NOT_FOUND");
 
-    const balance = await StoneLedger.lockBalance(userId, trx);
+    const balance = await StoneLedgerService.lockBalance(userId, trx);
     if (balance < cost) throw fail("NOT_ENOUGH_MONEY");
 
     const coupons = await SubscribeCardCouponService.issue(
       { cardKey: "month", count, issuedBy: "system" },
       trx
     );
-    await StoneLedger.deduct({ userId, amount: cost, kind: "buy_month_card", trx });
+    await StoneLedgerService.deduct({ userId, amount: cost, kind: "buy_month_card", trx });
     return coupons;
   });
 }

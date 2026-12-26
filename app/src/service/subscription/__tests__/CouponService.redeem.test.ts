@@ -2,9 +2,9 @@
 import { partial } from "../../../../__tests__/helpers/partial";
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
-import type * as AchievementEngineModule from "../../achievement/AchievementEngine";
+import type * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
 import type * as CouponServiceModule from "../CouponService";
-import type * as StoneLedgerModule from "../../stone/StoneLedger";
+import type * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
@@ -19,14 +19,18 @@ if (!testDatabase.databaseName.startsWith("Princess_wbtest_coupon_")) {
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
-jest.mock("../../achievement/AchievementEngine", () => ({
+jest.mock("../../achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
 const CouponService = jest.requireActual<typeof CouponServiceModule>("../CouponService");
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger");
-const AchievementEngine = jest.mocked(
-  jest.requireMock<typeof AchievementEngineModule>("../../achievement/AchievementEngine")
+const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../stone/StoneLedgerService"
+);
+const AchievementEngineService = jest.mocked(
+  jest.requireMock<typeof AchievementEngineServiceModule>(
+    "../../achievement/AchievementEngineService"
+  )
 );
 const stones = stonesOf(mysql);
 
@@ -56,7 +60,7 @@ describe("CouponService.redeem (isolated DB)", () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+    AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
     await mysql("coupon_used_history").del();
     await mysql("coupon_code").del();
     await mysql("inventory").del();
@@ -69,7 +73,7 @@ describe("CouponService.redeem (isolated DB)", () => {
     const result = await CouponService.redeem({ userId: ALICE, code: "HELLO" });
 
     expect(result).toMatchObject({ status: "redeemed", reward: { type: "god_stone", value: 500 } });
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(500);
     await expect(usedBy(ALICE)).resolves.toHaveLength(1);
   });
 
@@ -80,7 +84,7 @@ describe("CouponService.redeem (isolated DB)", () => {
     await expect(CouponService.redeem({ userId: ALICE, code: "HELLO" })).resolves.toEqual({
       status: "already_used",
     });
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(500);
     await expect(usedBy(ALICE)).resolves.toHaveLength(1);
   });
 
@@ -93,7 +97,7 @@ describe("CouponService.redeem (isolated DB)", () => {
 
     expect(results.filter(r => r.status === "redeemed")).toHaveLength(1);
     expect(results.filter(r => r.status === "already_used")).toHaveLength(4);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(500);
     await expect(usedBy(ALICE)).resolves.toHaveLength(1);
   });
 
@@ -103,8 +107,8 @@ describe("CouponService.redeem (isolated DB)", () => {
     await CouponService.redeem({ userId: ALICE, code: "HELLO" });
     await CouponService.redeem({ userId: BOB, code: "HELLO" });
 
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(500);
-    await expect(StoneLedger.getBalance(BOB)).resolves.toBe(500);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(500);
+    await expect(StoneLedgerService.getBalance(BOB)).resolves.toBe(500);
   });
 
   test("unknown, not-yet-open and expired codes are refused", async () => {
@@ -120,7 +124,7 @@ describe("CouponService.redeem (isolated DB)", () => {
     await expect(CouponService.redeem({ userId: ALICE, code: "LATE" })).resolves.toEqual({
       status: "expired",
     });
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(0);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(0);
     await expect(usedBy(ALICE)).resolves.toHaveLength(0);
   });
 
@@ -140,13 +144,15 @@ describe("CouponService.redeem (isolated DB)", () => {
 
   test("achievements are evaluated by the action and returned", async () => {
     await addCoupon("HELLO");
-    AchievementEngine.evaluate.mockResolvedValue(
-      partial<AchievementEngineModule.EvaluationResult>({ unlocked: [{ key: "coupon_first" }] })
+    AchievementEngineService.evaluate.mockResolvedValue(
+      partial<AchievementEngineServiceModule.EvaluationResult>({
+        unlocked: [{ key: "coupon_first" }],
+      })
     );
 
     const result = await CouponService.redeem({ userId: ALICE, code: "HELLO" });
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(ALICE, "coupon_redeem", {});
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(ALICE, "coupon_redeem", {});
     expect(result.status === "redeemed" ? result.unlocked : undefined).toEqual([
       { key: "coupon_first" },
     ]);

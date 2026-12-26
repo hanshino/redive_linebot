@@ -1,12 +1,12 @@
 // 女神石帳本 as its owner reads it: month by month, each 分錄 with a name a player understands.
-// Read-only; everything that moves 女神石 is in ./StoneLedger.
+// Read-only; everything that moves 女神石 is in ./StoneLedgerService.
 import moment from "moment";
 import * as GachaPool from "../../model/gacha/GachaPool";
 import * as PublicMarket from "../../model/market/PublicMarket";
 import * as LedgerModel from "../../model/stone/StoneLedger";
 import type { EntryQuery, EntryRow } from "../../model/stone/StoneLedger";
-import * as StoneLedger from "./StoneLedger";
-import type { StoneKind } from "./StoneLedger";
+import * as StoneLedgerService from "./StoneLedgerService";
+import type { StoneKind } from "./StoneLedgerService";
 
 const PAGE_SIZE = 50;
 const MONTH = "YYYY-MM";
@@ -142,7 +142,7 @@ function categoryOf(kind: string): Category {
 
 export async function overview(userId: string): Promise<Overview> {
   const [balance, flows] = await Promise.all([
-    StoneLedger.getBalance(userId),
+    StoneLedgerService.getBalance(userId),
     LedgerModel.flowByMonth(userId),
   ]);
   const [first] = flows;

@@ -1,8 +1,8 @@
 import type { AchievementWithCategory } from "../../../model/achievement/Achievement";
-import * as AchievementEngineModule from "../../achievement/AchievementEngine";
-import type { EvaluationResult } from "../../achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
+import type { EvaluationResult } from "../../achievement/AchievementEngineService";
 import * as SigninService from "../SigninService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import { partial } from "../../../../__tests__/helpers/partial";
 
 // SigninService — 日期規則 / streak / 扣款 / 重複簽到。
@@ -19,7 +19,7 @@ jest.mock("../../../util/date", () => ({
 }));
 
 // 帳本替身：只透過呼叫端給的 trx 讀寫假資料庫，回滾語意才驗得到。
-jest.mock("../../stone/StoneLedger", () => {
+jest.mock("../../stone/StoneLedgerService", () => {
   const lockBalance = jest.fn(async (userId: string, trx: FakeTrx) => {
     const rows = await trx("inventory").where({ userId, itemId: 999 });
     return rows.reduce((acc, row) => acc + Number(row["itemAmount"]), 0);
@@ -38,7 +38,7 @@ jest.mock("../../stone/StoneLedger", () => {
   };
 });
 
-jest.mock("../../achievement/AchievementEngine", () => ({
+jest.mock("../../achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
@@ -195,7 +195,7 @@ jest.mock("../../../util/mysql", () => {
   return { mysql: knex };
 });
 
-const AchievementEngine = jest.mocked(AchievementEngineModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
 
 /** A makeup result read without narrowing it first: which fields it carries is under test. */
 interface MakeupFields {
@@ -332,7 +332,7 @@ describe("makeup debit", () => {
       source: "makeup",
       cost_stones: 20000,
     });
-    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith({
       userId: "Ualice",
       amount: 20000,
       kind: "signin_makeup",
@@ -432,7 +432,7 @@ describe("achievement evaluation", () => {
     seedSignins("Ualice", ["2026-08-06", "2026-08-07"]);
     await SigninService.evaluateAchievements("Ualice", { source: "normal", date: TODAY });
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith("Ualice", "signin", {
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith("Ualice", "signin", {
       source: "normal",
       date: TODAY,
       month: "2026-08",
@@ -449,7 +449,7 @@ describe("achievement evaluation", () => {
     seedStones("Ualice", 50000);
     await SigninService.makeup("Ualice", "2026-08-01");
 
-    const [, , ctx] = AchievementEngine.evaluate.mock.calls[0] ?? [];
+    const [, , ctx] = AchievementEngineService.evaluate.mock.calls[0] ?? [];
     expect(ctx?.["month"]).toBe("2026-08");
     expect(ctx?.["date"]).toBe("2026-08-01");
   });
@@ -458,8 +458,8 @@ describe("achievement evaluation", () => {
     seedStones("Ualice", 50000);
     await SigninService.makeup("Ualice", "2026-08-05");
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(1);
-    const [, event, ctx] = AchievementEngine.evaluate.mock.calls[0] ?? [];
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledTimes(1);
+    const [, event, ctx] = AchievementEngineService.evaluate.mock.calls[0] ?? [];
     expect(event).toBe("signin");
     expect(ctx).toMatchObject({ source: "makeup", date: "2026-08-05" });
   });
@@ -467,11 +467,11 @@ describe("achievement evaluation", () => {
   it("does not fire when the makeup is rejected", async () => {
     seedStones("Ualice", 1);
     await SigninService.makeup("Ualice", "2026-08-05");
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 
   it("swallows achievement failures so signin still succeeds", async () => {
-    AchievementEngine.evaluate.mockRejectedValueOnce(new Error("engine down"));
+    AchievementEngineService.evaluate.mockRejectedValueOnce(new Error("engine down"));
     seedStones("Ualice", 50000);
     const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.ok).toBe(true);
@@ -499,7 +499,7 @@ describe("makeup returns newly unlocked achievements", () => {
   });
 
   it("surfaces the unlocked achievements projected to the notice shape", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce(
+    AchievementEngineService.evaluate.mockResolvedValueOnce(
       partial<EvaluationResult>({ unlocked: [FULL_ROW] })
     );
     seedStones("Ualice", 50000);
@@ -524,7 +524,7 @@ describe("makeup returns newly unlocked achievements", () => {
   });
 
   it("never leaks condition / notify_message through the makeup result", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce(
+    AchievementEngineService.evaluate.mockResolvedValueOnce(
       partial<EvaluationResult>({ unlocked: [FULL_ROW] })
     );
     seedStones("Ualice", 50000);
@@ -547,7 +547,7 @@ describe("makeup returns newly unlocked achievements", () => {
   });
 
   it("returns an empty array when the engine yields no unlocked key", async () => {
-    AchievementEngine.evaluate.mockResolvedValueOnce(partial<EvaluationResult>({}));
+    AchievementEngineService.evaluate.mockResolvedValueOnce(partial<EvaluationResult>({}));
     seedStones("Ualice", 50000);
     const res: MakeupFields = await SigninService.makeup("Ualice", "2026-08-05");
     expect(res.unlocked).toEqual([]);
@@ -562,7 +562,7 @@ describe("makeup returns newly unlocked achievements", () => {
 
   it("still hands raw rows to internal callers via evaluateAchievements", async () => {
     // notifyUnlocks 需要 notify_message / notify_on_unlock，內部路徑不可被投影破壞
-    AchievementEngine.evaluate.mockResolvedValueOnce(
+    AchievementEngineService.evaluate.mockResolvedValueOnce(
       partial<EvaluationResult>({ unlocked: [FULL_ROW] })
     );
 

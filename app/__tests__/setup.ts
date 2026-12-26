@@ -200,7 +200,7 @@ jest.mock("../src/util/i18n", () => ({
 }));
 
 // Mock Logger (prevents log file creation)
-jest.mock("../src/util/Logger", () => ({
+jest.mock("../src/util/logger", () => ({
   getLogger: jest.fn().mockReturnValue({
     info: jest.fn(),
     error: jest.fn(),

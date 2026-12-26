@@ -47,18 +47,23 @@ const DOMAINS = [
   "yearrecap", // year recap
 ];
 
-// `root`: files that serve every domain. `shared`: a folder beside the domains. `except`: names
-// that break the rule on purpose. A camelCase name is a helper of functions or constants.
+// `root`: files that serve every domain. `shared`: a folder beside the domains, for the helpers
+// that several of them use. `except`: names that break the rule on purpose. `flat`: no domains.
+// PascalCase is a unit of its layer, named after its role; camelCase is a helper of functions or
+// constants, in every layer.
 const LAYOUT = {
   domains: DOMAINS,
   topLevelTests: ["api", "migration", "seeds", "eslint", "helpers"],
+  apiTest: /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/,
+  helper: /^[a-z][A-Za-z0-9]*$/,
   layers: {
     controller: {
-      name: /^([A-Z]\w*Controller|(?!index$)[a-z]\w*)$/,
+      shared: ["common"],
+      name: /^([A-Z][A-Za-z0-9]*Controller|(?!index$)[a-z][A-Za-z0-9]*)$/,
       expected: "XxxController, or camelCase for a helper",
     },
     handler: {
-      name: /^([A-Z]\w*Handler|(?!index$)[a-z]\w*)$/,
+      name: /^([A-Z][A-Za-z0-9]*Handler|(?!index$)[a-z][A-Za-z0-9]*)$/,
       expected: "XxxHandler, or camelCase for a helper",
     },
     router: {
@@ -67,8 +72,8 @@ const LAYOUT = {
       expected: "xxxRouter",
     },
     service: {
-      name: /^(?!index$)[A-Za-z_][\w.]*$/,
-      expected: "XxxService or a domain noun, or camelCase for a helper; no index",
+      name: /^([A-Z][A-Za-z0-9]*Service|(?!index$)[a-z][A-Za-z0-9]*)$/,
+      expected: "XxxService, or camelCase for a helper; no index",
     },
     model: {
       root: ["queryBuilder.ts", "schema.generated.ts"],
@@ -77,7 +82,7 @@ const LAYOUT = {
     },
     templates: {
       shared: ["common"],
-      except: ["user/me/index.ts", "user/me/_shared.ts"],
+      except: ["user/me/index.ts", "user/me/shared.ts"],
       name: /^[A-Z]\w*$/,
       expected: "PascalCase",
     },
@@ -86,6 +91,27 @@ const LAYOUT = {
       shared: ["common"],
       name: /^[A-Z]\w*$/,
       expected: "PascalCase",
+    },
+    middleware: {
+      flat: true,
+      name: /^[a-z][A-Za-z0-9]*$/,
+      expected: "camelCase",
+    },
+    lib: {
+      flat: true,
+      name: /^[a-z][A-Za-z0-9]*$/,
+      expected: "camelCase",
+    },
+    util: {
+      flat: true,
+      except: ["ApiError.ts"], // a class
+      name: /^[a-z][A-Za-z0-9]*$/,
+      expected: "camelCase",
+    },
+    bin: {
+      flat: true,
+      name: /^[A-Z][A-Za-z0-9]*$/,
+      expected: "PascalCase, what the job does",
     },
   },
 };
@@ -238,7 +264,7 @@ module.exports = [
   },
 
   {
-    files: [`src/**/*.${EXT}`, `__tests__/**/*.${EXT}`],
+    files: [`src/**/*.${EXT}`, `bin/**/*.${EXT}`, `__tests__/**/*.${EXT}`],
     plugins: { arch },
     rules: { "arch/folder-layout": ["error", LAYOUT] },
   },
@@ -256,7 +282,7 @@ module.exports = [
     ignores: TESTS,
     plugins: { arch },
     rules: {
-      // src/util/Logger is the log; console output has no level and no category.
+      // src/util/logger is the log; console output has no level and no category.
       "no-console": "error",
       "arch/no-inline-redis-key": "error",
       eqeqeq: ["error", "always"],

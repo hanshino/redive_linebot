@@ -2,7 +2,7 @@ import * as SubscribeCard from "../../model/subscription/SubscribeCard";
 import * as SubscribeUser from "../../model/subscription/SubscribeUser";
 import * as UserAutoPreference from "../../model/user/UserAutoPreference";
 import { errorInfo } from "../../util/errorInfo";
-import { CustomLogger } from "../../util/Logger";
+import { CustomLogger } from "../../util/logger";
 
 const BATCH_SIZE = 500;
 

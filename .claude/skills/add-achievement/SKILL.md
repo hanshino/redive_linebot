@@ -11,7 +11,7 @@ This project has a fully built achievement engine with event-driven evaluation, 
 
 ```
 Business Logic (e.g. GachaController)
-  → AchievementEngine.evaluate(userId, eventType, context)
+  → AchievementEngineService.evaluate(userId, eventType, context)
     → EVENT_ACHIEVEMENT_MAP[eventType] → list of achievement keys to check
       → ACHIEVEMENT_STRATEGY[key] → calculate new progress value
         → if progress >= target_value → unlock + reward stones
@@ -19,7 +19,7 @@ Business Logic (e.g. GachaController)
 
 Key files:
 
-- `app/src/service/achievement/AchievementEngine.ts` — Event mapping, strategies, evaluate/unlock logic
+- `app/src/service/achievement/AchievementEngineService.ts` — Event mapping, strategies, evaluate/unlock logic
 - `app/migrations/` — Achievement definitions (seed data)
 - `frontend/src/pages/Achievements/index.tsx` — Category icons (only for a new category)
 
@@ -77,7 +77,7 @@ await knex("achievement_categories").insert({
 
 Existing categories: `chat`, `gacha`, `janken`, `world_boss`, `social`, `subscribe`, `race`, `market`
 
-### Step 2: Register the event mapping in AchievementEngine.ts
+### Step 2: Register the event mapping in AchievementEngineService.ts
 
 In `EVENT_ACHIEVEMENT_MAP`, either add the achievement key to an existing event type, or create a new event type:
 
@@ -121,10 +121,10 @@ For custom logic, write a plain function:
 In the relevant controller or service, add the fire-and-forget call:
 
 ```js
-import * as AchievementEngine from "../achievement/AchievementEngine"; // path from app/src/service/<domain>/
+import * as AchievementEngineService from "../achievement/AchievementEngineService"; // path from app/src/service/<domain>/
 
 // After the action completes:
-void AchievementEngine.evaluate(userId, "purchase", {/* optional context */});
+void AchievementEngineService.evaluate(userId, "purchase", {/* optional context */});
 ```
 
 The `context` object passes extra data that strategies might need (e.g. `{ streak: 5 }`, `{ level: 10 }`, `{ uniqueCount: 50 }`).
@@ -137,7 +137,7 @@ The page shows one icon per category, not per achievement. Only when a new categ
 
 ### Step 6 (Optional): Batch evaluation
 
-If the achievement can be retroactively checked for existing users (e.g. "registered 30+ days ago"), add batch logic in `batchEvaluate()` in `AchievementEngine.ts`. This runs as a cron job.
+If the achievement can be retroactively checked for existing users (e.g. "registered 30+ days ago"), add batch logic in `batchEvaluate()` in `AchievementEngineService.ts`. This runs as a cron job.
 
 ## References (read only when the case applies)
 
@@ -155,7 +155,7 @@ Before finishing, verify:
 - [ ] Strategy defined in `ACHIEVEMENT_STRATEGY`
 - [ ] `evaluate()` called from the relevant business logic (skip for `mention_keyword` — `statistics.ts` dispatches it automatically)
 - [ ] If `condition` is needed, `JSON.stringify(...)` the object before insert
-- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` from `app/src/controller/achievement/unlockNotice.ts` (already wired for `statistics.ts`, gacha, janken, subscribe, coupon, race, market)
+- [ ] If `notify_on_unlock: true`, confirm the relevant call site destructures `{ unlocked }` and calls `notifyUnlocks(context, userId, unlocked)` from `app/src/controller/common/unlockNotice.ts` (already wired for `statistics.ts`, gacha, janken, subscribe, coupon, race, market)
 - [ ] Migration runs cleanly: `cd app && yarn migrate`
 - [ ] (Optional) Icon mapped in `CATEGORY_ICONS` for a new category
 - [ ] (Optional) Batch evaluation added if retroactive check is needed

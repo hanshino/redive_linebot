@@ -2,8 +2,8 @@ import * as CharacterService from "../../service/character/CharacterService";
 import type { RankUpQuote, RankUpResult } from "../../service/character/CharacterService";
 import * as CharacterTemplate from "../../templates/character/Character";
 import * as i18n from "../../util/i18n";
-import { DefaultLogger } from "../../util/Logger";
-import { command } from "../command/tracked";
+import { DefaultLogger } from "../../util/logger";
+import { command } from "../common/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {

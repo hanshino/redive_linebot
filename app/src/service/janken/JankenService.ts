@@ -4,17 +4,17 @@
  */
 import config from "config";
 import * as JankenAutoFateLog from "../../model/janken/JankenAutoFateLog";
-import * as JankenRecords from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
 import * as UserAutoPreference from "../../model/user/UserAutoPreference";
 import * as UserModel from "../../model/user/User";
 import { transaction } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import * as JankenSettlementService from "./JankenSettlementService";
 import type { Choice, MatchInput, SettledMatch } from "./JankenSettlementService";
-import * as StoneLedger from "../stone/StoneLedger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 import * as SubscriptionService from "../subscription/SubscriptionService";
 
 export {
@@ -89,9 +89,9 @@ export async function escrowBet(
   // 同一 user 的兩筆並發 escrow 不會都看到「扣款前」的餘額。
   const { success, balance } = await transaction(async trx => {
     await UserModel.lockByPlatformId(userId, trx);
-    const held = await StoneLedger.lockBalance(userId, trx);
+    const held = await StoneLedgerService.lockBalance(userId, trx);
     if (held < amount) return { success: false, balance: held };
-    await StoneLedger.deduct({ userId, amount, kind: "janken_bet_escrow", trx });
+    await StoneLedgerService.deduct({ userId, amount, kind: "janken_bet_escrow", trx });
     return { success: true, balance: held };
   });
   if (!success) {
@@ -114,7 +114,7 @@ export async function escrowBet(
         `user_id=${userId} amount=${String(amount)}: ${reasonOf(error)}`,
       error
     );
-    await StoneLedger.grant({
+    await StoneLedgerService.grant({
       userId,
       amount,
       kind: "janken_bet_escrow_rollback",
@@ -203,7 +203,7 @@ export async function refundStaleEscrows(): Promise<{
 
       // Durable settled check（KTD3）：resolveMatch 已 commit 但在 zRem 之前 crash 的場次，
       // janken_records 已有該 matchId —— 賭金已結算，只清 member、不退款。
-      if (await JankenRecords.find(matchId)) {
+      if (await JankenRecord.find(matchId)) {
         await redis.zRem(redisKeys.jankenEscrowPending, member);
         DefaultLogger.info(`[JankenEscrowRefund] skipped settled match_id=${matchId}`);
         continue;
@@ -215,7 +215,7 @@ export async function refundStaleEscrows(): Promise<{
         continue;
       }
 
-      await StoneLedger.grant({ userId, amount, kind: "janken_bet_timeout_refund" });
+      await StoneLedgerService.grant({ userId, amount, kind: "janken_bet_timeout_refund" });
       refunded += 1;
       DefaultLogger.info(
         `[JankenEscrowRefund] refunded match_id=${matchId} user_id=${userId} amount=${String(amount)}`

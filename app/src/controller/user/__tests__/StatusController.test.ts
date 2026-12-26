@@ -1,15 +1,15 @@
 import type * as Bot from "../../../lib/bot";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import { stub } from "../../../../__tests__/helpers/partial";
 import type * as StatusController from "../StatusController";
 
 const { router, route, run, text } = jest.requireActual<typeof Bot>("../../../lib/bot");
 Object.assign(jest.requireMock<typeof Bot>("../../../lib/bot"), { router, route, run, text });
 jest.mock("../../../util/umami", () => ({ trackBot: jest.fn() }));
-jest.mock("../../../service/stone/StoneLedger", () => ({ getBalance: jest.fn() }));
+jest.mock("../../../service/stone/StoneLedgerService", () => ({ getBalance: jest.fn() }));
 
 const commands = jest.requireActual<typeof StatusController>("../StatusController");
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 
 async function send(message: string) {
   const context = {
@@ -25,7 +25,7 @@ async function send(message: string) {
 test.each(["#我的女神石", "#帳本", "#女神石帳本", "/my_money"])(
   "%s answers with the 餘額 and a button to the 帳本",
   async message => {
-    StoneLedger.getBalance.mockResolvedValue(1234567);
+    StoneLedgerService.getBalance.mockResolvedValue(1234567);
 
     const { replyFlex } = await send(message);
 

@@ -7,7 +7,7 @@ import * as WorldBossEffectService from "../../service/worldboss/WorldBossEffect
 import * as JobTemplate from "../../templates/job/Job";
 import { avatarUrl, flexAsset } from "../../util/flexAsset";
 import * as i18n from "../../util/i18n";
-import { command } from "../command/tracked";
+import { command } from "../common/tracked";
 
 /** The job change trial a player is taking, as the bot state keeps it. */
 interface ChangeJobMission {

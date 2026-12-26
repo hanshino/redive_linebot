@@ -1,5 +1,5 @@
-import { defaultConversationLog, type ConversationLog } from "./ConversationLog";
-import { defaultGeminiClient, type GeminiClient } from "./GeminiClient";
+import { defaultConversationLog, type ConversationLog } from "./conversationLog";
+import { defaultGeminiClient, type GeminiClient } from "./geminiClient";
 
 /** A chat message on its way to the conversation log. */
 export interface ChatMessage {

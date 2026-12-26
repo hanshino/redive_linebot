@@ -1,5 +1,5 @@
 import * as TrialExpiryService from "../src/service/chatlevel/TrialExpiryService";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 export async function main(): Promise<void> {
   try {

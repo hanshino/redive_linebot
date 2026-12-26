@@ -1,9 +1,9 @@
 // How the 帳本 sorts a period's 分錄 into income sources. Pure: no database.
-import * as StoneLedger from "../StoneLedger";
+import * as StoneLedgerService from "../StoneLedgerService";
 
-describe("StoneLedger.groupIncome", () => {
+describe("StoneLedgerService.groupIncome", () => {
   it("groups 種類 into fixed sources, nets betting, skips other refunds, sorts by amount", () => {
-    const out = StoneLedger.groupIncome([
+    const out = StoneLedgerService.groupIncome([
       { kind: "daily_quest", amount: 150 },
       { kind: "daily_quest_weekly", amount: 500 },
       { kind: "janken_bet_escrow", amount: -200 },
@@ -41,7 +41,7 @@ describe("StoneLedger.groupIncome", () => {
   });
 
   it("drops a betting source that lost money today", () => {
-    const out = StoneLedger.groupIncome([
+    const out = StoneLedgerService.groupIncome([
       { kind: "race_bet", amount: -300 },
       { kind: "race_payout", amount: 120 },
       { kind: "daily_quest", amount: 150 },
@@ -53,6 +53,6 @@ describe("StoneLedger.groupIncome", () => {
   });
 
   it("returns an empty breakdown for no rows", () => {
-    expect(StoneLedger.groupIncome([])).toEqual({ total: 0, bySource: [] });
+    expect(StoneLedgerService.groupIncome([])).toEqual({ total: 0, bySource: [] });
   });
 });

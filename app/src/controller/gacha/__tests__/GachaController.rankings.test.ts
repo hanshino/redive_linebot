@@ -7,17 +7,17 @@ import type { Request } from "express";
 import * as gacha from "../../../handler/gacha/GachaHandler";
 import * as bot from "../../../lib/bot";
 import * as UserModelModule from "../../../model/user/User";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 
-jest.mock("../../../service/stone/StoneLedger", () => ({
+jest.mock("../../../service/stone/StoneLedgerService", () => ({
   topBalances: jest.fn(),
 }));
 jest.mock("../../../model/user/User", () => ({
   getProfiles: jest.fn(),
 }));
 
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const UserModel = jest.mocked(UserModelModule);
 
 interface RankRow {
@@ -61,7 +61,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("resolves all displayNames via a single UserModel.getProfiles call, not per-row LINE lookups", async () => {
-    StoneLedger.topBalances.mockResolvedValue([
+    StoneLedgerService.topBalances.mockResolvedValue([
       { userId: A, amount: 300 },
       { userId: B, amount: 200 },
     ]);
@@ -85,7 +85,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("passes the user's pictureUrl through for the podium avatar", async () => {
-    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedgerService.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(
       new Map([[A, { displayName: "Alice", pictureUrl: "https://profile.line-scdn.net/a" }]])
     );
@@ -97,7 +97,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("falls back to 未知N (1-indexed) when the batch lookup has no name for a row", async () => {
-    StoneLedger.topBalances.mockResolvedValue([
+    StoneLedgerService.topBalances.mockResolvedValue([
       { userId: A, amount: 300 },
       { userId: C, amount: 100 },
     ]);
@@ -116,7 +116,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("falls back to 未知N when the resolved name is an empty string", async () => {
-    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedgerService.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(new Map([[A, { displayName: "", pictureUrl: null }]]));
 
     const res = createRes();
@@ -126,7 +126,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("does not fail the request when a name is missing (degrades to fallback, no throw)", async () => {
-    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedgerService.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(new Map());
 
     const res = createRes();
@@ -136,7 +136,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("returns 400 and does not call getProfiles when the ranking query itself fails", async () => {
-    StoneLedger.topBalances.mockRejectedValue(new Error("db down"));
+    StoneLedgerService.topBalances.mockRejectedValue(new Error("db down"));
 
     const res = createRes();
     await showGodStoneRank(res);
@@ -146,7 +146,7 @@ describe("gacha.showGodStoneRank", () => {
   });
 
   it("never touches the LINE client (module no longer imports getClient)", async () => {
-    StoneLedger.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
+    StoneLedgerService.topBalances.mockResolvedValue([{ userId: A, amount: 300 }]);
     UserModel.getProfiles.mockResolvedValue(
       new Map([[A, { displayName: "Alice", pictureUrl: null }]])
     );

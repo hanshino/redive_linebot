@@ -1,6 +1,6 @@
 /**
  * Test access to the 女神石帳本 tables, for suites that need a player to start with a 餘額 or
- * want to look at the 分錄 a flow wrote. Production code goes through src/service/stone/StoneLedger.
+ * want to look at the 分錄 a flow wrote. Production code goes through src/service/stone/StoneLedgerService.
  */
 import type { Knex } from "knex";
 

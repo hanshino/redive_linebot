@@ -1,11 +1,11 @@
 import config from "config";
 import * as JankenDailyRewardLog from "../../model/janken/JankenDailyRewardLog";
 import * as JankenRating from "../../model/janken/JankenRating";
-import * as JankenRecords from "../../model/janken/JankenRecords";
+import * as JankenRecord from "../../model/janken/JankenRecord";
 import * as JankenSeason from "../../model/janken/JankenSeason";
 import { transaction, type Transaction } from "../../model/queryBuilder";
-import { DefaultLogger } from "../../util/Logger";
-import * as StoneLedger from "../stone/StoneLedger";
+import { DefaultLogger } from "../../util/logger";
+import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 export type DailyBucket =
   | "top1"
@@ -64,7 +64,7 @@ export async function payoutDaily(rewardDate: string): Promise<DailyPayout> {
     return { dryRun: !enabled, candidates: [], season: null };
   }
 
-  const activeIds = await JankenRecords.listBettors({
+  const activeIds = await JankenRecord.listBettors({
     start: new Date(`${rewardDate}T00:00:00+08:00`),
     end: new Date(`${rewardDate}T23:59:59.999+08:00`),
   });
@@ -105,7 +105,7 @@ export async function payoutDaily(rewardDate: string): Promise<DailyPayout> {
     const paid = await transaction(async trx => {
       const inserted = await JankenDailyRewardLog.tryInsert(entry, trx);
       if (!inserted) return 0;
-      await StoneLedger.grant({
+      await StoneLedgerService.grant({
         userId: user_id,
         amount,
         kind: "janken_daily_rank_reward",
@@ -147,11 +147,11 @@ export async function payoutSeasonEnd(
   );
   let paid = 0;
   // Every grant joins the caller's transaction: pay in the 帳本's lock order, not rank order.
-  for (const row of StoneLedger.inLockOrder(snapshotRows)) {
+  for (const row of StoneLedgerService.inLockOrder(snapshotRows)) {
     const bucket = seasonBucket(row.rank);
     const amount = bucket === null ? 0 : (rewards[bucket] ?? 0);
     if (amount <= 0) continue;
-    await StoneLedger.grant({
+    await StoneLedgerService.grant({
       userId: row.user_id,
       amount,
       kind: "janken_season_end_reward",

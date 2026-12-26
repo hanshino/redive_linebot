@@ -1,4 +1,4 @@
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 import { redis } from "../util/redis";
 import { redisKeys } from "../util/redisKeys";
 

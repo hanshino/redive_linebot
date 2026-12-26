@@ -8,13 +8,13 @@ import * as SubscribeCard from "../../src/model/subscription/SubscribeCard";
 import type { SubscribeCardRow } from "../../src/model/subscription/SubscribeCard";
 import * as SubscribeJobLog from "../../src/model/subscription/SubscribeJobLog";
 import * as SubscribeUser from "../../src/model/subscription/SubscribeUser";
-import * as StoneLedger from "../../src/service/stone/StoneLedger";
+import * as StoneLedgerService from "../../src/service/stone/StoneLedgerService";
 import { mysql } from "../../src/util/mysql";
 import { main } from "../DailyRation";
 
 // 全域 __tests__/setup.ts 的 Logger mock 沒有 CustomLogger（只有 getLogger/DefaultLogger），
 // DailyRationService 用的是 CustomLogger，這裡補上。
-jest.mock("../../src/util/Logger", () => ({
+jest.mock("../../src/util/logger", () => ({
   getLogger: jest.fn().mockReturnValue({ info: jest.fn(), error: jest.fn() }),
   DefaultLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() },
   CustomLogger: { info: jest.fn(), error: jest.fn(), warn: jest.fn(), debug: jest.fn() },
@@ -104,7 +104,7 @@ describe("DailyRation.main — processes month_plus alongside month/season", () 
         effects: [{ type: "daily_ration", value: 999 }],
       })
     );
-    jest.spyOn(StoneLedger, "grant").mockResolvedValue({ granted: true, balanceAfter: 999 });
+    jest.spyOn(StoneLedgerService, "grant").mockResolvedValue({ granted: true, balanceAfter: 999 });
 
     await main();
 

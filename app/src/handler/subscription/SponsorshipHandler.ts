@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import * as SponsorshipService from "../../service/subscription/SponsorshipService";
 import { ApiError, INTERNAL_ERROR_BODY } from "../../util/ApiError";
 import { driverErrorCode, errorInfo } from "../../util/errorInfo";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { callerOf } from "../../util/sessionProfile";
 
 const CONFLICT_STATUS: ReadonlyMap<unknown, number> = new Map([

@@ -13,10 +13,10 @@ import type {
 import * as Outbox from "../../../model/janken/JankenAutoMatchOutbox";
 import type { NewOutboxEvent } from "../../../model/janken/JankenAutoMatchOutbox";
 import { envText } from "../../../util/env";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { redis as redisClient } from "../../../util/redis";
-import * as AchievementEngine from "../../achievement/AchievementEngine";
-import type { EventContext } from "../../achievement/AchievementEngine";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
+import type { EventContext } from "../../achievement/AchievementEngineService";
 import * as Service from "../JankenAutoMatchOutboxService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
@@ -149,20 +149,22 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("兩個真連線 worker 同列：SKIP LOCKED，不重複套用 effect", async () => {
     const userId = U("a");
-    AchievementEngine._setCache([definition(winAchievement)]);
+    AchievementEngineService._setCache([definition(winAchievement)]);
     await Outbox.insertEvents([
       event("same-row", "p1", "janken_win", userId, { streak: 1, feature: "janken" }),
     ]);
 
-    const realCore = AchievementEngine.evaluateInTransaction;
+    const realCore = AchievementEngineService.evaluateInTransaction;
     const entered = Promise.withResolvers<undefined>();
     const held = Promise.withResolvers<undefined>();
-    jest.spyOn(AchievementEngine, "evaluateInTransaction").mockImplementation(async (...args) => {
-      const result = await realCore(...args);
-      entered.resolve(undefined);
-      await held.promise;
-      return result;
-    });
+    jest
+      .spyOn(AchievementEngineService, "evaluateInTransaction")
+      .mockImplementation(async (...args) => {
+        const result = await realCore(...args);
+        entered.resolve(undefined);
+        await held.promise;
+        return result;
+      });
 
     const firstWorker = Service.processNext({ now: NEXT_DAY });
     await entered.promise;
@@ -180,7 +182,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
   test("候選列被鎖時 SKIP LOCKED 後繼續處理另一列", async () => {
     const lockedUser = U("b");
     const freeUser = U("c");
-    AchievementEngine._setCache([definition(winAchievement)]);
+    AchievementEngineService._setCache([definition(winAchievement)]);
     await Outbox.insertEvents([
       event("locked-first", "p1", "janken_win", lockedUser, { streak: 1 }),
       event("free-second", "p1", "janken_win", freeUser, { streak: 1 }),
@@ -202,7 +204,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("effect throw：整筆 rollback、attempts +1、持久 backoff 後可 retry", async () => {
     const userId = U("d");
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(winAchievement, { target_value: 1, reward_stones: 2147483648 }),
     ]);
     await Outbox.insertEvents([
@@ -223,7 +225,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
     expect(warning).not.toContain("janken");
 
     await expect(Service.processNext({ now: NEXT_DAY, baseBackoffMs: 1000 })).resolves.toBeNull();
-    AchievementEngine._setCache([definition(winAchievement)]);
+    AchievementEngineService._setCache([definition(winAchievement)]);
     await expect(
       Service.processNext({ now: new Date(NEXT_DAY.getTime() + 1001), baseBackoffMs: 1000 })
     ).resolves.toMatchObject({ status: "processed" });
@@ -233,7 +235,10 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("p2 勝出雙事件可各自消費，不撞 unique key", async () => {
     const userId = U("e");
-    AchievementEngine._setCache([definition(winAchievement), definition(challengeAchievement)]);
+    AchievementEngineService._setCache([
+      definition(winAchievement),
+      definition(challengeAchievement),
+    ]);
     await Outbox.insertEvents([
       event("p2-dual", "p2", "janken_win", userId, { streak: 2, feature: "janken" }),
       event("p2-dual", "p2", "janken_challenge", userId, { feature: "janken" }),
@@ -254,14 +259,14 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("跨日 drain 的 ctx 保留原 run_date / occurred_at，不使用處理時間", async () => {
     const userId = U("f");
-    AchievementEngine._setCache([definition(winAchievement)]);
+    AchievementEngineService._setCache([definition(winAchievement)]);
     await Outbox.insertEvents([
       event("cross-day", "p1", "janken_win", userId, { streak: 3, feature: "janken" }),
     ]);
-    const realCore = AchievementEngine.evaluateInTransaction;
+    const realCore = AchievementEngineService.evaluateInTransaction;
     const contexts: EventContext[] = [];
     jest
-      .spyOn(AchievementEngine, "evaluateInTransaction")
+      .spyOn(AchievementEngineService, "evaluateInTransaction")
       .mockImplementation((trx, id, eventName, context = {}) => {
         contexts.push(context);
         return realCore(trx, id, eventName, context);
@@ -290,7 +295,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
     const eventDate = "2000-01-01";
     const availableFrom = "2000-01-02";
     const drainTime = new Date("2000-01-02T13:00:00.000Z");
-    AchievementEngine._setCache([
+    AchievementEngineService._setCache([
       definition(winAchievement, {
         target_value: 1,
         reward_stones: 7,
@@ -340,7 +345,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
 
   test("tracking_key mismatch：strict throw，列保持 pending 且 occurred_at 不變", async () => {
     const userId = U("g");
-    AchievementEngine._setCache([definition(trackedAchievement)]);
+    AchievementEngineService._setCache([definition(trackedAchievement)]);
     await mysql("user_achievement_progress").insert({
       user_id: userId,
       achievement_id: trackedAchievement.id,
@@ -372,7 +377,7 @@ describe("JankenAutoMatchOutboxService (isolated DB + mock Redis)", () => {
   });
 
   test("只接受兩種成就 event；無 daily_quest、無 LINE client 或通知", async () => {
-    AchievementEngine._setCache([]);
+    AchievementEngineService._setCache([]);
     await expect(
       Outbox.insertEvents([event("bad-daily", "p1", stub("daily_quest"), U("h"))])
     ).rejects.toMatchObject({ code: "INVALID_JANKEN_AUTO_MATCH_OUTBOX_EVENT" });

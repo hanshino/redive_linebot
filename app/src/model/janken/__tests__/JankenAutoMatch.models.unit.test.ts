@@ -1,7 +1,7 @@
 // U1 資料層的無 DB 單元測試（docs/plans/2026-09-12-001-feat-auto-janken-matchmaking-plan.md U1）。
 //
 // 這裡只驗證「不需要 DB 也能判定」的契約：
-//   - optional trx：有傳就走 trx、沒傳就走全域 mysql（JankenRecords / JankenResult / base 系 model）
+//   - optional trx：有傳就走 trx、沒傳就走全域 mysql（JankenRecord / JankenResult / base 系 model）
 //   - tryClaim 只把 ER_DUP_ENTRY 轉成 false，其他錯誤原樣 throw
 //   - participant CAS 的 SQL 形狀：只從 not_started 出發、只改 status
 // Kysely 產的 SQL 以 raw(sql, params) 送到 trx 或全域 mysql，直接斷言它，不 mock query builder。
@@ -9,7 +9,7 @@
 import { mysql as knexMock } from "../../../util/mysql"; // 全域 setup.ts 的 mock knex
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 import type { Transaction } from "../../queryBuilder";
-import * as JankenRecords from "../JankenRecords";
+import * as JankenRecord from "../JankenRecord";
 import * as JankenResult from "../JankenResult";
 import * as JankenAutoMatchRun from "../JankenAutoMatchRun";
 import * as JankenAutoMatchParticipant from "../JankenAutoMatchParticipant";
@@ -43,17 +43,17 @@ test("subscription renewal locks all card rows in id order on the supplied trans
 });
 
 describe("optional trx 傳遞", () => {
-  test("JankenRecords.create / update：有 trx 走 trx，沒 trx 走全域 mysql", async () => {
+  test("JankenRecord.create / update：有 trx 走 trx，沒 trx 走全域 mysql", async () => {
     const trx = rawTrx();
-    await JankenRecords.create({ id: "m1", user_id: "U1", target_user_id: "U2" }, trx);
+    await JankenRecord.create({ id: "m1", user_id: "U1", target_user_id: "U2" }, trx);
     expect(trx.raw.mock.calls[0][0]).toContain("insert into `janken_records`");
     expect(mysql.raw).not.toHaveBeenCalled();
 
-    await JankenRecords.create({ id: "m2", user_id: "U1", target_user_id: "U2" });
+    await JankenRecord.create({ id: "m2", user_id: "U1", target_user_id: "U2" });
     expect(mysql.raw.mock.calls[0][0]).toContain("insert into `janken_records`");
 
     mysql.raw.mockClear();
-    await JankenRecords.update("m1", { elo_change: 3 }, trx);
+    await JankenRecord.update("m1", { elo_change: 3 }, trx);
     expect(trx.raw).toHaveBeenLastCalledWith(
       "update `janken_records` set `elo_change` = ? where `id` = ?",
       [3, "m1"]
@@ -61,13 +61,13 @@ describe("optional trx 傳遞", () => {
     expect(mysql.raw).not.toHaveBeenCalled();
   });
 
-  test("JankenRecords.create 會帶入 source，未給時不送 source（交給 DB 預設 manual）", async () => {
+  test("JankenRecord.create 會帶入 source，未給時不送 source（交給 DB 預設 manual）", async () => {
     const trx = rawTrx();
-    await JankenRecords.create({ id: "m1", user_id: "U1", target_user_id: "U2" }, trx);
+    await JankenRecord.create({ id: "m1", user_id: "U1", target_user_id: "U2" }, trx);
     expect(trx.raw.mock.calls[0][0]).not.toContain("source");
 
-    await JankenRecords.create(
-      { id: "m2", user_id: "U1", target_user_id: "U2", source: JankenRecords.SOURCE.AUTO },
+    await JankenRecord.create(
+      { id: "m2", user_id: "U1", target_user_id: "U2", source: JankenRecord.SOURCE.AUTO },
       trx
     );
     expect(trx.raw.mock.calls[1]).toEqual([

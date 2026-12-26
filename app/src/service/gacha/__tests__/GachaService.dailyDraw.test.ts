@@ -4,7 +4,7 @@ import type configModule from "config";
 import { stones as stonesOf } from "../../../../__tests__/helpers/stones";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
 import type * as GachaServiceModule from "../GachaService";
-import type * as StoneLedgerModule from "../../stone/StoneLedger";
+import type * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 
 process.env["DOTENV_CONFIG_QUIET"] = "true";
 process.env["SUPPRESS_NO_CONFIG_WARNING"] = "true";
@@ -22,13 +22,15 @@ if (!testDatabase.databaseName.startsWith("Princess_wbtest_daily_draw_")) {
 }
 const mysql = testDatabase.mysql;
 jest.mock("../../../util/mysql", () => ({ mysql }));
-jest.mock("../../achievement/AchievementEngine", () => ({
+jest.mock("../../achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
 const config = jest.requireActual<typeof configModule>("config");
 const GachaService = jest.requireActual<typeof GachaServiceModule>("../GachaService");
-const StoneLedger = jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger");
+const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
+  "../../stone/StoneLedgerService"
+);
 const stones = stonesOf(mysql);
 
 jest.setTimeout(90000);
@@ -122,14 +124,14 @@ describe("GachaService.runDailyDraw admission (isolated DB)", () => {
   });
 
   test("a paid draw the player cannot afford is refused, writes nothing, and keeps the quota", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: PICKUP_COST - 1, kind: "daily_quest" });
+    await StoneLedgerService.grant({ userId: ALICE, amount: PICKUP_COST - 1, kind: "daily_quest" });
 
     await expect(GachaService.runDailyDraw(ALICE, { pickup: true })).rejects.toBeInstanceOf(
-      StoneLedger.InsufficientStoneError
+      StoneLedgerService.InsufficientStoneError
     );
 
     await expect(drawCount(ALICE)).resolves.toBe(0);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(PICKUP_COST - 1);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(PICKUP_COST - 1);
     await expect(mysql("signin_ledger").where({ user_id: ALICE })).resolves.toHaveLength(0);
     await expect(mysql("inventory").where({ userId: ALICE })).resolves.toHaveLength(0);
     // The refused draw did not consume today's slot.
@@ -137,12 +139,16 @@ describe("GachaService.runDailyDraw admission (isolated DB)", () => {
   });
 
   test("a paid draw deducts its cost from the 餘額", async () => {
-    await StoneLedger.grant({ userId: ALICE, amount: PICKUP_COST + 100, kind: "daily_quest" });
+    await StoneLedgerService.grant({
+      userId: ALICE,
+      amount: PICKUP_COST + 100,
+      kind: "daily_quest",
+    });
 
     const result = await GachaService.runDailyDraw(ALICE, { pickup: true });
 
     expect(result.godStoneCost).toBe(PICKUP_COST);
-    await expect(StoneLedger.getBalance(ALICE)).resolves.toBe(100 + result.repeatReward);
+    await expect(StoneLedgerService.getBalance(ALICE)).resolves.toBe(100 + result.repeatReward);
   });
 
   test("a player without a user row cannot draw", async () => {

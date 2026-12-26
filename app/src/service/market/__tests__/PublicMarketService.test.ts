@@ -9,9 +9,9 @@ import * as PublicMarketModule from "../../../model/market/PublicMarket";
 import type { NamedListing, PublicMarketRow } from "../../../model/market/PublicMarket";
 import * as GachaPoolModule from "../../../model/gacha/GachaPool";
 import { mysql } from "../../../util/mysql";
-import * as AchievementEngineModule from "../../achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../achievement/AchievementEngineService";
 import * as Service from "../PublicMarketService";
-import * as StoneLedgerModule from "../../stone/StoneLedger";
+import * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 
 jest.mock("../../../model/market/PublicMarket", () => ({
   find: jest.fn(),
@@ -43,14 +43,15 @@ jest.mock("../../../model/inventory/Inventory", () => ({
   deleteUserItem: jest.fn(),
 }));
 
-jest.mock("../../stone/StoneLedger", () => ({
+jest.mock("../../stone/StoneLedgerService", () => ({
   grant: jest.fn(),
   deduct: jest.fn(),
   transfer: jest.fn(),
   getBalance: jest.fn(),
   lockBalance: jest.fn(),
   // The real order: which 餘額 is locked first is part of what these tests pin.
-  inLockOrder: jest.requireActual<typeof StoneLedgerModule>("../../stone/StoneLedger").inLockOrder,
+  inLockOrder: jest.requireActual<typeof StoneLedgerServiceModule>("../../stone/StoneLedgerService")
+    .inLockOrder,
 }));
 
 jest.mock("../../../model/gacha/GachaPool", () => ({
@@ -61,15 +62,15 @@ jest.mock("../../user/ProfileService", () => ({
   resolveDisplayName: jest.fn((id: string) => Promise.resolve(`Name-${id}`)),
 }));
 
-jest.mock("../../achievement/AchievementEngine", () => ({
+jest.mock("../../achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
 
 const PublicMarketModel = jest.mocked(PublicMarketModule);
 const InventoryModel = jest.mocked(InventoryModule);
 const GachaPoolModel = jest.mocked(GachaPoolModule);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const rawQuery: jest.Mock = jest.mocked(mysql.raw);
 
 type BlockContext = Parameters<typeof Service.resolveBlockReason>[0];
@@ -117,8 +118,8 @@ function stubInventoryReads({
     readOrder.push(999);
     return Promise.resolve(balance);
   };
-  StoneLedger.lockBalance.mockImplementation(readBalance);
-  StoneLedger.getBalance.mockImplementation(readBalance);
+  StoneLedgerService.lockBalance.mockImplementation(readBalance);
+  StoneLedgerService.getBalance.mockImplementation(readBalance);
 
   rawQuery.mockImplementation((sql: string, [userId, itemId]: [string, number]) => {
     if (sql !== OWNED_SQL && sql !== LOCKED_OWNED_SQL) {
@@ -141,10 +142,10 @@ beforeEach(() => {
 
   InventoryModel.deleteUserItem.mockResolvedValue(1);
   InventoryModel.create.mockResolvedValue(1);
-  StoneLedger.grant.mockResolvedValue(partial<StoneLedgerModule.GrantResult>({}));
-  StoneLedger.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
-  StoneLedger.getBalance.mockResolvedValue(0);
-  StoneLedger.lockBalance.mockResolvedValue(0);
+  StoneLedgerService.grant.mockResolvedValue(partial<StoneLedgerServiceModule.GrantResult>({}));
+  StoneLedgerService.deduct.mockResolvedValue({ balanceBefore: 0, balanceAfter: 0 });
+  StoneLedgerService.getBalance.mockResolvedValue(0);
+  StoneLedgerService.lockBalance.mockResolvedValue(0);
   GachaPoolModel.find.mockResolvedValue(
     partial<GachaPoolModule.GachaPoolRow>({ ID: 101, Name: "佩可莉ーヌ", Star: "3" })
   );
@@ -154,7 +155,7 @@ beforeEach(() => {
   PublicMarketModel.markSold.mockResolvedValue(1);
   PublicMarketModel.markFulfilled.mockResolvedValue(1);
   PublicMarketModel.markClosed.mockResolvedValue(1);
-  AchievementEngine.evaluate.mockResolvedValue({ unlocked: [] });
+  AchievementEngineService.evaluate.mockResolvedValue({ unlocked: [] });
 });
 
 describe("手續費計算", () => {
@@ -375,7 +376,7 @@ describe("掛賣單", () => {
 
     expect(res).toEqual({ ok: false, code: "INVALID_ORDER_TYPE" });
     expect(PublicMarketModel.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 });
 
@@ -433,15 +434,15 @@ describe("發布收購單", () => {
       expect.anything()
     );
 
-    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith({
       userId: BUYER,
       amount: 1000,
       kind: "public_market_buy_order_reserve",
       ref: 88,
       trx: expect.anything(),
     });
-    expect(StoneLedger.deduct).toHaveBeenCalledTimes(1);
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it("餘額不足回 NOT_ENOUGH_TO_RESERVE，不建單也不扣款", async () => {
@@ -461,7 +462,7 @@ describe("發布收購單", () => {
       shortfall: 700,
     });
     expect(PublicMarketModel.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   it("餘額剛好等於出價可以發布（邊界不能少一塊）", async () => {
@@ -489,7 +490,7 @@ describe("發布收購單", () => {
 
     expect(res).toEqual({ ok: false, code: "ALREADY_OWNED" });
     expect(PublicMarketModel.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   it("同一角色已有開放收購單回 ALREADY_REQUESTED，不重複預扣", async () => {
@@ -506,7 +507,7 @@ describe("發布收購單", () => {
 
     expect(res).toEqual({ ok: false, code: "ALREADY_REQUESTED" });
     expect(PublicMarketModel.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   it("上限是賣單 + 收購單合計：已有 10 筆（含賣單）就不能再發收購單", async () => {
@@ -521,7 +522,7 @@ describe("發布收購單", () => {
 
     expect(res).toMatchObject({ ok: false, code: "LISTING_CAP", myOpenCount: 10, maxOpen: 10 });
     expect(PublicMarketModel.create).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
   });
 
   it("上限查的是合計計數（countOpenByRequester），不是只看賣單", async () => {
@@ -542,7 +543,7 @@ describe("發布收購單", () => {
       order.push("create");
       return Promise.resolve(4242);
     });
-    StoneLedger.deduct.mockImplementation(() => {
+    StoneLedgerService.deduct.mockImplementation(() => {
       order.push("reserve");
       return Promise.resolve({ balanceBefore: 5000, balanceAfter: 4000 });
     });
@@ -550,7 +551,7 @@ describe("發布收購單", () => {
     await Service.createListing(BUYER, { itemId: 101, price: 1000, orderType: "buy" });
 
     expect(order).toEqual(["create", "reserve"]);
-    expect(StoneLedger.deduct).toHaveBeenCalledWith(
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "public_market_buy_order_reserve", ref: 4242 })
     );
   });
@@ -586,7 +587,7 @@ describe("取消委託", () => {
     const res = await Service.cancelListing(42, SELLER);
 
     expect(res).toEqual({ ok: true, listingId: 42 });
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it("收購方取消收購單：同交易內全額退款一次，回 refundedAmount", async () => {
@@ -598,14 +599,14 @@ describe("取消委託", () => {
 
     expect(res).toEqual({ ok: true, listingId: 42, refundedAmount: 8600 });
     // 退全額，不扣手續費 —— 沒成交就不該收費
-    expect(StoneLedger.grant).toHaveBeenCalledWith({
+    expect(StoneLedgerService.grant).toHaveBeenCalledWith({
       userId: BUYER,
       amount: 8600,
       kind: "public_market_buy_order_refund_cancel",
       ref: 42,
       trx: expect.anything(),
     });
-    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
   });
 
   it("收購單的賣方欄位（NULL）不能拿來當發布者：非發布者一律 FORBIDDEN", async () => {
@@ -616,7 +617,7 @@ describe("取消委託", () => {
     const res = await Service.cancelListing(42, SELLER);
 
     expect(res).toEqual({ ok: false, code: "FORBIDDEN" });
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
     expect(PublicMarketModel.markClosed).not.toHaveBeenCalled();
   });
 
@@ -638,7 +639,7 @@ describe("取消委託", () => {
       const res = await Service.cancelListing(42, BUYER);
 
       expect(res).toEqual({ ok: false, code: "NOT_OPEN" });
-      expect(StoneLedger.grant).not.toHaveBeenCalled();
+      expect(StoneLedgerService.grant).not.toHaveBeenCalled();
       expect(PublicMarketModel.markClosed).not.toHaveBeenCalled();
     }
   );
@@ -652,7 +653,7 @@ describe("取消委託", () => {
     const res = await Service.cancelListing(42, BUYER);
 
     expect(res).toEqual({ ok: false, code: "NOT_OPEN" });
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it("查無此單回 NOT_FOUND", async () => {
@@ -680,8 +681,8 @@ describe("購買競態（賣單）", () => {
   }
 
   function expectNoMoneyMoved() {
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
     expect(InventoryModel.deleteUserItem).not.toHaveBeenCalled();
     expect(InventoryModel.create).not.toHaveBeenCalled();
   }
@@ -759,10 +760,10 @@ describe("購買競態（賣單）", () => {
     // 餘額（帳本的 lockBalance）與持有（FOR UPDATE）各一次，兩次都要鎖；
     // 只鎖餘額的話買家仍可能在檢查後才拿到角色。
     // 餘額鎖買賣雙方各一次（賣方稍後入帳）。
-    expect(StoneLedger.lockBalance).toHaveBeenCalledTimes(2);
-    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(BUYER, mysql);
-    expect(StoneLedger.lockBalance).toHaveBeenCalledWith(SELLER, mysql);
-    expect(StoneLedger.getBalance).not.toHaveBeenCalled();
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledTimes(2);
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledWith(BUYER, mysql);
+    expect(StoneLedgerService.lockBalance).toHaveBeenCalledWith(SELLER, mysql);
+    expect(StoneLedgerService.getBalance).not.toHaveBeenCalled();
     expect(lockedOwnedReads()).toHaveLength(1);
   });
 
@@ -784,7 +785,10 @@ describe("購買競態（賣單）", () => {
 
     await Service.purchase(42, BUYER);
 
-    expect(StoneLedger.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([first, second]);
+    expect(StoneLedgerService.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([
+      first,
+      second,
+    ]);
 
     jest.clearAllMocks();
     PublicMarketModel.lockById.mockResolvedValue(openListing({ seller_id: BUYER }));
@@ -792,7 +796,10 @@ describe("購買競態（賣單）", () => {
 
     await Service.purchase(42, SELLER);
 
-    expect(StoneLedger.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([first, second]);
+    expect(StoneLedgerService.lockBalance.mock.calls.map(([userId]) => userId)).toEqual([
+      first,
+      second,
+    ]);
   });
 
   it("鎖序調整不改行為：已持有仍優先於餘額不足回報", async () => {
@@ -825,8 +832,8 @@ describe("購買競態（賣單）", () => {
 
     expect(res).toEqual({ ok: false, code: "SELLER_LOST_ITEM" });
     expect(PublicMarketModel.markClosed).toHaveBeenCalledWith(42, "invalid", expect.anything());
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it("成功成交：買家扣 price、賣家收 price-fee、手續費無人收", async () => {
@@ -844,14 +851,14 @@ describe("購買競態（賣單）", () => {
       balanceAfter: 1400,
     });
 
-    expect(StoneLedger.deduct).toHaveBeenCalledWith({
+    expect(StoneLedgerService.deduct).toHaveBeenCalledWith({
       userId: BUYER,
       amount: 8600,
       kind: "public_market_buy",
       ref: 42,
       trx: expect.anything(),
     });
-    expect(StoneLedger.grant).toHaveBeenCalledWith({
+    expect(StoneLedgerService.grant).toHaveBeenCalledWith({
       userId: SELLER,
       amount: 8170,
       kind: "public_market_sell",
@@ -859,8 +866,8 @@ describe("購買競態（賣單）", () => {
       trx: expect.anything(),
     });
     // 只有這兩筆金流：手續費沒有轉給任何第三方
-    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
-    expect(StoneLedger.deduct).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.deduct).toHaveBeenCalledTimes(1);
   });
 
   it("成交時買家拿到的是基礎星數，不是賣家的升星值", async () => {
@@ -932,15 +939,15 @@ describe("履約收購單（fulfill）", () => {
     );
 
     // 錢：只有履約者入帳，收購方一毛都不再扣（發單時已預扣）
-    expect(StoneLedger.grant).toHaveBeenCalledWith({
+    expect(StoneLedgerService.grant).toHaveBeenCalledWith({
       userId: SELLER,
       amount: 8170,
       kind: "public_market_buy_order_payout",
       ref: 55,
       trx: expect.anything(),
     });
-    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
 
     // 成交要把履約者寫進 seller_id，否則「我的掛單」對不出賣方
     expect(PublicMarketModel.markFulfilled).toHaveBeenCalledWith(55, SELLER, expect.anything());
@@ -952,7 +959,10 @@ describe("履約收購單（fulfill）", () => {
 
     const res = await Service.fulfill(55, SELLER);
 
-    const credited = StoneLedger.grant.mock.calls.reduce((sum, [args]) => sum + args.amount, 0);
+    const credited = StoneLedgerService.grant.mock.calls.reduce(
+      (sum, [args]) => sum + args.amount,
+      0
+    );
     expect(succeeded(res).netProceeds).toBe(950);
     expect(credited).toBe(950);
   });
@@ -984,7 +994,7 @@ describe("履約收購單（fulfill）", () => {
 
     expect(res).toEqual({ ok: false, code: "IS_BUYER" });
     expect(InventoryModel.deleteUserItem).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
     expect(PublicMarketModel.markClosed).not.toHaveBeenCalled();
     expect(PublicMarketModel.markFulfilled).not.toHaveBeenCalled();
   });
@@ -999,8 +1009,8 @@ describe("履約收購單（fulfill）", () => {
     expect(res).toEqual({ ok: false, code: "NOT_OWNED" });
     expect(PublicMarketModel.markClosed).not.toHaveBeenCalled();
     expect(PublicMarketModel.markFulfilled).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
-    expect(StoneLedger.deduct).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.deduct).not.toHaveBeenCalled();
     expect(InventoryModel.create).not.toHaveBeenCalled();
   });
 
@@ -1016,14 +1026,14 @@ describe("履約收購單（fulfill）", () => {
       refundedAmount: 8600,
     });
     expect(PublicMarketModel.markClosed).toHaveBeenCalledWith(55, "invalid", expect.anything());
-    expect(StoneLedger.grant).toHaveBeenCalledWith({
+    expect(StoneLedgerService.grant).toHaveBeenCalledWith({
       userId: BUYER,
       amount: 8600,
       kind: "public_market_buy_order_refund_buyer_owned",
       ref: 55,
       trx: expect.anything(),
     });
-    expect(StoneLedger.grant).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.grant).toHaveBeenCalledTimes(1);
     // 履約者的角色不能被吃掉
     expect(InventoryModel.deleteUserItem).not.toHaveBeenCalled();
   });
@@ -1036,7 +1046,7 @@ describe("履約收購單（fulfill）", () => {
     const res = await Service.fulfill(55, SELLER);
 
     expect(res).toEqual({ ok: false, code: "ALREADY_TAKEN" });
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it.each(["sold", "cancelled", "invalid"] as const)(
@@ -1048,7 +1058,7 @@ describe("履約收購單（fulfill）", () => {
       const res = await Service.fulfill(55, SELLER);
 
       expect(res).toEqual({ ok: false, code: "ALREADY_TAKEN" });
-      expect(StoneLedger.grant).not.toHaveBeenCalled();
+      expect(StoneLedgerService.grant).not.toHaveBeenCalled();
       expect(InventoryModel.deleteUserItem).not.toHaveBeenCalled();
     }
   );
@@ -1063,7 +1073,7 @@ describe("履約收購單（fulfill）", () => {
 
     expect(res).toEqual({ ok: false, code: "WRONG_ORDER_TYPE" });
     expect(InventoryModel.deleteUserItem).not.toHaveBeenCalled();
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 
   it("缺 order_type 的舊資料不會被誤當收購單履約", async () => {
@@ -1102,7 +1112,7 @@ describe("履約收購單（fulfill）", () => {
     await Service.fulfill(55, SELLER);
 
     // fulfill 不讀餘額（買家已預扣），所以這一次就是收購方的持有檢查
-    expect(StoneLedger.lockBalance).not.toHaveBeenCalled();
+    expect(StoneLedgerService.lockBalance).not.toHaveBeenCalled();
     expect(lockedOwnedReads()).toHaveLength(1);
   });
 });
@@ -1506,9 +1516,9 @@ describe("trade_complete 成就結算", () => {
 
     await Service.purchase(42, BUYER);
 
-    expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(2);
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(BUYER, "trade_complete", {});
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(SELLER, "trade_complete", {});
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledTimes(2);
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(BUYER, "trade_complete", {});
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(SELLER, "trade_complete", {});
   });
 
   it("結算發生在 commit 之後：呼叫時 markSold 已經完成", async () => {
@@ -1520,7 +1530,7 @@ describe("trade_complete 成就結算", () => {
       callOrder.push("markSold");
       return Promise.resolve(1);
     });
-    AchievementEngine.evaluate.mockImplementation(() => {
+    AchievementEngineService.evaluate.mockImplementation(() => {
       callOrder.push("evaluate");
       return Promise.resolve({ unlocked: [] });
     });
@@ -1538,7 +1548,7 @@ describe("trade_complete 成就結算", () => {
     const res = await Service.purchase(42, BUYER);
 
     expect(refused(res).code).toBe("ALREADY_TAKEN");
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 
   it("INSUFFICIENT_FUNDS 不結算成就", async () => {
@@ -1548,7 +1558,7 @@ describe("trade_complete 成就結算", () => {
     const res = await Service.purchase(42, BUYER);
 
     expect(refused(res).code).toBe("INSUFFICIENT_FUNDS");
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 
   it("SELLER_LOST_ITEM 雖然改了掛單狀態，仍不算一次交易成就", async () => {
@@ -1560,7 +1570,7 @@ describe("trade_complete 成就結算", () => {
 
     expect(refused(res).code).toBe("SELLER_LOST_ITEM");
     expect(PublicMarketModel.markClosed).toHaveBeenCalledWith(42, "invalid", expect.anything());
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 
   it.each(["ALREADY_OWNED", "IS_SELLER"])("%s 不結算成就", async code => {
@@ -1570,13 +1580,13 @@ describe("trade_complete 成就結算", () => {
     const res = await Service.purchase(42, code === "IS_SELLER" ? SELLER : BUYER);
 
     expect(refused(res).code).toBe(code);
-    expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+    expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
   });
 
   it("成就爆炸不會弄壞已成交的交易（.catch 真的吞得住）", async () => {
     PublicMarketModel.lockById.mockResolvedValue(openListing());
     stubInventoryReads({ balance: 10000 });
-    AchievementEngine.evaluate.mockRejectedValue(new Error("achievement exploded"));
+    AchievementEngineService.evaluate.mockRejectedValue(new Error("achievement exploded"));
 
     const res = await Service.purchase(42, BUYER);
 
@@ -1613,9 +1623,9 @@ describe("trade_complete 成就結算", () => {
 
       await Service.fulfill(55, SELLER);
 
-      expect(AchievementEngine.evaluate).toHaveBeenCalledTimes(2);
-      expect(AchievementEngine.evaluate).toHaveBeenCalledWith(SELLER, "trade_complete", {});
-      expect(AchievementEngine.evaluate).toHaveBeenCalledWith(BUYER, "trade_complete", {});
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledTimes(2);
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(SELLER, "trade_complete", {});
+      expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(BUYER, "trade_complete", {});
     });
 
     it("結算在 commit 之後：markFulfilled 先跑完", async () => {
@@ -1627,7 +1637,7 @@ describe("trade_complete 成就結算", () => {
         callOrder.push("markFulfilled");
         return Promise.resolve(1);
       });
-      AchievementEngine.evaluate.mockImplementation(() => {
+      AchievementEngineService.evaluate.mockImplementation(() => {
         callOrder.push("evaluate");
         return Promise.resolve({ unlocked: [] });
       });
@@ -1640,7 +1650,7 @@ describe("trade_complete 成就結算", () => {
     it("成就爆炸不會回滾已完成的履約", async () => {
       PublicMarketModel.lockById.mockResolvedValue(buyOrder());
       stubInventoryReads({ balance: 0, owns: { [BUYER]: false, [SELLER]: true } });
-      AchievementEngine.evaluate.mockRejectedValue(new Error("achievement exploded"));
+      AchievementEngineService.evaluate.mockRejectedValue(new Error("achievement exploded"));
 
       const res = await Service.fulfill(55, SELLER);
 
@@ -1661,7 +1671,7 @@ describe("trade_complete 成就結算", () => {
       const res = await Service.fulfill(55, code === "IS_BUYER" ? BUYER : SELLER);
 
       expect(refused(res).code).toBe(code);
-      expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+      expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
     });
 
     it("取消收購單不算一次交易成就", async () => {
@@ -1669,7 +1679,7 @@ describe("trade_complete 成就結算", () => {
 
       await Service.cancelListing(55, BUYER);
 
-      expect(AchievementEngine.evaluate).not.toHaveBeenCalled();
+      expect(AchievementEngineService.evaluate).not.toHaveBeenCalled();
     });
   });
 });

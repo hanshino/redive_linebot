@@ -2,7 +2,7 @@ import * as GroupConfigService from "../service/group/GroupConfigService";
 import * as discord from "../util/discord";
 import type { WebhookMessage } from "../util/discord";
 import { avatarUrl } from "../util/flexAsset";
-import { DefaultLogger } from "../util/Logger";
+import { DefaultLogger } from "../util/logger";
 
 /** What this middleware uses of the bot context. */
 interface BotContext {

@@ -1,20 +1,20 @@
 // ATM 轉帳確認：同一筆申請不論被確認幾次都只轉一次。
-import * as AchievementEngine from "../../../service/achievement/AchievementEngine";
-import * as StoneLedgerModule from "../../../service/stone/StoneLedger";
+import * as AchievementEngineService from "../../../service/achievement/AchievementEngineService";
+import * as StoneLedgerServiceModule from "../../../service/stone/StoneLedgerService";
 import { redis as redisClient } from "../../../util/redis";
 import * as MarketController from "../MarketController";
 
-jest.mock("../../../service/stone/StoneLedger", () => {
+jest.mock("../../../service/stone/StoneLedgerService", () => {
   class InsufficientStoneError extends Error {}
   return { transfer: jest.fn(), getBalance: jest.fn(), InsufficientStoneError };
 });
-jest.mock("../../../service/achievement/AchievementEngine", () => ({
+jest.mock("../../../service/achievement/AchievementEngineService", () => ({
   evaluate: jest.fn().mockResolvedValue({ unlocked: [] }),
 }));
-jest.mock("../../achievement/unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
+jest.mock("../../common/unlockNotice", () => ({ notifyUnlocks: jest.fn() }));
 jest.mock("../../../templates/market/Market", () => ({}));
 
-const StoneLedger = jest.mocked(StoneLedgerModule);
+const StoneLedgerService = jest.mocked(StoneLedgerServiceModule);
 const redis = jest.mocked(redisClient);
 
 const SOURCE = "U" + "a".repeat(32);
@@ -39,7 +39,7 @@ describe("MarketController.doTransfer", () => {
     jest.clearAllMocks();
     redis.get.mockResolvedValue(stored);
     redis.del.mockResolvedValue(1);
-    StoneLedger.transfer.mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
+    StoneLedgerService.transfer.mockResolvedValue({ balanceBefore: 1000, balanceAfter: 500 });
   });
 
   test("a confirmed request transfers once and reports success", async () => {
@@ -47,12 +47,12 @@ describe("MarketController.doTransfer", () => {
 
     await confirm(context);
 
-    expect(StoneLedger.transfer).toHaveBeenCalledWith({
+    expect(StoneLedgerService.transfer).toHaveBeenCalledWith({
       fromUserId: SOURCE,
       toUserId: TARGET,
       amount: 500,
     });
-    expect(AchievementEngine.evaluate).toHaveBeenCalledWith(SOURCE, "atm_transfer", {
+    expect(AchievementEngineService.evaluate).toHaveBeenCalledWith(SOURCE, "atm_transfer", {
       amount: 500,
     });
     expect(context.replyText).toHaveBeenCalledWith("message.trade.transfer_money_success");
@@ -66,7 +66,7 @@ describe("MarketController.doTransfer", () => {
 
     await Promise.all([confirm(first), confirm(second)]);
 
-    expect(StoneLedger.transfer).toHaveBeenCalledTimes(1);
+    expect(StoneLedgerService.transfer).toHaveBeenCalledTimes(1);
     expect(first.replyText).toHaveBeenCalledTimes(1);
     expect(second.replyText).not.toHaveBeenCalled();
   });
@@ -77,7 +77,7 @@ describe("MarketController.doTransfer", () => {
     await confirm(context);
 
     expect(redis.del).not.toHaveBeenCalled();
-    expect(StoneLedger.transfer).not.toHaveBeenCalled();
+    expect(StoneLedgerService.transfer).not.toHaveBeenCalled();
   });
 
   test("an expired request does nothing", async () => {
@@ -86,13 +86,13 @@ describe("MarketController.doTransfer", () => {
 
     await confirm(context);
 
-    expect(StoneLedger.transfer).not.toHaveBeenCalled();
+    expect(StoneLedgerService.transfer).not.toHaveBeenCalled();
     expect(context.replyText).not.toHaveBeenCalled();
   });
 
   test("insufficient 餘額 consumes the request", async () => {
-    StoneLedger.transfer.mockRejectedValue(
-      new StoneLedger.InsufficientStoneError({ userId: SOURCE, balance: 0, amount: 500 })
+    StoneLedgerService.transfer.mockRejectedValue(
+      new StoneLedgerService.InsufficientStoneError({ userId: SOURCE, balance: 0, amount: 500 })
     );
     const context = makeContext();
 
@@ -104,7 +104,7 @@ describe("MarketController.doTransfer", () => {
 
   // The transaction may have committed even though the call threw, so the request stays consumed.
   test("an unexpected failure does not put the request back", async () => {
-    StoneLedger.transfer.mockRejectedValue(new Error("connection lost"));
+    StoneLedgerService.transfer.mockRejectedValue(new Error("connection lost"));
     const context = makeContext();
 
     await confirm(context);

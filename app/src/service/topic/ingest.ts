@@ -1,6 +1,6 @@
 // Producer side of the chat word cloud (docs/plans/2026-06-22-topic-heat-keywords-concept.md);
 // aggregation.ts takes the payloads off the queue.
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import { hasId, type BotEvent } from "../system/botEvents/event";

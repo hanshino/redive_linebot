@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import configCatalog from "../../../doc/GroupConfig.json";
 import * as GroupConfigService from "../../service/group/GroupConfigService";
 import { webhook as discordWebhook } from "../../util/discord";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { optionalText } from "../../util/optionalText";
 import { bodyFields } from "../../util/requestBody";
 

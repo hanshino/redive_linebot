@@ -2,7 +2,7 @@
 
 A data-driven trigger that fires when a user sends a text message that @mentions one or more target userIds, optionally also containing specific keywords. Useful for easter-egg achievements like "greet an admin", "touch a specific god", etc.
 
-**Key property**: the trigger logic is generic. All per-achievement data lives in the `condition` JSON column — so a new mention-keyword achievement is just a migration + two lines in `AchievementEngine.ts`. No business-logic wiring needed: `statistics.ts` already dispatches `mention_keyword` for every text message containing `mention.mentionees`.
+**Key property**: the trigger logic is generic. All per-achievement data lives in the `condition` JSON column — so a new mention-keyword achievement is just a migration + two lines in `AchievementEngineService.ts`. No business-logic wiring needed: `statistics.ts` already dispatches `mention_keyword` for every text message containing `mention.mentionees`.
 
 ### Condition schema
 

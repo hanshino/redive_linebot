@@ -4,7 +4,7 @@ import * as JankenAutoMatchmakingService from "../src/service/janken/JankenAutoM
 import type { DailyRunResult } from "../src/service/janken/JankenAutoMatchmakingService";
 import { toUtc8Date } from "../src/util/date";
 import { errorCodeText } from "../src/util/errorInfo";
-import { DefaultLogger } from "../src/util/Logger";
+import { DefaultLogger } from "../src/util/logger";
 
 const TPE_OFFSET_MINUTES = 8 * 60;
 const SCHEDULE_HOUR = 21;

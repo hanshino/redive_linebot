@@ -6,7 +6,7 @@ import * as SponsorshipModule from "../../../model/subscription/Sponsorship";
 import type { SponsorshipRow } from "../../../model/subscription/Sponsorship";
 import * as SponsorshipAuditModule from "../../../model/subscription/SponsorshipAudit";
 import * as UserModelModule from "../../../model/user/User";
-import { DefaultLogger } from "../../../util/Logger";
+import { DefaultLogger } from "../../../util/logger";
 import { mysql } from "../../../util/mysql";
 import * as Service from "../SponsorshipService";
 import * as CouponServiceModule from "../SubscribeCardCouponService";

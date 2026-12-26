@@ -8,7 +8,7 @@ import * as UserModel from "../../../model/user/User";
 import type { Transaction } from "../../../model/queryBuilder";
 import * as JankenRewardService from "../JankenRewardService";
 import * as JankenSeasonService from "../JankenSeasonService";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 
 // config's own `get` cannot be spied on (the property is not configurable), so the module is
 // replaced by one that answers from the real config unless a test says otherwise.
@@ -33,7 +33,7 @@ const trx = pool as Transaction;
 describe("JankenRewardService.payoutSeasonEnd", () => {
   beforeEach(() => {
     jest.restoreAllMocks();
-    jest.spyOn(StoneLedger, "grant").mockResolvedValue({ granted: true, balanceAfter: 0 });
+    jest.spyOn(StoneLedgerService, "grant").mockResolvedValue({ granted: true, balanceAfter: 0 });
   });
 
   it("pays each rank its bucket, in the caller's transaction, and nobody past 50", async () => {
@@ -44,7 +44,9 @@ describe("JankenRewardService.payoutSeasonEnd", () => {
     const result = await JankenRewardService.payoutSeasonEnd(rows, 9, trx);
 
     const paid = new Map(
-      jest.mocked(StoneLedger.grant).mock.calls.map(([grant]) => [grant.userId, grant.amount])
+      jest
+        .mocked(StoneLedgerService.grant)
+        .mock.calls.map(([grant]) => [grant.userId, grant.amount])
     );
     expect(Object.fromEntries(paid)).toEqual({
       U01: 50000,
@@ -55,7 +57,7 @@ describe("JankenRewardService.payoutSeasonEnd", () => {
       U11: 1000,
       U50: 1000,
     });
-    for (const [grant] of jest.mocked(StoneLedger.grant).mock.calls) {
+    for (const [grant] of jest.mocked(StoneLedgerService.grant).mock.calls) {
       expect(grant).toMatchObject({ kind: "janken_season_end_reward", trx });
     }
     expect(result).toEqual({ dryRun: false, paid: 112000 });
@@ -67,7 +69,7 @@ describe("JankenRewardService.payoutSeasonEnd", () => {
     await expect(
       JankenRewardService.payoutSeasonEnd([{ user_id: "U01", rank: 1 }], 9, trx)
     ).resolves.toEqual({ dryRun: true, paid: 0 });
-    expect(StoneLedger.grant).not.toHaveBeenCalled();
+    expect(StoneLedgerService.grant).not.toHaveBeenCalled();
   });
 });
 

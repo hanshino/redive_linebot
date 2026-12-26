@@ -3,13 +3,13 @@ import path from "node:path";
 import { crontab } from "../../config/crontab.config";
 import * as serviceModule from "../../src/service/worldboss/WorldBossSeasonService";
 import type { SettlementResult } from "../../src/service/worldboss/WorldBossSeasonService";
-import { DefaultLogger } from "../../src/util/Logger";
+import { DefaultLogger } from "../../src/util/logger";
 import * as cron from "../WorldBossSeasonSettle";
 
 jest.mock("../../src/service/worldboss/WorldBossSeasonService", () => ({
   settleExpiredSeasons: jest.fn(),
 }));
-jest.mock("../../src/util/Logger", () => ({
+jest.mock("../../src/util/logger", () => ({
   DefaultLogger: {
     info: jest.fn(),
     error: jest.fn(),

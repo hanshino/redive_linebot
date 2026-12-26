@@ -10,7 +10,7 @@ import {
 } from "../../../../__tests__/helpers/worldBossFixture";
 import * as Outbox from "../../../model/janken/JankenAutoMatchOutbox";
 import * as Participant from "../../../model/janken/JankenAutoMatchParticipant";
-import * as JankenRecords from "../../../model/janken/JankenRecords";
+import * as JankenRecord from "../../../model/janken/JankenRecord";
 import * as Service from "../JankenAutoMatchmakingService";
 import type {
   DailyManifest,
@@ -305,7 +305,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(await balance(winner)).toBe((winner === A ? a0 : b0) - 300 + 540);
     expect(await balance(loser)).toBe((loser === A ? a0 : b0) - 300);
 
-    expect(await JankenRecords.find(match.matchId)).toMatchObject({
+    expect(await JankenRecord.find(match.matchId)).toMatchObject({
       source: "auto",
       bet_amount: 300,
       bet_fee: 60,
@@ -343,7 +343,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(await balance(G)).toBe(g0);
     expect(await balance(H)).toBe(h0);
     expect(await ledger(G, "janken_auto_bet")).toHaveLength(0);
-    expect(await JankenRecords.find(match.matchId)).toMatchObject({
+    expect(await JankenRecord.find(match.matchId)).toMatchObject({
       bet_amount: 0,
       source: "auto",
     });
@@ -404,7 +404,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out2.status).toBe("failed");
     expect(codeOf(out2.error)).toBe("AUTHORIZATION_REVOKED");
     expect(await statusesOf(m2.matchId)).toEqual(["failed", "failed"]);
-    expect(await JankenRecords.find(m2.matchId)).toBeUndefined();
+    expect(await JankenRecord.find(m2.matchId)).toBeUndefined();
     expect(await mysql("janken_result").where({ record_id: m2.matchId })).toHaveLength(0);
     expect(await outboxOf(m2.matchId)).toHaveLength(0);
     expect(await balance(C)).toBe(c0);
@@ -433,7 +433,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     try {
       const out = await Service.executeMatch({ matchId: match.matchId, now: NOW });
       expect(out.status).toBe("failed");
-      expect(await JankenRecords.find(match.matchId)).toBeUndefined();
+      expect(await JankenRecord.find(match.matchId)).toBeUndefined();
     } finally {
       await mysql("subscribe_user").where({ user_id: B }).update({ end_at: FAR });
     }
@@ -492,7 +492,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.status).toBe("failed");
     expect(out.attempts).toBe(1); // 非 deadlock 錯誤不重試
     expect(await statusesOf(match.matchId)).toEqual(["failed", "failed"]);
-    expect(await JankenRecords.find(match.matchId)).toBeUndefined();
+    expect(await JankenRecord.find(match.matchId)).toBeUndefined();
     expect(await mysql("janken_result").where({ record_id: match.matchId })).toHaveLength(0);
     expect(await outboxOf(match.matchId)).toHaveLength(0);
     expect(await balance(A)).toBe(a0);
@@ -501,7 +501,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
 
     const again = await Service.executeMatch({ matchId: match.matchId, now: NOW });
     expect(again).toMatchObject({ status: "failed", skipped: true });
-    expect(await JankenRecords.find(match.matchId)).toBeUndefined();
+    expect(await JankenRecord.find(match.matchId)).toBeUndefined();
   });
 
   test("有界重試：deadlock 一次後重跑同一 manifest（同 matchId／同出拳）成功；連續 deadlock 到上限 → failed 無扣款", async () => {
@@ -538,7 +538,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.attempts).toBe(2);
     expect(seen).toHaveLength(2);
     expect(seen[0]).toEqual(seen[1]); // 不重抽
-    expect(await JankenRecords.find(m1.matchId)).toMatchObject({
+    expect(await JankenRecord.find(m1.matchId)).toMatchObject({
       p1_choice: "paper",
       p2_choice: "rock",
     });
@@ -605,7 +605,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.attempts).toBeLessThanOrEqual(Service.EXECUTE_MAX_ATTEMPTS);
     if (holderOutcome === "released") expect(out.attempts).toBe(2); // 執行端是 victim → 真的走了重試
     expect((await ledger(A, "janken_auto_bet")).length).toBe(debitsBefore + 1);
-    const record = present(await JankenRecords.find(match.matchId));
+    const record = present(await JankenRecord.find(match.matchId));
     expect(record).toMatchObject({ p1_choice: "scissors", p2_choice: "paper" });
     expect(record.bet_amount).toBeGreaterThan(0); // 段位上限隨前面測試的 Elo 漂移，不釘死金額
     expect((await balance(A)) + (await balance(B))).toBe(a0 + b0 - record.bet_fee); // 只少手續費
@@ -661,7 +661,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.status).toBe("failed");
     expect(codeOf(out.error)).toBe("AUTHORIZATION_REVOKED");
     expect(await statusesOf(match.matchId)).toEqual(["failed", "failed"]);
-    expect(await JankenRecords.find(match.matchId)).toBeUndefined();
+    expect(await JankenRecord.find(match.matchId)).toBeUndefined();
     expect(await mysql("janken_result").where({ record_id: match.matchId })).toHaveLength(0);
     expect(await outboxOf(match.matchId)).toHaveLength(0);
     expect(await balance(A)).toBe(a0);
@@ -709,7 +709,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
       clock: () => beforeExpiry,
     });
     expect(out.status).toBe("completed");
-    expect(await JankenRecords.find(match.matchId)).toBeDefined();
+    expect(await JankenRecord.find(match.matchId)).toBeDefined();
   });
 
   test("retry 前才過期也應重新判資格：deadlock 觸發重試，第二次 attempt 的 clock 已在到期後 → 該次 attempt 判 failed（不是沿用第一次的舊授權結果）", async () => {
@@ -773,7 +773,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.status).toBe("failed");
     expect(out.attempts).toBe(2);
     expect(codeOf(out.error)).toBe("AUTHORIZATION_REVOKED");
-    expect(await JankenRecords.find(match.matchId)).toBeUndefined();
+    expect(await JankenRecord.find(match.matchId)).toBeUndefined();
     expect(await statusesOf(match.matchId)).toEqual(["failed", "failed"]);
   });
 
@@ -881,7 +881,7 @@ describe("JankenAutoMatchmakingService manifest + execution (isolated DB)", () =
     expect(out.result?.betAmount).toBe(0);
     expect(await balance(P)).toBe(p0);
     expect(await balance(Q)).toBe(q0);
-    expect(await JankenRecords.find(match.matchId)).toMatchObject({
+    expect(await JankenRecord.find(match.matchId)).toMatchObject({
       bet_amount: 0,
       source: "auto",
     });

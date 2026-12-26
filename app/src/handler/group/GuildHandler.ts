@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as GuildService from "../../service/group/GuildService";
-import { DefaultLogger } from "../../util/Logger";
+import { DefaultLogger } from "../../util/logger";
 import { callerOf } from "../../util/sessionProfile";
 
 /** 取得個人群組資料 */

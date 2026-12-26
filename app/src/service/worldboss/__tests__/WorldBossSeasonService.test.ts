@@ -16,7 +16,7 @@ import * as WorldBossSeasonBoss from "../../../model/worldboss/WorldBossSeasonBo
 import type { RosterEntry } from "../../../model/worldboss/WorldBossSeasonBoss";
 import type { Id, Transaction } from "../../../model/queryBuilder";
 import { stub } from "../../../../__tests__/helpers/partial";
-import * as StoneLedger from "../../stone/StoneLedger";
+import * as StoneLedgerService from "../../stone/StoneLedgerService";
 import { createSeasonService, settlementResult } from "../WorldBossSeasonService";
 
 const testDatabase = createWorldBossTestDatabase("season");
@@ -1147,7 +1147,7 @@ describe("WorldBossSeasonService settlement", () => {
     ).resolves.toHaveLength(2);
   });
 
-  test("forced StoneLedger failure rolls back ledger, stones, titles, paid_at, and status", async () => {
+  test("forced StoneLedgerService failure rolls back ledger, stones, titles, paid_at, and status", async () => {
     const fixture = await createActiveFixture({ label: "rollback" });
     const firstUser = owned("rollback_first");
     const secondUser = owned("rollback_second");
@@ -1155,10 +1155,10 @@ describe("WorldBossSeasonService settlement", () => {
       { userId: firstUser, damages: [500] },
       { userId: secondUser, damages: [400] },
     ]);
-    const forced = new Error("forced StoneLedger failure");
+    const forced = new Error("forced StoneLedgerService failure");
     let calls = 0;
-    const actualGrant = StoneLedger.grant;
-    const grantSpy = jest.spyOn(StoneLedger, "grant").mockImplementation(async input => {
+    const actualGrant = StoneLedgerService.grant;
+    const grantSpy = jest.spyOn(StoneLedgerService, "grant").mockImplementation(async input => {
       calls += 1;
       if (calls === 2) throw forced;
       return actualGrant(input);

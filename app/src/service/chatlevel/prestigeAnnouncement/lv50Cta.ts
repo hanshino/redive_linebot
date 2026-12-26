@@ -7,7 +7,7 @@ import {
   featureRow,
   milestoneCard,
   playerName,
-} from "./_shared";
+} from "./shared";
 
 export interface Lv50CTAInput extends AnnouncedPlayer {
   /** Current level (display only, normally 50). */

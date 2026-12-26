@@ -2,23 +2,23 @@
 // 只要從 HTTP 出去的 payload 帶到就算破功。
 import type { Express } from "express";
 import request from "supertest";
-import type { UserSummary } from "../../src/service/achievement/AchievementEngine";
+import type { UserSummary } from "../../src/service/achievement/AchievementEngineService";
 import type { AchievementWithCategory } from "../../src/model/achievement/Achievement";
 import { createApp } from "../helpers/createApp";
 import { partial } from "../helpers/partial";
 import * as AchievementModelModule from "../../src/model/achievement/Achievement";
-import * as AchievementEngineModule from "../../src/service/achievement/AchievementEngine";
+import * as AchievementEngineServiceModule from "../../src/service/achievement/AchievementEngineService";
 
 jest.mock("../../src/model/achievement/Achievement", () => ({
   allWithCategories: jest.fn(),
 }));
-jest.mock("../../src/service/achievement/AchievementEngine", () => ({
+jest.mock("../../src/service/achievement/AchievementEngineService", () => ({
   getUserSummary: jest.fn(),
   getStats: jest.fn(),
 }));
 
 const AchievementModel = jest.mocked(AchievementModelModule);
-const AchievementEngine = jest.mocked(AchievementEngineModule);
+const AchievementEngineService = jest.mocked(AchievementEngineServiceModule);
 
 const SECRET_ROW: AchievementWithCategory = {
   id: 1,
@@ -98,9 +98,9 @@ describe("GET /api/achievements", () => {
 
 describe("GET /api/achievements/user/:userId", () => {
   it("passes through the already-projected summary without private fields", async () => {
-    // getUserSummary 自己就會投影（見 AchievementEngine 測試），
+    // getUserSummary 自己就會投影（見 AchievementEngineService 測試），
     // 這裡確認 controller 沒有在外面又把原始 row 塞回去。
-    AchievementEngine.getUserSummary.mockResolvedValue(
+    AchievementEngineService.getUserSummary.mockResolvedValue(
       partial<UserSummary>({
         total: 1,
         unlocked: 0,
