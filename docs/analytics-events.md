@@ -53,7 +53,7 @@
 | 群組         | `group_config` `group_panel` `group_topics` `my_word_cloud` `set_sender` `battle_done` `battle_reset` `battle_list`                                                                         |
 | 自訂指令     | `order_create` `order_create_keyword` `order_delete` `order_list` `customer_order_hit` `global_order_hit`                                                                                   |
 | 訂閱、兌換   | `subscribe_coupon` `subscribe_coupon_manual` `subscribe_buy` `coupon_use` `auto_settings`                                                                                                   |
-| 其他         | `help` `link` `image_upload` `ai_reset` `bot_greet` `whos_problem`；`ai_conversation`（`result`：`reply` / `silent` 沒回 / `next` 沒處理）                                                  |
+| 其他         | `help` `link` `image_upload` `ai_reset` `bot_greet` `whos_problem`；`ai_conversation`（`result`：`reply` AI 有回 / `empty` 只標記沒打字 / `quota` 額度用完 / `error` 出錯）                 |
 | Bot 進出     | `bot_follow` `bot_unfollow` `bot_join` `bot_leave`                                                                                                                                          |
 
 2026-12 之前的資料不能直接比較：當時所有玩家共用同一個工作階段、按鈕完全沒記，而且指令是看文字比對，群組關掉功能也會算一次。

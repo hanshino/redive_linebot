@@ -290,11 +290,26 @@ export interface LineContextOptions {
 /** What a reply gives back: nothing while replies are batched, LINE's answer after that. */
 export type ReplyResult = Promise<unknown> | undefined;
 
+function sentMessageIds(response: unknown): string[] {
+  if (typeof response !== "object" || response === null || !("sentMessages" in response)) return [];
+  const { sentMessages } = response;
+  if (!Array.isArray(sentMessages)) return [];
+  return sentMessages.flatMap((message: unknown) =>
+    typeof message === "object" &&
+    message !== null &&
+    "id" in message &&
+    typeof message.id === "string"
+      ? [message.id]
+      : []
+  );
+}
+
 export class LineContext extends Context {
   public readonly platform: string = "line";
   private _shouldBatch = true;
   private _isReplied = false;
   private readonly _replyMessages: object[] = [];
+  private readonly _sentListeners: ((messageIds: string[]) => Promise<void>)[] = [];
 
   public constructor({
     client,
@@ -357,6 +372,11 @@ export class LineContext extends Context {
     return this.replyText(text, options);
   }
 
+  /** Runs `listener` after the batched replies are sent, with the ids LINE gave them. */
+  public onReplySent(listener: (messageIds: string[]) => Promise<void>): void {
+    this._sentListeners.push(listener);
+  }
+
   public async handlerDidEnd(): Promise<void> {
     if (!this._shouldBatch) return;
     this._shouldBatch = false;
@@ -365,7 +385,9 @@ export class LineContext extends Context {
     if (replyToken === undefined || replyToken === null || replyToken === "") return;
     // Deliberate difference: let LINE reject >5 messages rather than truncate.
     // Preserve the contract: flushing does not set _isReplied or clear the queue.
-    await this._client.reply(replyToken, this._replyMessages);
+    const response = await this._client.reply(replyToken, this._replyMessages);
+    const messageIds = sentMessageIds(response);
+    for (const listener of this._sentListeners) await listener(messageIds);
   }
 
   /** The profile of whoever caused the event; null when LINE does not say who that is. */

@@ -1,100 +1,114 @@
-import { EMPTY_MENTION_REPLY, createAiResponder, type ChatMessage } from "../aiResponder";
-import type { ConversationEvent, ConversationLog } from "../conversationLog";
-import { partial } from "../../../../__tests__/helpers/partial";
+import {
+  createAiResponder,
+  EMPTY_MENTION_REPLY,
+  ERROR_REPLY,
+  QUOTA_REPLY,
+  type ChatMessage,
+} from "../aiResponder";
+import { EVENT_SCHEMA, type ConversationEvent } from "../conversationLog";
+import type { PromptContext } from "../geminiPrompt";
 
 function makeMessage(overrides: Partial<ChatMessage> = {}): ChatMessage {
   return {
-    groupId: "G1",
+    id: "target",
+    chatId: "G1",
     speakerId: "U1",
     speakerName: "Alice",
     text: "救命",
+    quotedMessageId: undefined,
     ...overrides,
   };
 }
 
-function makeConversationLog(): ConversationLog {
-  const target = partial<ConversationEvent>({
-    id: "target",
-    role: "human",
-    speakerName: "Alice",
-    text: "救命",
-  });
-  return {
-    recordHumanMessage: jest.fn().mockResolvedValue(target),
-    recordSelfReply: jest.fn().mockResolvedValue({ id: "self", role: "self" }),
-    getRecentMessages: jest.fn().mockResolvedValue([{ id: "old", role: "human", text: "舊訊息" }]),
-    buildPromptContext: jest.fn<
-      ReturnType<ConversationLog["buildPromptContext"]>,
-      Parameters<ConversationLog["buildPromptContext"]>
-    >((messages, targetMessage) => ({
-      targetMessage,
-      contextMessages: [...messages],
-    })),
+const earlier: ConversationEvent = {
+  schema: EVENT_SCHEMA,
+  id: "earlier",
+  role: "human",
+  text: "舊訊息",
+  timestamp: new Date().toISOString(),
+};
+
+function setup() {
+  const conversationLog = {
+    recordHumanMessage: jest.fn().mockResolvedValue(undefined),
+    recordSelfReply: jest.fn().mockResolvedValue(undefined),
+    getRecentMessages: jest
+      .fn()
+      .mockResolvedValue([earlier, { ...earlier, id: "target", text: "@布丁 救命" }]),
     reset: jest.fn().mockResolvedValue(undefined),
   };
+  const generateReply = jest
+    .fn<Promise<string>, [PromptContext]>()
+    .mockResolvedValue("可以，先講狀況");
+  const responder = createAiResponder({ conversationLog, geminiClient: { generateReply } });
+  return { conversationLog, generateReply, responder };
 }
 
-describe("AiResponder", () => {
-  it("returns the empty mention reply without calling Gemini", async () => {
-    const conversationLog = makeConversationLog();
-    const geminiClient = { generateReply: jest.fn() };
-    const responder = createAiResponder({ conversationLog, geminiClient });
+describe("respondToMention", () => {
+  it("asks the model with what was said before the mention", async () => {
+    const { generateReply, responder } = setup();
 
-    const result = await responder.respondToMention(makeMessage({ text: "   " }));
-
-    expect(result).toEqual({ action: "reply", text: EMPTY_MENTION_REPLY });
-    expect(conversationLog.recordHumanMessage).not.toHaveBeenCalled();
-    expect(geminiClient.generateReply).not.toHaveBeenCalled();
-  });
-
-  it("records target, asks Gemini with prompt context, and records self reply", async () => {
-    const conversationLog = makeConversationLog();
-    const geminiClient = { generateReply: jest.fn().mockResolvedValue("可以，先講狀況") };
-    const responder = createAiResponder({ conversationLog, geminiClient });
-
-    const result = await responder.respondToMention(makeMessage());
-
-    expect(conversationLog.recordHumanMessage).toHaveBeenCalledWith("G1", {
-      speakerId: "U1",
-      speakerName: "Alice",
-      text: "救命",
-    });
-    expect(conversationLog.buildPromptContext).toHaveBeenCalledWith(
-      [{ id: "old", role: "human", text: "舊訊息" }],
-      expect.objectContaining({ id: "target" })
-    );
-    expect(geminiClient.generateReply).toHaveBeenCalledWith({
-      targetMessage: expect.objectContaining({ id: "target" }),
-      contextMessages: [{ id: "old", role: "human", text: "舊訊息" }],
-    });
-    expect(conversationLog.recordSelfReply).toHaveBeenCalledWith("G1", {
-      speakerName: "布丁",
+    await expect(responder.respondToMention(makeMessage())).resolves.toEqual({
+      result: "reply",
       text: "可以，先講狀況",
     });
-    expect(result).toEqual({ action: "reply", text: "可以，先講狀況" });
+
+    expect(generateReply).toHaveBeenCalledWith({
+      targetMessage: expect.objectContaining({ id: "target", speakerId: "U1", text: "救命" }),
+      contextMessages: [earlier],
+    });
   });
 
-  it("stays silent when Gemini fails", async () => {
-    const conversationLog = makeConversationLog();
-    const geminiClient = { generateReply: jest.fn().mockRejectedValue(new Error("quota")) };
-    const responder = createAiResponder({ conversationLog, geminiClient });
+  it("answers a mention without words with a set line", async () => {
+    const { generateReply, responder } = setup();
 
-    await expect(responder.respondToMention(makeMessage())).resolves.toEqual({ action: "silent" });
-    expect(conversationLog.recordSelfReply).not.toHaveBeenCalled();
+    await expect(responder.respondToMention(makeMessage({ text: "" }))).resolves.toEqual({
+      result: "empty",
+      text: EMPTY_MENTION_REPLY,
+    });
+    expect(generateReply).not.toHaveBeenCalled();
   });
 
-  it("keeps passive logging short and non-blocking", async () => {
-    const conversationLog = makeConversationLog();
-    const responder = createAiResponder({
-      conversationLog,
-      geminiClient: { generateReply: jest.fn() },
-    });
+  it("asks the model about a mention without words that replies to a message", async () => {
+    const { responder } = setup();
 
-    await expect(
-      responder.recordPassiveMessage(makeMessage({ text: "x".repeat(101) }))
-    ).resolves.toEqual({
-      recorded: false,
+    const reply = await responder.respondToMention(
+      makeMessage({ text: "", quotedMessageId: "earlier" })
+    );
+
+    expect(reply.result).toBe("reply");
+  });
+
+  it("answers a long message, shortened", async () => {
+    const { generateReply, responder } = setup();
+
+    await responder.respondToMention(makeMessage({ text: "長".repeat(3000) }));
+
+    expect(generateReply.mock.calls[0]?.[0].targetMessage.text).toHaveLength(1000);
+  });
+
+  it.each([
+    [
+      "the quota is used up",
+      Object.assign(new Error("quota"), { status: 429 }),
+      "quota",
+      QUOTA_REPLY,
+    ],
+    ["the model fails", new Error("timeout"), "error", ERROR_REPLY],
+  ])("says so when %s", async (_case, error, result, text) => {
+    const { generateReply, responder } = setup();
+    generateReply.mockRejectedValue(error);
+
+    await expect(responder.respondToMention(makeMessage())).resolves.toEqual({ result, text });
+  });
+
+  it("says so when the model gives no text", async () => {
+    const { generateReply, responder } = setup();
+    generateReply.mockResolvedValue("");
+
+    await expect(responder.respondToMention(makeMessage())).resolves.toEqual({
+      result: "error",
+      text: ERROR_REPLY,
     });
-    expect(conversationLog.recordHumanMessage).not.toHaveBeenCalled();
   });
 });
