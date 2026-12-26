@@ -1,5 +1,4 @@
 import { MAX_LEVEL } from "../../../seeds/ChatExpUnitSeeder";
-import { getClient } from "../../lib/bot";
 import * as ChatExpUnit from "../../model/chatlevel/ChatExpUnit";
 import * as ChatUserData from "../../model/chatlevel/ChatUserData";
 import * as PrestigeBlessing from "../../model/chatlevel/PrestigeBlessing";
@@ -14,6 +13,7 @@ import * as broadcastQueue from "../../util/broadcastQueue";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
 import * as AchievementEngine from "../achievement/AchievementEngine";
+import { lookUpPlayer } from "../user/ProfileService";
 import * as chatUserState from "./chatUserState";
 import * as TrialEnter from "./prestigeAnnouncement/TrialEnter";
 import { readTrialReward, type TrialReward } from "./trialReward";
@@ -120,16 +120,8 @@ export interface PrestigeStatus {
   readyTrial: TrialName | null;
 }
 
-interface ProfileClient {
-  getGroupMemberProfile: (groupId: string, userId: string) => Promise<unknown>;
-  getUserProfile: (userId: string) => Promise<unknown>;
-}
-
-const lineClient: unknown = getClient("line");
-
 export const PRESTIGE_CAP = 5;
 
-const FALLBACK_NAME = "玩家";
 const DAY_MS = 86_400_000;
 
 // Blessing id → effect category mapping for awakening build combo detection.
@@ -151,36 +143,6 @@ async function resolveLastGroup(userId: string): Promise<string | null> {
   return groupId === "" ? null : groupId;
 }
 
-function canLookUpProfiles(client: unknown): client is ProfileClient {
-  return (
-    typeof client === "object" &&
-    client !== null &&
-    "getGroupMemberProfile" in client &&
-    typeof client.getGroupMemberProfile === "function" &&
-    "getUserProfile" in client &&
-    typeof client.getUserProfile === "function"
-  );
-}
-
-function displayNameOf(profile: unknown): string | null {
-  if (typeof profile !== "object" || profile === null || !("displayName" in profile)) return null;
-  const { displayName } = profile;
-  return typeof displayName === "string" && displayName !== "" ? displayName : null;
-}
-
-async function resolveDisplayName(groupId: string | null, userId: string): Promise<string> {
-  try {
-    if (!canLookUpProfiles(lineClient)) return FALLBACK_NAME;
-    if (groupId !== null) {
-      const name = displayNameOf(await lineClient.getGroupMemberProfile(groupId, userId));
-      if (name !== null) return name;
-    }
-    return displayNameOf(await lineClient.getUserProfile(userId)) ?? FALLBACK_NAME;
-  } catch {
-    return FALLBACK_NAME;
-  }
-}
-
 function deadlineOf(startedAt: Date, trial: PrestigeTrialRow): Date {
   return new Date(startedAt.getTime() + (trial.duration_days || 60) * DAY_MS);
 }
@@ -195,7 +157,7 @@ export async function startTrial(userId: string, trialId: number): Promise<Start
   await chatUserState.invalidate(userId);
 
   const groupId = await resolveLastGroup(userId);
-  const displayName = await resolveDisplayName(groupId, userId);
+  const { displayName } = await lookUpPlayer(userId, groupId);
   const deadline = deadlineOf(now, trial).toISOString().slice(0, 10);
   const flex = TrialEnter.build({
     displayName,
@@ -365,7 +327,7 @@ export async function checkTrialCompletion(
       : await resolveLastGroup(userId);
   const reward = readTrialReward(trial.reward_meta);
   const rewardText = formatTrialReward(reward, trial.display_name);
-  const displayName = await resolveDisplayName(groupId, userId);
+  const { displayName } = await lookUpPlayer(userId, groupId);
   await broadcastQueue.pushEvent(groupId, {
     type: "trial_pass",
     userId,
@@ -397,7 +359,7 @@ export async function prestige(userId: string, blessingId: number): Promise<Pres
   }).catch(() => undefined);
 
   const groupId = await resolveLastGroup(userId);
-  const displayName = await resolveDisplayName(groupId, userId);
+  const { displayName } = await lookUpPlayer(userId, groupId);
   await broadcastQueue.pushEvent(groupId, {
     type: "prestige",
     userId,
