@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { GemIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PageHeader from "@/components/PageHeader";
@@ -36,11 +36,14 @@ export default function Collection() {
         art="pageBag"
         actions={
           stones !== null ? (
-            <p className="flex h-8 items-center gap-1 rounded-full bg-caramel px-3 font-heading text-sm font-bold text-custard tabular-nums dark:bg-currency-bg">
+            <Link
+              to="/stones"
+              aria-label={`女神石 ${stones.toLocaleString()}，看帳本`}
+              className="relative flex h-8 items-center gap-1 rounded-full bg-caramel px-3 font-heading text-sm font-bold text-custard tabular-nums dark:bg-currency-bg transition-opacity outline-none before:absolute before:-inset-1.5 hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               <GemIcon className="size-4" aria-hidden="true" />
-              <span className="sr-only">女神石</span>
               {stones.toLocaleString()}
-            </p>
+            </Link>
           ) : undefined
         }
       />

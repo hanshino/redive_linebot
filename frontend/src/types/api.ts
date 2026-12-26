@@ -111,6 +111,41 @@ export interface InventoryRow {
   headImage: string;
 }
 
+/** GET /api/me/stones — months 由舊到新，沒有進出的月份也在 */
+export interface StoneMonth {
+  /** YYYY-MM */
+  month: string;
+  income: number;
+  spent: number;
+  /** 月底餘額 */
+  balance: number;
+}
+export interface StoneOverview {
+  balance: number;
+  months: StoneMonth[];
+}
+
+/** GET /api/me/stones/:month/categories */
+export interface StoneCategory {
+  key: string;
+  label: string;
+  net: number;
+}
+
+/** GET /api/me/stones/:month/entries — 由新到舊；next 帶回 before 拿下一頁 */
+export interface StoneEntry {
+  id: string;
+  title: string;
+  detail: string | null;
+  amount: number;
+  balanceAfter: number;
+  at: string;
+}
+export interface StoneEntryPage {
+  entries: StoneEntry[];
+  next: string | null;
+}
+
 /** GET /api/inventory/pool（公開） */
 export interface PoolCharacter {
   itemId: number;

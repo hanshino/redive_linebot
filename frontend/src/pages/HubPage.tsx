@@ -62,6 +62,7 @@ function useHubLive(hubKey: SectionHub, loggedIn: boolean) {
       get<TodayPayload>("/api/me/today")
         .then(t => {
           put("/?stamps=1", `本月 ${t.signin?.entries.length ?? 0} 天`);
+          if (t.me) put("/stones", stones(t.me.godStones));
           if (t.me)
             put(
               "/prestige",

@@ -94,6 +94,20 @@ export async function getById(id: Id, trx?: Executor | null): Promise<NamedListi
  * 兩個人同時打進來時第二個會卡在這裡直到第一個 commit，
  * 之後讀到的 status 已是 sold，於是拿到 ALREADY_TAKEN。
  */
+/** The character each of these listings is about; null once it has left the pool. */
+export async function listCharacterNames(
+  ids: readonly number[],
+  trx?: Executor | null
+): Promise<{ id: Id; name: string | null }[]> {
+  if (ids.length === 0) return [];
+  return await queryBuilder(trx)
+    .selectFrom("public_market")
+    .leftJoin("gacha_pool", "gacha_pool.ID", "public_market.item_id")
+    .select(["public_market.id as id", "gacha_pool.Name as name"])
+    .where("public_market.id", "in", ids)
+    .execute();
+}
+
 export async function lockById(id: Id, trx: Executor): Promise<PublicMarketRow | undefined> {
   return await queryBuilder(trx)
     .selectFrom("public_market")

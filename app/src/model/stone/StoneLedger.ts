@@ -3,7 +3,7 @@
 //
 // Only src/service/stone/StoneLedger may call the functions that write or lock: it holds the rules
 // (餘額 lock, once-only grants, never below zero). Going around it breaks the 帳本.
-import { sql, type Insertable, type RawBuilder } from "kysely";
+import { sql, type Insertable, type RawBuilder, type Selectable } from "kysely";
 import { queryBuilder, type Executor, type Id } from "../queryBuilder";
 import type { StoneLedgerEntry } from "../schema.generated";
 
@@ -119,6 +119,62 @@ export async function sumByKind(
     .where("created_at", "<", end)
     .groupBy("kind")
     .execute();
+}
+
+export interface MonthFlow {
+  /** YYYY-MM */
+  month: string;
+  income: Amount;
+  spent: Amount;
+}
+
+/** What came in and went out each month that has a 分錄, oldest first. */
+export async function flowByMonth(userId: string, trx?: Executor | null): Promise<MonthFlow[]> {
+  return await rowsOf(
+    sql<MonthFlow>`SELECT DATE_FORMAT(created_at, '%Y-%m') AS month,
+              SUM(GREATEST(amount, 0)) AS income,
+              SUM(GREATEST(-amount, 0)) AS spent
+         FROM stone_ledger_entry
+        WHERE user_id = ${userId}
+        GROUP BY month
+        ORDER BY month`,
+    trx
+  );
+}
+
+export type EntryRow = Pick<
+  Selectable<StoneLedgerEntry>,
+  "id" | "amount" | "balance_after" | "kind" | "ref" | "note" | "created_at"
+>;
+
+export interface EntryQuery {
+  /** inclusive */
+  start: Date;
+  /** exclusive */
+  end: Date;
+  /** Only these 種類, or with `except` every other one. */
+  kinds?: { list: readonly string[]; except: boolean } | undefined;
+  /** Only 分錄 older than this one. */
+  before?: Id | undefined;
+  limit: number;
+}
+
+/** A player's 分錄, newest first. Zero amounts moved nothing and are left out. */
+export async function listEntries(
+  userId: string,
+  { start, end, kinds, before, limit }: EntryQuery,
+  trx?: Executor | null
+): Promise<EntryRow[]> {
+  let query = queryBuilder(trx)
+    .selectFrom("stone_ledger_entry")
+    .select(["id", "amount", "balance_after", "kind", "ref", "note", "created_at"])
+    .where("user_id", "=", userId)
+    .where("created_at", ">=", start)
+    .where("created_at", "<", end)
+    .where("amount", "<>", 0);
+  if (kinds) query = query.where("kind", kinds.except ? "not in" : "in", kinds.list);
+  if (before !== undefined) query = query.where("id", "<", before);
+  return await query.orderBy("id", "desc").limit(limit).execute();
 }
 
 // --- Reconciliation (src/service/stone/StoneLedgerReconciliation): read-only whole-table checks. ---

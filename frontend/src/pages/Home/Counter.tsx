@@ -40,9 +40,13 @@ export default function Counter({ me, name, pictureUrl, now, className }: Props)
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-heading text-lg font-black">{name}</span>
-            <span className="shrink-0 rounded-full bg-custard/15 px-2.5 py-0.5 font-heading text-sm font-bold text-custard">
+            <Link
+              to="/stones"
+              aria-label={`女神石 ${me.godStones.toLocaleString()}，看帳本`}
+              className="relative shrink-0 rounded-full bg-custard/15 px-2.5 py-0.5 font-heading text-sm font-bold text-custard transition-colors outline-none before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-custard/25 focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               ◆{me.godStones.toLocaleString()}
-            </span>
+            </Link>
           </div>
           <p className="font-heading leading-none">
             <span className="text-3xl font-black text-custard">Lv.{me.level}</span>
