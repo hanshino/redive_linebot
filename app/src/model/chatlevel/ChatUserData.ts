@@ -2,7 +2,7 @@ import { sql, type Selectable, type Updateable } from "kysely";
 import { queryBuilder, type Executor } from "../queryBuilder";
 import type { ChatUserData as ChatUserDataTable } from "../schema.generated";
 
-export const TABLE = "chat_user_data";
+const TABLE = "chat_user_data";
 
 export type ChatUserDataRow = Selectable<ChatUserDataTable>;
 export type ChatUserDataChanges = Omit<Updateable<ChatUserDataTable>, "user_id">;

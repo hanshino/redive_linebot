@@ -131,19 +131,6 @@ export async function getUnlockRank(
     .execute();
 }
 
-/** Takes the given achievements away from every player. @returns how many unlocks were deleted */
-export async function deleteUnlocksOf(
-  achievementIds: readonly number[],
-  trx?: Executor | null
-): Promise<number> {
-  if (achievementIds.length === 0) return 0;
-  const result = await queryBuilder(trx)
-    .deleteFrom("user_achievements")
-    .where("achievement_id", "in", achievementIds)
-    .executeTakeFirstOrThrow();
-  return Number(result.numDeletedRows);
-}
-
 /** How many players unlocked more than `count` achievements. */
 export async function countUsersWithMoreThan(
   count: number,

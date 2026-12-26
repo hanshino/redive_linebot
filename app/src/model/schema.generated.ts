@@ -133,28 +133,6 @@ export interface AchievementUserLock {
   user_id: string;
 }
 
-export interface AdMessage {
-  created_at: Generated<Date>;
-  id: Generated<number>;
-  /**
-   * 消息内容
-   */
-  message: Json;
-  /**
-   * 發送者圖像
-   */
-  sender_iconUrl: string | null;
-  /**
-   * 發送者名稱
-   */
-  sender_name: string | null;
-  /**
-   * 廣告標題
-   */
-  title: string;
-  updated_at: Generated<Date>;
-}
-
 export interface Admin {
   ID: Generated<number>;
   privilege: string;
@@ -371,13 +349,6 @@ export interface ChatUserData {
   user_id: string;
 }
 
-export interface ChatUserDataLegacySnapshot {
-  experience: Generated<number>;
-  id: number;
-  modify_date: Generated<Date>;
-  rank: Generated<number>;
-}
-
 export interface CouponCode {
   /**
    * 兌換碼
@@ -589,14 +560,6 @@ export interface GachaRecordDetail {
    * LINE User ID（冗餘，避免查詢時多次 join）
    */
   user_id: string;
-}
-
-export interface GameVersion {
-  created_at: Generated<Date>;
-  hash: string;
-  server: Generated<"jp" | "tw">;
-  truth_version: string;
-  updated_at: Generated<Date>;
 }
 
 export interface GlobalOrders {
@@ -1071,26 +1034,6 @@ export interface PrestigeTrials {
   updated_at: Generated<Date>;
 }
 
-export interface PrincessUid {
-  background: string | null;
-  /**
-   * 新增時間
-   */
-  createDTM: Generated<Date>;
-  /**
-   * 遊戲伺服器，1:美食殿堂、2:真步真步王國、3:破曉之星、4:小小甜心
-   */
-  server: number;
-  /**
-   * 公主連結ID
-   */
-  uid: string;
-  /**
-   * Line使用者ID
-   */
-  userId: string;
-}
-
 export interface PublicMarket {
   /**
    * 買家 LINE userId，成交才有值
@@ -1188,20 +1131,6 @@ export interface RaceRunner {
   stamina: Generated<number>;
   status: Generated<"normal" | "slowed" | "stunned">;
   updated_at: Generated<Date>;
-}
-
-export interface SigninDays {
-  created_at: Generated<Date>;
-  /**
-   * 最後簽到時間
-   */
-  last_signin_at: Date;
-  /**
-   * 累計簽到天數
-   */
-  sum_days: Generated<number>;
-  updated_at: Generated<Date>;
-  user_id: string;
 }
 
 export interface SigninLedger {
@@ -1834,7 +1763,6 @@ export interface DB {
   achievement_tracked_migration: AchievementTrackedMigration;
   achievement_user_lock: AchievementUserLock;
   achievements: Achievements;
-  ad_message: AdMessage;
   admin: Admin;
   auto_gacha_job_log: AutoGachaJobLog;
   auto_world_boss_job_log: AutoWorldBossJobLog;
@@ -1843,7 +1771,6 @@ export interface DB {
   chat_exp_events: ChatExpEvents;
   chat_exp_unit: ChatExpUnit;
   chat_user_data: ChatUserData;
-  chat_user_data_legacy_snapshot: ChatUserDataLegacySnapshot;
   coupon_code: CouponCode;
   coupon_used_history: CouponUsedHistory;
   customer_order: CustomerOrder;
@@ -1857,7 +1784,6 @@ export interface DB {
   gacha_pool: GachaPool;
   gacha_record: GachaRecord;
   gacha_record_detail: GachaRecordDetail;
-  game_version: GameVersion;
   global_orders: GlobalOrders;
   god_stone_shop: GodStoneShop;
   guild: Guild;
@@ -1885,14 +1811,12 @@ export interface DB {
   player_equipment: PlayerEquipment;
   prestige_blessings: PrestigeBlessings;
   prestige_trials: PrestigeTrials;
-  princess_uid: PrincessUid;
   public_market: PublicMarket;
   race: Race;
   race_bet: RaceBet;
   race_character: RaceCharacter;
   race_event: RaceEvent;
   race_runner: RaceRunner;
-  signin_days: SigninDays;
   signin_ledger: SigninLedger;
   sponsorship: Sponsorship;
   sponsorship_audit: SponsorshipAudit;
