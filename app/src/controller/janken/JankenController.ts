@@ -2,6 +2,7 @@ import * as JankenMatchService from "../../service/janken/JankenMatchService";
 import type { SettledOutcome } from "../../service/janken/JankenMatchService";
 import * as JankenStandingsService from "../../service/janken/JankenStandingsService";
 import * as jankenTemplate from "../../templates/janken/Janken";
+import { avatarUrl } from "../../util/flexAsset";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import { memberProfile, memberProfileOrNull } from "../group/lineProfiles";
@@ -60,7 +61,6 @@ interface ArenaPayload {
 }
 
 const baseUrl = `https://${String(process.env["APP_DOMAIN"])}`;
-const DEFAULT_ICON_URL = "https://i.imgur.com/469kcyB.png";
 const UNKNOWN_PLAYER = "未知玩家";
 const bountySender: Sender = {
   name: "懸賞官",
@@ -142,8 +142,8 @@ async function duel(context: CommandContext): Promise<void> {
   const targetDisplayName = targetProfile?.displayName ?? UNKNOWN_PLAYER;
 
   const pkBubble = jankenTemplate.generateDuelCard({
-    p1IconUrl: textOr(pictureUrl, DEFAULT_ICON_URL),
-    p2IconUrl: targetProfile?.pictureUrl ?? DEFAULT_ICON_URL,
+    p1IconUrl: avatarUrl(pictureUrl),
+    p2IconUrl: avatarUrl(targetProfile?.pictureUrl),
     p1Uid: userId,
     p2Uid: targetUserId,
     uuid: started.matchId,
@@ -280,7 +280,7 @@ async function holdingChallenge(context: CommandContext): Promise<void> {
   const holderBubble = jankenTemplate.generateArenaCard({
     userId,
     groupId,
-    iconUrl: textOr(pictureUrl, DEFAULT_ICON_URL),
+    iconUrl: avatarUrl(pictureUrl),
     title,
     baseUrl,
   });

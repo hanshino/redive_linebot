@@ -3,7 +3,7 @@ import * as GachaPoolService from "../../service/gacha/GachaPoolService";
 import * as GachaService from "../../service/gacha/GachaService";
 import type { DailyDrawResult } from "../../service/gacha/GachaService";
 import * as StoneLedger from "../../service/stone/StoneLedger";
-import { genActionBubble, getLiffUri } from "../../templates/common";
+import { genEntryCard, getLiffUri } from "../../templates/common";
 import * as GachaTemplate from "../../templates/gacha/Gacha";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
@@ -30,12 +30,11 @@ interface GachaProps {
 
 /** 檢視自己的轉蛋包包 */
 export async function showGachaBag(context: BotContext): Promise<void> {
-  const bubble = genActionBubble({
-    icon: "🎁",
+  const bubble = genEntryCard({
+    art: "pageBag.png",
     title: "轉蛋包包",
     subtitle: "管理你的抽卡紀錄",
     url: getLiffUri("tall", "/bag"),
-    theme: "indigo",
     cta: "開啟包包",
   });
 

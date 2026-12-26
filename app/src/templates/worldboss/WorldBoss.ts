@@ -1,5 +1,21 @@
+import { flexAsset } from "../../util/flexAsset";
+import {
+  card,
+  chip,
+  column,
+  heading,
+  note,
+  openUri,
+  panel,
+  primaryButton,
+  progressBar,
+  rich,
+  row,
+  secondaryButton,
+  span,
+} from "../../util/flexKit";
 import type { FlexNode } from "../common";
-import { HERO_SURFACE, PALETTE } from "../common/theme";
+import { CHERRY, STAGE, STAGE_VEIL, SUCCESS } from "../common/theme";
 
 /** The boss as the season snapshot holds it. */
 interface BossCard {
@@ -50,50 +66,13 @@ const MAX_IMAGE_URL_LENGTH = 2000;
 const MIN_HP_BAR_PERCENT = 2;
 
 /**
- * "戰報卡" palette. The stage surface and its text come from HERO_SURFACE so every dark
- * "arena" card (janken / race / world boss) shares one background. The remaining values
- * are alpha / state colors that only this template consumes, so they stay here.
- */
-const C = {
-  surface: HERO_SURFACE.bg,
-  text: HERO_SURFACE.text,
-  textMuted: HERO_SURFACE.textMuted,
-  textFaint: HERO_SURFACE.textMuted,
-  white: PALETTE.white,
-
-  chipBg: "#000000A6",
-  scrimEnd: `${HERO_SURFACE.bg}00`,
-  clearedVeil: `${HERO_SURFACE.bg}D9`,
-
-  cleared: "#34D399",
-  clearedStampBg: "#04170FA6",
-  clearedPanelBg: "#0E2D1FCC",
-  clearedPanelBorder: "#1E5E42",
-  clearedPanelMuted: "#6E8A7E",
-
-  track: "#FFFFFF14",
-  outline: "#FFFFFF29",
-
-  attack: PALETTE.red600,
-  skill: "#273246",
-  link: "#8CC6FF",
-  stripEnd: PALETTE.amber500,
-};
-
-/**
- * HP tiers double as the card's status read: green is safe, amber is halfway, rose is
+ * HP tiers double as the card's status read: green is safe, yellow is halfway, cherry is
  * nearly down. The lowest tier also covers 0% on a boss that is still alive (a rounding
  * artefact on a huge HP pool).
  */
-const HP_TIERS = {
-  high: { text: PALETTE.green400, from: PALETTE.green700, to: PALETTE.green400 },
-  middle: { text: PALETTE.amber400, from: PALETTE.caramel600, to: PALETTE.amber400 },
-  low: { text: PALETTE.rose400, from: PALETTE.rose800, to: PALETTE.rose400 },
-};
-
-function hpTier(percent: number): { text: string; from: string; to: string } {
-  if (percent > 60) return HP_TIERS.high;
-  return percent > 30 ? HP_TIERS.middle : HP_TIERS.low;
+function hpColor(percent: number): string {
+  if (percent > 60) return SUCCESS.onStage;
+  return percent > 30 ? STAGE.accent : CHERRY.onStage;
 }
 
 function formatNumber(value: bigint): string {
@@ -166,299 +145,94 @@ function validateRound(round: RoundCard): Hp {
   return { maxHp, currentHp };
 }
 
-/** Bottom-up scrim so the boss name stays legible over any artwork. */
-function heroScrim(): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
-    position: "absolute",
-    offsetStart: "0px",
-    offsetEnd: "0px",
-    offsetBottom: "0px",
-    height: "64%",
-    background: {
-      type: "linearGradient",
-      angle: "0deg",
-      startColor: C.surface,
-      endColor: C.scrimEnd,
-    },
-    contents: [],
-  };
-}
-
-/** Cycle + slot badge, pinned top-left. `flex: 0` keeps the pill hugging its label. */
-function heroChip(label: string): FlexNode {
-  return {
-    type: "box",
-    layout: "horizontal",
-    position: "absolute",
-    offsetTop: "8px",
-    offsetStart: "8px",
-    offsetEnd: "8px",
-    contents: [
-      {
-        type: "box",
-        layout: "vertical",
-        flex: 0,
-        backgroundColor: C.chipBg,
-        cornerRadius: "4px",
-        paddingTop: "3px",
-        paddingBottom: "3px",
-        paddingStart: "7px",
-        paddingEnd: "7px",
-        contents: [{ type: "text", text: label, size: "xs", color: C.white }],
-      },
-      { type: "filler" },
-    ],
-  };
-}
-
-function heroName(name: string): FlexNode {
-  return {
-    type: "text",
-    text: name,
-    position: "absolute",
-    offsetStart: "12px",
-    offsetEnd: "12px",
-    offsetBottom: "8px",
-    size: "xl",
-    weight: "bold",
-    color: C.white,
-  };
-}
-
+/** Over the art of a cleared boss: Flex images have no opacity, so a real box dims it. */
 function clearedStamp(): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
+  return column([row([chip("已擊破", SUCCESS.onStage, STAGE.inset)])], {
     position: "absolute",
-    offsetTop: "0px",
-    offsetBottom: "0px",
-    offsetStart: "0px",
-    offsetEnd: "0px",
+    width: "100%",
+    height: "100%",
     justifyContent: "center",
     alignItems: "center",
-    contents: [
-      {
-        type: "box",
-        layout: "vertical",
-        borderWidth: "2px",
-        borderColor: C.cleared,
-        cornerRadius: "4px",
-        backgroundColor: C.clearedStampBg,
-        paddingTop: "7px",
-        paddingBottom: "7px",
-        paddingStart: "16px",
-        paddingEnd: "16px",
-        contents: [{ type: "text", text: "已擊破", size: "md", weight: "bold", color: C.cleared }],
-      },
-    ],
-  };
+    backgroundColor: STAGE_VEIL,
+  });
 }
 
 /**
  * Boss art comes from the season snapshot (`round.image`), never the live catalog,
- * so a bubble always shows the boss as it was when the season opened. The cycle label
- * and boss name ride on top of the art; when the url is unusable the whole hero is
- * dropped and `bodyTitle` carries them instead.
+ * so a bubble always shows the boss as it was when the season opened.
  */
-function bossHero({
-  image,
-  cleared,
-  label,
-  name,
-}: Pick<BossCard, "image" | "name"> & { cleared: boolean; label: string }): FlexNode | null {
+function bossHero(image: unknown, cleared: boolean): FlexNode | null {
   const url = httpsImageUrl(image);
   if (url === null) return null;
-
-  return {
-    type: "box",
-    layout: "vertical",
-    paddingAll: "none",
-    contents: [
+  return column(
+    [
       { type: "image", url, size: "full", aspectRatio: "20:13", aspectMode: "cover" },
-      // Flex images have no opacity property, so a cleared boss is dimmed by a real box.
-      ...(cleared
-        ? [
-            {
-              type: "box",
-              layout: "vertical",
-              position: "absolute",
-              width: "100%",
-              height: "100%",
-              backgroundColor: C.clearedVeil,
-              contents: [],
-            },
-          ]
-        : []),
-      heroScrim(),
-      heroChip(label),
-      heroName(name),
       ...(cleared ? [clearedStamp()] : []),
     ],
-  };
+    { paddingAll: "none" }
+  );
 }
 
-/** Fallback header for bubbles that lost their hero to an unusable snapshot url. */
-function bodyTitle(label: string, name: string): FlexNode[] {
-  return [
-    { type: "text", text: label, size: "xs", color: C.textMuted },
-    {
-      type: "text",
-      text: name,
-      size: "xl",
-      weight: "bold",
-      color: C.text,
-      wrap: true,
-      margin: "xs",
-    },
-  ];
-}
-
-function hpBlock({ currentHp, maxHp, percent }: Hp & { percent: number }): FlexNode {
-  const tier = hpTier(percent);
-
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "box",
-        layout: "horizontal",
-        alignItems: "flex-end",
-        contents: [
-          {
-            type: "text",
-            size: "3xl",
-            weight: "bold",
-            flex: 0,
-            contents: [
-              {
-                type: "span",
-                text: String(percent),
-                size: "3xl",
-                weight: "bold",
-                color: tier.text,
-              },
-              { type: "span", text: "%", size: "sm", weight: "bold", color: tier.text },
+function hpBlock({ currentHp, maxHp }: Hp): FlexNode {
+  const percent = roundedPercent(currentHp, maxHp);
+  const color = hpColor(percent);
+  return column(
+    [
+      row(
+        [
+          rich(
+            [
+              span(String(percent), { size: "3xl", weight: "bold", color }),
+              span("%", { size: "sm", weight: "bold", color }),
             ],
-          },
-          {
-            type: "text",
-            text: `${formatNumber(currentHp)}\n/ ${formatNumber(maxHp)}`,
-            size: "xs",
-            color: C.textFaint,
+            "stage",
+            { flex: 0 }
+          ),
+          note(`${formatNumber(currentHp)}\n/ ${formatNumber(maxHp)}`, "stage", {
             align: "end",
             gravity: "bottom",
-            wrap: true,
             flex: 1,
-          },
+          }),
         ],
-      },
-      {
-        type: "box",
-        layout: "vertical",
-        height: "14px",
-        cornerRadius: "7px",
-        backgroundColor: C.track,
-        margin: "md",
-        contents: [
-          {
-            type: "box",
-            layout: "vertical",
-            width: `${String(Math.max(percent, MIN_HP_BAR_PERCENT))}%`,
-            height: "14px",
-            cornerRadius: "7px",
-            background: {
-              type: "linearGradient",
-              angle: "90deg",
-              startColor: tier.from,
-              endColor: tier.to,
-            },
-            backgroundColor: tier.from,
-            contents: [],
-          },
-        ],
-      },
+        { alignItems: "flex-end" }
+      ),
+      progressBar(Math.max(percent, MIN_HP_BAR_PERCENT), "stage", color),
     ],
-  };
+    { spacing: "sm" }
+  );
 }
 
 function clearedPanel(maxHp: bigint): FlexNode {
-  return {
-    type: "box",
-    layout: "horizontal",
-    alignItems: "center",
-    backgroundColor: C.clearedPanelBg,
-    borderWidth: "1px",
-    borderColor: C.clearedPanelBorder,
-    cornerRadius: "6px",
-    paddingTop: "9px",
-    paddingBottom: "9px",
-    paddingStart: "11px",
-    paddingEnd: "11px",
-    contents: [
-      { type: "text", text: "✓ 討伐完成", size: "sm", weight: "bold", color: C.cleared, flex: 0 },
-      {
-        type: "text",
-        text: `0 / ${formatNumber(maxHp)}`,
-        size: "xs",
-        color: C.clearedPanelMuted,
-        align: "end",
-        gravity: "center",
-        flex: 1,
-      },
+  return panel(
+    [
+      row([
+        heading("✓ 討伐完成", "stage", { color: SUCCESS.onStage, flex: 0 }),
+        note(`0 / ${formatNumber(maxHp)}`, "stage", { align: "end", gravity: "center", flex: 1 }),
+      ]),
     ],
-  };
+    "stage"
+  );
 }
 
-function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode | null {
+function pendingEffectsRow({ banner, seal }: PendingEffects): FlexNode[] {
   const labels = [
-    { label: "鼓舞", count: banner },
-    { label: "魔力刻印", count: seal },
+    { name: "鼓舞", count: banner },
+    { name: "魔力刻印", count: seal },
   ]
     .filter(({ count }) => count > 0)
-    .map(({ label, count }) => `${label} ×${String(count)}`);
-  return labels.length > 0
-    ? { type: "text", text: `待接力：${labels.join("、")}`, size: "xs", color: C.textMuted }
-    : null;
-}
-
-/** A `link` button has no border of its own, so an outline box supplies one. */
-function outlineButton(label: string, uri: string): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
-    borderWidth: "1px",
-    borderColor: C.outline,
-    cornerRadius: "6px",
-    contents: [
-      {
-        type: "button",
-        style: "link",
-        color: C.link,
-        height: "sm",
-        action: { type: "uri", label, uri },
-      },
-    ],
-  };
+    .map(({ name, count }) => `${name} ×${String(count)}`);
+  return labels.length > 0 ? [note(`待接力：${labels.join("、")}`, "stage")] : [];
 }
 
 // Only one attack action exists in the UI. The postback still sends attackType:
 // "skill" — the backend keeps accepting the retired "standard" value purely so old
 // Flex cards already sitting in LINE chat history don't silently stop responding.
-function attackRow(roundId: RoundCard["id"]): FlexNode {
-  return {
-    type: "button",
-    style: "primary",
-    color: C.attack,
-    height: "sm",
-    action: {
-      type: "postback",
-      label: "⚔️ 攻擊",
-      data: JSON.stringify({ action: "worldBossAttack", roundId, attackType: "skill" }),
-    },
-  };
+function attackButton(roundId: RoundCard["id"]): FlexNode {
+  return primaryButton("⚔️ 攻擊", {
+    type: "postback",
+    label: "⚔️ 攻擊",
+    data: JSON.stringify({ action: "worldBossAttack", roundId, attackType: "skill" }),
+  });
 }
 
 /**
@@ -476,75 +250,29 @@ export function generateBattleStatusBubble({
   liffUri,
   attackEnabled = false,
 }: BattleStatusCard): FlexNode {
-  const { maxHp, currentHp } = validateRound(round);
-  const hpPercent = roundedPercent(currentHp, maxHp);
+  const hp = validateRound(round);
   const description = truncateUtf8(boss.description, MAX_BOSS_DESCRIPTION_BYTES);
-  const cleared = currentHp === 0n || Boolean(round.cleared_at);
-  const label = `第 ${String(round.cycle_no)} 輪 · ${String(boss.position)} 號`;
-  const hero = bossHero({ image: boss.image, cleared, label, name: boss.name });
-  const boardUri = worldBossUri(liffUri);
-  const pendingEffects =
-    !cleared && round.pending_effects ? pendingEffectsRow(round.pending_effects) : null;
+  const cleared = hp.currentHp === 0n || Boolean(round.cleared_at);
+  const hero = bossHero(boss.image, cleared);
+  const board = secondaryButton(
+    "開啟戰況板",
+    openUri("開啟戰況板", worldBossUri(liffUri)),
+    "stage"
+  );
 
-  return {
-    type: "bubble",
+  return card({
+    ground: "stage",
     size: "kilo",
-    styles: {
-      body: { backgroundColor: C.surface },
-      footer: { backgroundColor: C.surface, separator: false },
-    },
+    title: boss.name,
+    aside: `第 ${String(round.cycle_no)} 輪 · ${String(boss.position)} 號`,
     ...(hero ? { hero } : {}),
-    body: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: C.surface,
-      paddingAll: "12px",
-      paddingBottom: "16px",
-      spacing: "lg",
-      contents: [
-        ...(hero
-          ? []
-          : [{ type: "box", layout: "vertical", contents: bodyTitle(label, boss.name) }]),
-        ...(description !== ""
-          ? [
-              {
-                type: "text",
-                text: description,
-                size: "xs",
-                color: C.textMuted,
-                wrap: true,
-                maxLines: 2,
-              },
-            ]
-          : []),
-        cleared ? clearedPanel(maxHp) : hpBlock({ currentHp, maxHp, percent: hpPercent }),
-        ...(pendingEffects ? [pendingEffects] : []),
-      ],
-    },
-    footer: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: C.surface,
-      paddingTop: "8px",
-      paddingBottom: "12px",
-      paddingStart: "12px",
-      paddingEnd: "12px",
-      spacing: "sm",
-      contents:
-        !cleared && attackEnabled
-          ? [
-              attackRow(round.id),
-              {
-                type: "button",
-                style: "link",
-                color: C.link,
-                height: "sm",
-                action: { type: "uri", label: "開啟戰況板", uri: boardUri },
-              },
-            ]
-          : [outlineButton("開啟戰況板", boardUri)],
-    },
-  };
+    body: [
+      ...(description === "" ? [] : [note(description, "stage", { maxLines: 2 })]),
+      cleared ? clearedPanel(hp.maxHp) : hpBlock(hp),
+      ...(!cleared && round.pending_effects ? pendingEffectsRow(round.pending_effects) : []),
+    ],
+    actions: !cleared && attackEnabled ? [attackButton(round.id), board] : [board],
+  });
 }
 
 export function generateNoActiveSeasonBubble({
@@ -557,58 +285,19 @@ export function generateNoActiveSeasonBubble({
   const headline = ended ? "世界王賽季已結束" : "目前沒有進行中的世界王賽季";
   const detail = ended ? "結算完成後可在戰況頁查看最新結果。" : "敬請期待下一次全服討伐。";
 
-  return {
-    type: "bubble",
+  return card({
+    ground: "stage",
     size: "kilo",
-    styles: {
-      body: { backgroundColor: C.surface },
-      footer: { backgroundColor: C.surface, separator: false },
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: C.surface,
-      paddingAll: "0px",
-      contents: [
-        {
-          type: "box",
-          layout: "vertical",
-          height: "4px",
-          background: {
-            type: "linearGradient",
-            angle: "90deg",
-            startColor: C.attack,
-            endColor: C.stripEnd,
-          },
-          backgroundColor: C.attack,
-          contents: [],
-        },
-        {
-          type: "box",
-          layout: "vertical",
-          paddingTop: "16px",
-          paddingBottom: "20px",
-          paddingStart: "12px",
-          paddingEnd: "12px",
-          spacing: "sm",
-          contents: [
-            { type: "text", text: headline, size: "md", weight: "bold", color: C.text, wrap: true },
-            { type: "text", text: detail, size: "xs", color: C.textMuted, wrap: true },
-          ],
-        },
-      ],
-    },
-    footer: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: C.surface,
-      paddingTop: "8px",
-      paddingBottom: "12px",
-      paddingStart: "12px",
-      paddingEnd: "12px",
-      contents: [outlineButton("查看世界王戰況", worldBossUri(liffUri))],
-    },
-  };
+    title: "世界王",
+    body: [
+      { type: "image", url: flexAsset("miyakoSleep.png"), size: "120px", aspectRatio: "1:1" },
+      heading(headline, "stage", { align: "center", wrap: true }),
+      note(detail, "stage", { align: "center" }),
+    ],
+    actions: [
+      secondaryButton("查看世界王戰況", openUri("查看世界王戰況", worldBossUri(liffUri)), "stage"),
+    ],
+  });
 }
 
 /**

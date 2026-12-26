@@ -103,7 +103,7 @@ describe("PublicMarket 接線", () => {
       totalOpenCount: 128,
       feePercent: 5,
     });
-    expect(bubble.body.contents?.[1]?.contents?.[0]?.width).toBe(expected);
+    expect(bubble.body.contents?.[1]?.contents?.[1]?.contents?.[0]?.width).toBe(expected);
   });
 
   it("footer 三顆按鈕都是 LIFF 連結，含發布收購單入口", () => {
@@ -113,7 +113,8 @@ describe("PublicMarket 接線", () => {
       totalOpenCount: 128,
       feePercent: 5,
     });
-    const uris = bubble.footer.contents?.map(b => b.action?.uri) ?? [];
+    const [market, posts] = bubble.footer.contents ?? [];
+    const uris = [market, ...(posts?.contents ?? [])].map(b => b?.action?.uri);
 
     expect(uris).toHaveLength(3);
     uris.forEach(uri => {
@@ -133,11 +134,12 @@ describe("PublicMarket 接線", () => {
       feePercent: 5,
     });
 
-    expect(bubble.body.contents?.[0]?.contents?.[0]?.text).toBe("我的開放委託");
-    expect(bubble.body.contents?.[2]?.text).toBe("賣單 + 收購單合計");
+    expect(bubble.body.contents?.[1]?.contents?.[0]?.contents?.[0]?.text).toBe(
+      "我的委託（賣單＋收購單）"
+    );
   });
 
-  it("header 漸層與文案與設計稿一致", () => {
+  it("標題列與數字", () => {
     const bubble = marketBubble({
       myOpenCount: 3,
       maxOpen: 10,
@@ -145,16 +147,11 @@ describe("PublicMarket 接線", () => {
       feePercent: 5,
     });
 
-    expect(bubble.header.background).toMatchObject({
-      type: "linearGradient",
-      angle: "135deg",
-      startColor: "#00838F",
-      endColor: "#00ACC1",
-    });
-    expect(bubble.header.contents?.[0]?.contents?.[0]?.text).toBe("公開市場");
-    expect(bubble.header.contents?.[0]?.contents?.[1]?.text).toBe("手續費 5%");
-    expect(bubble.body.contents?.[0]?.contents?.[1]?.text).toBe("3 / 10");
-    expect(bubble.body.contents?.[4]?.contents?.[1]?.text).toBe("128 筆");
+    const titleRow = bubble.header.contents?.[0]?.contents?.[0];
+    expect(titleRow?.contents?.[0]?.text).toBe("公開市場");
+    expect(bubble.body.contents?.[0]?.contents?.[1]?.text).toBe("128 筆");
+    expect(bubble.body.contents?.[1]?.contents?.[0]?.contents?.[1]?.text).toBe("3 / 10");
+    expect(bubble.body.contents?.[2]?.contents?.[1]?.text).toBe("成交價 5%（向上取整，銷毀）");
   });
 });
 

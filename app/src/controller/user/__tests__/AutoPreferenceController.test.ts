@@ -713,8 +713,9 @@ describe("AutoPreferenceController", () => {
       const [altText, bubble] = context.replyFlex.mock.calls[0];
       expect(altText).toBe("自動設定");
       expect(bubble.type).toBe("bubble");
-      expect(bubble.body.action.type).toBe("uri");
-      expect(bubble.body.action.uri).toContain("/auto/settings");
+      const [button] = bubble.footer.contents;
+      expect(button.action.type).toBe("uri");
+      expect(button.action.uri).toContain("/auto/settings");
     });
   });
 });

@@ -34,44 +34,44 @@ colors:
   medal-bronze: "#B8733A"
 typography:
   headline:
-    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontFamily: '"Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif'
     fontSize: "1.5rem"
     fontWeight: 900
     lineHeight: 1.334
   title:
-    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontFamily: '"Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif'
     fontSize: "1.25rem"
     fontWeight: 900
     lineHeight: 1.6
   stamp:
-    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontFamily: '"Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif'
     fontSize: "clamp(0.8rem, 3.6vw, 1.05rem)"
     fontWeight: 900
     lineHeight: 1
-    fontFeature: "\"tnum\""
+    fontFeature: '"tnum"'
   button:
-    fontFamily: "\"Chiron GoRound TC\", \"Noto Sans TC\", system-ui, sans-serif"
+    fontFamily: '"Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif'
     fontSize: "0.875rem"
     fontWeight: 700
     lineHeight: 1.75
   body:
-    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
+    fontFamily: '"Noto Sans TC", system-ui, -apple-system, sans-serif'
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
-    fontFeature: "\"tnum\""
+    fontFeature: '"tnum"'
   body-small:
-    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
+    fontFamily: '"Noto Sans TC", system-ui, -apple-system, sans-serif'
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.43
-    fontFeature: "\"tnum\""
+    fontFeature: '"tnum"'
   label:
-    fontFamily: "\"Noto Sans TC\", system-ui, -apple-system, sans-serif"
+    fontFamily: '"Noto Sans TC", system-ui, -apple-system, sans-serif'
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.66
-    fontFeature: "\"tnum\""
+    fontFeature: '"tnum"'
 rounded:
   base: "14px"
   inset: "12px"
@@ -182,9 +182,10 @@ The LIFF frontend is a small pudding shop that players visit every day. An aqua-
 
 This palette replaces the 2026 custard-shell / caramel-stage / cherry-button palette and the earlier white-haired shopkeeper sheet. The older "Miyako's Pudding Counter" system (deep cyan working colour, white hairline cards, gradient page heroes) stays an anti-reference. It also rejects the generic dashboard: white cards with one accent, stat tiles and an icon grid. The parlour is a game space, not an admin console. Layout and objects do the explaining: a stamp says you signed in, a lit row says what to do next, and no caption has to repeat either.
 
-**Scope.** The whole v2 frontend (`frontend/src`: Tailwind v4 + shadcn/ui, tokens in `src/index.css`) is built in this world. Admin pages share the tokens and the same components. LINE Flex cards (`app/src/templates/common/theme.js`) are outside this system and keep their own theme.
+**Scope.** The whole v2 frontend (`frontend/src`: Tailwind v4 + shadcn/ui, tokens in `src/index.css`) is built in this world. Admin pages share the tokens and the same components. LINE Flex cards are built in it too, within what Flex can draw: see "LINE Flex cards".
 
 **Key Characteristics:**
+
 - Aqua awning shell (solid app bar with an aqua/cream scalloped valance, active nav pill, browser `theme-color`) that is identical in light and dark mode.
 - Cocoa ink for text and 2px cocoa frames around parlour objects. Flat: the only shadows are floating menus and the ticket.
 - Honey orange is the one primary action per view and the focus ring. Cherry red is reserved for stamps, 完售, countdowns and urgency. Custard is reserved for currency, rewards and warm stage light.
@@ -198,22 +199,26 @@ This palette replaces the 2026 custard-shell / caramel-stage / cherry-button pal
 Miyako's palette on a warm paper: aqua and cream carry the identity, honey orange marks the action, custard pays out, cherry stamps, and extra hues appear only for state and rarity. Every token is a CSS variable in `src/index.css`, exposed to Tailwind as a colour (`bg-custard`, `text-on-miyako`, `border-caramel-soft`). shadcn names carry the neutrals: `background` = milk, `card` = paper, `foreground` = ink, `muted-foreground` = muted ink, `muted` = surface inset, `secondary` / `accent` = slot, `border` = caramel line, `primary` = honey, `currency` = caramel brown.
 
 ### Primary
+
 - **Custard** (`custard`, text `on-custard`): pudding yellow for reward and warm light. Currency numerals and chips, reward badges, EXP bars, and the accent on stage (h1, bars, selected stage chips). Never the shell and never a primary button. Text on it is always `on-custard`.
 - **Caramel / cocoa** (`caramel`, `#493329`): strong ink for frames. The 2px border of every parlour object (cards, menus, dialogs, empty-state outlines), the dashed outline of today's slot, the currency-chip ground and the selected paper filter chip (with aqua text). In dark mode it switches to cream `#D8CCBE`.
 - **Caramel Brown** (`currency`): the 補 (makeup) stamp, menu icons and currency numerals. Dark mode lifts it to custard.
 
 ### Secondary
+
 - **Honey** (`primary`, text `primary-foreground`): Miyako's scarf orange, darkened to `#B84A18` so white button text reaches 5.2:1. The default button fill, checked switches, the affordable price tag, selected choice cards, the text caret and the focus ring. Dark mode lifts it to `#FF9A5C` with a `#2A1408` foreground.
-- **Cherry** (`cherry`): signed-in stamps, the lit ticket value and countdown, the 完售 stamp, win/lose markers, 下注中 and 全押. Never the default button. Dark mode lifts it to `#FF6B7F`.
+- **Cherry** (`cherry`): signed-in stamps, the lit ticket value and countdown, the 完售 stamp, win/lose markers, 下注中 and 全押. Never the default button. Dark mode lifts it to `#FF94A3`.
 - **Stamp Faded** (`stamp-faded`): the ring of a missed day. A stamp that should have been there.
 
 ### Tertiary
-- **Slot** (`slot`, ghost blue `#E5F5F7`): "today / next". Today's empty stamp cell, the lit ticket row, the 明天 well, hints, hover fills in menus and the stamp strip. Dark mode: aqua at 16% alpha. (`currency-bg` stays pale custard.)
+
+- **Slot** (`slot`, ghost blue `#E5F5F7`): "today / next". Today's empty stamp cell, the lit ticket row, the 明天 well, hints, hover fills in menus and the stamp strip. Dark mode: aqua at 14% alpha. (`currency-bg` stays pale custard.)
 - **Miyako** (`miyako`, text `on-miyako`): Miyako's hair aqua `#A8DDE5`, always with cocoa `on-miyako` text (7.9:1). The awning, the active nav pills, the selected paper chip text, avatar fallbacks and rank-podium avatars. Never a button fill.
 - **Starlight** (`starlight`, `#A58BCB`): Miyako's eyes. Only for tiny decorative sparkles (the "new" sparkle on a ticket row). Never text, never state.
 - **Rarity ladder** (`rarity-0`…`rarity-3`, labelled 普通 / 稀有 / 史詩 / 傳說) and **medals** (`medal-1`…`medal-3`, top three ranks only) are game semantics. `success` and `destructive` carry state.
 
 ### Neutral
+
 - **Ink** (`ink`, cocoa `#493329`): primary text, 11.3:1 on cream.
 - **Muted Ink** (`ink-muted`): secondary text, inactive nav labels, unstamped day numbers.
 - **Milk** (`milk`): page background. **Paper** (`paper`): the ground for cards, the bottom nav, dialogs and the ticket.
@@ -223,9 +228,11 @@ Miyako's palette on a warm paper: aqua and cream carry the identity, honey orang
 - **Stage / stage text** (`stage` ghost night blue `#27283E`, `stage-text` = `stage-foreground` cream `#FFF4E2`): the dark ground and the text on it. Secondary text on stage is `text-stage-foreground/75`, hairlines are `/15`–`/25`.
 
 ### Dark mode
-Follows `prefers-color-scheme` with a saved override (the 深色模式 switch in the account menu; `.dark` on `<html>`). The ghost shop at night: ground `#1A1B2E`, paper `#24263D`, text `#FFF4E6` / `#B9B6CC`, borders `#6F7196`. `primary` becomes `#FF9A5C` and cherry `#FF6B7F`, both with dark foregrounds. `caramel` maps to cream so frames read as chalk lines on night blue. Slot is aqua at 16% alpha, and the stage lifts to `#2F3152` so it stays distinct from the ground. The aqua awning does not change.
+
+Follows `prefers-color-scheme` with a saved override (the 深色模式 switch in the account menu; `.dark` on `<html>`). The ghost shop at night: ground `#1A1B2E`, paper `#24263D`, text `#FFF4E6` / `#B9B6CC`, borders `#6F7196`. `primary` becomes `#FF9A5C` and cherry `#FF94A3`, both with dark foregrounds. `caramel` maps to cream so frames read as chalk lines on night blue. Slot is aqua at 14% alpha, and the stage lifts to `#2F3152` so it stays distinct from the ground. The aqua awning does not change.
 
 ### Named Rules
+
 **The Awning Rule.** Miyako's aqua is the shell: striped app bar, active nav pills, theme-color. Text on it is always `on-miyako` cocoa. It looks the same in both modes because a shop awning does not change at night.
 
 **The Scarf Means Do It Rule.** Honey orange is the one default button per view, plus focus. If two default buttons compete in one view, the lesser one goes `outline`.
@@ -246,6 +253,7 @@ Follows `prefers-color-scheme` with a saved override (the 深色模式 switch in
 **Character:** round and friendly at display sizes, plain and legible in body text. Weight carries the hierarchy: headings at 900 (`font-black`), buttons and chips at 700. `font-variant-numeric: tabular-nums` is set globally.
 
 ### Hierarchy
+
 - **Headline** (900, 1.5rem, 1.875rem from `md`): the page h1 (`text-2xl font-black md:text-3xl`). Stage pages colour it custard, paper pages leave it ink.
 - **Title** (900, 1.25rem): sheet and dialog titles, section titles, the app-bar wordmark.
 - **Stamp** (900, clamp(0.8rem, 3.6vw, 1.05rem), tabular): the 布 / 補 glyph inside a stamped cell.
@@ -254,6 +262,7 @@ Follows `prefers-color-scheme` with a saved override (the 深色模式 switch in
 - **Label** (0.75rem): the smallest allowed size. Used for captions, unstamped day numbers and nav labels.
 
 ### Named Rules
+
 **The 12px Floor Rule.** No text below 12px (0.75rem) except the 8–10px day numerals inside the stamp strip, which are `aria-hidden` previews of data shown in full elsewhere.
 
 **The Tabular Number Rule.** Counts, EXP, balances, streaks and day numbers are tabular, so values never shift as they change.
@@ -291,11 +300,13 @@ Inside the shell's `max-w-6xl`, a page narrows itself. Most two-column pages are
 Flat. Depth comes from frames and grounds: 2px cocoa outlines on paper over cream, and the night-blue stage ground for battle pages. There are two shadow tokens and no others.
 
 ### Shadow Vocabulary
+
 - **`shadow-pop`** (`0 12px 32px` ink at 18%): floating menus only, the desktop hub dropdown and the account menu.
 - **`shadow-slip`** (`0 10px 24px` black at 28%): the ticket, which hangs on the dark stage and needs to lift off it.
 - **Focus ring** (`outline: 2px solid` honey, offset 2px): every `:focus-visible`.
 
 ### Named Rules
+
 **The Only-Clickable-Responds Rule.** Only interactive elements respond to hover and press, and they respond with colour, border or a tiny press (`active:translate-y-px`, `active:scale-[0.99]`), never with lift. A static card never changes on hover.
 
 ## Shapes
@@ -311,7 +322,9 @@ The ticket is the one asymmetric shape: a scalloped top edge (a repeating radial
 ## Components
 
 ### Buttons
+
 `ui/button.tsx`. Rounded pills in the shop's lettering: 2px transparent border, Chiron GoRound TC 700, sentence case.
+
 - **Sizes:** `default` 44px (the touch minimum), `sm` 36px, `lg` 48px, `icon` 44×44.
 - **default:** honey fill with `text-primary-foreground`. One per view.
 - **outline:** 2px caramel border on card. The demoted action, and the 重試 button.
@@ -319,53 +332,70 @@ The ticket is the one asymmetric shape: a scalloped top edge (a repeating radial
 - **Focus:** 2px honey ring.
 
 ### App Bar
+
 `layouts/AppShell.tsx`. Sticky, 64px, solid `miyako` aqua with `on-miyako` text, no flat bottom: a scalloped valance alternating aqua and `cream` (24px each), outlined by a 1.5px cocoa drop-shadow, hangs below it hangs below it and sways 1.5px (`motion-safe` only). Left to right: back button, wordmark 布丁機器人 (900 title, links home), desktop hub tabs, account menu.
+
 - **Back button:** a 44px ghost icon (返回上一頁). It shows only when React Router's `history.state.idx` is above 0 and the path is not one of the five hub roots. A page entered from chat, or after a `replace`, has idx 0 and no back button, so `navigate(-1)` can never leave LIFF.
 - **Desktop tabs** (`md`+): 40px pills in the display face. The current hub is a `cream` pill with a 2px `on-miyako` cocoa border and cocoa text (inactive tabs keep a transparent 2px border so nothing shifts; hover is `cream/50`); hubs with items open a 460px two-column dropdown (2px caramel frame, `shadow-pop`, slot hover, plus a dashed-ruled 全部{hub} link).
 
 ### Bottom Nav
+
 Fixed, paper ground, 2px `caramel-soft` top border, 64px, five items from `nav.ts` (首頁 / 遊戲 / 我的 / 交易 / 群組). The selected item puts a 48×28 aqua `miyako` pill behind its icon (it slides between tabs with a spring), switches the icon to `on-miyako` and bolds the label, so state never relies on colour alone. Labels are 0.75rem. Hidden from `md` and in LIFF `tall` / `compact`.
 
 ### Page Header (paper pages)
+
 `PageHeader`: a 64px (80px from `md`) `ArtSlot` badge, the h1 (900, 2xl / 3xl), an optional one-line status under it, and an `actions` slot on the right (the currency chip on 收藏 and 交易所). The art slot has a fixed ratio so swapping an image never shifts the layout. Stage pages do not use it; their custard h1 stands alone.
 
 ### Counter (home, stage)
+
 The player on the back-room counter: a 64px rounded avatar with a `border-custard/60` ring (fallback: the initial on `miyako` / `on-miyako`), name, a `◆` balance pill (`bg-custard/15`, custard text), big custard `Lv.N`, an 8px EXP bar (`role="progressbar"`, custard on `stage-foreground/15`), and an active-trial link with its own bar.
 
 ### Ticket / 本日點單 (home, signature)
+
 A `bg-card` slip with the scalloped top, `shadow-slip`, and a one-time 0.9s clip-path print-in. Header: 本日點單 and the date as `M/D（週）`. Rows (44px min) are links or buttons: an empty 2px caramel box (or a starlight sparkle for something new), a label with an optional sub-line, and a value.
+
 - **Lit row:** the first required unfinished row, slot ground, cherry value. Deadlines count down in cherry and pulse under ten minutes (`motion-safe`).
 - **Done rows** collapse into one `<details>` line (已完成 N 件) with small caramel check chips, so finished work stops competing.
 - **Footer:** 今日經驗 and 本日已賺 `◆` total, with per-source amounts. When nothing required is left and core data loaded, a cherry 完售 stamp lands, the cheering shopkeeper appears and a slot well lists 明天.
 - **Stub:** on phones the bottom of the slip is the 集點聯, a tappable 11-column strip of mini stamps that opens the calendar in an `InfoSheet`. On `lg` the full calendar sits in its own right-hand card.
 
 ### Stamp and Stamp Calendar (signature)
+
 `Stamp` is one cell (`li`, `span` or `button`). States: signed (cherry ring + 布, rotated), makeup (`currency` ring + 補, rotated), today (dashed caramel ring on slot), missed (`stamp-faded` ring, dashed and tappable in the calendar), future (`caramel-soft` ring). Each cell in the calendar has an `aria-label` with the day and its state.
+
 - `StampCalendar`: a 7-column month grid aligned to weekdays, a summary line (本月 N / M 天), and the 補簽 flow through `ConfirmDialog`: cost and balance after in a slot well, blocked and explained when stones are short.
 - Sign-in itself happens in the group with `#抽`, never in LIFF.
 - **Motion:** `animate-stamp`, 420ms `cubic-bezier(0.16, 1, 0.3, 1)`, scales from 1.9 to 1 keeping its rotation. It runs only on a freshly stamped cell, and the global reduced-motion rule neutralises it.
 
 ### Currency Chip
+
 A 32px pill with a gem icon and tabular balance, given to PageHeader `actions`: cocoa ground with custard text in light mode, `currency-bg` with `currency` text in dark mode. On stage the balance is the Counter's custard pill instead.
 
 ### Tabs and Filter Chips
+
 Two controls that must not look alike.
+
 - **Tabs** (`ui/tabs.tsx`) switch views: a muted capsule with the active tab on background, usually `w-full sm:w-80`, triggers `min-h-9`. Reflect the choice in the URL query (`?tab=`) with `replace`.
 - **FilterChips** narrow a list: pills with a 2px ring, `min-h-9`, `aria-pressed`. Selected is cocoa with aqua text (aqua with `on-miyako` in dark mode); `onStage` selects custard fill. Default scrolls horizontally with a bleed to the page edge; `wrap` wraps inside a card.
 
 ### Switch
+
 `ui/switch.tsx`. Always `size="lg"` (48×28, thumb 24px): the default and `sm` sizes are too small for a thumb. Checked is `primary` honey. The hit area extends past the track.
 
 ### InfoSheet
+
 A read-only drawer: bottom sheet on phones (rounded top, drag handle, `max-h-[85dvh]`, safe-area padding), a full-height right sheet at `sm:max-w-md` on desktop. Sticky 900 title plus a 44px close button; the `description` is `sr-only`, so the screen shows no repeated caption. Initial focus is not drawn on the close button. Use it for detail views and calendars; use `ConfirmDialog` for decisions.
 
 ### Format helpers
+
 `lib/format.ts` is the one source for numbers and dates. Never write a local `stones()` or `ago()`.
+
 - `stones(n)` → `◆12,345`. `signedStones(n)` → `+◆1,350` / `−◆2,000` (a true minus sign).
 - `ago(t)` → 剛剛, 5 分鐘前, 3 小時前, 2 天前, then `shortDate` after a week; empty string for missing or future times.
 - `shortDate(t)` → `12/3` this year, `2025/12/3` across years, in Asia/Taipei.
 
 ### State handling (product rules the build honours)
+
 - **Loading → error → empty → content**, always distinguishable, each block with its own state. A page-level load that fails is never rendered as an empty list or zeros.
 - **Loading:** `Skeleton` (`animate-pulse rounded-md bg-muted`). Give it the radius and height of the block it stands for (`rounded-[20px]` for a frame, `h-80`), and on stage add `bg-stage-foreground/10`. Mark the wrapper `aria-busy` when several blocks load together.
 - **Error:** `LoadError`, a `role="alert"` strip with a destructive 2px outline, a plain zh-TW message (default 資料載入失敗，請檢查網路後再試一次。) and an outline `sm` 重試. No technical detail reaches the player. On a stage page, wrap it in a `bg-background text-foreground` block so it stays legible.
@@ -373,16 +403,29 @@ A read-only drawer: bottom sheet on phones (rounded top, drag handle, `max-h-[85
 - **Local updates:** after a purchase or makeup, patch the fetched data in place instead of reloading, so a finished ticket does not flash back to skeletons. The server is the truth on the next fetch.
 - **Confirm:** `ConfirmDialog` is for spending stones and irreversible actions. A 20px, 2px-caramel dialog with a title, a one-sentence consequence in `description`, details as children, 取消 and a confirm button (`destructive` makes it red, and the verb names the act, e.g. 花 ◆50 購買). While `busy` the dialog cannot be closed or resubmitted and the label reads 處理中…. Errors show inside the dialog (`role="alert"`) and stay until the next attempt, because the confirm button does not auto-close. Initial focus lands on the dialog itself, not on 取消, so no focus ring looks like an error.
 
+## LINE Flex cards
+
+The bot's cards in chat are the same shop. Colours live in `app/src/util/flexTheme.ts`, the parts in `app/src/util/flexKit.ts`, and pictures in `app/assets/flex` (PNG or JPEG: LINE does not show WebP). A template composes the kit and never writes a hex value or its own button.
+
+- **Header:** every card opens with `awning`: aqua, cocoa title, one small fact at the right end, a row of cream stripes below. `playerAwning` is the same header for a card about one player.
+- **Ground:** `paper` for information (settings, records, trades, manuals), `stage` for matches (猜拳, 賽馬, 世界王, 轉職) and prestige. One carousel uses one ground.
+- **Panels:** white with a 2px cocoa frame on paper, raised night blue without a frame on stage. `hint` is the ghost-blue "what to do next" block.
+- **Buttons:** 44px pills in the footer. One honey `primaryButton` per card, the rest `secondaryButton`; `lockedButton` when there is nothing to press yet. A card that only links onward from a result uses `secondaryButton` alone.
+- **Entry cards** (a command that just opens a LIFF page) all use `genEntryCard`: picture, one sentence, one button.
+- **Meaning of colour:** custard is reward and progress, cherry is urgent, missed or lost, green is done or won, and rarity and medal colours only mark rarity and rank.
+- **One mode:** Flex cannot tell light from dark mode, so a card always sets its own ground and text colours.
+
 ## Do's and Don'ts
 
 ### Do:
+
 - **Do** frame parlour objects with 2px solid `caramel` on `card`, at a 20px radius for sections.
 - **Do** put battle and daily-dashboard pages on the `stage` ground (fixed `bg-stage` layer, `text-stage-foreground`, custard h1) and personal and reference pages on paper with a `PageHeader`.
-- **Do** use cherry for stamps, the single default button and the lit row's value, and demote a competing action to `outline`.
+- **Do** use cherry for stamps and the lit row's value and honey for the single default button, and demote a competing action to `outline`.
 - **Do** use `text-primary-foreground` on every cherry fill (`bg-cherry`, `bg-primary`). Dark-mode cherry is light pink and fails contrast with white.
 - **Do** use `text-on-miyako` on every miyako fill and `text-on-custard` on every custard fill.
 - **Do** import `stones`, `signedStones`, `ago` and `shortDate` from `lib/format.ts`.
-- **Do** keep the custard shell identical in light and dark.
+- **Do** keep the aqua awning identical in light and dark.
 - **Do** list one task per row, unfinished first, with only the next one lit in `slot`.
 - **Do** narrow pages to `mx-auto max-w-xl` and widen to `lg:max-w-5xl` only when there is a second column.
 - **Do** keep touch targets at least 44px (buttons, rows, nav 64px, back and close buttons) and `size="lg"` on switches.
@@ -391,6 +434,7 @@ A read-only drawer: bottom sheet on phones (rounded top, drag handle, `max-h-[85
 - **Do** address the player as 你 in zh-TW copy, and let objects (a stamp, a lit row) carry meaning without captions.
 
 ### Don't:
+
 - **Don't** use `text-white` on a themed fill, and don't fill a default button with cherry or custard. Use the paired `*-foreground` / `on-*` token.
 - **Don't** use Miyako aqua as a button fill or with white text; it is the awning and selected state, always with cocoa text.
 - **Don't** add shadows or hover lift beyond `shadow-pop` (menus) and `shadow-slip` (the ticket).

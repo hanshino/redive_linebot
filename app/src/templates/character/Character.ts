@@ -1,5 +1,6 @@
+import { avatar, card, heading, note, primaryButton, row } from "../../util/flexKit";
 import type { FlexBubble } from "../common";
-import { PALETTE, SEMANTIC, SURFACE } from "../common/theme";
+import { PAPER, REWARD } from "../common/theme";
 
 export interface RankupCard {
   beforeHeadImage: string;
@@ -10,76 +11,33 @@ export interface RankupCard {
 }
 
 /** 升星確認卡：前後頭像，以及複製執行指令的按鈕 */
-export const generateRankupBubble = ({
+export function generateRankupBubble({
   beforeHeadImage,
   afterHeadImage,
   command,
   unitName,
-}: RankupCard): FlexBubble => ({
-  type: "bubble",
-  body: {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "box",
-        layout: "horizontal",
-        contents: [
-          {
-            type: "image",
-            url: beforeHeadImage,
-          },
-          {
-            type: "box",
-            layout: "vertical",
-            contents: [
-              {
-                type: "image",
-                url: "https://i.imgur.com/LTggbcZ.jpeg",
-                size: "xs",
-              },
-              {
-                type: "text",
-                text: "→→→",
-                align: "center",
-                weight: "bold",
-                size: "xs",
-              },
-            ],
-            paddingTop: "lg",
-          },
-          {
-            type: "image",
-            url: afterHeadImage,
-          },
+}: RankupCard): FlexBubble {
+  return card({
+    size: "kilo",
+    title: `${command}確認`,
+    body: [
+      row(
+        [
+          avatar(beforeHeadImage, "72px", PAPER.line),
+          { type: "text", text: "➜", size: "xl", color: PAPER.textMuted, flex: 0 },
+          avatar(afterHeadImage, "72px", REWARD.main),
         ],
-        spacing: "md",
-        justifyContent: "center",
-      },
-      {
-        type: "box",
-        layout: "vertical",
-        contents: [
-          {
-            type: "text",
-            text: "點我複製指令",
-            align: "center",
-            weight: "bold",
-            size: "lg",
-            color: PALETTE.white,
-          },
-        ],
-        backgroundColor: SEMANTIC.primary.main,
-        cornerRadius: "md",
-        paddingAll: "lg",
-        margin: "lg",
-        action: {
-          type: "clipboard",
-          clipboardText: `!${command} ${unitName}`,
-        },
-      },
+        { spacing: "lg", alignItems: "center", justifyContent: "center" }
+      ),
+      heading(unitName, "paper", { align: "center", size: "md" }),
+      note("複製後貼到聊天室送出，就會執行", "paper", { align: "center" }),
     ],
-    backgroundColor: SURFACE.bgAlt,
-    cornerRadius: "md",
-  },
-});
+    actions: [
+      primaryButton("複製指令", {
+        type: "clipboard",
+        label: "複製指令",
+        clipboardText: `!${command} ${unitName}`,
+      }),
+    ],
+  });
+}

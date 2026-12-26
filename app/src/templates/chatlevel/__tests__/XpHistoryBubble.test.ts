@@ -1,3 +1,4 @@
+import { PAPER } from "../../common/theme";
 import * as Bubble from "../XpHistoryBubble";
 import type { XpHistoryCard } from "../XpHistoryBubble";
 
@@ -185,8 +186,8 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
       liffUri: "u",
     }).contents;
     const body = contents["body"] as BoxNode;
-    const bar = body.contents[0]?.contents[2]?.contents[0];
-    const filled = (bar?.contents ?? []).filter(s => s.backgroundColor !== "#FFFFFF44");
+    const bar = body.contents[0]?.contents[2];
+    const filled = (bar?.contents ?? []).filter(s => s.backgroundColor !== PAPER.inset);
     expect(filled.length).toBeGreaterThan(0);
     expect(filled.reduce((sum, s) => sum + s.flex, 0)).toBeGreaterThan(0);
   });

@@ -1,5 +1,15 @@
+import {
+  card,
+  column,
+  heading,
+  keyValue,
+  note,
+  progressBar,
+  row,
+  statCell,
+} from "../../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../../../util/flexNode";
-import { buildAccentBar, COLORS } from "./_shared";
+import { CHERRY, REWARD, SUCCESS } from "../../common/theme";
 
 interface Wallet {
   godStone: number | string;
@@ -26,247 +36,19 @@ export interface ProgressCard extends Wallet {
   janken: JankenRecord;
 }
 
-interface ProgressBlock {
-  label: string;
-  valueText: string;
-  percent: number;
-  fillColorStart: string;
-  fillColorEnd: string;
-  metaText: string;
+function collection(name: string, value: string, percent: number, detail: string): FlexNode {
+  return column(
+    [keyValue(name, value), progressBar(percent), note(detail, "paper", { align: "end" })],
+    { spacing: "xs" }
+  );
 }
 
-function header(): FlexNode {
-  return {
-    type: "box",
-    layout: "horizontal",
-    contents: [
-      {
-        type: "text",
-        text: "布丁世界進度",
-        weight: "bold",
-        size: "sm",
-        color: COLORS.text,
-        flex: 1,
-      },
-      {
-        type: "text",
-        text: "蒐集 · 戰績",
-        size: "xs",
-        color: COLORS.textMuted,
-        align: "end",
-        gravity: "bottom",
-        flex: 0,
-      },
-    ],
-    paddingStart: "lg",
-    paddingEnd: "lg",
-    paddingTop: "md",
-    paddingBottom: "sm",
-    alignItems: "center",
-  };
+function daysAgo(days: number | string | null | undefined): string {
+  return days === null || days === undefined ? "-" : `${String(days)} 天前`;
 }
 
-function progressBlock({
-  label,
-  valueText,
-  percent,
-  fillColorStart,
-  fillColorEnd,
-  metaText,
-}: ProgressBlock): FlexNode {
-  const clamped = Math.max(0, Math.min(100, percent));
-
-  const head = {
-    type: "box",
-    layout: "horizontal",
-    contents: [
-      { type: "text", text: label, size: "xs", color: COLORS.textMuted, weight: "bold", flex: 1 },
-      {
-        type: "text",
-        text: valueText,
-        size: "xs",
-        color: COLORS.text,
-        weight: "bold",
-        align: "end",
-        flex: 0,
-      },
-    ],
-  };
-
-  const bar = {
-    type: "box",
-    layout: "horizontal",
-    contents: [
-      {
-        type: "box",
-        layout: "vertical",
-        contents: [],
-        height: "6px",
-        width: `${String(clamped)}%`,
-        cornerRadius: "md",
-        background: {
-          type: "linearGradient",
-          angle: "90deg",
-          startColor: fillColorStart,
-          endColor: fillColorEnd,
-        },
-        backgroundColor: fillColorStart,
-      },
-    ],
-    backgroundColor: COLORS.track,
-    height: "6px",
-    cornerRadius: "md",
-    margin: "sm",
-  };
-
-  const meta = {
-    type: "text",
-    text: metaText,
-    size: "xs",
-    color: COLORS.textMuted,
-    align: "end",
-    margin: "xs",
-  };
-
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [head, bar, meta],
-    paddingStart: "lg",
-    paddingEnd: "lg",
-    paddingTop: "md",
-    paddingBottom: "md",
-    borderWidth: "1px",
-    borderColor: COLORS.divider,
-    cornerRadius: "none",
-  };
-}
-
-function divider(): FlexNode {
-  return {
-    type: "separator",
-    color: COLORS.divider,
-  };
-}
-
-function walletRow({ godStone, paidStone }: Wallet): FlexNode {
-  const coin = ({ label, value }: { label: string; value: number | string }): FlexNode => ({
-    type: "box",
-    layout: "vertical",
-    contents: [
-      { type: "text", text: label, size: "xs", color: COLORS.textMuted },
-      {
-        type: "text",
-        text: Number(value).toLocaleString("en-US"),
-        size: "md",
-        color: COLORS.amber500,
-        weight: "bold",
-        margin: "xs",
-      },
-    ],
-    backgroundColor: COLORS.amberBg,
-    cornerRadius: "md",
-    paddingAll: "sm",
-    flex: 1,
-  });
-
-  return {
-    type: "box",
-    layout: "horizontal",
-    contents: [
-      coin({ label: "💎 女神石", value: godStone }),
-      coin({ label: "💰 付費贊助", value: paidStone }),
-    ],
-    spacing: "sm",
-    paddingStart: "lg",
-    paddingEnd: "lg",
-    paddingTop: "md",
-    paddingBottom: "md",
-  };
-}
-
-function jankenBlock({ win, lose, draw, rate }: JankenRecord): FlexNode {
-  const cell = ({
-    value,
-    label,
-    fg,
-    bg,
-  }: {
-    value: number | string;
-    label: string;
-    fg: string;
-    bg: string;
-  }): FlexNode => ({
-    type: "box",
-    layout: "vertical",
-    contents: [
-      { type: "text", text: String(value), size: "md", color: fg, weight: "bold", align: "center" },
-      { type: "text", text: label, size: "xs", color: COLORS.textMuted, align: "center" },
-    ],
-    backgroundColor: bg,
-    cornerRadius: "md",
-    paddingTop: "xs",
-    paddingBottom: "xs",
-    flex: 1,
-  });
-
-  const rateDisplay = rate === null ? "-" : `${String(rate)}%`;
-
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "box",
-        layout: "horizontal",
-        contents: [
-          {
-            type: "text",
-            text: "猜拳戰績",
-            size: "xs",
-            color: COLORS.textMuted,
-            weight: "bold",
-            flex: 1,
-          },
-          {
-            type: "text",
-            contents: [
-              { type: "span", text: "勝率 ", size: "xs", color: COLORS.textMuted },
-              {
-                type: "span",
-                text: rateDisplay,
-                size: "xs",
-                color: COLORS.cyan700,
-                weight: "bold",
-              },
-            ],
-            align: "end",
-            flex: 0,
-          },
-        ],
-      },
-      {
-        type: "box",
-        layout: "horizontal",
-        contents: [
-          cell({ value: win, label: "勝", fg: COLORS.green500, bg: COLORS.greenBg }),
-          cell({ value: lose, label: "敗", fg: COLORS.red500, bg: COLORS.redBg }),
-          cell({ value: draw, label: "平", fg: COLORS.cyan700, bg: COLORS.cyanBg }),
-        ],
-        spacing: "sm",
-        margin: "sm",
-      },
-    ],
-    paddingStart: "lg",
-    paddingEnd: "lg",
-    paddingTop: "md",
-    paddingBottom: "lg",
-  };
-}
-
-function formatLastDay(days: number | string | null | undefined): string {
-  if (days === null || days === undefined) return "-";
-  return `${String(days)} 天前`;
+function stones(value: number | string): string {
+  return Number(value).toLocaleString("en-US");
 }
 
 export function build({
@@ -277,47 +59,49 @@ export function build({
   paidStone,
   lastRainbowDays,
   lastHasNewDays,
-  janken,
+  janken: { win, lose, draw, rate },
 }: ProgressCard): FlexBubble {
   const total = Number(characterTotal);
-  const characterPercent = total > 0 ? Math.round((characterCurrent / total) * 100) : 0;
+  const collected = total > 0 ? Math.round((characterCurrent / total) * 100) : 0;
 
-  const contents = [
-    buildAccentBar({ startColor: COLORS.cyan700, endColor: COLORS.cyan400 }),
-    header(),
-    divider(),
-    progressBlock({
-      label: "蒐集角色",
-      valueText: `${String(characterCurrent)} / ${String(characterTotal)}`,
-      percent: characterPercent,
-      fillColorStart: COLORS.cyan600,
-      fillColorEnd: COLORS.cyan400,
-      metaText: `🌈 ${formatLastDay(lastRainbowDays)}上次出彩`,
-    }),
-    divider(),
-    progressBlock({
-      label: "累積星數",
-      valueText: `${String(starProgress)}%`,
-      percent: starProgress,
-      fillColorStart: COLORS.amber500,
-      fillColorEnd: COLORS.amber400,
-      metaText: `✨ ${formatLastDay(lastHasNewDays)}上次出新`,
-    }),
-    divider(),
-    walletRow({ godStone, paidStone }),
-    divider(),
-    jankenBlock(janken),
-  ];
-
-  return {
-    type: "bubble",
-    size: "mega",
-    body: {
-      type: "box",
-      layout: "vertical",
-      contents,
-      spacing: "none",
-      paddingAll: "none",
-    },
-  };
+  return card({
+    title: "收藏與戰績",
+    body: [
+      row(
+        [
+          statCell(stones(godStone), "💎 女神石", "paper", REWARD.ink),
+          statCell(stones(paidStone), "💰 付費贊助", "paper", REWARD.ink),
+        ],
+        { spacing: "sm" }
+      ),
+      collection(
+        "蒐集角色",
+        `${String(characterCurrent)} / ${String(characterTotal)}`,
+        collected,
+        `上次出彩 ${daysAgo(lastRainbowDays)}`
+      ),
+      collection(
+        "累積星數",
+        `${String(starProgress)}%`,
+        starProgress,
+        `上次出新 ${daysAgo(lastHasNewDays)}`
+      ),
+      row([
+        heading("猜拳戰績", "paper", { flex: 1 }),
+        note(`勝率 ${rate === null ? "-" : `${String(rate)}%`}`, "paper", {
+          flex: 0,
+          wrap: false,
+          gravity: "center",
+        }),
+      ]),
+      row(
+        [
+          statCell(String(win), "勝", "paper", SUCCESS.main),
+          statCell(String(lose), "敗", "paper", CHERRY.main),
+          statCell(String(draw), "平"),
+        ],
+        { spacing: "sm" }
+      ),
+    ],
+  });
 }

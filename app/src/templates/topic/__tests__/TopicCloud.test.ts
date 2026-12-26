@@ -1,5 +1,5 @@
 // mysql + bot mocks live in __tests__/setup.ts (global setupFile).
-import { PALETTE, SEMANTIC, SURFACE } from "../../common/theme";
+import { ACTION, AWNING, PAPER, REWARD } from "../../common/theme";
 import * as TopicCloud from "../TopicCloud";
 
 const sampleRows = [
@@ -91,14 +91,10 @@ describe("TopicCloud.generateWordCloudFlex", () => {
       period: "近 30 天",
     });
     const allowed = new Set<string>([
-      ...Object.values(PALETTE),
-      SURFACE.text,
-      SURFACE.textMuted,
-      SURFACE.bgMuted,
-      SURFACE.dividerMuted,
-      SEMANTIC.secondary.main,
-      SEMANTIC.info.main,
-      SEMANTIC.info.contrast,
+      ...Object.values(ACTION),
+      ...Object.values(AWNING),
+      ...Object.values(PAPER),
+      ...Object.values(REWARD),
     ]);
     const colors = [...collectByKey(bubble, "color"), ...collectByKey(bubble, "backgroundColor")];
     expect(colors.length).toBeGreaterThan(0);
