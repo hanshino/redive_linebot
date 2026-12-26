@@ -46,7 +46,7 @@ describe("GeminiPrompt", () => {
       targetMessage: { role: "human", speakerName: "阿霞", text: "布丁，救命" },
     });
 
-    expect(request.model).toBe("gemini-2.5-flash-lite");
+    expect(request.model).toBe("gemini-3.1-flash-lite");
     expect(request.contents).toContain("human｜阿霞：布丁，救命");
     expect(request.config?.maxOutputTokens).toBe(200);
     expect(request.config?.temperature).toBe(0.9);
