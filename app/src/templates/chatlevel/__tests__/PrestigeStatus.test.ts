@@ -119,12 +119,12 @@ describe("Prestige/Status._internal", () => {
 
   it("builds honeymoon flag", () => {
     expect(buildFlag(partial<FlagInput>({ scenario: "honeymoon", prestigeCount: 0 }))).toBe(
-      "🌱 蜜月期"
+      "蜜月期"
     );
   });
   it("builds awakened flag", () => {
     expect(buildFlag(partial<FlagInput>({ scenario: "awakened", prestigeCount: 5 }))).toBe(
-      "★★★★★ 轉生 5 次 · 試煉旅程已完成"
+      "★★★★★ 轉生 5 次\n試煉旅程已完成"
     );
   });
   it("builds active trial flag with star + count", () => {
@@ -136,7 +136,7 @@ describe("Prestige/Status._internal", () => {
           activeTrial: { star: 3 },
         })
       )
-    ).toBe("⚔️ ★3 試煉中  ·  ★ 轉生 1 次");
+    ).toBe("★3 試煉中\n★ 轉生 1 次");
   });
 });
 
@@ -147,8 +147,8 @@ describe("Prestige/Status.build", () => {
     it("returns altText with displayName", () => {
       expect(flex.altText).toBe("測試者 的轉生狀態");
     });
-    it("renders 🌱 蜜月期 hero flag", () => {
-      expect(findText(flex.contents, t => t.includes("蜜月期"))).toBe("🌱 蜜月期");
+    it("renders 蜜月期 hero flag", () => {
+      expect(findText(flex.contents, t => t.includes("蜜月期"))).toBe("蜜月期");
     });
     it("renders 蜜月加成 chip with +20%", () => {
       expect(findText(flex.contents, t => t === "+20%")).toBe("+20%");
@@ -189,7 +189,7 @@ describe("Prestige/Status.build", () => {
     });
 
     it("renders trial card heading with star + name", () => {
-      expect(findText(flex.contents, t => t.includes("律動"))).toBe("⚔️ ★3 律動");
+      expect(findText(flex.contents, t => t.includes("律動"))).toBe("★3 律動");
     });
     it("renders cooldown ×1.33 restriction label", () => {
       expect(findText(flex.contents, t => t === " ×1.33")).toBe(" ×1.33");
@@ -206,7 +206,7 @@ describe("Prestige/Status.build", () => {
       expect(findActionUri(flex.contents)).toBe(baseInput.liffUri);
     });
     it("renders blessing rows with real seeder descriptions", () => {
-      expect(findText(flex.contents, t => t === "🗣 語言天賦")).toBe("🗣 語言天賦");
+      expect(findText(flex.contents, t => t === "語言天賦")).toBe("語言天賦");
       expect(findText(flex.contents, t => t.startsWith("單句基礎"))).toBe("單句基礎 XP +8%");
     });
   });
@@ -230,14 +230,14 @@ describe("Prestige/Status.build", () => {
 
     it("renders 試煉通過 hero flag with prestige stars", () => {
       expect(findText(flex.contents, t => t.includes("試煉通過"))).toBe(
-        "🪄 試煉通過 · 可立即轉生  ·  ★★ 轉生 2 次"
+        "試煉通過，可立即轉生\n★★ 轉生 2 次"
       );
     });
     it("renders ready trial card with ✓", () => {
-      expect(findText(flex.contents, t => t.includes("孤鳴 已通過"))).toBe("🪄 ★4 孤鳴 已通過");
+      expect(findText(flex.contents, t => t.includes("孤鳴 已通過"))).toBe("★4 孤鳴 已通過");
     });
     it("renders 立即轉生 amber CTA", () => {
-      expect(findText(flex.contents, t => t === "🪄 立即轉生")).toBe("🪄 立即轉生");
+      expect(findText(flex.contents, t => t === "立即轉生")).toBe("立即轉生");
       expect(findActionUri(flex.contents)).toBe(baseInput.liffUri);
     });
     it("blessing counter shows 4 / 7 · 下一個 +1", () => {
@@ -266,7 +266,7 @@ describe("Prestige/Status.build", () => {
     });
     it("hero flag defers prestige to Lv.100", () => {
       expect(findText(flex.contents, t => t.includes("試煉通過"))).toBe(
-        "🪄 試煉通過 · 達 Lv.100 後可轉生  ·  ★ 轉生 1 次"
+        "試煉通過，達 Lv.100 後可轉生\n★ 轉生 1 次"
       );
     });
     it("renders real EXP progress instead of MAX", () => {
@@ -279,7 +279,7 @@ describe("Prestige/Status.build", () => {
     });
     it("ready card copy defers prestige to Lv.100 (no 即可轉生 promise)", () => {
       expect(findText(flex.contents, t => t.includes("達 Lv.100 後轉生"))).toBe(
-        "通過記錄已保留 · 達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
+        "通過記錄已保留，達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
       );
       expect(findText(flex.contents, t => t.includes("消費這次通過記錄即可轉生"))).toBeNull();
     });
@@ -305,12 +305,12 @@ describe("Prestige/Status.build", () => {
       ],
     });
 
-    it("renders ✨ 覺醒者 level pill", () => {
-      expect(findText(flex.contents, t => t === "✨ 覺醒者")).toBe("✨ 覺醒者");
+    it("renders 覺醒者 level pill", () => {
+      expect(findText(flex.contents, t => t === "覺醒者")).toBe("覺醒者");
     });
     it("renders all-five-stars completed flag", () => {
       expect(findText(flex.contents, t => t.includes("試煉旅程"))).toBe(
-        "★★★★★ 轉生 5 次 · 試煉旅程已完成"
+        "★★★★★ 轉生 5 次\n試煉旅程已完成"
       );
     });
     it("renders 全收集 counter with green ✓", () => {

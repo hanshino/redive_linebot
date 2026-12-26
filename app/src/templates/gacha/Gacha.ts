@@ -1,6 +1,18 @@
 import { chunk } from "lodash";
+import { flexAsset } from "../../util/flexAsset";
+import {
+  card,
+  chip,
+  column,
+  keyValue,
+  note,
+  panel,
+  progressBar,
+  row,
+  stoneKeyValue,
+} from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
-import { OVERLAY, PALETTE, RARITY, SEMANTIC, SURFACE } from "../common/theme";
+import { ACTION, CHERRY, PAPER, RARITY, REWARD } from "../common/theme";
 
 /** 星數 → 數量 */
 type RareCount = Readonly<Record<string, number>>;
@@ -25,21 +37,7 @@ export interface DailyGachaInfo {
 
 const IMAGES_PER_ROW = 5;
 
-/** 產出轉蛋頭像框 */
-function genGachaContent(rewards: GachaResult["rewards"]): FlexNode {
-  const images = rewards.map(({ imageUrl }) => ({ type: "image", url: imageUrl, size: "xs" }));
-  return {
-    type: "box",
-    layout: "vertical",
-    spacing: "sm",
-    contents: chunk(images, IMAGES_PER_ROW).map(contents => ({
-      type: "box",
-      layout: "horizontal",
-      contents,
-      spacing: "sm",
-    })),
-  };
-}
+const formatCount = (count: number): string => count.toLocaleString("en-US");
 
 /** 產生每日一抽報表 */
 export function generateDailyGachaInfo({
@@ -50,152 +48,48 @@ export function generateDailyGachaInfo({
   ownGodStone,
   costGodStone,
 }: DailyGachaInfo): FlexBubble {
-  const collectRate = Math.round((collectedCount / Number(allCount)) * 10000) / 100;
-  const cost = costGodStone === 0 ? "" : `- ${String(costGodStone)}`;
-  return {
-    type: "bubble",
-    body: {
-      type: "box",
-      layout: "vertical",
-      contents: [
-        {
-          type: "image",
-          url: "https://i.imgur.com/GCjkKhZ.jpg",
-          size: "full",
-          gravity: "top",
-          aspectMode: "cover",
-        },
-        {
-          type: "box",
-          layout: "vertical",
-          contents: [
-            {
-              type: "box",
-              layout: "vertical",
-              contents: [
-                {
-                  type: "text",
-                  text: "每日一抽",
-                  size: "xl",
-                  color: PALETTE.white,
-                  weight: "bold",
-                },
-              ],
-            },
-            {
-              type: "box",
-              layout: "vertical",
-              contents: [
-                {
-                  type: "text",
-                  color: OVERLAY.onColor,
-                  size: "sm",
-                  contents: [
-                    {
-                      type: "span",
-                      text: "新角色：",
-                    },
-                    ...newCharacters.map(({ name }) => ({ type: "span", text: `${name} ` })),
-                  ],
-                  wrap: true,
-                },
-                {
-                  type: "text",
-                  color: OVERLAY.onColor,
-                  size: "sm",
-                  contents: [
-                    {
-                      type: "span",
-                      text: `獲得女神石：${String(ownGodStone)} + ${String(gainGodStoneAmount)} ${cost}`,
-                    },
-                  ],
-                },
-              ],
-              spacing: "lg",
-            },
-            {
-              type: "box",
-              layout: "vertical",
-              contents: [
-                {
-                  type: "box",
-                  layout: "horizontal",
-                  contents: [
-                    {
-                      type: "text",
-                      text: "距離滿收藏",
-                      color: OVERLAY.onColor,
-                      size: "xs",
-                    },
-                    {
-                      type: "text",
-                      text: `${String(collectedCount)}/${String(allCount)}`,
-                      color: OVERLAY.onColor,
-                      size: "xs",
-                      align: "end",
-                    },
-                  ],
-                },
-                {
-                  type: "box",
-                  layout: "vertical",
-                  contents: [
-                    {
-                      type: "box",
-                      layout: "vertical",
-                      contents: [],
-                      height: "6px",
-                      width: `${String(collectRate)}%`,
-                      backgroundColor: SEMANTIC.secondary.light,
-                    },
-                  ],
-                  backgroundColor: OVERLAY.onColorSoft,
-                  height: "6px",
-                },
-              ],
-              margin: "xs",
-            },
-          ],
-          position: "absolute",
-          offsetBottom: "0px",
-          offsetStart: "0px",
-          offsetEnd: "0px",
-          backgroundColor: OVERLAY.scrimCyan,
-          paddingAll: "20px",
-          paddingTop: "18px",
-        },
-        {
-          type: "box",
-          layout: "vertical",
-          contents: [
-            {
-              type: "text",
-              text: "NEW",
-              color: PALETTE.white,
-              align: "center",
-              size: "xs",
-              offsetTop: "3px",
-            },
-          ],
-          position: "absolute",
-          cornerRadius: "20px",
-          offsetTop: "18px",
-          backgroundColor: SEMANTIC.danger.main,
-          offsetStart: "12px",
-          height: "25px",
-          width: "70px",
-        },
-      ],
-      paddingAll: "0px",
-    },
-  };
+  const newNames = newCharacters.map(({ name }) => name).join("、");
+  const stoneRows = [
+    stoneKeyValue("重複獎勵", `+${formatCount(gainGodStoneAmount)}`, { color: REWARD.ink }),
+    ...(costGodStone === 0
+      ? []
+      : [stoneKeyValue("消耗", `-${formatCount(costGodStone)}`, { color: CHERRY.main })]),
+    stoneKeyValue("女神石", formatCount(ownGodStone + gainGodStoneAmount - costGodStone)),
+  ];
+  return card({
+    title: "每日一抽",
+    hero: { type: "image", url: flexAsset("dailyGacha.jpg"), size: "full", aspectRatio: "3:1" },
+    body: [
+      ...(newNames === ""
+        ? []
+        : [
+            panel([
+              row(
+                [
+                  chip("NEW", CHERRY.main, ACTION.text),
+                  note(newNames, { color: PAPER.text, weight: "bold", flex: 1 }),
+                ],
+                { spacing: "md" }
+              ),
+            ]),
+          ]),
+      panel(stoneRows),
+      column(
+        [
+          keyValue("圖鑑收集", `${String(collectedCount)} / ${String(allCount)}`),
+          progressBar((collectedCount / Number(allCount)) * 100),
+        ],
+        { spacing: "sm" }
+      ),
+    ],
+  });
 }
 
-// 稀有度上色：彩 / 金 / 銀 各取 theme.ts 的 RARITY，文字同時保留名稱，不單靠顏色辨識
+// 文字保留稀有度名稱，不單靠顏色辨識
 const RARE_STYLE: Readonly<Record<string, { name: string; color: string }>> = {
-  3: { name: "彩", color: RARITY.epic.main },
-  2: { name: "金", color: RARITY.legendary.text },
-  1: { name: "銀", color: RARITY.common.text },
+  3: { name: "彩", color: RARITY.legendary },
+  2: { name: "金", color: RARITY.epic },
+  1: { name: "銀", color: RARITY.common },
 };
 
 /** 每種稀有度一段「名稱×數量」，稀有的在前 */
@@ -221,40 +115,21 @@ export function generateGachaResult({
   rareCount,
   hasCooldown,
 }: GachaResult): FlexBubble {
-  const reportSpans = rareParts(rareCount).flatMap(({ text, color }, index): FlexNode[] => {
-    const span = { type: "span", text, color, weight: "bold" };
-    return index === 0 ? [span] : [{ type: "span", text: " " }, span];
+  const images = rewards.map(({ imageUrl }): FlexNode => ({
+    type: "image",
+    url: imageUrl,
+    size: "full",
+    flex: 1,
+  }));
+  const rows = chunk(images, IMAGES_PER_ROW).map(contents => row(contents, { spacing: "sm" }));
+  const rares = rareParts(rareCount).map(({ text, color }) => chip(text, color, ACTION.text));
+  return card({
+    title: "轉蛋結果",
+    aside: tag === undefined || tag === "" ? "" : `許願：${tag}`,
+    body: [
+      panel(rows),
+      ...(rares.length > 0 ? [row(rares, { spacing: "sm", justifyContent: "center" })] : []),
+      ...(hasCooldown ? [note("群組內每人 120 秒可抽一次", { align: "center" })] : []),
+    ],
   });
-
-  const report: FlexNode[] = [
-    {
-      type: "text",
-      contents: [
-        { type: "span", text: "許願內容：" },
-        { type: "span", text: tag === undefined || tag === "" ? "-" : tag },
-      ],
-      weight: "bold",
-      align: "center",
-    },
-    {
-      type: "text",
-      contents: reportSpans.length > 0 ? reportSpans : [{ type: "span", text: "-" }],
-      align: "center",
-    },
-  ];
-  if (hasCooldown) {
-    report.push({
-      type: "text",
-      text: "群組聊天室，每位成員限定120秒CD",
-      size: "xs",
-      color: SURFACE.textMuted,
-      align: "center",
-    });
-  }
-
-  return {
-    type: "bubble",
-    body: genGachaContent(rewards),
-    footer: { type: "box", layout: "vertical", contents: report, spacing: "md" },
-  };
 }

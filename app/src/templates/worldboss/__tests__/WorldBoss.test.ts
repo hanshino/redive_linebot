@@ -1,4 +1,5 @@
 import type { FlexNode } from "../../common";
+import { ACTION, CHERRY, PAPER, PAPER_VEIL, REWARD, SUCCESS } from "../../common/theme";
 import { partial } from "../../../../__tests__/helpers/partial";
 import * as WorldBoss from "../WorldBoss";
 
@@ -17,16 +18,13 @@ interface FlexView {
   opacity?: number;
   layout?: string;
   style?: string;
-  angle?: string;
-  startColor?: string;
-  endColor?: string;
   backgroundColor?: string;
   contents: FlexView[];
   action: FlexView;
   hero: FlexView;
   body: FlexView;
   footer: FlexView;
-  styles: { body: FlexView; footer: FlexView };
+  header: FlexView;
 }
 
 function view(node: FlexNode): FlexView {
@@ -70,15 +68,16 @@ function images(node: unknown): FlexView[] {
   return nodesOfType(node, "image");
 }
 
-function gradients(node: unknown): FlexView[] {
-  return nodesOfType(node, "linearGradient");
-}
-
 /** The single text node that carries the big HP percentage, built from two spans. */
 function percentNode(node: unknown): FlexView | undefined {
   return nodesOfType(node, "text").find(
     item => Array.isArray(item.contents) && item.contents.some(span => span.text === "%")
   );
+}
+
+/** The HP bar: the box whose fill is its only child. */
+function hpTrack(bubble: FlexView): FlexView | undefined {
+  return nodesOfType(bubble.body, "box").find(node => node.height === "10px");
 }
 
 function must<T>(value: T | undefined): T {
@@ -256,14 +255,13 @@ describe("WorldBoss Flex production contract", () => {
     const [attackButton, board] = footer.contents;
 
     expect(attackButton).toMatchObject({
-      type: "button",
-      style: "primary",
-      color: "#DC2626",
-      height: "sm",
+      type: "box",
+      backgroundColor: ACTION.bg,
+      height: "44px",
     });
     expect(JSON.parse(must(attackButton).action.data)).toMatchObject({ attackType: "skill" });
-    // 戰況板是第二層級：純文字連結，不與攻擊鈕搶視覺權重。
-    expect(board).toMatchObject({ type: "button", style: "link", color: "#8CC6FF" });
+    // 戰況板是第二層級：不用主要按鈕的顏色，不與攻擊鈕搶視覺權重。
+    expect(board).toMatchObject({ type: "box", backgroundColor: PAPER.card });
   });
 
   it("excludes every personal field from the public board", () => {
@@ -312,23 +310,21 @@ describe("WorldBoss Flex production contract", () => {
     // 已擊破仍保留戰況板入口，玩家才看得到後續戰況。
     expect(uriActions(cleared)).toHaveLength(1);
     expect(cleared.footer.contents).toHaveLength(1);
-    expect(cleared.footer.contents[0]).toMatchObject({ type: "box", borderWidth: "1px" });
+    expect(cleared.footer.contents[0]).toMatchObject({ borderColor: PAPER.frame });
     // 已擊破卡不再顯示血條或百分比。
     expect(percentNode(cleared)).toBeUndefined();
     expect(text(cleared).some(value => value.startsWith("0 / "))).toBe(true);
   });
 
-  it("wraps the lone board link in an outline box when attacking is disabled", () => {
+  it("leaves only the board button when attacking is disabled", () => {
     const footer = bubbleFor({}, { attackEnabled: false }).footer;
 
     expect(footer.contents).toHaveLength(1);
     expect(footer.contents[0]).toMatchObject({
       type: "box",
-      borderWidth: "1px",
-      borderColor: "#FFFFFF29",
-      cornerRadius: "6px",
+      borderColor: PAPER.frame,
+      action: { type: "uri", label: "開啟戰況板" },
     });
-    expect(must(footer.contents[0]).contents[0]).toMatchObject({ type: "button", style: "link" });
   });
 
   it("falls back to the no-season bubble instead of a reward bubble", () => {
@@ -342,22 +338,16 @@ describe("WorldBoss Flex production contract", () => {
     );
   });
 
-  it("gives the no-season bubble a gradient rule and an outlined board link", () => {
+  it("gives the no-season bubble its notice and a board button", () => {
     const bubble = noSeasonBubble({ ended: false, liffUri: LIFF });
 
     expect(bubble).not.toHaveProperty("hero");
-    expect(bubble.body.contents[0]).toMatchObject({ height: "4px" });
-    expect(gradients(bubble.body.contents[0])[0]).toMatchObject({
-      angle: "90deg",
-      startColor: "#DC2626",
-      endColor: "#F59E0B",
-    });
     expect(text(bubble)).toContain("敬請期待下一次全服討伐。");
-    expect(bubble.footer.contents[0]).toMatchObject({ type: "box", borderColor: "#FFFFFF29" });
+    expect(bubble.footer.contents[0]).toMatchObject({ borderColor: PAPER.frame });
     expect(uriActions(bubble)).toHaveLength(1);
   });
 
-  it("paints every surface dark so no bubble falls back to a white block", () => {
+  it("paints every surface in the paper ground so no bubble falls back to LINE's white", () => {
     const reply = worldBossReply({
       status: makeStatus({ image: httpsImage }),
       liffUri: LIFF,
@@ -366,10 +356,8 @@ describe("WorldBoss Flex production contract", () => {
 
     [...reply.contents, noSeasonBubble(partial<NoSeasonCard>({ liffUri: LIFF }))].forEach(
       bubble => {
-        expect(bubble.styles.body.backgroundColor).toBe("#0A1A2A");
-        expect(bubble.styles.footer.backgroundColor).toBe("#0A1A2A");
-        expect(bubble.body.backgroundColor).toBe("#0A1A2A");
-        expect(bubble.footer.backgroundColor).toBe("#0A1A2A");
+        expect(bubble.body.backgroundColor).toBe(PAPER.bg);
+        expect(bubble.footer.backgroundColor).toBe(PAPER.bg);
       }
     );
   });
@@ -402,26 +390,12 @@ describe("WorldBoss Flex production contract", () => {
     ]);
   });
 
-  it("overlays the cycle label, boss name and a readability scrim on the hero art", () => {
-    const hero = bubbleFor().hero;
-    const overlays = hero.contents.slice(1);
+  it("names the boss and its cycle in the header, and nowhere else", () => {
+    const bubble = bubbleFor();
 
-    expect(hero.contents[0]?.type).toBe("image");
-    expect(overlays.every(node => node.position === "absolute")).toBe(true);
-    expect(gradients(hero)[0]).toMatchObject({
-      angle: "0deg",
-      startColor: "#0A1A2A",
-      endColor: "#0A1A2A00",
-    });
-    expect(text(hero)).toEqual(expect.arrayContaining(["第 3 輪 · 1 號", "王1"]));
-    // 名稱是卡面上最大的一行字。
-    expect(nodesOfType(hero, "text").find(node => node.text === "王1")).toMatchObject({
-      size: "xl",
-      weight: "bold",
-      color: "#FFFFFF",
-    });
-    // 沒有 hero 時標題才會回到 body，有 hero 就不該重複。
-    expect(text(bubbleFor().body).filter(value => value === "王1")).toHaveLength(0);
+    expect(text(bubble.header)).toEqual(["王1", "第 3 輪 · 1 號"]);
+    expect(text(bubble.hero)).toEqual([]);
+    expect(text(bubble.body)).not.toContain("王1");
   });
 
   it("keeps a cleared boss's art while dimming it, and leaves live bosses undimmed", () => {
@@ -432,42 +406,41 @@ describe("WorldBoss Flex production contract", () => {
     const clearedHero = must(reply.contents[1]).hero;
 
     expect(images(clearedHero).map(image => image.url)).toEqual([httpsImage(2)]);
-    expect(clearedHero.contents.some(node => node.backgroundColor === "#0A1A2AD9")).toBe(true);
+    expect(clearedHero.contents.some(node => node.backgroundColor === PAPER_VEIL)).toBe(true);
     // Flex images have no opacity property; the veil must be a real box.
     expect(images(clearedHero).every(image => image.opacity === undefined)).toBe(true);
     expect(text(clearedHero)).toContain("已擊破");
     expect(actions(reply.contents[1])).toHaveLength(0);
 
     const liveHero = must(reply.contents[0]).hero;
-    expect(liveHero.contents.some(node => node.backgroundColor === "#0A1A2AD9")).toBe(false);
+    expect(liveHero.contents.some(node => node.backgroundColor === PAPER_VEIL)).toBe(false);
     expect(text(liveHero)).not.toContain("已擊破");
   });
 
   it.each([
-    [100, "#4ADE80", "#15803D"],
-    [61, "#4ADE80", "#15803D"],
-    [60, "#FBBF24", "#B45309"],
-    [31, "#FBBF24", "#B45309"],
-    [30, "#FB7185", "#9F1239"],
-    [1, "#FB7185", "#9F1239"],
-  ])("colors the %s%% hp bar by tier", (percent, textColor, gradientFrom) => {
+    [100, SUCCESS.main, SUCCESS.main],
+    [61, SUCCESS.main, SUCCESS.main],
+    [60, REWARD.ink, REWARD.main],
+    [31, REWARD.ink, REWARD.main],
+    [30, CHERRY.main, CHERRY.main],
+    [1, CHERRY.main, CHERRY.main],
+  ])("colors the %s%% hp bar by tier", (percent, color, barColor) => {
     const bubble = bubbleFor({ max_hp: "100", current_hp: String(percent) });
     const spans = must(percentNode(bubble)).contents;
 
     expect(spans.map(span => span.text)).toEqual([String(percent), "%"]);
     expect(spans.map(span => [span.size, span.color])).toEqual([
-      ["3xl", textColor],
-      ["sm", textColor],
+      ["3xl", color],
+      ["sm", color],
     ]);
-    expect(gradients(bubble.body)[0]).toMatchObject({ angle: "90deg", startColor: gradientFrom });
+    expect(must(hpTrack(bubble)).contents[0]?.backgroundColor).toBe(barColor);
   });
 
   it("keeps a sliver of hp bar visible for a boss that is nearly dead but still alive", () => {
     const bubble = bubbleFor({ max_hp: "100000", current_hp: "1" });
-    const [track] = nodesOfType(bubble.body, "box").filter(node => node.height === "14px");
 
     expect(must(percentNode(bubble)).contents[0]?.text).toBe("0");
-    expect(must(track).contents[0]?.width).toBe("2%");
+    expect(must(hpTrack(bubble)).contents[0]?.width).toBe("2%");
     // 還活著就不能顯示已討伐完成。
     expect(text(bubble)).not.toContain("✓ 討伐完成");
     expect(nodesOfType(bubble.body, "box").find(node => node.width === "50%")).toBeUndefined();
@@ -493,7 +466,12 @@ describe("WorldBoss Flex production contract", () => {
 
     expect(Buffer.byteLength(shown, "utf8")).toBeLessThanOrEqual(2048);
     expect(shown.endsWith("…")).toBe(true);
-    expect(description).toMatchObject({ wrap: true, maxLines: 2, size: "xs", color: "#B0BEC5" });
+    expect(description).toMatchObject({
+      wrap: true,
+      maxLines: 2,
+      size: "xs",
+      color: PAPER.textMuted,
+    });
 
     // 沒有描述時整個 text node 不能存在，否則會多出一塊空白。
     const empty = bubbleFor({ description: "" });
@@ -531,7 +509,7 @@ describe("WorldBoss Flex production contract", () => {
       expect(bubble).not.toHaveProperty("hero");
       expect(images(bubble)).toEqual([]);
     });
-    // 圖片被丟掉時，輪次與名稱必須退回 body，資訊不能跟著圖片一起消失。
+    // 圖片被丟掉時，輪次與名稱不能跟著圖片一起消失。
     expect(text(reply.contents[0])).toEqual(expect.arrayContaining(["第 3 輪 · 1 號", "王1"]));
   });
 
@@ -596,11 +574,6 @@ describe("WorldBoss Flex production contract", () => {
       });
       if (box.position === "absolute") expect(box.width).not.toBe("");
     });
-    nodesOfType(payloads, "button").forEach(button => {
-      expect(["primary", "secondary", "link"]).toContain(button.style);
-      expect(["sm", "md"]).toContain(button.height);
-      expect(button.action.type === "postback" || button.action.type === "uri").toBe(true);
-    });
     // span 只能掛在 text.contents 底下，而且 text 不能同時給 text 與 contents。
     nodesOfType(payloads, "text").forEach(node => {
       if ("contents" in node) {
@@ -609,11 +582,6 @@ describe("WorldBoss Flex production contract", () => {
           expect(span.type).toBe("span");
         });
       }
-    });
-    gradients(payloads).forEach(gradient => {
-      expect(gradient.angle).toMatch(/^\d+deg$/);
-      expect(gradient.startColor).toMatch(/^#[0-9A-Fa-f]{6,8}$/);
-      expect(gradient.endColor).toMatch(/^#[0-9A-Fa-f]{6,8}$/);
     });
   });
 });

@@ -27,7 +27,7 @@ describe("achievementNotifier", () => {
         { name: "夜貓子", icon: "🌙", reward_stones: 50, notify_message: null },
         "Alice"
       );
-      expect(out).toBe("🎉 Alice 解鎖成就「🌙 夜貓子」！獲得 50 顆女神石");
+      expect(out).toBe("Alice 解鎖成就「🌙 夜貓子」！獲得 50 顆女神石");
     });
 
     it("uses the no-reward default when notify_message is null and reward is 0", () => {
@@ -35,7 +35,7 @@ describe("achievementNotifier", () => {
         { name: "彩蛋", icon: "🥚", reward_stones: 0, notify_message: null },
         "Bob"
       );
-      expect(out).toBe("🎉 Bob 解鎖成就「🥚 彩蛋」！");
+      expect(out).toBe("Bob 解鎖成就「🥚 彩蛋」！");
     });
 
     it("substitutes placeholders in a custom notify_message", () => {
@@ -111,11 +111,8 @@ describe("achievementNotifier", () => {
         },
       ]);
       expect(context.replyText).toHaveBeenCalledTimes(2);
-      expect(context.replyText).toHaveBeenNthCalledWith(
-        1,
-        "🎉 Eve 解鎖成就「🅰 A」！獲得 10 顆女神石"
-      );
-      expect(context.replyText).toHaveBeenNthCalledWith(2, "🎉 Eve 解鎖成就「🇨 C」！");
+      expect(context.replyText).toHaveBeenNthCalledWith(1, "Eve 解鎖成就「🅰 A」！獲得 10 顆女神石");
+      expect(context.replyText).toHaveBeenNthCalledWith(2, "Eve 解鎖成就「🇨 C」！");
     });
 
     it("uses fallback display name 玩家 when all lookups fail", async () => {
@@ -131,7 +128,7 @@ describe("achievementNotifier", () => {
           notify_message: null,
         },
       ]);
-      expect(context.replyText).toHaveBeenCalledWith("🎉 玩家 解鎖成就「🅉 Z」！");
+      expect(context.replyText).toHaveBeenCalledWith("玩家 解鎖成就「🅉 Z」！");
     });
 
     it("falls back to getUserProfile when DB row is missing", async () => {
@@ -146,7 +143,7 @@ describe("achievementNotifier", () => {
           notify_message: null,
         },
       ]);
-      expect(context.replyText).toHaveBeenCalledWith("🎉 直通阿明 解鎖成就「🅉 Z」！");
+      expect(context.replyText).toHaveBeenCalledWith("直通阿明 解鎖成就「🅉 Z」！");
     });
 
     it("swallows internal errors so the middleware chain never breaks", async () => {

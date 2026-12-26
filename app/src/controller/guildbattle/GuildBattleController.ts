@@ -1,4 +1,5 @@
 import * as GuildBattleService from "../../service/guildbattle/GuildBattleService";
+import { flexAsset } from "../../util/flexAsset";
 import { generateFinishList } from "../../templates/guildbattle/GuildBattle";
 
 /** What these commands use of the bot context. They are mounted for group events only. */
@@ -9,7 +10,7 @@ interface GroupContext {
   replyFlex: (altText: string, contents: object) => unknown;
 }
 
-const BATTLE_SENDER = { name: "戰隊秘書", iconUrl: "https://i.imgur.com/NuZZR7Q.jpg" };
+const BATTLE_SENDER = { name: "戰隊秘書", iconUrl: flexAsset("secretary.jpg") };
 const MAX_GUILD_MEMBERS = 50;
 
 /** 回報戰隊出完三刀，並寫進資料庫 */

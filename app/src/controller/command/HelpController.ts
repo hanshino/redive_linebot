@@ -25,8 +25,8 @@ export async function showHelp(context: BotContext): Promise<void> {
     serverFunds: configNumber("app.funds.server"),
     homeUri: getLiffUri("full"),
     manualUri: `${getLiffUri("tall")}/panel/manual`,
-    github: { color: configText("color.github"), uri: configText("links.github") },
-    bahamut: { color: configText("color.bahamut"), uri: configText("links.bahamut") },
+    githubUri: configText("links.github"),
+    bahamutUri: configText("links.bahamut"),
   });
   await context.replyFlex("布丁機器人使用說明", bubble);
 }

@@ -6,7 +6,7 @@ import * as MeTemplate from "../../templates/user/me";
 import * as PrestigeStatusTemplate from "../../templates/chatlevel/PrestigeStatus";
 import * as XpHistoryBubble from "../../templates/chatlevel/XpHistoryBubble";
 import { getLiffUri } from "../../templates/common";
-import { FALLBACK_AVATAR } from "../../templates/common/theme";
+import { avatarUrl } from "../../util/flexAsset";
 import { DefaultLogger } from "../../util/Logger";
 import { time } from "../../util/timing";
 import { groupNameOrNull, memberProfile, memberProfileOrNull } from "../group/lineProfiles";
@@ -64,7 +64,7 @@ export async function showStatus(context: BotContext, props?: { userId?: string 
     const bubbles = MeTemplate.buildBubbles({
       ...status,
       displayName,
-      pictureUrl: textOr(profile.pictureUrl, FALLBACK_AVATAR),
+      pictureUrl: avatarUrl(profile.pictureUrl),
       signinUri: getLiffUri("full", SIGNIN_LIFF_PATH),
       xpHistoryUri: getLiffUri("full", PRESTIGE_LIFF_PATH),
     });

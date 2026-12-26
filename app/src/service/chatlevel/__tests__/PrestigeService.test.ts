@@ -765,7 +765,7 @@ describe("PrestigeService.prestige", () => {
       "Gg",
       expect.objectContaining({
         type: "awakening",
-        text: "🎊 TestUser 達成覺醒！",
+        text: "TestUser 達成覺醒！",
         payload: { prestigeCount: 5 },
       })
     );

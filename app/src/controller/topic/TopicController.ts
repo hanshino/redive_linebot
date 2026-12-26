@@ -60,7 +60,7 @@ async function showMyWordCloud(context: BotContext, props: CommandProps): Promis
 
   const bubble = TopicCloudTemplate.generateWordCloudFlex({
     rows,
-    title: "📊 我的文字雲",
+    title: "我的文字雲",
     period: periodLabel(days),
   });
   return await context.replyFlex("我的文字雲", bubble);
@@ -82,7 +82,7 @@ async function showGroupTopics(context: BotContext, props: CommandProps): Promis
 
   const bubble = TopicCloudTemplate.generateWordCloudFlex({
     rows,
-    title: "📊 群組話題",
+    title: "群組話題",
     period: periodLabel(days),
   });
   return await context.replyFlex("群組話題", bubble);

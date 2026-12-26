@@ -376,7 +376,7 @@ export async function prestige(userId: string, blessingId: number): Promise<Pres
     await broadcastQueue.pushEvent(groupId, {
       type: "awakening",
       userId,
-      text: `🎊 ${displayName} 達成覺醒！`,
+      text: `${displayName} 達成覺醒！`,
       payload: { prestigeCount: PRESTIGE_CAP },
     });
 

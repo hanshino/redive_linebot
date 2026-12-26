@@ -1,4 +1,4 @@
-import { genActionBubble, getLiffUri } from "../../templates/common";
+import { genEntryCard, getLiffUri } from "../../templates/common";
 
 /** What this command uses of the bot context. */
 interface BotContext {
@@ -10,12 +10,11 @@ interface BotContext {
  * Replies a Flex button bubble that opens the LIFF AutoSettings page.
  */
 export async function showAutoSettings(context: BotContext): Promise<void> {
-  const bubble = genActionBubble({
-    icon: "⚙️",
+  const bubble = genEntryCard({
+    art: "pageAuto.png",
     title: "自動設定",
     subtitle: "自動抽卡偏好",
     url: getLiffUri("tall", "/auto/settings"),
-    theme: "emerald",
     cta: "開啟設定",
   });
   await context.replyFlex("自動設定", bubble);

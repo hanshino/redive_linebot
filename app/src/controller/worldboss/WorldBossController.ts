@@ -118,7 +118,7 @@ export async function attackOnBoss(
       displayName,
     });
     const damage = new Intl.NumberFormat("en-US").format(BigInt(result.effectiveDamage));
-    const firstLine = `⚔️ ${displayName} 造成 ${damage} 傷害`;
+    const firstLine = `${displayName} 造成 ${damage} 傷害`;
     const secondLine = result.cleared
       ? WorldBossAttackService.clearText(displayName, result)
       : remainingHpText(result);

@@ -1,5 +1,19 @@
+import {
+  card,
+  chip,
+  column,
+  divider,
+  heading,
+  label,
+  note,
+  openUri,
+  panel,
+  secondaryButton,
+  progressBar,
+  row,
+} from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
-import { FEATURE, RARITY, SURFACE } from "../common/theme";
+import { ACTION, RARITY } from "../common/theme";
 
 interface AchievementItem {
   icon: string;
@@ -29,21 +43,26 @@ export interface AchievementSummary {
   displayName?: string | undefined;
 }
 
-interface RarityStyle {
-  main: string;
-  bg: string;
-  label: string;
+const COMMON = { color: RARITY.common, label: "普通" };
+const RARITIES = [
+  COMMON,
+  { color: RARITY.rare, label: "稀有" },
+  { color: RARITY.epic, label: "史詩" },
+  { color: RARITY.legendary, label: "傳說" },
+];
+
+function iconText(icon: string): FlexNode {
+  return { type: "text", text: icon, size: "lg", flex: 0, gravity: "center" };
 }
 
-const ACCENT = FEATURE.achievement;
+function rarityChip(rarity: number): FlexNode {
+  const { color, label: name } = RARITIES[rarity] ?? COMMON;
+  return chip(name, color, ACTION.text);
+}
 
-const COMMON: RarityStyle = { ...RARITY.common, label: "普通" };
-const RARITY_CONFIG: readonly RarityStyle[] = [
-  COMMON,
-  { ...RARITY.rare, label: "稀有" },
-  { ...RARITY.epic, label: "史詩" },
-  { ...RARITY.legendary, label: "傳說" },
-];
+function listPanel(rows: readonly FlexNode[]): FlexNode {
+  return panel(rows.flatMap((item, index) => (index === 0 ? [item] : [divider(), item])));
+}
 
 export function generateSummaryFlex({
   total,
@@ -53,276 +72,82 @@ export function generateSummaryFlex({
   nearCompletion,
   displayName,
 }: AchievementSummary): FlexBubble {
-  const contents: FlexNode[] = [
-    generateHeaderSection(unlocked, total, percentage),
-    { type: "separator", margin: "lg" },
+  const body: FlexNode[] = [
+    column(
+      [
+        row(
+          [
+            heading(`${String(unlocked)} / ${String(total)}`, { size: "xxl", flex: 1 }),
+            note(`${String(percentage)}% 完成`, {
+              flex: 0,
+              wrap: false,
+              gravity: "bottom",
+            }),
+          ],
+          { alignItems: "flex-end" }
+        ),
+        progressBar(percentage),
+      ],
+      { spacing: "sm" }
+    ),
   ];
-
   if (recentUnlocks.length > 0) {
-    contents.push(generateRecentSection(recentUnlocks));
-    contents.push({ type: "separator", margin: "lg" });
+    body.push(heading("最近解鎖"), listPanel(recentUnlocks.map(recentRow)));
   }
-
   if (nearCompletion.length > 0) {
-    contents.push(generateNearCompletionSection(nearCompletion));
-    contents.push({ type: "separator", margin: "lg" });
+    body.push(heading("即將達成"), listPanel(nearCompletion.map(nearRow)));
   }
 
-  return {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      contents: [
-        {
-          type: "text",
-          text:
-            displayName === undefined || displayName === "" ? "成就系統" : `${displayName} 的成就`,
-          weight: "bold",
-          size: "xl",
-          color: ACCENT.contrast,
-          wrap: true,
-        },
-      ],
-      backgroundColor: ACCENT.main,
-      paddingAll: "lg",
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      contents,
-      spacing: "lg",
-      paddingAll: "lg",
-    },
-    footer: {
-      type: "box",
-      layout: "vertical",
-      contents: [
-        {
-          type: "button",
-          action: {
-            type: "uri",
-            label: "查看所有成就 →",
-            uri: getLiffUri("full", "/achievements"),
-          },
-          style: "primary",
-          color: ACCENT.main,
-        },
-      ],
-    },
-  };
+  return card({
+    title: displayName === undefined || displayName === "" ? "成就系統" : `${displayName} 的成就`,
+    body,
+    actions: [
+      secondaryButton("查看所有成就", openUri("查看所有成就", getLiffUri("full", "/achievements"))),
+    ],
+  });
 }
 
-function generateHeaderSection(unlocked: number, total: number, percentage: number): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "text",
-        text: `${String(unlocked)} / ${String(total)}`,
-        size: "xxl",
-        weight: "bold",
-        align: "center",
-      },
-      {
-        type: "box",
-        layout: "vertical",
-        contents: [
-          {
-            type: "box",
-            layout: "vertical",
-            contents: [{ type: "filler" }],
-            width: `${String(percentage)}%`,
-            backgroundColor: ACCENT.main,
-            height: "6px",
-            cornerRadius: "3px",
-          },
+function recentRow({ icon, name, rarity, unlocked_at }: RecentUnlock): FlexNode {
+  return row(
+    [
+      iconText(icon),
+      column([label(name, { weight: "bold" }), note(getTimeAgo(unlocked_at))], {
+        flex: 1,
+      }),
+      rarityChip(rarity),
+    ],
+    { spacing: "md", alignItems: "center" }
+  );
+}
+
+function nearRow({ icon, name, current_value, target_value }: NearCompletion): FlexNode {
+  const percent = Math.min(Math.round((current_value / target_value) * 100), 99);
+  return row(
+    [
+      iconText(icon),
+      column(
+        [
+          row([
+            label(name, { weight: "bold", flex: 1 }),
+            note(`${String(percent)}%`, { flex: 0, wrap: false, gravity: "center" }),
+          ]),
+          progressBar(percent),
         ],
-        backgroundColor: SURFACE.bgMuted,
-        height: "6px",
-        cornerRadius: "3px",
-        margin: "md",
-      },
-      {
-        type: "text",
-        text: `${String(percentage)}% 完成`,
-        size: "xs",
-        color: SURFACE.textMuted,
-        align: "center",
-        margin: "sm",
-      },
+        { flex: 1, spacing: "xs" }
+      ),
     ],
-  };
-}
-
-function generateRecentSection(recentUnlocks: readonly RecentUnlock[]): FlexNode {
-  const items = recentUnlocks.map(achievement => {
-    const rarity = RARITY_CONFIG[achievement.rarity] ?? COMMON;
-    const timeAgo = getTimeAgo(achievement.unlocked_at);
-
-    return {
-      type: "box",
-      layout: "horizontal",
-      contents: [
-        { type: "text", text: achievement.icon, flex: 1, align: "center", gravity: "center" },
-        {
-          type: "box",
-          layout: "vertical",
-          flex: 6,
-          contents: [
-            { type: "text", text: achievement.name, size: "sm", weight: "bold" },
-            { type: "text", text: timeAgo, size: "xs", color: SURFACE.textMuted },
-          ],
-        },
-        {
-          type: "text",
-          text: `★ ${rarity.label}`,
-          size: "xs",
-          color: rarity.main,
-          flex: 2,
-          align: "end",
-          gravity: "center",
-        },
-      ],
-      spacing: "sm",
-    };
-  });
-
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "text",
-        text: "最近解鎖",
-        size: "xs",
-        color: SURFACE.textMuted,
-        weight: "bold",
-        margin: "md",
-      },
-      ...items,
-    ],
-    spacing: "md",
-  };
-}
-
-function generateNearCompletionSection(nearCompletion: readonly NearCompletion[]): FlexNode {
-  const items = nearCompletion.map(achievement => {
-    const pct = Math.min(
-      Math.round((achievement.current_value / achievement.target_value) * 100),
-      99
-    );
-
-    return {
-      type: "box",
-      layout: "horizontal",
-      contents: [
-        { type: "text", text: achievement.icon, flex: 1, align: "center", gravity: "center" },
-        {
-          type: "box",
-          layout: "vertical",
-          flex: 7,
-          contents: [
-            { type: "text", text: achievement.name, size: "sm" },
-            {
-              type: "box",
-              layout: "vertical",
-              contents: [
-                {
-                  type: "box",
-                  layout: "vertical",
-                  contents: [{ type: "filler" }],
-                  width: `${String(pct)}%`,
-                  backgroundColor: ACCENT.light,
-                  height: "4px",
-                  cornerRadius: "2px",
-                },
-              ],
-              backgroundColor: SURFACE.bgMuted,
-              height: "4px",
-              cornerRadius: "2px",
-              margin: "sm",
-            },
-          ],
-        },
-        {
-          type: "text",
-          text: `${String(pct)}%`,
-          size: "xs",
-          color: SURFACE.textMuted,
-          flex: 1,
-          align: "end",
-          gravity: "center",
-        },
-      ],
-      spacing: "sm",
-    };
-  });
-
-  return {
-    type: "box",
-    layout: "vertical",
-    contents: [
-      {
-        type: "text",
-        text: "即將達成",
-        size: "xs",
-        color: SURFACE.textMuted,
-        weight: "bold",
-        margin: "md",
-      },
-      ...items,
-    ],
-    spacing: "md",
-  };
+    { spacing: "md", alignItems: "center" }
+  );
 }
 
 export function generateTitlesFlex(titles: readonly TitleItem[]): FlexBubble {
-  const rows = titles.map(title => {
-    const rarity = RARITY_CONFIG[title.rarity] ?? COMMON;
-    return {
-      type: "box",
-      layout: "horizontal",
-      contents: [
-        { type: "text", text: title.icon, flex: 1, align: "center", gravity: "center" },
-        { type: "text", text: title.name, size: "sm", flex: 5, gravity: "center" },
-        {
-          type: "text",
-          text: rarity.label,
-          size: "xs",
-          color: rarity.main,
-          flex: 2,
-          align: "end",
-          gravity: "center",
-        },
-      ],
-      backgroundColor: rarity.bg,
-      paddingAll: "sm",
-      cornerRadius: "md",
-    };
-  });
-
-  return {
-    type: "bubble",
-    header: {
-      type: "box",
-      layout: "vertical",
-      contents: [
-        { type: "text", text: "我的稱號", weight: "bold", size: "lg", color: ACCENT.contrast },
-      ],
-      backgroundColor: ACCENT.main,
-      paddingAll: "lg",
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      contents: rows,
-      spacing: "sm",
-      paddingAll: "lg",
-    },
-  };
+  const rows = titles.map(({ icon, name, rarity }) =>
+    row([iconText(icon), label(name, { flex: 1, gravity: "center" }), rarityChip(rarity)], {
+      spacing: "md",
+      alignItems: "center",
+    })
+  );
+  return card({ title: "我的稱號", aside: `${String(titles.length)} 個`, body: [listPanel(rows)] });
 }
 
 export function generateNoDataText(): string {

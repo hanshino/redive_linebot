@@ -1,3 +1,4 @@
+import { PAPER } from "../../common/theme";
 import * as Bubble from "../XpHistoryBubble";
 import type { XpHistoryCard } from "../XpHistoryBubble";
 
@@ -66,7 +67,7 @@ describe("XpHistory Bubble", () => {
     expect(JSON.stringify(out.contents)).toMatch(/遞減第 3 階/);
   });
 
-  test("active trial → header pill shows ⚔ ★N 試煉中", () => {
+  test("active trial → header pill shows ★N 試煉中", () => {
     const summary = JSON.parse(JSON.stringify(baseSummary));
     summary.today.active_trial_star = 5;
     const out = Bubble.build({ summary, groupName: null, liffUri: "u" });
@@ -124,7 +125,7 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
   test("headline is the stone count, not a bare 0", () => {
     const text = render(alchemyDay());
     expect(text).toMatch(/今日鍊成/);
-    expect(text).toContain("💎 ");
+    expect(text).toContain("stone.png");
     expect(text).toContain('"text":"890"');
     // the old zero-of-something framing must be gone
     expect(text).not.toMatch(/累計實得/);
@@ -150,20 +151,20 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
   test("status line reads as a conversion, phrased naturally at 1:1", () => {
     const text = render(alchemyDay());
     expect(text).toMatch(/鍊金之霧 · 經驗 1:1 鍊成女神石/);
-    expect(text).not.toMatch(/1 XP 鍊成 💎1/);
+    expect(text).not.toMatch(/1 XP 鍊成 1 女神石/);
     expect(text).not.toMatch(/尚未進入遞減|遞減第 2 階|遞減第 3 階/);
   });
 
   test("a rate other than 1 keeps the numeric form", () => {
     const text = render(alchemyDay({ alchemy_rate: 50, alchemy_stones: 17 }));
-    expect(text).toMatch(/鍊金之霧 · 50 XP 鍊成 💎1/);
+    expect(text).toMatch(/鍊金之霧 · 50 XP 鍊成 1 女神石/);
     expect(text).toMatch(/由 890 XP 鍊成/);
   });
 
   test("missing rate still renders without the rate clause", () => {
     const text = render(alchemyDay({ alchemy_rate: null }));
     expect(text).toMatch(/鍊金之霧 · 經驗鍊成女神石/);
-    expect(text).not.toMatch(/XP 鍊成 💎1/);
+    expect(text).not.toMatch(/XP 鍊成 1 女神石/);
   });
 
   test("the daily mint cap is never surfaced", () => {
@@ -185,8 +186,8 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
       liffUri: "u",
     }).contents;
     const body = contents["body"] as BoxNode;
-    const bar = body.contents[0]?.contents[2]?.contents[0];
-    const filled = (bar?.contents ?? []).filter(s => s.backgroundColor !== "#FFFFFF44");
+    const bar = body.contents[0]?.contents[2];
+    const filled = (bar?.contents ?? []).filter(s => s.backgroundColor !== PAPER.inset);
     expect(filled.length).toBeGreaterThan(0);
     expect(filled.reduce((sum, s) => sum + s.flex, 0)).toBeGreaterThan(0);
   });
@@ -198,13 +199,13 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
     );
     expect(text).toMatch(/累計實得/);
     expect(text).not.toMatch(/今日鍊成/);
-    expect(text).not.toMatch(/💎/);
+    expect(text).not.toMatch(/stone\.png/);
   });
 
   test("summaries without the alchemy fields fall back to today's behaviour", () => {
     const text = render(baseSummary);
     expect(text).toMatch(/累計實得/);
-    expect(text).not.toMatch(/鍊金之霧|💎/);
+    expect(text).not.toMatch(/鍊金之霧|stone\.png/);
   });
 
   test("last event under alchemy is chipped as 鍊成女神石", () => {
@@ -215,7 +216,9 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
       effects: { exp_to_stone_rate: 1 },
     };
     s.last_event.weather_protected = false;
-    expect(render(s)).toMatch(/💎 鍊成女神石/);
+    const text = render(s);
+    expect(text).toMatch(/"鍊成女神石"/);
+    expect(text).toContain("stone.png");
   });
 
   test("a protected last event is chipped as 成長護符, never as stones", () => {
@@ -230,6 +233,6 @@ describe("XpHistory Bubble · 鍊金之霧", () => {
     s.last_event.weather_protected = true;
     const text = render(s);
     expect(text).toMatch(/成長護符 · 正常入帳/);
-    expect(text).not.toMatch(/💎 鍊成女神石/);
+    expect(text).not.toMatch(/"鍊成女神石"/);
   });
 });

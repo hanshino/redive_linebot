@@ -1,6 +1,7 @@
 import * as GroupConfigService from "../service/group/GroupConfigService";
 import * as discord from "../util/discord";
 import type { WebhookMessage } from "../util/discord";
+import { avatarUrl } from "../util/flexAsset";
 import { DefaultLogger } from "../util/Logger";
 
 /** What this middleware uses of the bot context. */
@@ -14,8 +15,6 @@ interface BotContext {
     userDatas: Partial<Record<string, { displayName?: string | null; pictureUrl?: string | null }>>;
   };
 }
-
-const DEFAULT_AVATAR = "https://i.imgur.com/C9szJ1u.png";
 
 /** Mirrors the text messages of a group to the Discord webhook it is bound to. */
 export async function transfer(
@@ -46,10 +45,9 @@ async function mirror(groupId: string, webhook: string, message: WebhookMessage)
 
 function toDiscordMessage({ event, state }: BotContext): WebhookMessage {
   const user = state.userDatas[String(event.source.userId)];
-  const picture = user?.pictureUrl ?? "";
   return {
     content: event.message.text,
     username: user && `${String(user.displayName)} - From Line`,
-    avatar_url: user && (picture === "" ? DEFAULT_AVATAR : picture),
+    avatar_url: user && avatarUrl(user.pictureUrl),
   };
 }

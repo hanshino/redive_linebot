@@ -1,4 +1,5 @@
 import * as GuildBattleServiceModule from "../../../service/guildbattle/GuildBattleService";
+import { flexAsset } from "../../../util/flexAsset";
 import { reportFinish } from "../GuildBattleController";
 
 jest.mock("../../../service/guildbattle/GuildBattleService", () => ({
@@ -39,7 +40,7 @@ describe("battle.reportFinish", () => {
 
     expect(context.replyText).toHaveBeenCalledTimes(1);
     expect(context.replyText).toHaveBeenCalledWith("恭喜TestUser今日已成為成功人士(出完三刀)！", {
-      sender: { name: "戰隊秘書", iconUrl: "https://i.imgur.com/NuZZR7Q.jpg" },
+      sender: { name: "戰隊秘書", iconUrl: flexAsset("secretary.jpg") },
     });
   });
 

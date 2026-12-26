@@ -54,14 +54,14 @@ async function placeBet(
   const odds = await RaceService.getOdds(race.id);
   const targetOdds = odds.find(o => o.runnerId === target.id);
   await context.replyText(
-    `✅ 成功下注 ${String(amount)} 女神石在 ${String(target.lane)}號「${target.character_name}」！\n` +
+    `成功下注 ${String(amount)} 女神石在 ${String(target.lane)}號「${target.character_name}」！\n` +
       `目前賠率: ${targetOdds ? targetOdds.odds : "-"}x`
   );
 }
 
 async function placeBetHelp(context: BotContext): Promise<void> {
   await context.replyText(
-    "📋 下注指令說明\n" +
+    "下注指令說明\n" +
       "格式：.賽跑下注 {角色編號} {金額}\n" +
       "範例：.賽跑下注 1 500\n\n" +
       "輸入 .賽跑 查看目前比賽及角色編號"
@@ -70,8 +70,8 @@ async function placeBetHelp(context: BotContext): Promise<void> {
 
 function betLine(bet: { character_name: string; amount: number; payout: number | null }): string {
   const stake = `${bet.character_name} | ${String(bet.amount)} 石`;
-  if (bet.payout === null) return `⏳ ${stake}`;
-  return bet.payout > 0 ? `🏆 ${stake} → +${String(bet.payout)}` : `❌ ${stake} → 未中獎`;
+  if (bet.payout === null) return `${stake} → 未開獎`;
+  return bet.payout > 0 ? `${stake} → +${String(bet.payout)}` : `${stake} → 未中獎`;
 }
 
 async function showBetHistory(context: BotContext): Promise<void> {
@@ -84,7 +84,7 @@ async function showBetHistory(context: BotContext): Promise<void> {
   }
 
   const lines = recentBets.map(bet => `${betLine(bet)}\n`);
-  await context.replyText(`🏇 最近下注紀錄:\n\n${lines.join("")}`);
+  await context.replyText(`最近下注紀錄:\n\n${lines.join("")}`);
 }
 
 export const router = [

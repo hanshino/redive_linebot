@@ -65,33 +65,31 @@ describe("Me/Profile.build", () => {
   });
 
   it("renders 蜜月 flag when fresh user", () => {
-    const bubble = Profile.build({ ...baseInput, flags: ["🌱 蜜月 +20% XP"] });
+    const bubble = Profile.build({
+      ...baseInput,
+      flags: [{ icon: "heart", text: "蜜月 +20% XP" }],
+    });
     const flagRow = findText(bubble, t => t.includes("蜜月"));
-    expect(flagRow).toBe("🌱 蜜月 +20% XP");
+    expect(flagRow).toBe("蜜月 +20% XP");
   });
 
   it("joins multiple flags with middle dot", () => {
     const bubble = Profile.build({
       ...baseInput,
-      flags: ["⚔️ ★4 試煉中", "★★★ 轉生 3 次"],
+      flags: [{ icon: "swords", text: "★4 試煉中" }, { text: "★★★ 轉生 3 次" }],
     });
     const flagRow = findText(bubble, t => t.includes("試煉") || t.includes("轉生"));
-    expect(flagRow).toBe("⚔️ ★4 試煉中 · ★★★ 轉生 3 次");
+    expect(flagRow).toBe("★4 試煉中 · ★★★ 轉生 3 次");
   });
 
   it("renders 覺醒者 flag without trial when awakened", () => {
-    const bubble = Profile.build({ ...baseInput, level: 100, flags: ["✨ 覺醒者"] });
-    const flagRow = findText(bubble, t => t.includes("覺醒"));
-    expect(flagRow).toBe("✨ 覺醒者");
-  });
-
-  it("filters out falsy flag entries", () => {
     const bubble = Profile.build({
       ...baseInput,
-      flags: ["★ 轉生 1 次", null, undefined, ""],
+      level: 100,
+      flags: [{ icon: "sparkles", text: "覺醒者" }],
     });
-    const flagRow = findText(bubble, t => t.includes("轉生"));
-    expect(flagRow).toBe("★ 轉生 1 次");
+    const flagRow = findText(bubble, t => t.includes("覺醒"));
+    expect(flagRow).toBe("覺醒者");
   });
 
   it("renders 經驗歷程 CTA as a uri action pointing at the LIFF URL", () => {
@@ -164,7 +162,7 @@ describe("Me/Profile.build", () => {
       const labelText = findText(bubble, t => t.startsWith("今日經驗"));
       expect(labelText).toBe("今日經驗區段");
       const valueText = findText(bubble, t => /^\d+\s*\/\s*\d+/.test(t));
-      expect(valueText).toBe("250 / 400 · 🟢 滿速");
+      expect(valueText).toBe("250 / 400 · 滿速");
     });
 
     it("renders 30% zone when daily raw is between tier1 and tier2", () => {
@@ -175,7 +173,7 @@ describe("Me/Profile.build", () => {
         tier2Upper: 1000,
       });
       const valueText = findText(bubble, t => /^\d+\s*\/\s*\d+/.test(t));
-      expect(valueText).toBe("700 / 1000 · 🟡 30%");
+      expect(valueText).toBe("700 / 1000 · 30%");
     });
 
     it("renders 3% 微量 zone without misleading divisor when daily raw exceeds tier2", () => {
@@ -186,7 +184,7 @@ describe("Me/Profile.build", () => {
         tier2Upper: 1000,
       });
       const valueText = findText(bubble, t => t.includes("微量"));
-      expect(valueText).toBe("1500 · 🔴 3% 微量");
+      expect(valueText).toBe("1500 · 3% 微量");
     });
 
     it("uses expanded caps when blessings widen the tiers", () => {
@@ -197,7 +195,7 @@ describe("Me/Profile.build", () => {
         tier2Upper: 1200, // blessing 5
       });
       const valueText = findText(bubble, t => /^\d+\s*\/\s*\d+/.test(t));
-      expect(valueText).toBe("500 / 600 · 🟢 滿速");
+      expect(valueText).toBe("500 / 600 · 滿速");
     });
   });
 });

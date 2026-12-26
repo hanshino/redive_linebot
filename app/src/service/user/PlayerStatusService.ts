@@ -9,6 +9,7 @@ import * as UserModel from "../../model/user/User";
 import * as GachaPool from "../../model/gacha/GachaPool";
 import * as GachaRecord from "../../model/gacha/GachaRecord";
 import { todayUtc8 } from "../../util/date";
+import type { IconName } from "../../util/flexIcon";
 import * as i18n from "../../util/i18n";
 import { time } from "../../util/timing";
 import { resolveTierUppers } from "../chatlevel/chatXp/diminishTier";
@@ -40,7 +41,7 @@ export interface PlayerStatus {
   expRate: number;
   expCurrent: number;
   expNext: number;
-  flags: string[];
+  flags: PrestigeFlag[];
   today: { gacha: boolean; janken: boolean; weeklyCompleted: number };
   signin: { streak: number; monthCount: number; daysInMonth: number; total: number };
   characterCurrent: number;
@@ -61,6 +62,12 @@ export interface PlayerStatus {
   tier2Upper: number;
 }
 
+/** One prestige status of a player, for the head of the status card. */
+export interface PrestigeFlag {
+  icon?: IconName;
+  text: string;
+}
+
 /** Awakened players never show the active trial: they have reached the cap. */
 export function buildPrestigeFlags({
   prestigeCount,
@@ -70,14 +77,15 @@ export function buildPrestigeFlags({
   prestigeCount: number;
   awakened: boolean;
   activeTrialStar: number | null;
-}): string[] {
-  if (awakened) return ["✨ 覺醒者"];
-  const flags: string[] = [];
-  if (activeTrialStar !== null) flags.push(`⚔️ ★${String(activeTrialStar)} 試煉中`);
+}): PrestigeFlag[] {
+  if (awakened) return [{ icon: "sparkles", text: "覺醒者" }];
+  const flags: PrestigeFlag[] = [];
+  if (activeTrialStar !== null)
+    flags.push({ icon: "swords", text: `★${String(activeTrialStar)} 試煉中` });
   flags.push(
     prestigeCount === 0
-      ? "🌱 蜜月 +20% XP"
-      : `${"★".repeat(prestigeCount)} 轉生 ${String(prestigeCount)} 次`
+      ? { icon: "heart", text: "蜜月 +20% XP" }
+      : { text: `${"★".repeat(prestigeCount)} 轉生 ${String(prestigeCount)} 次` }
   );
   return flags;
 }

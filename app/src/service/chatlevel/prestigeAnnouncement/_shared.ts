@@ -1,12 +1,22 @@
-// Shared palette + flex primitives for the prestige announcements
-// (Lv50CTA / Lv100CTA / Lv100NoTrialCTA / TrialEnter).
+// What the prestige announcements (Lv50CTA / Lv100CTA / Lv100NoTrialCTA / TrialEnter) share.
 //
 // These builders sit beside the services because a service queues their output for a group from
 // cron or HTTP, where no controller is there to render a template. They stay pure: data in,
 // message out. A card a LINE command replies with belongs in src/templates.
 
-import type { FlexNode } from "../../../util/flexNode";
-import { FALLBACK_AVATAR, PRESTIGE, SURFACE } from "../../../util/flexTheme";
+import {
+  card,
+  heading,
+  note,
+  openUri,
+  panel,
+  playerAwning,
+  primaryButton,
+  row,
+  withIcon,
+} from "../../../util/flexKit";
+import type { IconName } from "../../../util/flexIcon";
+import type { FlexBubble, FlexNode } from "../../../util/flexNode";
 
 /** What broadcastQueue.pushEvent takes as `flex`. */
 export interface FlexAnnouncement {
@@ -21,78 +31,65 @@ export interface AnnouncedPlayer {
   pictureUrl?: string | null | undefined;
 }
 
-export const PRESTIGE_PURPLE = PRESTIGE.purple;
-export const PRESTIGE_GOLD = PRESTIGE.gold;
-export const PRESTIGE_LILAC = PRESTIGE.lilac;
 export const PRESTIGE_CAP = 5;
-const PRESTIGE_PURPLE_DEEP = PRESTIGE.deep;
-
-/** `value`, or `fallback` when it is absent or empty. */
-function textOr(value: string | null | undefined, fallback: string): string {
-  return value === undefined || value === null || value === "" ? fallback : value;
-}
 
 export function playerName(displayName: string | null | undefined): string {
-  return textOr(displayName, "玩家");
+  return displayName === undefined || displayName === null || displayName === ""
+    ? "玩家"
+    : displayName;
 }
 
-export function avatarBubble(pictureUrl: string | null | undefined): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
-    width: "36px",
-    height: "36px",
-    cornerRadius: "18px",
-    backgroundColor: PRESTIGE_PURPLE_DEEP,
-    borderColor: PRESTIGE_GOLD,
-    borderWidth: "1.5px",
-    flex: 0,
-    contents: [
-      {
-        type: "image",
-        url: textOr(pictureUrl, FALLBACK_AVATAR),
-        size: "full",
-        aspectMode: "cover",
-        aspectRatio: "1:1",
-      },
-    ],
-  };
+export interface Milestone {
+  displayName: string;
+  pictureUrl: string | null | undefined;
+  level: number;
+  icon: IconName;
+  headline: string;
+  subtitle: string;
+  body: readonly FlexNode[];
+  button: { text: string; uri: string };
 }
 
-export function levelBadge(text = "Lv.100"): FlexNode {
-  return {
-    type: "box",
-    layout: "vertical",
-    backgroundColor: PRESTIGE_PURPLE_DEEP,
-    cornerRadius: "10px",
-    paddingTop: "3px",
-    paddingBottom: "3px",
-    paddingStart: "10px",
-    paddingEnd: "10px",
-    borderColor: PRESTIGE_GOLD,
-    borderWidth: "1px",
-    flex: 0,
-    contents: [
-      {
-        type: "text",
-        text,
-        color: PRESTIGE_GOLD,
-        size: "xs",
-        weight: "bold",
-        align: "center",
-      },
+/** The card about one player reaching a level: who, what opened up and where to go. */
+export function milestoneCard({
+  displayName,
+  pictureUrl,
+  level,
+  icon,
+  headline,
+  subtitle,
+  body,
+  button,
+}: Milestone): FlexBubble {
+  return card({
+    title: playerAwning({
+      displayName,
+      pictureUrl,
+      badge: `Lv.${String(level)}`,
+      detail: `達成 Lv.${String(level)}`,
+    }),
+    body: [
+      withIcon(icon, heading(headline, { size: "xl", wrap: true }), { spacing: "sm" }, "xl"),
+      note(subtitle, { margin: "xs" }),
+      ...body,
     ],
-  };
+    actions: [primaryButton(button.text, openUri(button.text, button.uri))],
+  });
 }
 
-export function bulletRow(num: string, text: string): FlexNode {
-  return {
-    type: "box",
-    layout: "baseline",
-    spacing: "sm",
-    contents: [
-      { type: "text", text: num, color: PRESTIGE_GOLD, size: "sm", weight: "bold", flex: 0 },
-      { type: "text", text, color: SURFACE.textMuted, size: "sm", wrap: true },
+/** A trial or a blessing: its mark, its name and what it does. */
+export function featureRow(mark: FlexNode, name: string, desc: string): FlexNode {
+  return panel(
+    [
+      row(
+        [
+          mark,
+          heading(name, { flex: 0 }),
+          note(desc, { flex: 1, align: "end", gravity: "center" }),
+        ],
+        { spacing: "sm" }
+      ),
     ],
-  };
+    { paddingAll: "10px" }
+  );
 }

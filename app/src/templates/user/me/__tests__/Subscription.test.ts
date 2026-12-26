@@ -1,6 +1,6 @@
 // setup.js mocks i18n to echo keys; use the real locale so copy is asserted too.
 import * as Me from "..";
-import { COLORS } from "../_shared";
+import { PANEL_STYLES } from "../_shared";
 import type { FlexNode } from "../../../common";
 import type { SubscriptionPanel } from "../_shared";
 
@@ -52,17 +52,17 @@ const PLUS: SubscriptionPanel = {
   effects: [
     { text: "+ 每日寶石 +500", exclusive: false },
     { text: "+ 每日單抽次數 +2", exclusive: false },
-    { text: "✨ 每日自動抽卡", exclusive: false },
-    { text: "✨ 猜拳自動代打", exclusive: false },
-    { text: "✨ 每日自動配對猜拳", exclusive: true },
+    { text: "+ 每日自動抽卡", exclusive: false },
+    { text: "+ 猜拳自動代打", exclusive: false },
+    { text: "+ 每日自動配對猜拳", exclusive: true },
   ],
   paused: null,
 };
 const MONTH_RESUME: SubscriptionPanel = { ...MONTH, expireText: "2027-02-10", paused: "resume" };
 const MONTH_EXPIRE: SubscriptionPanel = { ...MONTH, paused: "expire" };
 
-const RESUME = "⏸ Plus 到期後恢復發放";
-const EXPIRE = "⏸ Plus 期間不發放，天數照常倒數";
+const RESUME = "Plus 到期後恢復發放";
+const EXPIRE = "Plus 期間不發放，天數照常倒數";
 
 /** A node of the cards under test, with the fields these tests read. */
 interface CardNode extends FlexNode {
@@ -70,7 +70,6 @@ interface CardNode extends FlexNode {
   color?: string;
   flex?: number;
   backgroundColor?: string;
-  background?: { startColor: string; endColor: string };
   contents?: CardNode[];
 }
 
@@ -99,45 +98,42 @@ const build = (cards: SubscriptionPanel[]) =>
   Me.buildBubbles({ ...base, subscriptionCards: cards });
 
 describe("Me subscription rendering", () => {
-  it("1. month only: inline in Profile, unchanged cyan look", () => {
+  it("1. month only: inline in Profile, normal look", () => {
     const bubbles = build([MONTH]);
     expect(bubbles).toHaveLength(2);
-    expect(tagBox(bubbles[0], "月卡")?.backgroundColor).toBe(COLORS.cyan500);
+    expect(tagBox(bubbles[0], "月卡")?.backgroundColor).toBe(PANEL_STYLES.month.tagBg);
     expect(texts(bubbles[0])).toContain("+ 每日寶石 +200");
     expect(texts(bubbles[0])).not.toContain("  Plus 專屬");
   });
 
-  it("2. plus only: inline, epic tag, raised body, purple→gold hairline, exclusive span", () => {
+  it("2. plus only: inline, its own tag and panel, exclusive span", () => {
     const [profile] = build([PLUS]);
     const tag = tagBox(profile, "月卡 Plus");
-    expect(tag?.backgroundColor).toBe(COLORS.epic);
-    expect(tag?.contents?.[0]?.color).toBe("#FFFFFF");
-    expect(collect(profile, n => n.backgroundColor === COLORS.heroBgRaised)).toHaveLength(1);
-    const bar = collect(profile, n => n.background?.startColor === COLORS.epic)[0];
-    expect(bar?.background?.endColor).toBe(COLORS.amber300);
-    expect(bar?.backgroundColor).toBe(COLORS.epic); // fallback
+    expect(tag?.backgroundColor).toBe(PANEL_STYLES.plus.tagBg);
+    expect(tag?.contents?.[0]?.color).toBe(PANEL_STYLES.plus.tagFg);
+    expect(collect(profile, n => n.backgroundColor === PANEL_STYLES.plus.bg)).toHaveLength(1);
 
     const exclusiveLine = collect(
       profile,
       n => n.type === "text" && n.contents?.some(s => s.text === "  Plus 專屬") === true
     );
     expect(exclusiveLine).toHaveLength(1);
-    expect(exclusiveLine[0]?.contents?.[1]?.text).toBe("✨ 每日自動配對猜拳");
+    expect(exclusiveLine[0]?.contents?.[0]?.text).toBe("+ 每日自動配對猜拳");
   });
 
   it("3a. plus + month (month outlives plus): resume copy, muted month, paused count", () => {
     const bubbles = build([PLUS, MONTH_RESUME]);
     expect(bubbles).toHaveLength(3);
     const [profile, sub] = bubbles;
-    expect(texts(profile)).toContain("🎟 訂閱中 · 月卡 Plus + 月卡");
+    expect(texts(profile)).toContain("訂閱中 · 月卡 Plus + 月卡");
     const t = texts(sub);
     expect(t).toContain("2 張・1 張暫停");
     expect(t).toContain(RESUME);
     expect(t).not.toContain(EXPIRE);
     expect(t).not.toContain("+ 每日寶石 +200"); // paused card drops its effect rows
     const monthTag = tagBox(sub, "月卡");
-    expect(monthTag?.backgroundColor).toBe(COLORS.heroButton);
-    expect(monthTag?.contents?.[0]?.color).toBe(COLORS.heroTextMuted);
+    expect(monthTag?.backgroundColor).toBe(PANEL_STYLES.paused.tagBg);
+    expect(monthTag?.contents?.[0]?.color).toBe(PANEL_STYLES.paused.tagFg);
   });
 
   it("3b. plus + month (month ends first): expire copy", () => {
@@ -153,14 +149,14 @@ describe("Me subscription rendering", () => {
     const t = texts(sub);
     expect(t).toContain("2 張啟用中");
     expect(t).toContain("+ 每日寶石 +500");
-    expect(tagBox(sub, "季卡")?.backgroundColor).toBe(COLORS.amber400);
+    expect(tagBox(sub, "季卡")?.backgroundColor).toBe(PANEL_STYLES.season.tagBg);
     expect(t).not.toContain(RESUME);
     expect(t).not.toContain(EXPIRE);
   });
 
   it("5. plus + season + month: order kept, badge lists all names", () => {
     const [profile, sub] = build([PLUS, SEASON, MONTH_EXPIRE]);
-    expect(texts(profile)).toContain("🎟 訂閱中 · 月卡 Plus + 季卡 + 月卡");
+    expect(texts(profile)).toContain("訂閱中 · 月卡 Plus + 季卡 + 月卡");
     const t = texts(sub);
     expect(t).toContain("3 張・1 張暫停");
     expect(t).toContain(EXPIRE);

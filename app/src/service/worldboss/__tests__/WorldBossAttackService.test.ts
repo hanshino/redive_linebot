@@ -609,13 +609,13 @@ describe("WorldBossAttackService.clearText", () => {
 
   it("names the attacker, the cycle and the boss", () => {
     expect(AttackService.clearText("玩家甲", cleared())).toBe(
-      "⚔️ 玩家甲 擊破了第 3 輪 2 號王「炎王」！"
+      "玩家甲 擊破了第 3 輪 2 號王「炎王」！"
     );
   });
 
   it("says the whole cycle is down when the last boss falls", () => {
     expect(AttackService.clearText("玩家甲", cleared({ cycleAdvanced: true }))).toBe(
-      "🎊 玩家甲 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"
+      "玩家甲 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"
     );
   });
 });
@@ -720,7 +720,7 @@ describe("WorldBossAttackService — announcement gating", () => {
     expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(GROUP, {
       type: "world_boss_clear",
       userId: USER,
-      text: "⚔️ 漢城 擊破了第 3 輪 2 號王「冰狼」！",
+      text: "漢城 擊破了第 3 輪 2 號王「冰狼」！",
       payload: { cycleNo: 3, position: 2, cycleAdvanced: false },
     });
     expect(clearedResponse.announcementQueued).toBe(true);
@@ -742,7 +742,7 @@ describe("WorldBossAttackService — announcement gating", () => {
     expect(broadcastQueue.pushEvent).toHaveBeenCalledWith(GROUP, {
       type: "world_boss_clear",
       userId: USER,
-      text: "🎊 漢城 擊破第 3 輪最後一隻王「2 號 冰狼」，本周回五王全滅！",
+      text: "漢城 擊破第 3 輪最後一隻王「2 號 冰狼」，本周回五王全滅！",
       payload: { cycleNo: 3, position: 2, cycleAdvanced: true },
     });
     expect(response.announcementQueued).toBe(true);

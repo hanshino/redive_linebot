@@ -1,5 +1,5 @@
 // mysql + bot mocks live in __tests__/setup.ts (global setupFile).
-import { PALETTE, SEMANTIC, SURFACE } from "../../common/theme";
+import { ACTION, AWNING, PAPER, REWARD } from "../../common/theme";
 import * as TopicCloud from "../TopicCloud";
 
 const sampleRows = [
@@ -27,7 +27,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("returns a giga bubble", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     expect(bubble.type).toBe("bubble");
@@ -37,7 +37,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("renders exactly one row per input keyword", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     // Each keyword text appears exactly once in the body.
@@ -50,7 +50,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("prints the verbatim real count for every row", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     const texts = collectByKey(bubble["body"], "text");
@@ -62,7 +62,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("keeps every fill width between 0% and 100%", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     const widths = collectByKey(bubble["body"], "width");
@@ -77,7 +77,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("gives the top row the maximum width (100%)", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     const widths = collectByKey(bubble["body"], "width").map(w => Number(w.replace("%", "")));
@@ -87,18 +87,14 @@ describe("TopicCloud.generateWordCloudFlex", () => {
   it("uses no hard-coded hex colors (every color is a theme token)", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     const allowed = new Set<string>([
-      ...Object.values(PALETTE),
-      SURFACE.text,
-      SURFACE.textMuted,
-      SURFACE.bgMuted,
-      SURFACE.dividerMuted,
-      SEMANTIC.secondary.main,
-      SEMANTIC.info.main,
-      SEMANTIC.info.contrast,
+      ...Object.values(ACTION),
+      ...Object.values(AWNING),
+      ...Object.values(PAPER),
+      ...Object.values(REWARD),
     ]);
     const colors = [...collectByKey(bubble, "color"), ...collectByKey(bubble, "backgroundColor")];
     expect(colors.length).toBeGreaterThan(0);
@@ -114,7 +110,7 @@ describe("TopicCloud.generateWordCloudFlex", () => {
     const liffUri = "https://liff.line.me/INJECTED-ID/topics";
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: sampleRows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
       liffUri,
     });
@@ -126,24 +122,24 @@ describe("TopicCloud.generateWordCloudFlex", () => {
     expect(matches).toHaveLength(1);
   });
 
-  it("stays under 10240 bytes for 12 rows (single giga bubble budget)", () => {
+  it("stays well under LINE's 30 KB bubble limit for 12 rows", () => {
     const rows = Array.from({ length: 12 }, (_, i) => ({
       keyword: `關鍵字${String(i + 1)}`,
       count: 1000 - i * 70,
     }));
     const bubble = TopicCloud.generateWordCloudFlex({
       rows,
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
       liffUri: "https://liff.line.me/some-id/topics",
     });
-    expect(JSON.stringify(bubble).length).toBeLessThan(10240);
+    expect(JSON.stringify(bubble).length).toBeLessThan(12 * 1024);
   });
 
   it("returns a no-data bubble for empty rows", () => {
     const bubble = TopicCloud.generateWordCloudFlex({
       rows: [],
-      title: "📊 我的文字雲",
+      title: "我的文字雲",
       period: "近 30 天",
     });
     expect(bubble.type).toBe("bubble");

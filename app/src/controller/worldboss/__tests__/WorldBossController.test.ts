@@ -302,8 +302,8 @@ describe("worldBossAttack postback — group attack", () => {
   });
 
   it.each([
-    [false, "⚔️ 群組玩家 擊破了第 3 輪 2 號王「炎王」！"],
-    [true, "🎊 群組玩家 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"],
+    [false, "群組玩家 擊破了第 3 輪 2 號王「炎王」！"],
+    [true, "群組玩家 擊破第 3 輪最後一隻王「2 號 炎王」，本周回五王全滅！"],
   ])("uses the correct clear text when cycleAdvanced=%s", async (cycleAdvanced, expected) => {
     AttackService.attack.mockResolvedValue(
       partial<AttackOutcome>({ result: attackResult({ cleared: true, cycleAdvanced }) })

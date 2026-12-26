@@ -129,6 +129,7 @@ cd app && SEED_TESTER_ID=U... node scripts/seed-local.js  # rich local demo data
 - Public group cards may show shared game state and clearly attributed public events. Personal quotas, progress, EXP, rewards, ledgers, and history belong in LIFF or an explicitly private context.
 - Avoid one reply per action for frequently used group features. Prefer silent handling, throttling, aggregation, or milestone-only announcements.
 - Delayed group announcements must use the existing reply-token queue (`replyTokenQueue` + `broadcastQueue`); do not introduce LINE Push for them.
+- Build every Flex card from `app/src/util/flexKit.ts` (rules: "LINE Flex cards" in `DESIGN.md`); a template holds no hex colours and no buttons of its own.
 - Before designing any LINE message, classify every field as public state or personal state. Do not mix both in one group Flex Message.
 
 ## Code Style

@@ -1,4 +1,3 @@
-import config from "config";
 import moment, { type Moment } from "moment";
 import * as MinigameService from "../../service/job/MinigameService";
 import type { ProgressWithJob } from "../../service/job/MinigameService";
@@ -6,6 +5,7 @@ import * as RPGCharacterService from "../../service/job/RPGCharacterService";
 import { Adventurer, Mage, Swordman, Thief } from "../../service/job/RPGCharacterService";
 import * as WorldBossEffectService from "../../service/worldboss/WorldBossEffectService";
 import * as JobTemplate from "../../templates/job/Job";
+import { avatarUrl, flexAsset } from "../../util/flexAsset";
 import * as i18n from "../../util/i18n";
 import { command } from "../command/tracked";
 
@@ -50,15 +50,15 @@ const TIME_FORMAT = "YYYY-MM-DD HH:mm:ss";
 const systemSender: Sender = { name: "系統提示" };
 const mageTeacher: Sender = {
   name: "法師教官",
-  iconUrl: "https://pcredivewiki.tw/static/images/unit/icon_unit_126531.png",
+  iconUrl: flexAsset("teacherMage.jpg"),
 };
 const swordmanTeacher: Sender = {
   name: "劍士教官",
-  iconUrl: "https://pcredivewiki.tw/static/images/unit/icon_unit_104731.png",
+  iconUrl: flexAsset("teacherSwordman.jpg"),
 };
 const thiefTeacher: Sender = {
   name: "盜賊教官",
-  iconUrl: "https://pcredivewiki.tw/static/images/unit/icon_unit_104661.png",
+  iconUrl: flexAsset("teacherThief.jpg"),
 };
 
 const SWORDMAN_LINES = [
@@ -112,8 +112,8 @@ async function requireProgress(userId: string): Promise<ProgressWithJob> {
 }
 
 function playerSender({ event }: BotContext): Sender {
-  const { displayName = "-", pictureUrl = config.get<string>("defaultUserIcon") } = event.source;
-  return { name: displayName, iconUrl: pictureUrl };
+  const { displayName = "-", pictureUrl } = event.source;
+  return { name: displayName, iconUrl: avatarUrl(pictureUrl) };
 }
 
 /** Tells the player why when they may not take a trial, except while one is under way. */
