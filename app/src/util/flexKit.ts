@@ -116,17 +116,25 @@ export function chip(text: string, bg: string, color: string, extra: Extra = {})
   );
 }
 
+/**
+ * LINE rests an icon on the text baseline, but a Chinese glyph reaches about an eighth of its size
+ * below it, so the icon looks raised. This moves it down to the middle of the glyphs.
+ */
+function iconDrop(size: string): string {
+  return ["xl", "xxl"].includes(size) ? "3px" : "2px";
+}
+
 function beforeText(url: string, text: FlexNode, extra: Extra, size: string): FlexNode {
   return {
     type: "box",
     layout: "baseline",
-    contents: [{ type: "icon", url, size }, text],
+    contents: [{ type: "icon", url, size, offsetTop: iconDrop(size) }, text],
     spacing: "xs",
     ...extra,
   };
 }
 
-/** An icon in front of a text node, on its baseline. Cards use these instead of emoji. */
+/** An icon in front of a text node, level with its glyphs. Cards use these instead of emoji. */
 export function withIcon(icon: IconName, text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
   return beforeText(flexIcon(icon, text["color"]), text, extra, size);
 }
@@ -152,7 +160,7 @@ export function iconChip(icon: IconName, text: string, bg: string, color: string
   );
 }
 
-/** The goddess stone in front of a text node, on its baseline. */
+/** The goddess stone in front of a text node, level with its glyphs. */
 export function withStone(text: FlexNode, extra: Extra = {}, size = "sm"): FlexNode {
   return beforeText(flexAsset("stone.png"), text, extra, size);
 }
