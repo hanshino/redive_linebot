@@ -1,5 +1,4 @@
 import moment from "moment";
-import { text } from "../../lib/bot";
 import * as AchievementEngine from "../../service/achievement/AchievementEngine";
 import * as DailyRationService from "../../service/quest/DailyRationService";
 import * as GachaService from "../../service/gacha/GachaService";
@@ -10,6 +9,7 @@ import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import { notifyUnlocks } from "../achievement/unlockNotice";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -177,10 +177,16 @@ async function subscribeCouponExchange(
 }
 
 export const router = [
-  text(/^[.#/](訂閱兌換|sub-coupon)$/, (context: BotContext) =>
+  command("subscribe_coupon_manual", /^[.#/](訂閱兌換|sub-coupon)$/, (context: BotContext) =>
     context.replyText(i18n.__("message.subscribe.coupon_exchange_manual"))
   ),
-  text(/^[.#/](訂閱兌換|sub-coupon)\s(?<serial_number>[\w-]{36})$/, subscribeCouponExchange),
+  command(
+    "subscribe_coupon",
+    /^[.#/](訂閱兌換|sub-coupon)\s(?<serial_number>[\w-]{36})$/,
+    subscribeCouponExchange
+  ),
 ];
 
-export const privateRouter = [text(/^[.#/](我要買月卡)\s(?<number>[135]{1})$/, buyMonthCard)];
+export const privateRouter = [
+  command("subscribe_buy", /^[.#/](我要買月卡)\s(?<number>[135]{1})$/, buyMonthCard),
+];

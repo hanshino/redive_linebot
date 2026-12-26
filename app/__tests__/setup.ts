@@ -175,6 +175,8 @@ jest.mock("../src/lib/bot", () => ({
   })),
   chain: jest.fn((...fns) => fns),
   withProps: jest.fn(fn => fn),
+  run: (action: (...args: unknown[]) => unknown, context: unknown, props: unknown) =>
+    action(context, props),
   Context: jest.fn(),
   LineContext: jest.fn(),
   router: jest.fn(routes => routes),

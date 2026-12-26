@@ -1,9 +1,9 @@
-import { text } from "../../lib/bot";
 import * as CharacterService from "../../service/character/CharacterService";
 import type { RankUpQuote, RankUpResult } from "../../service/character/CharacterService";
 import * as CharacterTemplate from "../../templates/character/Character";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -105,8 +105,12 @@ const rankUp =
     handleRankUp(context, props, full);
 
 export const router = [
-  text(/^[!#/]升星\s(?<name>\S+)$/, rankUp(false)),
-  text(/^[!#/]升星$/, showManual("message.character.rank_up_manual")),
-  text(/^[!#/]升滿星\s(?<name>\S+)$/, rankUp(true)),
-  text(/^[!#/]升滿星$/, showManual("message.character.full_rank_up_manual")),
+  command("character_rankup", /^[!#/]升星\s(?<name>\S+)$/, rankUp(false)),
+  command("character_rankup_manual", /^[!#/]升星$/, showManual("message.character.rank_up_manual")),
+  command("character_full_rankup", /^[!#/]升滿星\s(?<name>\S+)$/, rankUp(true)),
+  command(
+    "character_full_rankup_manual",
+    /^[!#/]升滿星$/,
+    showManual("message.character.full_rank_up_manual")
+  ),
 ];

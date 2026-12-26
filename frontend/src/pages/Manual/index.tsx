@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
+import { track } from "@/lib/analytics";
 import api from "@/lib/api";
 import { runLiffAction } from "@/lib/liffAuth";
 import { cn } from "@/lib/utils";
@@ -99,6 +100,7 @@ export default function Manual() {
     if (inChat && complete) {
       const r = await runLiffAction(() => liff.sendMessages([{ type: "text", text }]));
       if (r.ok) {
+        track("manual_use", { command: say, how: "send" });
         setDone(say);
         toast(`已傳送「${text}」`);
         return;
@@ -106,6 +108,7 @@ export default function Manual() {
       if (r.reauth) return;
     }
     if (await copy(text)) {
+      track("manual_use", { command: say, how: "copy" });
       setDone(say);
       toast(complete ? `已複製「${text}」` : `已複製「${text.trim()}」，貼上後補完後面`);
     } else {

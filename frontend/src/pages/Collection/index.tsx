@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { GemIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PageHeader from "@/components/PageHeader";
+import useTrackTab from "@/hooks/useTrackTab";
 import useApiData from "@/hooks/useApiData";
 import api from "@/lib/api";
 import Achievements from "@/pages/Achievements";
@@ -19,6 +20,7 @@ const fetchStones = () =>
 export default function Collection() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "achievements" ? "achievements" : "characters";
+  useTrackTab(tab);
   const stoneData = useApiData(fetchStones, true, []);
   const [remain, setRemain] = useState<number | null>(null);
   const stones = remain ?? stoneData.data;

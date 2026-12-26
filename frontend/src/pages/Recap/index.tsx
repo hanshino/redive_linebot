@@ -9,6 +9,7 @@ import LoadError from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import useLiff from "@/context/useLiff";
 import useApiData from "@/hooks/useApiData";
+import { track } from "@/lib/analytics";
 import api from "@/lib/api";
 import { signedStones, stones } from "@/lib/format";
 import { runLiffAction } from "@/lib/liffAuth";
@@ -555,9 +556,14 @@ function share(r: Recap) {
       },
     },
   };
-  return runLiffAction(() =>
-    liff.shareTargetPicker([message] as Parameters<typeof liff.shareTargetPicker>[0])
-  );
+  return runLiffAction(async () => {
+    const result = await liff.shareTargetPicker([message] as Parameters<
+      typeof liff.shareTargetPicker
+    >[0]);
+    // 沒選人就關掉時沒有結果
+    if (result) track("recap_share");
+    return result;
+  });
 }
 
 function Story({

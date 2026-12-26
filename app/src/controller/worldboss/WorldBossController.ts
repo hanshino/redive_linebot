@@ -1,4 +1,4 @@
-import { getClient, text } from "../../lib/bot";
+import { getClient } from "../../lib/bot";
 import * as WorldBossAttackService from "../../service/worldboss/WorldBossAttackService";
 import type { AttackResult } from "../../service/worldboss/WorldBossBattleService";
 import * as SeasonService from "../../service/worldboss/WorldBossSeasonService";
@@ -7,6 +7,7 @@ import * as WorldBossTemplate from "../../templates/worldboss/WorldBoss";
 import { getLiffUri } from "../../templates/common";
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/Logger";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -138,4 +139,4 @@ export async function attackOnBoss(
   }
 }
 
-export const router = [text(/^[.#/](世界王|worldboss)$/i, showBattleStatus)];
+export const router = [command("worldboss_status", /^[.#/](世界王|worldboss)$/i, showBattleStatus)];

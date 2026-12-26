@@ -41,13 +41,12 @@ export async function naturalLanguageUnderstanding(
   const mentionSelf = mention?.mentionees.find(mentionee => mentionee.isSelf === true);
   if (!mentionSelf) return next;
 
-  umami.track("ai_conversation", "/bot/application/ai_conversation", umami.getSourceData(context));
-
   const replaceTarget = text.slice(mentionSelf.index, mentionSelf.index + mentionSelf.length);
   const replaceText = text.replace(replaceTarget, "").trim();
   const result = await defaultAiResponder.respondToMention(
     buildConversationMessage(context, replaceText)
   );
+  umami.trackBot(context, "ai_conversation", { result: result.action });
 
   if (result.action === "next") return next;
   if (result.action === "reply") return await context.replyText(result.text);

@@ -30,6 +30,7 @@ import * as TopicController from "../topic/TopicController";
 import * as WeatherController from "../chatlevel/WeatherController";
 import * as WorldBossController from "../worldboss/WorldBossController";
 import * as YearRecapController from "../yearrecap/YearRecapController";
+import { command } from "./tracked";
 
 /** What the routing itself uses of the bot context; each command declares what it uses. */
 interface BotContext {
@@ -81,27 +82,31 @@ export async function OrderBased(
     ...player(CharacterController.router),
     ...(type === "user" ? JobController.router : []),
     ...(type === "user" ? SubscribeController.privateRouter : []),
-    text(/^[/#.](使用說明|help)$/, HelpController.showHelp),
+    command("help", /^[/#.](使用說明|help)$/, HelpController.showHelp),
     ...GachaOrder(context),
-    text(/^[/#.]自動設定$/, AutoPreferenceController.showAutoSettings),
+    command("auto_settings", /^[/#.]自動設定$/, AutoPreferenceController.showAutoSettings),
     text(/^.show/, SystemController.showMention),
     text("/source", SystemController.showSource),
     text("/resetstate", SystemController.resetState),
-    text(/^[.#]自訂頭像( (?<param1>\S+))?( (?<param2>\S+))?/, GroupConfigController.setSender),
-    ...player([text(/^(#我的狀態|\/me)$/, showMyStatus)]),
-    text(/^[.#/](你的狀態|you)/, showYourStatus),
+    command(
+      "set_sender",
+      /^[.#]自訂頭像( (?<param1>\S+))?( (?<param2>\S+))?/,
+      GroupConfigController.setSender
+    ),
+    ...player([command("level_status", /^(#我的狀態|\/me)$/, showMyStatus)]),
+    command("level_friend_status", /^[.#/](你的狀態|you)/, showYourStatus),
     ...player([
-      text(/^[#!！]轉生狀態$/, ChatLevelController.showPrestigeStatus),
-      text(/^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
-      text(/^[#!！]今天天氣$/, WeatherController.showToday),
+      command("prestige_status", /^[#!！]轉生狀態$/, ChatLevelController.showPrestigeStatus),
+      command("xp_history", /^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
+      command("weather_today", /^[#!！]今天天氣$/, WeatherController.showToday),
     ]),
-    text(/^[/#.]年度回顧$/, YearRecapController.showEntry),
-    text(["#轉生", "/轉生"], SystemController.showPrestigeEntry),
-    text(["/link", "#實用連結", "#連結"], SystemController.showLinks),
+    command("year_recap", /^[/#.]年度回顧$/, YearRecapController.showEntry),
+    command("prestige_entry", ["#轉生", "/轉生"], SystemController.showPrestigeEntry),
+    command("link", ["/link", "#實用連結", "#連結"], SystemController.showLinks),
     text(".test", () => {
       DefaultLogger.debug("test");
     }),
-    text("/resetsession", OpenaiController.resetSession),
+    command("ai_reset", "/resetsession", OpenaiController.resetSession),
     route("*", next),
   ]);
 }
@@ -121,12 +126,24 @@ function GachaOrder(context: BotContext): Route[] {
 
   return [
     ...playerOnly(context, [
-      text(/^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
-      text(/^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ pickup: true })),
-      text(/^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ europe: true })),
-      text(/^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gachaWith({ ensure: true })),
+      command("gacha_play", /^[/#.]抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/, gacha.play),
+      command(
+        "gacha_pickup",
+        /^[/#.]消耗抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/,
+        gachaWith({ pickup: true })
+      ),
+      command(
+        "gacha_europe",
+        /^[/#.]歐洲抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/,
+        gachaWith({ europe: true })
+      ),
+      command(
+        "gacha_ensure",
+        /^[/#.]保證抽(\*(?<times>\d+))?(\s*(?<tag>[\s\S]+))?$/,
+        gachaWith({ ensure: true })
+      ),
     ]),
-    text(["#我的包包", "/mybag"], gacha.showGachaBag),
+    command("gacha_bag", ["#我的包包", "/mybag"], gacha.showGachaBag),
   ];
 }
 
@@ -165,8 +182,12 @@ function GroupOrder(context: BotContext): Route[] {
   if (context.event.source.type !== "group") return [];
 
   return [
-    text(/^[#.]?(群組(設定|狀態|管理)|groupconfig)$/, GroupStatusController.showGroupStatus),
-    text(/^[#./]group$/, GroupStatusController.showGroupConfig),
+    command(
+      "group_config",
+      /^[#.]?(群組(設定|狀態|管理)|groupconfig)$/,
+      GroupStatusController.showGroupStatus
+    ),
+    command("group_panel", /^[#./]group$/, GroupStatusController.showGroupConfig),
   ];
 }
 
@@ -174,17 +195,20 @@ function CustomerOrder(context: BotContext): Route[] {
   if (context.state.guildConfig.CustomerOrder === "N") return [];
 
   return [
-    text(/^[#.]?(指令列表|orderlist)$/, CustomerOrderController.showOrderManager),
+    command("order_list", /^[#.]?(指令列表|orderlist)$/, CustomerOrderController.showOrderManager),
     ...playerOnly(context, [
-      text(
+      command(
+        "order_create",
         /^[#.]?新增指令/,
         withProps(CustomerOrderController.insertCustomerOrder, { touchType: 1 })
       ),
-      text(
+      command(
+        "order_create_keyword",
         /^[#.]?新增關鍵字指令/,
         withProps(CustomerOrderController.insertCustomerOrder, { touchType: 2 })
       ),
-      text(
+      command(
+        "order_delete",
         /^[#.]?[移刪]除指令(\s*(?<order>\S+))?(\s*(?<orderKey>\S+))?$/,
         CustomerOrderController.deleteCustomerOrder
       ),
@@ -199,10 +223,14 @@ function BattleOrder(context: BotContext): Route[] {
 
   return [
     ...playerOnly(context, [
-      text(/^[#.](三刀出完|出完三刀|done)$/, battle.reportFinish),
-      text(/^[#.](三刀重置|重置三刀|reset)$/, battle.reportReset),
+      command("battle_done", /^[#.](三刀出完|出完三刀|done)$/, battle.reportFinish),
+      command("battle_reset", /^[#.](三刀重置|重置三刀|reset)$/, battle.reportReset),
     ]),
-    text(/^[#.](出完沒|趕快出|gblist)(\s(?<date>\d{1,2}))?$/, battle.showSigninList),
+    command(
+      "battle_list",
+      /^[#.](出完沒|趕快出|gblist)(\s(?<date>\d{1,2}))?$/,
+      battle.showSigninList
+    ),
   ];
 }
 

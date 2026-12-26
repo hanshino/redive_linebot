@@ -48,11 +48,11 @@ Order matters — this is the actual chain:
 
 1. `setProfile` → `statistics` → `recordLatestGroupUser` → `lineEvent`
 2. `config` (loads per-group `guildConfig` into `context.state`) → `transfer` (Discord mirror) → `HandlePostback`
-3. `rateLimit` → `alias` → `umamiTrack`
+3. `rateLimit` → `alias`
 4. `GlobalOrderBase` → `OrderBased` (main command router) → `CustomerOrderBased` (user-defined commands)
 5. `interactWithBot` (mention-triggered Gemini fallback) → `OpenaiController.recordSession` → `Nothing`
 
-Command routing in `OrderBased` (`app/src/controller/command/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller.
+Command routing in `OrderBased` (`app/src/controller/command/CommandController.ts`) composes routers from every domain controller (gacha, battle, worldboss, janken, achievement, market, coupon, race, subscribe, character, job, etc.) plus top-level `text(...)` matchers. Adding a new command almost always means appending to `OrderBased` or exposing a `.router` array from a controller. Define it with `command(name, pattern, action)` (`app/src/controller/command/tracked.ts`), which counts its use in Umami, and add the name to `docs/analytics-events.md`; a postback action is wrapped in `tracked(name, action)`.
 
 ### TypeScript
 

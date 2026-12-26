@@ -6,6 +6,7 @@ import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import { notifyUnlocks } from "../achievement/unlockNotice";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -90,4 +91,4 @@ async function userUse(context: BotContext, { match }: CommandProps): Promise<vo
 
 export const adminRouter = [text(/^[!]coupon add/, adminAdd)];
 
-export const router = [text(/^[/.#]兌換 (?<code>\S+)$/, userUse)];
+export const router = [command("coupon_use", /^[/.#]兌換 (?<code>\S+)$/, userUse)];

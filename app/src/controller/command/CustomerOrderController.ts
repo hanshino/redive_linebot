@@ -188,11 +188,7 @@ export async function CustomerOrderDetect(context: BotContext): Promise<boolean>
   const [first] = replies;
   if (!first) return false;
 
-  umami.track(
-    "customer_order_hit",
-    "/bot/application/customer_order",
-    umami.getSourceData(context)
-  );
+  umami.trackBot(context, "customer_order_hit");
   // 紀錄最近一次觸發時間，用於日後回收無用處之指令。
   CustomerOrderService.touchOrder(text, sourceId);
 

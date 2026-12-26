@@ -1,8 +1,9 @@
-import { getClient, text } from "../../lib/bot";
+import { getClient } from "../../lib/bot";
 import { errorInfo } from "../../util/errorInfo";
 import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import * as pictshare from "../../util/pictshare";
+import { command } from "../command/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {
@@ -25,7 +26,7 @@ function hasContent(client: unknown): client is ContentClient {
   );
 }
 
-export const router = [text(/^[./#]圖片上傳$/, handleUpload)];
+export const router = [command("image_upload", /^[./#]圖片上傳$/, handleUpload)];
 
 /** 處理圖片上傳 */
 async function handleUpload(context: BotContext): Promise<void> {

@@ -6,6 +6,7 @@ import { assemble } from "../../templates/common";
 import { DefaultLogger } from "../../util/Logger";
 import { fieldsOf } from "../../util/requestBody";
 import { showHelp } from "../command/HelpController";
+import { tracked } from "../command/tracked";
 
 const lineClient = getClient("line");
 
@@ -15,10 +16,10 @@ export function lineEvent(
   props: { next: BotAction }
 ): ReturnType<typeof router> {
   return router([
-    line.follow(handleFollow),
-    line.unfollow(handleUnfollow),
-    line.join(handleJoin),
-    line.leave(handleLeave),
+    line.follow(tracked("bot_follow", handleFollow)),
+    line.unfollow(tracked("bot_unfollow", handleUnfollow)),
+    line.join(tracked("bot_join", handleJoin)),
+    line.leave(tracked("bot_leave", handleLeave)),
     line.memberJoined(handleMemberJoined),
     line.memberLeft(handleMemberLeft),
     route("*", props.next),

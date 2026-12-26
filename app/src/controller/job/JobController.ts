@@ -1,6 +1,5 @@
 import config from "config";
 import moment, { type Moment } from "moment";
-import { text } from "../../lib/bot";
 import * as MinigameService from "../../service/job/MinigameService";
 import type { ProgressWithJob } from "../../service/job/MinigameService";
 import * as RPGCharacterService from "../../service/job/RPGCharacterService";
@@ -8,6 +7,7 @@ import { Adventurer, Mage, Swordman, Thief } from "../../service/job/RPGCharacte
 import * as WorldBossEffectService from "../../service/worldboss/WorldBossEffectService";
 import * as JobTemplate from "../../templates/job/Job";
 import * as i18n from "../../util/i18n";
+import { command } from "../command/tracked";
 
 /** The job change trial a player is taking, as the bot state keeps it. */
 interface ChangeJobMission {
@@ -358,4 +358,7 @@ export async function showMyJob(context: BotContext): Promise<void> {
   await context.replyText(lines.join("\n"));
 }
 
-export const router = [text(/^[.#/](轉職)$/, showChangeJob), text(/^[.#/](我的職業)$/, showMyJob)];
+export const router = [
+  command("job_change", /^[.#/](轉職)$/, showChangeJob),
+  command("job_status", /^[.#/](我的職業)$/, showMyJob),
+];
