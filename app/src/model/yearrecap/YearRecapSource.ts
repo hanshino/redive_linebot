@@ -69,8 +69,8 @@ async function chatDays(
 }
 
 /**
- * chat_exp_events is pruned after 30 days, so this only ever covers the last month before the
- * build. ts is a Taipei-local DATETIME.
+ * chat_exp_events goes back to late November 2026: older rows were pruned until then, so the 2026 recap
+ * covers only its last weeks. ts is a Taipei-local DATETIME.
  */
 async function lateNights({ start, end }: Period, trx?: Executor | null): Promise<UserCount[]> {
   return await queryBuilder(trx)

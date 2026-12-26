@@ -39,18 +39,6 @@ export async function incrementCounts(
 }
 
 /**
- * Deletes the days before `cutoff` (YYYY-MM-DD).
- * @returns how many rows went
- */
-export async function deleteBefore(cutoff: string, trx?: Executor | null): Promise<number> {
-  const result = await queryBuilder(trx)
-    .deleteFrom("topic_daily")
-    .where("stat_date", "<", dateValue(cutoff))
-    .executeTakeFirstOrThrow();
-  return Number(result.numDeletedRows);
-}
-
-/**
  * A member's most used keywords from `since` (YYYY-MM-DD, inclusive), most used first; across all
  * groups when `groupId` is null.
  */
