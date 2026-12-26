@@ -7,7 +7,7 @@
  *
  * The rows to keep are copied to a new table that then takes the old one's place, which is much
  * faster than deleting most of the table while the bot waits. The old table is whole until the
- * swap, so a run that is killed can simply be run again. Run it with the bot and the worker
+ * swap. After a run that was killed, clear knex's lock (`knex migrate:unlock`) and run it again. Run it with the bot and the worker
  * stopped, as a deploy does: a row written during the copy would be lost.
  */
 const TABLE = "inventory";
@@ -48,11 +48,13 @@ async function assertCopied(knex) {
  * @returns { Promise<void> }
  */
 exports.up = async function (knex) {
-  // Killed after the swap: only the old table was left to drop.
-  if (await knex.schema.hasTable(OLD)) {
-    await knex.schema.dropTable(OLD);
-    return;
-  }
+  // A run that was killed after the swap has only this left to do.
+  await knex.schema.dropTableIfExists(OLD);
+  const [swapped] = await knex.raw(
+    `SHOW INDEX FROM ${TABLE} WHERE Key_name = 'uq_inventory_user_item'`
+  );
+  if (swapped.length > 0) return;
+
   await assertCopied(knex);
 
   await knex.schema.dropTableIfExists(NEXT);

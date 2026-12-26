@@ -98,7 +98,7 @@ Where the implementation differs from, or adds to, the design above:
 - Two 種類 store a note that did not exist before: private trades (`private_market:buy|sell:<id>`,
   previously no note) and coupons (`coupon:<code>`). Both fall under "其他" in the income breakdown.
 - A zero amount is not a 分錄: free trades, zero-fee remainders and free shop items skip the 帳本.
-- `app/src/service/stoneItemId.js` holds the shared item id for item queries that must leave currency
+- `app/src/service/stoneItemId.js` (since deleted) held the shared item id for item queries that must leave currency
   rows out. The lint rule (`app/eslint.config.js`) rejects selecting or writing those rows elsewhere.
 - `bin/ShapeInventory.js` is untouched and exempt from the lint rule. It collapses a player's 分錄 into
   one row, which erases the passbook history — do not run it; it goes away with step 2.

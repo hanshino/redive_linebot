@@ -49,9 +49,7 @@ jest.mock("../../../util/mysql", () => ({
 jest.mock("config", () => ({
   get: jest.fn((key: string) => {
     const values: Record<string, number> = {
-      "daily_quest.reward.itemId": 999,
       "daily_quest.reward.itemAmount": 150,
-      "daily_quest.weekly_reward.itemId": 999,
       "daily_quest.weekly_reward.itemAmount": 500,
     };
     return values[key];

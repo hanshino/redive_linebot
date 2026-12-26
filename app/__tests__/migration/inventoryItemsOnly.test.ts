@@ -84,6 +84,7 @@ describe("inventory items only", () => {
     try {
       await migration.up(mysql);
       await expect(mysql.schema.hasTable("inventory_old")).resolves.toBe(false);
+      await migration.up(mysql);
       expect(await rowsLeft()).toHaveLength(1);
     } finally {
       await migration.down(mysql);
