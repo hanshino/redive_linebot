@@ -11,9 +11,9 @@ import {
   label,
   note,
   openUri,
-  primaryButton,
   progressBar,
   row,
+  secondaryButton,
 } from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
 import { AWNING, PAPER, REWARD } from "../common/theme";
@@ -89,7 +89,6 @@ export function generateWordCloudFlex({
   const total = rows.reduce((sum, r) => sum + r.count, 0);
   return card({
     size: "giga",
-    icon: "cloud",
     title,
     aside: period,
     body: [
@@ -97,7 +96,7 @@ export function generateWordCloudFlex({
       ...rows.map((item, index) => keywordRow(item, index, top.count)),
     ],
     actions: [
-      primaryButton(
+      secondaryButton(
         "看完整文字雲",
         openUri("看完整文字雲", liffUri ?? getLiffUri("full", "/topics"))
       ),
@@ -112,7 +111,6 @@ export function generateNoDataFlex({
 }: { title?: string; period?: string } = {}): FlexBubble {
   return card({
     size: "kilo",
-    icon: "cloud",
     title,
     body: [note(`${period}還沒有足夠的發言用字，多聊聊天再來看看吧！`)],
   });

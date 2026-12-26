@@ -5,12 +5,11 @@ import {
   chip,
   column,
   keyValue,
-  label,
   note,
   panel,
   progressBar,
   row,
-  withStone,
+  stoneKeyValue,
 } from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
 import { ACTION, CHERRY, PAPER, RARITY, REWARD } from "../common/theme";
@@ -51,23 +50,11 @@ export function generateDailyGachaInfo({
 }: DailyGachaInfo): FlexBubble {
   const newNames = newCharacters.map(({ name }) => name).join("、");
   const stoneRows = [
-    keyValue("重複獎勵", `+${formatCount(gainGodStoneAmount)}`, { color: REWARD.ink }),
+    stoneKeyValue("重複獎勵", `+${formatCount(gainGodStoneAmount)}`, { color: REWARD.ink }),
     ...(costGodStone === 0
       ? []
-      : [keyValue("消耗", `-${formatCount(costGodStone)}`, { color: CHERRY.main })]),
-    row(
-      [
-        note("女神石", { flex: 0, wrap: false, gravity: "center" }),
-        withStone(
-          label(formatCount(ownGodStone + gainGodStoneAmount - costGodStone), {
-            weight: "bold",
-            flex: 0,
-          }),
-          { flex: 1, justifyContent: "flex-end" }
-        ),
-      ],
-      { spacing: "md" }
-    ),
+      : [stoneKeyValue("消耗", `-${formatCount(costGodStone)}`, { color: CHERRY.main })]),
+    stoneKeyValue("女神石", formatCount(ownGodStone + gainGodStoneAmount - costGodStone)),
   ];
   return card({
     title: "每日一抽",

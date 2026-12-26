@@ -1,4 +1,3 @@
-import type { IconName } from "../../util/flexIcon";
 import { card, divider, label, note, panel, row } from "../../util/flexKit";
 import type { FlexBubble, FlexNode } from "../common";
 
@@ -23,15 +22,14 @@ export function generateFinishList(members: readonly FinishMember[]): {
     contents: {
       type: "carousel",
       contents: [
-        genListBubble("trophy", "成功人士", signed, "還沒有人出完三刀"),
-        genListBubble("gamepad-2", "出刀機器", notSigned, "全員出刀完畢！"),
+        genListBubble("成功人士", signed, "還沒有人出完三刀"),
+        genListBubble("出刀機器", notSigned, "全員出刀完畢！"),
       ],
     },
   };
 }
 
 function genListBubble(
-  icon: IconName,
   title: string,
   members: readonly FinishMember[],
   emptyText: string
@@ -40,7 +38,6 @@ function genListBubble(
     index === 0 ? [memberRow(member)] : [divider(), memberRow(member)]
   );
   return card({
-    icon,
     title,
     aside: `${String(members.length)} 位`,
     body: [panel(rows.length > 0 ? rows : [note(emptyText, { align: "center" })])],

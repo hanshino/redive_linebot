@@ -74,6 +74,7 @@ Avoid: text, letters, numbers, logo, watermark, UI frame, photorealistic, 3D ren
 - 底色：Flex 卡全是奶霜紙本底，所以入口圖（`pageAuto`、`pageXp`）在這裡是奶霜底版本，網站上仍是夜藍版本。
 - 猜拳與段位圖：透明底加一圈奶白貼紙邊，白底和夜藍底都看得清楚。圖裡不放文字（`vs` 除外），段位名稱由卡片寫。
 - 成套的圖先做一張，再拿它當參考做其他張：手勢以 `rock`、段位以 `rank_challenger`、元素以 `elementFire`、職業以 `jobMage` 為準。
+- 橫幅與場景圖的上緣不要畫遮雨棚：卡片標題本身就是遮雨棚，緊貼著會疊成兩層。早期的 `hubCommunity`、`dailyGacha`、`transfer`、`jobMage`、`missionThief` 是裁掉上緣後的版本。
 - 尺寸：猜拳 360×360（256 色 PNG）、元素 200×200、轉職橫幅 960×540、卡片橫幅 1080×360、女神石 120×120、考驗場景 900×900 或 720×720、頭像 240×240。教官頭像裁自職業橫幅。
 - `missionMage` 的四個圓槽和 `missionThief` 的三個錢包都有點擊區，換圖時要一起改 `app/src/templates/job/Job.ts` 的百分比。
 - 小圖示在 `app/assets/flex/icon`：網站同一套 Lucide（`lucide-react`），線寬 2.25、96×96 透明 PNG，每個圖示輸出可可色 `#493329` 與白色（`-white`）兩張。`github` 是 GitHub 官方標誌（Octicons `mark-github`）。新增時把名稱加進 `app/src/util/flexIcon.ts`。

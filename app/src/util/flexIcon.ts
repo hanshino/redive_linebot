@@ -4,10 +4,8 @@ import { flexAsset } from "./flexAsset";
 export const ICON_NAMES = [
   "book-open",
   "clipboard-check",
-  "cloud",
   "cloud-fog",
   "flame",
-  "gamepad-2",
   "github",
   "heart",
   "house",
@@ -25,7 +23,6 @@ export const ICON_NAMES = [
   "sprout",
   "swords",
   "ticket",
-  "tornado",
   "triangle-alert",
   "trophy",
   "wand-sparkles",

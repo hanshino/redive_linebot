@@ -8,7 +8,7 @@ import {
   note,
   openUri,
   panel,
-  primaryButton,
+  secondaryButton,
   progressBar,
   row,
 } from "../../util/flexKit";
@@ -102,7 +102,7 @@ export function generateSummaryFlex({
     title: displayName === undefined || displayName === "" ? "成就系統" : `${displayName} 的成就`,
     body,
     actions: [
-      primaryButton("查看所有成就", openUri("查看所有成就", getLiffUri("full", "/achievements"))),
+      secondaryButton("查看所有成就", openUri("查看所有成就", getLiffUri("full", "/achievements"))),
     ],
   });
 }

@@ -157,6 +157,20 @@ export function withStone(text: FlexNode, extra: Extra = {}, size = "sm"): FlexN
   return beforeText(flexAsset("stone.png"), text, extra, size);
 }
 
+/** `keyValue` for an amount of goddess stones. */
+export function stoneKeyValue(name: string, value: string, valueExtra: Extra = {}): FlexNode {
+  return row(
+    [
+      note(name, { flex: 0, wrap: false, gravity: "center" }),
+      withStone(label(value, { weight: "bold", flex: 0, ...valueExtra }), {
+        flex: 1,
+        justifyContent: "flex-end",
+      }),
+    ],
+    { spacing: "md" }
+  );
+}
+
 /** A chip about goddess stones. */
 export function stoneChip(
   text: string,
@@ -316,18 +330,17 @@ export function awning(contents: readonly FlexNode[]): FlexNode {
   );
 }
 
-function titleRow(title: string, aside: string | undefined, icon: IconName | undefined): FlexNode {
-  const text: FlexNode = {
-    type: "text",
-    text: title,
-    size: "lg",
-    weight: "bold",
-    color: AWNING.text,
-    flex: 1,
-    wrap: true,
-  };
+function titleRow(title: string, aside: string | undefined): FlexNode {
   const contents: FlexNode[] = [
-    icon === undefined ? text : withIcon(icon, text, { flex: 1, spacing: "sm" }, "lg"),
+    {
+      type: "text",
+      text: title,
+      size: "lg",
+      weight: "bold",
+      color: AWNING.text,
+      flex: 1,
+      wrap: true,
+    },
   ];
   if (aside !== undefined && aside !== "") {
     contents.push({
@@ -394,8 +407,6 @@ export interface Card {
   size?: "deca" | "kilo" | "mega" | "giga";
   /** The title on the awning, or a whole awning. */
   title: string | FlexNode;
-  /** In front of a text title. */
-  icon?: IconName;
   /** Small text at the right end of the awning. */
   aside?: string;
   hero?: FlexNode;
@@ -404,16 +415,8 @@ export interface Card {
   actions?: readonly FlexNode[];
 }
 
-export function card({
-  size = "mega",
-  title,
-  icon,
-  aside,
-  hero,
-  body,
-  actions = [],
-}: Card): FlexBubble {
-  const header = typeof title === "string" ? awning([titleRow(title, aside, icon)]) : title;
+export function card({ size = "mega", title, aside, hero, body, actions = [] }: Card): FlexBubble {
+  const header = typeof title === "string" ? awning([titleRow(title, aside)]) : title;
   return {
     type: "bubble",
     size,

@@ -126,7 +126,7 @@ function strong(text: string, color: string = REWARD.ink): FlexNode {
 function honeymoonPanel(): FlexNode {
   return panel([
     statRow("蜜月加成", [strong("+20%", SUCCESS.main), span(" XP")], "heart"),
-    note("首次轉生前限定 · 達 Lv.100 後選擇試煉、再轉生即可永久強化"),
+    note("首次轉生前限定。達 Lv.100 後選擇試煉，再轉生即可永久強化"),
   ]);
 }
 
@@ -181,8 +181,8 @@ function readyTrialPanel({ star, display_name }: ReadyTrial, atMaxLevel: boolean
     ]),
     note(
       atMaxLevel
-        ? "消費這次通過記錄即可轉生 · 等級歸零，再選一個祝福永久強化"
-        : "通過記錄已保留 · 達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
+        ? "消費這次通過記錄即可轉生：等級歸零，再選一個祝福永久強化"
+        : "通過記錄已保留，達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
     ),
   ]);
 }
@@ -319,14 +319,14 @@ function buildFlag({
 }): string | null {
   const count =
     prestigeCount > 0 ? `${"★".repeat(prestigeCount)} 轉生 ${String(prestigeCount)} 次` : null;
-  const countSuffix = count === null ? "" : `  ·  ${count}`;
+  const countLine = count === null ? "" : `\n${count}`;
   switch (scenario) {
     case "awakened":
-      return "★★★★★ 轉生 5 次 · 試煉旅程已完成";
+      return "★★★★★ 轉生 5 次\n試煉旅程已完成";
     case "ready":
-      return `試煉通過 · ${atMaxLevel ? "可立即轉生" : "達 Lv.100 後可轉生"}${countSuffix}`;
+      return `試煉通過，${atMaxLevel ? "可立即轉生" : "達 Lv.100 後可轉生"}${countLine}`;
     case "active":
-      return `★${String(activeTrial?.star)} 試煉中${countSuffix}`;
+      return `★${String(activeTrial?.star)} 試煉中${countLine}`;
     case "honeymoon":
       return "蜜月期";
     case "between":

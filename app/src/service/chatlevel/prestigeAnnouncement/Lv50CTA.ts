@@ -34,7 +34,7 @@ function trialsBubble(showHoneymoon: boolean): FlexBubble {
       ...TRIALS.map(({ star, name, desc }) =>
         featureRow(heading(`★${String(star)}`, { flex: 0, color: REWARD.ink }), name, desc)
       ),
-      note("自由選順序 · 60 天為期 · 期間 XP 同時計入等級與試煉進度"),
+      note("自由選順序，60 天為期。期間 XP 同時計入等級與試煉進度"),
       ...(showHoneymoon ? [hint("蜜月加成中 · XP +20%", "heart")] : []),
     ],
   });

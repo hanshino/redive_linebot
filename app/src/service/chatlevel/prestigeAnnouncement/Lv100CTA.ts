@@ -50,8 +50,8 @@ function blessingsBubble(prestigeCount: number): FlexBubble {
   const remaining = Math.max(PRESTIGE_CAP - 1 - prestigeCount, 0);
   const footnote =
     remaining > 0
-      ? `自由挑選 · 永久效果 · 後續轉生陸續解鎖剩餘 ${String(remaining)} 個`
-      : "自由挑選 · 永久效果 · 此為最後一個祝福";
+      ? `自由挑選，永久效果。後續轉生陸續解鎖剩餘 ${String(remaining)} 個`
+      : "自由挑選，永久效果。此為最後一個祝福";
   return card({
     title: "七大祝福",
     aside: "擇一永久強化",

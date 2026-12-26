@@ -17,7 +17,7 @@ import {
   withIcon,
 } from "../../util/flexKit";
 import { getLiffUri, type FlexBubble, type FlexNode } from "../common";
-import { MEDAL, PAPER, REWARD, SUCCESS } from "../common/theme";
+import { AWNING, MEDAL, PAPER, REWARD } from "../common/theme";
 
 type RaceStatus = "betting" | "running" | "finished";
 
@@ -88,7 +88,7 @@ export function generateRaceCarousel(
   races: readonly RaceCard[],
   recentFinished: readonly FinishedRace[] = []
 ): RaceCarousel {
-  const allBubbles = [RULES_BUBBLE];
+  const allBubbles: FlexBubble[] = [];
 
   for (const { raceData, runners, events, odds } of races) {
     const rankedRunners = [...runners].sort((a, b) =>
@@ -107,8 +107,8 @@ export function generateRaceCarousel(
     allBubbles.push(generateHistoryBubble(recentFinished));
   }
 
-  // LINE carousel max 12 bubbles
-  const bubbles = allBubbles.slice(0, 12);
+  // LINE carousel max 12 bubbles; the race comes first, the rules last.
+  const bubbles = [...allBubbles.slice(0, 11), RULES_BUBBLE];
 
   const [first] = races;
   const altStatus = first ? STATUS_LABEL[first.raceData.status] : "歷史戰績";
@@ -160,7 +160,6 @@ function generateTrackBubble(
   const oddsMap = new Map(odds.map(o => [o.runnerId, o.odds]));
 
   return card({
-    icon: "trophy",
     title: "蘭德索爾盃",
     aside: STATUS_LABEL[status],
     body: [
@@ -198,7 +197,7 @@ function numberBadge(text: string, color: string | undefined): FlexNode {
 
 /** What is holding a runner back. */
 function statusLine(status: string): FlexNode[] {
-  if (status === "stunned") return [withIcon("tornado", note("暈眩"), {}, "xs")];
+  if (status === "stunned") return [withIcon("pause", note("暈眩"), {}, "xs")];
   return status === "slowed" ? [withIcon("snail", note("減速"), {}, "xs")] : [];
 }
 
@@ -234,10 +233,7 @@ function generateTrackRow(
         ],
         { spacing: "sm", alignItems: "center" }
       ),
-      progressBar(
-        Math.round((position / trackLength) * 100),
-        isLeading ? REWARD.main : SUCCESS.main
-      ),
+      progressBar(Math.round((position / trackLength) * 100), isLeading ? REWARD.main : AWNING.bg),
     ],
     { spacing: "sm" }
   );

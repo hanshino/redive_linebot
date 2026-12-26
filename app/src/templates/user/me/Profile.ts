@@ -117,7 +117,7 @@ function questRow({ gacha, janken, weeklyCompleted }: TodayQuests): FlexNode {
 
 function linkRow(text: string, actionLabel: string, uri: string): FlexNode {
   return row([label(text, { flex: 1 }), label("›", { flex: 0, color: PAPER.textMuted })], {
-    height: "32px",
+    height: "44px",
     alignItems: "center",
     action: openUri(actionLabel, uri),
   });

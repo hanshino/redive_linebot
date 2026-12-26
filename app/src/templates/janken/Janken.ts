@@ -2,7 +2,6 @@ import packageJson from "../../../package.json";
 import {
   avatar,
   card,
-  chip,
   column,
   divider,
   heading,
@@ -15,6 +14,8 @@ import {
   row,
   secondaryButton,
   statCell,
+  stoneChip,
+  stoneKeyValue,
   hint,
 } from "../../util/flexKit";
 import { getRankImageKey, getRankLabel } from "../../util/jankenRank";
@@ -97,7 +98,7 @@ export function generateDuelCard({
       ),
       ...(hasBet
         ? [
-            row([chip(`賭注：${String(betAmount)} 女神石`, REWARD.main, REWARD.onMain)], {
+            row([stoneChip(`賭注：${String(betAmount)} 女神石`, REWARD.main, REWARD.onMain)], {
               justifyContent: "center",
             }),
           ]
@@ -256,10 +257,11 @@ export function generateResultCard({
     ),
   ];
   if (betAmount > 0) {
-    const outcome = isDraw
-      ? "賭注已退回雙方"
-      : `${winnerName} 贏得了 ${String(betWinAmount)} 女神石！`;
-    body.push(label(outcome, { align: "center", wrap: true, color: REWARD.ink }));
+    body.push(
+      isDraw
+        ? label("賭注已退回雙方", { align: "center" })
+        : row([stoneChip(`贏得 ${String(betWinAmount)} 女神石`)], { justifyContent: "center" })
+    );
   }
   if (winnerStreak >= 2) {
     body.push(hint(`${winnerName} ${String(winnerStreak)} 連勝中！`, "flame"));
@@ -305,8 +307,8 @@ function rankRows({
 }: RankCard): FlexNode[] {
   const accent = { color: REWARD.ink };
   const rows = [
-    keyValue("懸賞金", `${String(bounty)} 女神石`),
-    keyValue("最大下注", `${String(maxBet)} 女神石`),
+    stoneKeyValue("懸賞金", `${String(bounty)} 女神石`),
+    stoneKeyValue("最大下注", `${String(maxBet)} 女神石`),
   ];
   if (serverRank !== null) rows.push(keyValue("全服排名", `第 ${String(serverRank)} 名`));
   if (eloToNext !== null) {
@@ -319,7 +321,7 @@ function rankRows({
     rows.push(keyValue("生涯戰績", record));
   }
   if (todayReward) {
-    rows.push(keyValue("今日獎勵", `+${String(todayReward.amount)} 女神石`, accent));
+    rows.push(stoneKeyValue("今日獎勵", `+${String(todayReward.amount)} 女神石`, accent));
   }
   return rows;
 }

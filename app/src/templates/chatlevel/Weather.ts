@@ -6,7 +6,6 @@ import {
   label,
   note,
   openUri,
-  panel,
   primaryButton,
   row,
   secondaryButton,
@@ -58,13 +57,11 @@ export function generateWeatherBubble({
       { spacing: "md", alignItems: "center" }
     ),
     note(weather.flavor_text),
-    panel([
-      label(`效果：${effectText}`, {
-        wrap: true,
-        weight: "bold",
-        ...(activeProtection ? { color: PAPER.textMuted, decoration: "line-through" } : {}),
-      }),
-    ]),
+    label(`效果：${effectText}`, {
+      wrap: true,
+      weight: "bold",
+      ...(activeProtection ? { color: PAPER.textMuted, decoration: "line-through" } : {}),
+    }),
   ];
 
   if (activeProtection) {

@@ -149,7 +149,7 @@ function hidingPlace(id: number, area: Readonly<Record<string, string>>): FlexNo
 
 export const thiefMission: FlexBubble = pictureMission("盜賊考驗", [
   { type: "image", url: flexAsset("missionThief.jpg"), size: "full" },
-  hidingPlace(1, { width: "24%", height: "20%", offsetTop: "14%", offsetStart: "11%" }),
-  hidingPlace(2, { width: "20%", height: "20%", offsetTop: "39%", offsetStart: "71%" }),
-  hidingPlace(3, { width: "20%", height: "27%", offsetTop: "65%", offsetStart: "16%" }),
+  hidingPlace(1, { width: "26%", height: "22%", offsetTop: "6.5%", offsetStart: "7.5%" }),
+  hidingPlace(2, { width: "22%", height: "22%", offsetTop: "33.5%", offsetStart: "73%" }),
+  hidingPlace(3, { width: "22%", height: "29%", offsetTop: "62%", offsetStart: "13%" }),
 ]);

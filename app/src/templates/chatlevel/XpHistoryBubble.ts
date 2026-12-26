@@ -11,9 +11,9 @@ import {
   note,
   openUri,
   panel,
-  primaryButton,
   rich,
   row,
+  secondaryButton,
   span,
   stoneChip,
   withIcon,
@@ -128,20 +128,20 @@ function alchemyState({
   return exp > 0 ? { exp, rate, stones } : null;
 }
 
-function tierStatusLine({ tier, tier1_upper, raw_exp }: TodayXp): StatusLine {
+function tierStatusLine({ tier, tier1_upper }: TodayXp): StatusLine {
   if (tier === 1) {
-    return { text: `滿速 0–${String(tier1_upper)} · 尚未進入遞減`, color: SUCCESS.main };
+    return { text: `滿速 0–${String(tier1_upper)}，尚未進入遞減`, color: SUCCESS.main };
   }
   if (tier === 2) {
     return {
       icon: "triangle-alert",
-      text: `已進入遞減第 2 階 · 經驗 ×0.30 · 原始 ${String(raw_exp)}`,
+      text: `已進入遞減第 2 階，經驗 ×0.30`,
       color: REWARD.ink,
     };
   }
   return {
     icon: "triangle-alert",
-    text: `遞減第 3 階 · 幾乎不漲 · 原始 ${String(raw_exp)}`,
+    text: `遞減第 3 階，幾乎不漲`,
     color: CHERRY.main,
   };
 }
@@ -240,10 +240,7 @@ function lastEventPanel(ev: LastEvent | null, groupName: string | null): FlexNod
     row(
       [
         rich(
-          [
-            span(time, { weight: "bold", color: PAPER.text, size: "sm" }),
-            span(`  ·  ${groupLabel}`),
-          ],
+          [span(time, { weight: "bold", color: PAPER.text, size: "sm" }), span(`  ${groupLabel}`)],
           { flex: 1 }
         ),
         rich(
@@ -324,7 +321,7 @@ export function build({ summary, groupName, liffUri }: XpHistoryCard): {
       aside:
         star === null ? `${day.format("MM/DD")} ${WEEKDAYS.charAt(day.day())}` : `★${star} 試煉中`,
       body: [todaySection(today), heading("最近一則"), lastEventPanel(last_event, groupName)],
-      actions: [primaryButton("查看完整歷程", openUri("查看完整歷程", liffUri))],
+      actions: [secondaryButton("查看完整歷程", openUri("查看完整歷程", liffUri))],
     }),
   };
 }

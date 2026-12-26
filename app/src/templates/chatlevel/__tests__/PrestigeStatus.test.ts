@@ -124,7 +124,7 @@ describe("Prestige/Status._internal", () => {
   });
   it("builds awakened flag", () => {
     expect(buildFlag(partial<FlagInput>({ scenario: "awakened", prestigeCount: 5 }))).toBe(
-      "★★★★★ 轉生 5 次 · 試煉旅程已完成"
+      "★★★★★ 轉生 5 次\n試煉旅程已完成"
     );
   });
   it("builds active trial flag with star + count", () => {
@@ -136,7 +136,7 @@ describe("Prestige/Status._internal", () => {
           activeTrial: { star: 3 },
         })
       )
-    ).toBe("★3 試煉中  ·  ★ 轉生 1 次");
+    ).toBe("★3 試煉中\n★ 轉生 1 次");
   });
 });
 
@@ -230,7 +230,7 @@ describe("Prestige/Status.build", () => {
 
     it("renders 試煉通過 hero flag with prestige stars", () => {
       expect(findText(flex.contents, t => t.includes("試煉通過"))).toBe(
-        "試煉通過 · 可立即轉生  ·  ★★ 轉生 2 次"
+        "試煉通過，可立即轉生\n★★ 轉生 2 次"
       );
     });
     it("renders ready trial card with ✓", () => {
@@ -266,7 +266,7 @@ describe("Prestige/Status.build", () => {
     });
     it("hero flag defers prestige to Lv.100", () => {
       expect(findText(flex.contents, t => t.includes("試煉通過"))).toBe(
-        "試煉通過 · 達 Lv.100 後可轉生  ·  ★ 轉生 1 次"
+        "試煉通過，達 Lv.100 後可轉生\n★ 轉生 1 次"
       );
     });
     it("renders real EXP progress instead of MAX", () => {
@@ -279,7 +279,7 @@ describe("Prestige/Status.build", () => {
     });
     it("ready card copy defers prestige to Lv.100 (no 即可轉生 promise)", () => {
       expect(findText(flex.contents, t => t.includes("達 Lv.100 後轉生"))).toBe(
-        "通過記錄已保留 · 達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
+        "通過記錄已保留，達 Lv.100 後轉生：等級歸零，再選一個祝福永久強化"
       );
       expect(findText(flex.contents, t => t.includes("消費這次通過記錄即可轉生"))).toBeNull();
     });
@@ -310,7 +310,7 @@ describe("Prestige/Status.build", () => {
     });
     it("renders all-five-stars completed flag", () => {
       expect(findText(flex.contents, t => t.includes("試煉旅程"))).toBe(
-        "★★★★★ 轉生 5 次 · 試煉旅程已完成"
+        "★★★★★ 轉生 5 次\n試煉旅程已完成"
       );
     });
     it("renders 全收集 counter with green ✓", () => {

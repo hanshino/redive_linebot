@@ -413,10 +413,11 @@ The bot's cards in chat are the same shop. Colours live in `app/src/util/flexThe
 - **Bars:** `progressBar` is a white track in a 1px cocoa frame, because custard and aqua fills are too close to a pale track to show where it ends.
 - **Custard is a fill, never text:** reward figures and highlighted words on paper use `REWARD.ink`.
 - **Buttons:** 44px pills in the footer. One honey `primaryButton` per card, the rest `secondaryButton`; `lockedButton` when there is nothing to press yet. A card that only links onward from a result uses `secondaryButton` alone.
-- **Goddess stones** are drawn, not typed: `withStone` and `stoneChip` put `stone.png` in front of a figure.
-- **Icons, not emoji:** no bot message types an emoji. A card uses `withIcon`, `iconChip`, `iconImage` or the `icon` of `card`, `hint` and the buttons, with the Lucide icon the site uses for the same thing (`app/src/util/flexIcon.ts`); white is picked beside white text. Plain text replies go without. ★ and ✓ are text and stay. Achievement icons are still emoji, because they come from the database.
+- **Goddess stones** are drawn, not typed: `withStone`, `stoneChip` and `stoneKeyValue` put `stone.png` in front of a figure.
+- **Icons, not emoji:** no bot message types an emoji. A card uses `withIcon`, `iconChip`, `iconImage` or the icon of `hint` and the buttons, with the Lucide icon the site uses for the same thing (`app/src/util/flexIcon.ts`); white is picked beside white text. An awning title takes no icon. Plain text replies go without. ★ and ✓ are text and stay. Achievement icons are still emoji, because they come from the database.
 - **Entry cards** (a command that just opens a LIFF page) all use `genEntryCard`: picture, one sentence, one button.
-- **Meaning of colour:** custard is reward and progress, cherry is urgent, missed or lost, green is done or won, and rarity and medal colours only mark rarity and rank.
+- **Punctuation:** at most one middle dot in a line. More facts than that take a comma, a second line or a cut.
+- **Meaning of colour:** custard is reward and progress, aqua is the rest of a ranking, cherry is urgent, missed or lost, green is done or won, and rarity and medal colours only mark rarity and rank.
 - **One mode:** Flex cannot tell light from dark mode, so a card always sets its own ground and text colours.
 
 ## Do's and Don'ts
