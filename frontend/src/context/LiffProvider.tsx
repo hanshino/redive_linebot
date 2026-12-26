@@ -3,7 +3,7 @@ import { isAxiosError } from "axios";
 import liff from "@line/liff";
 import api from "@/lib/api";
 import FullPageLoading from "@/components/FullPageLoading";
-import { identify, track } from "@/lib/analytics";
+import { identify, page, track } from "@/lib/analytics";
 import { debugLog } from "@/lib/debugLogger";
 import { buildLiffRedirectUri, getLiffSize } from "@/lib/liffAuth";
 import { LiffContext, type LiffContextValue } from "./LiffContext";
@@ -99,10 +99,11 @@ export default function LiffProvider({ children }: { children: ReactNode }) {
         debugLog("LIFF_SDK_INIT", { success: true, isLoggedIn: liff.isLoggedIn() });
         try {
           setLiffCtx(liff.getContext() || {});
-          // 統計分群：LINE 裡開還是外部瀏覽器、LIFF 視窗大小（沒有個人資料）
+          // 統計分群：LINE 裡開還是外部瀏覽器、從哪種聊天室打開、LIFF 視窗大小（沒有個人資料）
           identify({
             client: liff.isInClient() ? "line" : "browser",
             liffSize: liff.getContext()?.viewType ?? "none",
+            openedFrom: liff.getContext()?.type ?? "none",
           });
         } catch (err) {
           console.warn("Failed to get LIFF context:", err);
@@ -163,6 +164,7 @@ export default function LiffProvider({ children }: { children: ReactNode }) {
   }, [fetchProfile]);
 
   const login = useCallback(async () => {
+    track("login_start", { page: page() });
     // Reuse in-flight init or start a new one
     initPromiseRef.current ??= initLiffSdk();
     try {

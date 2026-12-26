@@ -1,8 +1,8 @@
-import { text } from "../../lib/bot";
 import * as RaceBoardService from "../../service/race/RaceBoardService";
 import * as RaceService from "../../service/race/RaceService";
 import { generateRaceCarousel } from "../../templates/race/Race";
 import { notifyUnlocks } from "../achievement/unlockNotice";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -88,11 +88,11 @@ async function showBetHistory(context: BotContext): Promise<void> {
 }
 
 export const router = [
-  text(/^[.#/](賽跑)$/i, showRaceStatus),
-  text(/^[.#/]賽跑下注\s*$/i, placeBetHelp),
+  command("race_status", /^[.#/](賽跑)$/i, showRaceStatus),
+  command("race_bet_manual", /^[.#/]賽跑下注\s*$/i, placeBetHelp),
 ];
 
 export const playerRouter = [
-  text(/^[.#/]賽跑下注\s*(\d+)\s+(\d+)$/i, placeBet),
-  text(/^[.#/](賽跑紀錄)$/i, showBetHistory),
+  command("race_bet", /^[.#/]賽跑下注\s*(\d+)\s+(\d+)$/i, placeBet),
+  command("race_history", /^[.#/](賽跑紀錄)$/i, showBetHistory),
 ];

@@ -8,7 +8,7 @@ import type * as StateStoreModule from "./state-store";
 import type { StateStore } from "./state-store";
 
 export { Context, LineContext } from "./context";
-export { chain, line, route, router, text, withProps } from "./router";
+export { chain, line, route, router, run, text, withProps } from "./router";
 export type { BotAction, Route } from "./router";
 export { getClient };
 

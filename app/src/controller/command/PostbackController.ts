@@ -6,6 +6,7 @@ import * as JankenController from "../janken/JankenController";
 import * as JobController from "../job/JobController";
 import * as MarketController from "../market/MarketController";
 import * as WorldBossController from "../worldboss/WorldBossController";
+import { tracked } from "./tracked";
 
 /** What this controller uses of the bot context. */
 interface BotContext {
@@ -42,39 +43,45 @@ export async function HandlePostback(
     if (!isClaimed) return undefined;
 
     return router([
-      route(() => action === "janken", withProps(JankenController.decide, { payload })),
+      route(
+        () => action === "janken",
+        tracked("janken_decide", withProps(JankenController.decide, { payload }))
+      ),
       route(
         () => action === "worldBossAttack",
-        withProps(WorldBossController.attackOnBoss, { payload })
+        tracked("worldboss_attack", withProps(WorldBossController.attackOnBoss, { payload }))
       ),
-      route(() => action === "challenge", withProps(JankenController.challenge, { payload })),
+      route(
+        () => action === "challenge",
+        tracked("janken_challenge_accept", withProps(JankenController.challenge, { payload }))
+      ),
       route(
         () => action === "confirmTransfer",
-        withProps(MarketController.doTransfer, { payload })
+        tracked("market_transfer_confirm", withProps(MarketController.doTransfer, { payload }))
       ),
       route(
         () => isPrivateAction("startSwordmanChangeJobMission"),
-        withProps(JobController.startSwordmanJobMission, { payload })
+        tracked("job_swordman_start", withProps(JobController.startSwordmanJobMission, { payload }))
       ),
       route(
         () => isPrivateAction("swordmanChangeJobMission"),
-        withProps(JobController.swordmanAttackTarget, { payload })
+        tracked("job_swordman_play", withProps(JobController.swordmanAttackTarget, { payload }))
       ),
       route(
         () => isPrivateAction("startMageChangeJobMission"),
-        withProps(JobController.startMageChangeJobMission, { payload })
+        tracked("job_mage_start", withProps(JobController.startMageChangeJobMission, { payload }))
       ),
       route(
         () => isPrivateAction("mageChangeJobMission"),
-        withProps(JobController.mageUseElement, { payload })
+        tracked("job_mage_play", withProps(JobController.mageUseElement, { payload }))
       ),
       route(
         () => isPrivateAction("startThiefChangeJobMission"),
-        withProps(JobController.startThiefChangeJobMission, { payload })
+        tracked("job_thief_start", withProps(JobController.startThiefChangeJobMission, { payload }))
       ),
       route(
         () => isPrivateAction("thiefChangeJobMission"),
-        withProps(JobController.thiefSteal, { payload })
+        tracked("job_thief_play", withProps(JobController.thiefSteal, { payload }))
       ),
       route("*", next),
     ]);

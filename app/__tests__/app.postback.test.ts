@@ -6,8 +6,9 @@ import { DefaultLogger } from "../src/util/Logger";
 import { stub } from "./helpers/partial";
 
 const mockBot = jest.requireMock<typeof Bot>("../src/lib/bot");
-const { router, route, text, line, withProps } = jest.requireActual<typeof Bot>("../src/lib/bot");
-Object.assign(mockBot, { router, route, text, line, withProps });
+const { router, route, run, text, line, withProps } =
+  jest.requireActual<typeof Bot>("../src/lib/bot");
+Object.assign(mockBot, { router, route, run, text, line, withProps });
 
 jest.mock("../src/controller/job/JobController", () => ({
   startSwordmanJobMission: jest.fn(),

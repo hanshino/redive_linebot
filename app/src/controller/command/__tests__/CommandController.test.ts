@@ -1,20 +1,24 @@
 import type * as Bot from "../../../lib/bot";
 import * as AdminServiceModule from "../../../service/system/AdminService";
+import * as umamiModule from "../../../util/umami";
 import * as GachaControllerModule from "../../gacha/GachaController";
 import type * as CommandController from "../CommandController";
 import { stub } from "../../../../__tests__/helpers/partial";
 
 const mockBot = jest.requireMock<typeof Bot>("../../../lib/bot");
-const { router, route, text, line, withProps } = jest.requireActual<typeof Bot>("../../../lib/bot");
-Object.assign(mockBot, { router, route, text, line, withProps });
+const { router, route, run, text, line, withProps } =
+  jest.requireActual<typeof Bot>("../../../lib/bot");
+Object.assign(mockBot, { router, route, run, text, line, withProps });
 
 jest.mock("../../../service/system/AdminService", () => ({ isAdminFromCache: jest.fn() }));
+jest.mock("../../../util/umami", () => ({ trackBot: jest.fn() }));
 jest.mock("../../gacha/GachaController", () => ({ play: jest.fn(), showGachaBag: jest.fn() }));
 
 // Loaded here, not at the top: it reads the real router and text put on the bot mock above.
 const { OrderBased } = jest.requireActual<typeof CommandController>("../CommandController");
 const AdminService = jest.mocked(AdminServiceModule);
 const GachaController = jest.mocked(GachaControllerModule);
+const umami = jest.mocked(umamiModule);
 
 function groupText(message: string, guildConfig: { Gacha?: string } = {}) {
   return {
@@ -61,6 +65,26 @@ describe("gacha commands", () => {
     expect(next).not.toHaveBeenCalled();
     const { play, showGachaBag } = GachaController;
     expect(play.mock.calls.length + showGachaBag.mock.calls.length).toBe(1);
+  });
+});
+
+describe("usage tracking", () => {
+  test("counts a command that ran, under its own name", async () => {
+    await send(groupText("#抽", { Gacha: "Y" }));
+
+    expect(umami.trackBot).toHaveBeenCalledTimes(1);
+    expect(umami.trackBot).toHaveBeenCalledWith(
+      expect.anything(),
+      "gacha_play",
+      expect.objectContaining({ ok: true })
+    );
+  });
+
+  test("does not count a command that is turned off, nor plain chat", async () => {
+    await send(groupText("#抽", { Gacha: "N" }));
+    await send(groupText("今天天氣真好"));
+
+    expect(umami.trackBot).not.toHaveBeenCalled();
   });
 });
 

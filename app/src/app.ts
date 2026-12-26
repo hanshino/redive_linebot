@@ -13,7 +13,6 @@ import { recordLatestGroupUser } from "./middleware/latestGroupUser";
 import { setProfile } from "./middleware/profile";
 import { rateLimit } from "./middleware/rateLimit";
 import { statistics } from "./middleware/statistics";
-import { umamiTrack } from "./middleware/umamiTrack";
 import { withTiming, wrapChain } from "./util/timing";
 
 axios.defaults.timeout = 5000;
@@ -31,7 +30,6 @@ export function App(): unknown {
       withTiming("HandlePostback", HandlePostback),
       withTiming("rateLimit", rateLimit),
       withTiming("alias", alias),
-      withTiming("umamiTrack", umamiTrack),
       withTiming("GlobalOrderBase", GlobalOrderBase),
       withTiming("OrderBased", OrderBased),
       withTiming("CustomerOrderBased", CustomerOrderBased),

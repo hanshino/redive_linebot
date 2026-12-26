@@ -33,7 +33,7 @@ export async function GlobalOrderBase(
   const chosen = randomItem(matchingOrders(orders, context.event.message.text));
   if (!chosen) return next;
 
-  umami.track("global_order_hit", "/bot/application/global_order", umami.getSourceData(context));
+  umami.trackBot(context, "global_order_hit");
   await send(context, chosen.replyDatas, {
     name: chosen.senderName,
     iconUrl: chosen.senderIcon,

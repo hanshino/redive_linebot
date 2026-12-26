@@ -1,7 +1,7 @@
-import { text } from "../../lib/bot";
 import * as AchievementEngine from "../../service/achievement/AchievementEngine";
 import * as AchievementService from "../../service/achievement/AchievementService";
 import * as AchievementTemplate from "../../templates/achievement/Achievement";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -43,8 +43,8 @@ async function showTitles(context: BotContext): Promise<unknown> {
   return await context.replyFlex(`${name} 的稱號（共 ${String(titles.length)} 個）`, flex);
 }
 
-export const router = [text(/^[.#/](成就|achievement|adv)$/, showAchievements)];
+export const router = [command("achievement", /^[.#/](成就|achievement|adv)$/, showAchievements)];
 
-export const titleRouter = [text(/^[.#/](稱號|title)$/, showTitles)];
+export const titleRouter = [command("title", /^[.#/](稱號|title)$/, showTitles)];
 
 export const adminRouter = [];

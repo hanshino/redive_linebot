@@ -1,8 +1,8 @@
 import { chunk } from "lodash";
-import { text } from "../../lib/bot";
 import * as GodStoneShopService from "../../service/stone/GodStoneShopService";
 import { genShopItem } from "../../templates/stone/GodStoneShop";
 import * as i18n from "../../util/i18n";
+import { command } from "../command/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {
@@ -28,4 +28,4 @@ async function showStoneShop(context: BotContext): Promise<void> {
   }
 }
 
-export const router = [text(/^[.#]轉蛋(兌換|商店)/, showStoneShop)];
+export const router = [command("godstone_shop", /^[.#]轉蛋(兌換|商店)/, showStoneShop)];

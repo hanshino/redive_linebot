@@ -1,8 +1,8 @@
-import { text } from "../../lib/bot";
 import * as PublicMarketService from "../../service/market/PublicMarketService";
 import type { Summary } from "../../service/market/PublicMarketService";
 import { generateMarketBubble } from "../../templates/market/PublicMarket";
 import { DefaultLogger } from "../../util/Logger";
+import { command } from "../command/tracked";
 
 /** What this command uses of the bot context. */
 interface BotContext {
@@ -30,4 +30,4 @@ export async function showMarket(context: BotContext): Promise<void> {
   );
 }
 
-export const router = [text(/^[./#](市場|market)$/i, showMarket)];
+export const router = [command("public_market", /^[./#](市場|market)$/i, showMarket)];

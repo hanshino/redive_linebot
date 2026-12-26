@@ -6,9 +6,9 @@
 // Reads topic_daily via service/topic/query and replies a 排行條 giga bubble
 // (templates/topic/TopicCloud). See the concept doc's 對外體驗 section.
 
-import { text } from "../../lib/bot";
 import * as query from "../../service/topic/query";
 import * as TopicCloudTemplate from "../../templates/topic/TopicCloud";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -27,9 +27,13 @@ const SHORT_DAYS = 7;
 // 群組話題 is group-only, enforced inside showGroupTopics (so a 1:1 chat still
 // gets a helpful reply), hence it lives in the same router rather than a
 // separately type-gated one.
-export const router = [text(/^[/#.]群組話題(\s*(?<days>\d+))?$/, showGroupTopics)];
+export const router = [
+  command("group_topics", /^[/#.]群組話題(\s*(?<days>\d+))?$/, showGroupTopics),
+];
 
-export const playerRouter = [text(/^[/#.]我的文字雲(\s*(?<days>\d+))?$/, showMyWordCloud)];
+export const playerRouter = [
+  command("my_word_cloud", /^[/#.]我的文字雲(\s*(?<days>\d+))?$/, showMyWordCloud),
+];
 
 // "7" -> 7 天，其餘（含未填）-> 30 天。
 function resolveDays(props: CommandProps): number {

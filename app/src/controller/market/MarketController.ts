@@ -1,4 +1,3 @@
-import { text } from "../../lib/bot";
 import { getMentionName, trimMentionees, type Mentionee } from "../../lib/line";
 import { resolveDisplayName } from "../../service/user/ProfileService";
 import * as StoneLedger from "../../service/stone/StoneLedger";
@@ -8,6 +7,7 @@ import { humanNumber } from "../../util/humanNumber";
 import * as i18n from "../../util/i18n";
 import { isLineUserId, removeOrder } from "../../util/string";
 import { notifyUnlocks } from "../achievement/unlockNotice";
+import { command } from "../command/tracked";
 
 interface BotSource {
   userId: string;
@@ -64,12 +64,12 @@ function parseCommand({ event }: CommandContext): TransferCommand {
 
 /** 建立轉帳申請，付款人按下卡片按鈕後才轉出 */
 async function transferMoney(context: CommandContext): Promise<void> {
-  const command = parseCommand(context);
-  if (!command.ok) {
-    await context.replyText(i18n.__(command.message));
+  const parsed = parseCommand(context);
+  if (!parsed.ok) {
+    await context.replyText(i18n.__(parsed.message));
     return;
   }
-  const { targetId, targetName, amount } = command;
+  const { targetId, targetName, amount } = parsed;
   const { userId, displayName } = context.event.source;
 
   if (amount > (await StoneLedger.getBalance(userId))) {
@@ -109,12 +109,12 @@ async function transferMoney(context: CommandContext): Promise<void> {
 
 /** 進行快速轉帳：不必再按確認 */
 async function doFastTransfer(context: CommandContext): Promise<void> {
-  const command = parseCommand(context);
-  if (!command.ok) {
-    await context.replyText(i18n.__(command.message));
+  const parsed = parseCommand(context);
+  if (!parsed.ok) {
+    await context.replyText(i18n.__(parsed.message));
     return;
   }
-  const { targetId, targetName, amount } = command;
+  const { targetId, targetName, amount } = parsed;
   const { userId } = context.event.source;
 
   const transferId = await StoneTransferService.requestTransfer({
@@ -161,6 +161,6 @@ export async function doTransfer(
 }
 
 export const router = [
-  text(/^[./#](轉帳|atm)/i, transferMoney),
-  text(/^[./#](快速轉帳|fastatm)/i, doFastTransfer),
+  command("market_transfer", /^[./#](轉帳|atm)/i, transferMoney),
+  command("market_fast_transfer", /^[./#](快速轉帳|fastatm)/i, doFastTransfer),
 ];

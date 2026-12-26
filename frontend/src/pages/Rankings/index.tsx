@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import useLiff from "@/context/useLiff";
+import useTrackTab from "@/hooks/useTrackTab";
 import useApiData, { type ApiData } from "@/hooks/useApiData";
 import api from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ export default function Rankings() {
   const { loggedIn, profile, login } = useLiff();
   const [params, setParams] = useSearchParams();
   const tab = boardOf(params.get("tab"));
+  useTrackTab(tab);
 
   const boards: Record<BoardKey, ApiData<Row[]>> = {
     level: useApiData(

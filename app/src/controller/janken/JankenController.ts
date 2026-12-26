@@ -1,4 +1,3 @@
-import { text } from "../../lib/bot";
 import * as JankenMatchService from "../../service/janken/JankenMatchService";
 import type { SettledOutcome } from "../../service/janken/JankenMatchService";
 import * as JankenStandingsService from "../../service/janken/JankenStandingsService";
@@ -7,6 +6,7 @@ import * as i18n from "../../util/i18n";
 import { DefaultLogger } from "../../util/Logger";
 import { memberProfile, memberProfileOrNull } from "../group/lineProfiles";
 import { notifyUnlocks } from "../achievement/unlockNotice";
+import { command } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -321,9 +321,9 @@ export async function challenge(
 }
 
 export const router = [
-  text(/^[.#/](猜拳段位|猜拳rank)/, queryRank),
+  command("janken_rank", /^[.#/](猜拳段位|猜拳rank)/, queryRank),
   // 放在 /猜拳 之前：它只比對開頭，會先攔走 /猜拳擂台
-  text(/^[.#/](猜拳(擂台|(大|比)賽)|hold)/, holdingChallenge),
-  text(/^[.#/](猜拳)/, duel),
-  text(/^[.#/](決鬥|duel)/, duel),
+  command("janken_challenge", /^[.#/](猜拳(擂台|(大|比)賽)|hold)/, holdingChallenge),
+  command("janken_play", /^[.#/](猜拳)/, duel),
+  command("janken_duel", /^[.#/](決鬥|duel)/, duel),
 ];

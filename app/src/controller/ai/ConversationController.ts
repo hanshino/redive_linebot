@@ -1,8 +1,9 @@
 import { sample } from "lodash";
-import { route, router, text, withProps, type BotAction, type Route } from "../../lib/bot";
+import { route, router, withProps, type BotAction, type Route } from "../../lib/bot";
 import * as GroupSpeakerService from "../../service/group/GroupSpeakerService";
 import * as i18n from "../../util/i18n";
 import * as OpenaiController from "./OpenaiController";
+import { command, tracked } from "../command/tracked";
 
 /** What these commands use of the bot context. */
 interface BotContext {
@@ -32,8 +33,8 @@ export function interactWithBot(
   { next }: { next: BotAction }
 ): ReturnType<typeof router> {
   return router([
-    askBot("你好", greet),
-    text(/(誰的問題|誰在搞)/, whosProblem),
+    askBot("你好", tracked("bot_greet", greet)),
+    command("whos_problem", /(誰的問題|誰在搞)/, whosProblem),
     askBot(/.*/, withProps(OpenaiController.naturalLanguageUnderstanding, { next })),
     route("*", next),
   ]);

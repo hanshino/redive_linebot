@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import axios from "axios";
 import { envText } from "./env";
 import { errorInfo } from "./errorInfo";
@@ -9,23 +10,40 @@ const UMAMI_HOSTNAME = envText("APP_DOMAIN", "pudding.hanshino.dev");
 
 const USER_AGENT = "Mozilla/5.0 (Linux; x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36";
 
-export interface SourceData {
-  sourceType: string;
-  groupId?: string;
+export type EventData = Record<string, string | number | boolean>;
+
+/** What an event says about where it came from. */
+interface BotContext {
+  event: { source?: { type: string; userId?: string; groupId?: string } | null };
 }
 
-/** 從 context 提取來源資訊 */
-export function getSourceData(context: {
-  event: { source: { type: string; groupId?: string } };
-}): SourceData {
-  const { type, groupId } = context.event.source;
-  const data: SourceData = { sourceType: type };
-  if (type === "group" && groupId !== undefined && groupId !== "") data.groupId = groupId;
-  return data;
+/**
+ * Stands in for a LINE id: the same id always gives the same value, and nobody without the channel
+ * secret can get the id back or recognise it.
+ */
+function pseudonym(id: string): string {
+  return createHmac("sha256", envText("LINE_CHANNEL_SECRET", ""))
+    .update(`umami:${id}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/**
+ * Records that something of the bot was used. The player is the Umami session (so that people can
+ * be counted) and the group a `group` property, both under a pseudonym.
+ */
+export function trackBot(context: BotContext, name: string, data: EventData = {}): void {
+  const { type = "unknown", userId = "", groupId = "" } = context.event.source ?? {};
+  send(
+    name,
+    `/bot/${name}`,
+    { ...data, sourceType: type, ...(groupId === "" ? {} : { group: pseudonym(groupId) }) },
+    userId === "" ? undefined : pseudonym(userId)
+  );
 }
 
 /** Sends one event and does not wait for it; without the Umami settings it does nothing. */
-export function track(name: string, url: string, data?: object): void {
+function send(name: string, url: string, data: EventData, id?: string): void {
   if (UMAMI_URL === "" || UMAMI_WEBSITE_ID === "") return;
 
   axios
@@ -43,6 +61,7 @@ export function track(name: string, url: string, data?: object): void {
           url: `https://${UMAMI_HOSTNAME}${url}`,
           name,
           data,
+          id,
         },
       },
       {
