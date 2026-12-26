@@ -26,6 +26,10 @@ export const redisKeys = {
   // --- groups, commands and what LINE says about them ---
   alias: (alias: string): string => `${ALIAS_PREFIX}${alias}`,
   aliasPrefix: ALIAS_PREFIX,
+  /** Set once a player was told where a private chat with the AI goes. */
+  aiPrivacyNotice: (userId: string): string => `ai:privacy-notice:${userId}`,
+  /** @param id the player, or the chat of a member without a user id */
+  aiReplyCount: (id: string): string => `ai:reply-count:${id}`,
   /** The recent messages the AI reads before it answers. */
   conversation: (chatId: string | undefined): string => `group:session:${String(chatId)}`,
   customCommands: (sourceId: string, status: number | "" = ""): string =>

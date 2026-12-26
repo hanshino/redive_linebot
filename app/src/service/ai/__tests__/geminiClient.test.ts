@@ -4,6 +4,7 @@ import { createGeminiClient } from "../geminiClient";
 const promptContext = {
   targetMessage: { schema: EVENT_SCHEMA, id: "m1", role: "human", text: "嗨" },
   contextMessages: [],
+  isPrivate: false,
 };
 
 afterEach(() => jest.restoreAllMocks());

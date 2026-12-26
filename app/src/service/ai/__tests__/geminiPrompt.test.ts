@@ -173,18 +173,25 @@ test("buildGenerateContentRequest keeps the rules in the system instruction", ()
   const request = buildGenerateContentRequest({
     targetMessage: said("U1", "阿霞", "救命"),
     contextMessages: [],
+    isPrivate: false,
   });
 
   expect(request.model).toBe("gemini-3.1-flash-lite");
   expect(request.config).toMatchObject({
     maxOutputTokens: 200,
     temperature: 0.9,
-    systemInstruction: buildSystemInstruction(),
+    systemInstruction: buildSystemInstruction(false),
   });
 });
 
+test("a command in the chat is dealt with in a group, and mistyped in private", () => {
+  expect(buildSystemInstruction(false)).toContain("已經處理過了");
+  expect(buildSystemInstruction(true)).toContain("打錯了");
+  expect(buildSystemInstruction(true)).not.toContain("已經處理過了");
+});
+
 test("every command the model may name is one a player can type", () => {
-  const guide = buildSystemInstruction()
+  const guide = buildSystemInstruction(false)
     .split("\n")
     .find(line => line.startsWith("指令表："));
   const named = guide?.match(/#\S+/g)?.map(command => command.replace(/；.*/, "")) ?? [];

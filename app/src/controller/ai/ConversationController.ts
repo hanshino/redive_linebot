@@ -17,6 +17,9 @@ interface BotContext {
   replyText: (message: string, options?: object) => unknown;
 }
 
+type PrivateContext = Pick<BotContext, "platform"> &
+  Parameters<typeof OpenaiController.chatPrivately>[0];
+
 /** Matches a text that mentions the bot and says `pattern` to it. */
 const askBot = (pattern: RegExp, action: BotAction): Route =>
   route(({ event }) => {
@@ -73,9 +76,9 @@ async function whosProblem(context: BotContext): Promise<void> {
   ]);
 }
 
-/** 私訊沒有符合任何指令時的回應 */
-export async function Nothing(context: BotContext): Promise<void> {
-  if (context.platform === "line" && context.event.source.type === "user") {
-    await context.replyText("沒有任何符合的指令");
-  }
+/** 私訊沒有符合任何指令時：文字拿來跟布丁閒聊，其他的說明沒有這個指令 */
+export async function Nothing(context: PrivateContext): Promise<void> {
+  if (context.platform !== "line" || context.event.source.type !== "user") return;
+  if (context.event.isText && (await OpenaiController.chatPrivately(context))) return;
+  await context.replyText("沒有任何符合的指令，輸入「#使用說明」看看我會什麼");
 }

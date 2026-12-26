@@ -1,4 +1,5 @@
 import { defaultAiResponder, type ChatMessage } from "../../service/ai/aiResponder";
+import { claimPrivacyNotice, PRIVACY_NOTICE } from "../../service/ai/privacyNotice";
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/logger";
 import * as umami from "../../util/umami";
@@ -35,24 +36,46 @@ interface Chain {
 /** 標記布丁的訊息，交給 AI 回覆 */
 export async function answerMention(context: BotContext): Promise<void> {
   const text = mentionText(context.event.message) ?? "";
-  const reply = await defaultAiResponder.respondToMention(buildChatMessage(context, text));
+  const reply = await defaultAiResponder.respond(buildChatMessage(context, text));
   umami.trackBot(context, "ai_conversation", { result: reply.result });
 
-  if (reply.result === "reply") {
-    // LINE gives the id once it is sent. With it, the AI knows when someone replies to this.
-    context.onReplySent(async ([messageId]) => {
-      if (messageId === undefined) return;
-      await logFailure(
-        defaultAiResponder.recordSelfReply(getSourceId(context), messageId, reply.text)
-      );
-    });
-  }
+  if (reply.result === "silent") return;
+  if (reply.result === "reply") recordOnceSent(context, reply.text);
   await context.replyText(reply.text);
+}
+
+/** 私訊裡不是指令的文字，拿來跟布丁閒聊；布丁不說話時回傳 false */
+export async function chatPrivately(context: BotContext): Promise<boolean> {
+  const message = buildChatMessage(context, context.event.message.text);
+  const reply = await defaultAiResponder.respond(message);
+  umami.trackBot(context, "ai_conversation", { result: reply.result });
+
+  if (reply.result === "silent") return false;
+  if (reply.result === "reply") recordOnceSent(context, reply.text, message);
+  await context.replyText(reply.text);
+
+  const { userId } = context.event.source;
+  if (reply.result === "reply" && userId !== undefined && (await claimPrivacyNotice(userId))) {
+    await context.replyText(PRIVACY_NOTICE);
+  }
+  return true;
+}
+
+/**
+ * LINE gives the id of a reply once it is sent. With it, the AI knows when someone replies to it.
+ * `asked` is the message it answers, when that is not in the log yet.
+ */
+function recordOnceSent(context: BotContext, text: string, asked?: ChatMessage): void {
+  context.onReplySent(async ([messageId]) => {
+    if (asked) await logFailure(defaultAiResponder.recordMessage(asked));
+    if (messageId === undefined) return;
+    await logFailure(defaultAiResponder.recordSelfReply(getSourceId(context), messageId, text));
+  });
 }
 
 /** 記錄群組對話，讓 AI 回覆時有前文；指令也會記錄，所以要排在指令之前 */
 export async function recordSession(context: BotContext, { next }: Chain): Promise<unknown> {
-  // 私訊無法標記布丁，用不到前文，不記錄
+  // 私訊只記錄閒聊（chatPrivately），指令和兌換碼不記
   if (!context.event.isText || context.event.source.type === "user") return next;
 
   await logFailure(
@@ -84,6 +107,7 @@ function buildChatMessage(context: BotContext, text: string): ChatMessage {
     speakerName: getDisplayName(context),
     text,
     quotedMessageId: message.quotedMessageId,
+    isPrivate: source.type === "user",
   };
 }
 

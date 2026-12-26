@@ -32,6 +32,8 @@
 | `achievement:tracked:<userId>:<id>` | 舊資料                 | 只讀，供搬進資料庫用       |
 | `bot:native:v1:line:<type>:<id>`    | 1 小時                 | 對話狀態                   |
 | `group:session:<id>`                | 3 小時                 | AI 對話紀錄                |
+| `ai:reply-count:<userId>`           | 3 小時                 | 這個人用掉的 AI 回覆次數   |
+| `ai:privacy-notice:<userId>`        | 180 天                 | 已提醒過私訊會交給 AI      |
 
 ### 群組、LINE、指令
 
