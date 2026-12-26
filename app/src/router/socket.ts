@@ -1,10 +1,13 @@
 import { socketSetProfile, socketVerifyAdmin } from "../middleware/validation";
+import { onLineEvent } from "../util/adminEvents";
 import { io } from "../util/connection";
 import { DefaultLogger } from "../util/Logger";
 
 let onlineCounter = 0;
 
-io.of("/admin/messages")
+const adminMessages = io.of("/admin/messages");
+
+adminMessages
   .use((socket, next) => {
     void socketSetProfile(socket, next);
   })
@@ -14,6 +17,10 @@ io.of("/admin/messages")
   .on("connection", () => {
     DefaultLogger.info("進入管理頁面");
   });
+
+onLineEvent(event => {
+  adminMessages.emit("newEvent", event);
+});
 
 io.on("connection", socket => {
   onlineCounter++;

@@ -1,7 +1,7 @@
 import * as AchievementEngine from "../service/achievement/AchievementEngine";
 import type { EventContext } from "../service/achievement/AchievementEngine";
 import { unlockTexts, type UnlockedAchievement } from "../service/achievement/achievementNotifier";
-import { io } from "../util/connection";
+import { publishLineEvent } from "../util/adminEvents";
 import { DefaultLogger } from "../util/Logger";
 import { redis } from "../util/redis";
 import { redisKeys } from "../util/redisKeys";
@@ -33,8 +33,6 @@ interface BotContext {
   };
   replyText: (message: string) => unknown;
 }
-
-const MessageIO = io.of("/admin/messages");
 
 const COMMAND_PREFIX_RE = /^[/#.]\p{L}/u;
 
@@ -114,5 +112,5 @@ function eventFire(context: BotContext): void {
 
   event.source = { ...event.source, ...userDatas[String(event.source.userId)] };
 
-  MessageIO.emit("newEvent", event);
+  publishLineEvent(event);
 }

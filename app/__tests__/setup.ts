@@ -1,5 +1,4 @@
 // Global test setup - mock side-effect modules and validation middleware
-import express from "express";
 import type * as Discord from "../src/util/discord";
 
 // Mock Redis client (connects on require)
@@ -33,19 +32,6 @@ jest.mock("../src/util/redis", () => ({
     on: jest.fn(),
     quit: jest.fn(),
     isOpen: true,
-  },
-}));
-
-// Mock connection.js (creates Socket.IO on require)
-jest.mock("../src/util/connection", () => ({
-  server: express(),
-  http: { listen: jest.fn() },
-  io: {
-    attach: jest.fn(),
-    on: jest.fn(),
-    emit: jest.fn(),
-    use: jest.fn(),
-    of: jest.fn().mockReturnValue({ on: jest.fn(), emit: jest.fn(), use: jest.fn() }),
   },
 }));
 
