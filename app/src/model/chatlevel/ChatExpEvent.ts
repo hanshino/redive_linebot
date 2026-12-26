@@ -87,12 +87,3 @@ export async function findLatestByUser(
     .limit(1)
     .executeTakeFirst();
 }
-
-/** @returns how many rows were deleted */
-export async function deleteOlderThan(days: number, trx?: Executor | null): Promise<number> {
-  const { numDeletedRows } = await queryBuilder(trx)
-    .deleteFrom("chat_exp_events")
-    .where("ts", "<", sql<Date>`NOW() - INTERVAL ${days} DAY`)
-    .executeTakeFirstOrThrow();
-  return Number(numDeletedRows);
-}
