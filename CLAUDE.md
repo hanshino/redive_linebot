@@ -72,7 +72,7 @@ The backend is TypeScript, tests included. What stays `.js`: `migrations/`, `see
 
 ### Layers
 
-Files are `app/src/<layer>/<domain>/<File>.ts`. The layers are `controller/` (LINE commands), `handler/` + `router/` (HTTP), `service/`, `model/`, `templates/` (LINE Flex builders) and `schema/`; `middleware/`, `lib/` and `util/` have no domains. A domain (`janken`, `worldboss`, `chatlevel`, ...) has the same name in every layer.
+Files are `app/src/<layer>/<domain>/<File>.ts`. The layers are `controller/` (LINE commands), `handler/` + `router/` (HTTP), `service/`, `model/` and `templates/` (LINE Flex builders); `middleware/`, `lib/` and `util/` have no domains. A domain (`janken`, `worldboss`, `chatlevel`, ...) has the same name in every layer.
 
 - The domain list, the files allowed at a layer's root and the file naming are `DOMAINS` and `LAYOUT` in `app/eslint/architecture.js`, enforced by `arch/folder-layout`. Adding a domain means adding it there.
 - Where a new file goes: the first row that fits. PascalCase is a unit of its layer, camelCase is a helper; `yarn lint` checks the names, the domain / `common/` choice is yours.

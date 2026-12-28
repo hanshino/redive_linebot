@@ -755,7 +755,7 @@ export async function cancelListing(id: number, userId: string): Promise<CancelR
  * 鎖序固定為「掛單列 → 買方餘額 → 買方 itemId（持有）→ 賣方 itemId」。
  * 重點是每條路徑都用同一個順序 —— fulfill 沒有買方餘額鎖，其餘步驟落在同一條序列上，所以兩條路徑交錯執行不會形成環。
  *
- * 成就結算在 commit 之後（交易外）替買賣雙方結算 trade_complete，與 1 對 1 交易的做法一致。
+ * 成就結算在 commit 之後（交易外）替買賣雙方結算 trade_complete。
  *
  * @returns `{ ok: true, ... }` 或 `{ ok: false, code }`
  */

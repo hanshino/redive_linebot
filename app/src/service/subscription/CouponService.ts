@@ -4,7 +4,12 @@ import type { CouponRow, NewCouponRow } from "../../model/subscription/CouponCod
 import * as CouponUsedHistory from "../../model/subscription/CouponUsedHistory";
 import { transaction, type Id, type Transaction } from "../../model/queryBuilder";
 import * as AchievementEngineService from "../achievement/AchievementEngineService";
-import { validateCouponAdd, type CouponAttributes } from "./couponSchema";
+import {
+  invalidFields,
+  isCouponAttributes,
+  type CouponAttributes,
+  type CouponInput,
+} from "./couponAttributes";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
 
 export type CouponErrorCode =
@@ -13,9 +18,6 @@ export type CouponErrorCode =
   | "COUPON_NOT_FOUND"
   | "COUPON_CODE_LOCKED"
   | "COUPON_HAS_REDEMPTIONS";
-
-/** What an admin sends. Every field is validated here, not assumed. */
-export type CouponInput = Readonly<Partial<Record<keyof CouponAttributes, unknown>>>;
 
 export interface CouponReward {
   type: "god_stone";
@@ -43,10 +45,9 @@ function fail(
   return Object.assign(new Error(code), { code }, extra);
 }
 
-function validated({ code, startAt, endAt, reward }: CouponInput): CouponAttributes {
-  const attributes: unknown = { code, startAt, endAt, reward };
-  if (!validateCouponAdd(attributes)) {
-    throw fail("COUPON_INVALID", { errors: validateCouponAdd.errors });
+function validated(attributes: CouponInput): CouponAttributes {
+  if (!isCouponAttributes(attributes)) {
+    throw fail("COUPON_INVALID", { errors: invalidFields(attributes) });
   }
   if (moment(attributes.endAt).isSameOrBefore(moment(attributes.startAt))) {
     throw fail("COUPON_INVALID");

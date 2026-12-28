@@ -43,21 +43,17 @@ import { player as PlayerEquipmentRouter } from "./inventory/equipmentRouter";
 import { shop as GodStoneShopRouter } from "./stone/godStoneShopRouter";
 import { router as ImgurRouter } from "./system/imageRouter";
 import { router as InventoryRouter } from "./inventory/inventoryRouter";
-import { router as MarketRouter } from "./market/marketRouter";
 import { router as PublicMarketRouter } from "./market/publicMarketRouter";
 import { router as RaceRouter } from "./race/raceRouter";
 import { router as SponsorshipRouter } from "./subscription/sponsorshipRouter";
-import { router as TradeRouter } from "./market/tradeRouter";
 import { publicRouter as PublicWorldBossRouter } from "./worldboss/worldBossRouter";
 
 export const router = Router();
 
 router.use(AuthRouter);
-router.use(MarketRouter);
 router.use(PublicMarketRouter);
 router.use(SponsorshipRouter);
 router.use(InventoryRouter);
-router.use(TradeRouter);
 router.use(ImgurRouter);
 router.use("/world-boss", verifyToken, PublicWorldBossRouter);
 router.use("/admin", AdminRouter);
