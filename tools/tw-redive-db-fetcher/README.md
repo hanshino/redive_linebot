@@ -45,6 +45,17 @@ uv run python main.py --github-only
 uv run python main.py --github-only --force
 ```
 
+### 對照表失效時
+
+遊戲偶爾會整批更換混淆名稱。這時 `main.py` 會保留現有資料庫並以錯誤結束，新檔留在 `redive_tw.db.new`。用現有的乾淨資料庫重建 `mapping.json`，再更新一次：
+
+```bash
+uv run python rebuild_mapping.py
+uv run python main.py
+```
+
+`UNMATCHED` 的表會保留混淆名稱；`DOUBTFUL COLUMNS` 的欄位在舊資料裡無法區分，使用前要先確認。
+
 ## 輸出
 
 - `app/assets/redive_tw.db` — SQLite 資料庫
@@ -57,7 +68,7 @@ uv run python main.py --github-only --force
 2. **Manifest 解析** — 從 manifest 取得 masterdata bundle 的 hash 和大小
 3. **Bundle 下載** — 從 CDN pool 下載 Unity AssetBundle
 4. **DB 提取** — 用 UnityPy 解壓 AssetBundle，從 TextAsset 中提取 SQLite 資料庫
-5. **反混淆** — 資料表和欄位名稱是 `v1_<hash>` 格式，透過資料特徵比對自動辨識並建立 SQL VIEW（`unit_profile`、`unit_data`、`unit_rarity`）
+5. **反混淆** — 資料表和欄位名稱是 `v1_<hash>` 格式，依 `mapping.json` 還原成原名；`unit_profile` 讀得到才會取代現有資料庫
 
 ## 依賴
 
