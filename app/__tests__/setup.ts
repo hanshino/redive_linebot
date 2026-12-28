@@ -188,10 +188,7 @@ jest.mock("../src/util/sqlite", () => ({ openSqlite: () => mockSqliteKnex }));
 // Mock i18n (prevents locale file loading)
 jest.mock("../src/util/i18n", () => ({
   __: jest.fn(key => key),
-  __n: jest.fn(key => key),
-  setLocale: jest.fn(),
-  getLocale: jest.fn().mockReturnValue("zh_tw"),
-  configure: jest.fn(),
+  list: jest.fn(key => [key]),
 }));
 
 // Mock Logger (prevents log file creation)

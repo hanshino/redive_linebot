@@ -47,8 +47,7 @@ async function greet(context: BotContext): Promise<void> {
 
 /** One of the texts of a locale key that holds a list of them. */
 function oneOf(key: string): string {
-  const texts: unknown = i18n.__(key);
-  return String(Array.isArray(texts) ? sample<unknown>(texts) : texts);
+  return sample(i18n.list(key)) ?? key;
 }
 
 /** 誰的問題 */
