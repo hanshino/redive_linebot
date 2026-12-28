@@ -18,7 +18,8 @@
     "test": "jest",
     "migrate": "knex migrate:latest",
     "db:types": "node scripts/db-types.js",
-    "seed": "knex seed:run"
+    "seed": "knex seed:run",
+    "balance:worldboss": "tsx scripts/worldboss-balance.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
