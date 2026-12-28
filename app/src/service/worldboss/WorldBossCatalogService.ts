@@ -48,12 +48,13 @@ export async function updateBoss(id: Id, input: unknown, trx?: Executor | null):
   return await WorldBoss.update(id, normalizeBossInput(input), trx);
 }
 
-function isBossRosterReferenceError(error: unknown): boolean {
+function isBossInUseError(error: unknown): boolean {
   const { code, errno, sqlMessage } = errorInfo(error);
   return (
     (code === "ER_ROW_IS_REFERENCED_2" || errno === 1451) &&
-    sqlMessage.includes("`fk_wbsb_world_boss`") &&
-    sqlMessage.includes("`world_boss_season_boss`")
+    ((sqlMessage.includes("`fk_wbsb_world_boss`") &&
+      sqlMessage.includes("`world_boss_season_boss`")) ||
+      sqlMessage.includes("`fk_raid_boss_world_boss`"))
   );
 }
 
@@ -61,7 +62,7 @@ export async function deleteBoss(id: Id, trx?: Executor | null): Promise<number>
   try {
     return await WorldBoss.remove(id, trx);
   } catch (error) {
-    if (isBossRosterReferenceError(error)) throw fail("BOSS_IN_USE");
+    if (isBossInUseError(error)) throw fail("BOSS_IN_USE");
     throw error;
   }
 }
