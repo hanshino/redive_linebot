@@ -1,4 +1,4 @@
-import uuid from "uuid-random";
+import { randomUUID } from "node:crypto";
 import * as SubscribeCardCoupon from "../../model/subscription/SubscribeCardCoupon";
 import type { NewSubscribeCardCoupon } from "../../model/subscription/SubscribeCardCoupon";
 import type { Executor } from "../../model/queryBuilder";
@@ -51,7 +51,7 @@ export async function issue(
 
   const coupons = Array.from({ length: count }, () => ({
     subscribe_card_key: cardKey,
-    serial_number: uuid(),
+    serial_number: randomUUID(),
     status: SubscribeCardCoupon.status.unused,
     issued_by: issuedBy,
     sponsorship_id: sponsorshipId,

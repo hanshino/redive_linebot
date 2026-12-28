@@ -1,4 +1,4 @@
-import uuid from "uuid-random";
+import { randomUUID } from "node:crypto";
 import * as CustomerOrder from "../../model/command/CustomerOrder";
 import type { CustomerOrderRow } from "../../model/command/CustomerOrder";
 import { transaction } from "../../model/queryBuilder";
@@ -77,7 +77,7 @@ export async function insertOrder({
   userId,
 }: NewOrder): Promise<void> {
   if (replies.length === 0) throw new TypeError("A custom command needs a reply");
-  const orderKey = uuid();
+  const orderKey = randomUUID();
   resetCache(sourceId);
   await CustomerOrder.insertReplies(
     replies.map(({ messageType, reply }, no) => ({

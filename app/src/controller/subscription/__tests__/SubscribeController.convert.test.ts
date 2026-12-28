@@ -5,11 +5,11 @@
 // 獨立測試 DB（Princess_wbtest_convert_*），跑完整 migration（含 20260923092351 建出真實
 // month_plus 卡種與 20260923083743 修正月卡 price=30），不 mock DB / model / transaction，
 // 只 mock LINE 訊息以外的外部副作用。
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import dotenv from "dotenv";
 import type { Knex } from "knex";
-import uuid from "uuid-random";
 import { stub } from "../../../../__tests__/helpers/partial";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
 import type * as Bot from "../../../lib/bot";
@@ -176,7 +176,7 @@ async function seedLineUser(platformId: string): Promise<number> {
 }
 
 async function seedCoupon(cardKey: string): Promise<string> {
-  const serial = uuid();
+  const serial = randomUUID();
   await mysql("subscribe_card_coupon").insert({
     subscribe_card_key: cardKey,
     serial_number: serial,

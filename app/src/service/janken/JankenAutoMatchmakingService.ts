@@ -2,9 +2,9 @@
  * U3：每日自動配對的 manifest（KTD1／KTD2）與每場執行交易（KTD3／KTD12）。
  * 誰跟誰配在一起由 JankenAutoMatchPairing 決定。
  */
+import { randomUUID } from "node:crypto";
 import config from "config";
 import moment from "moment";
-import uuid from "uuid-random";
 import * as JankenAutoMatchParticipant from "../../model/janken/JankenAutoMatchParticipant";
 import type {
   JankenAutoMatchParticipantRow,
@@ -79,7 +79,7 @@ export async function createDailyManifest({
   runDate,
   now = new Date(),
   rng = Math.random,
-  newMatchId = uuid,
+  newMatchId = randomUUID,
 }: {
   runDate: string;
   now?: Date;

@@ -1,4 +1,4 @@
-import uuid from "uuid-random";
+import { randomUUID } from "node:crypto";
 import * as GlobalOrderModel from "../../model/command/GlobalOrder";
 import type { GlobalReplyRow } from "../../model/command/GlobalOrder";
 import { transaction } from "../../model/queryBuilder";
@@ -95,7 +95,7 @@ function toRows(key: string, fields: GlobalOrderFields): GlobalReplyRow[] {
 }
 
 export async function insertData(fields: GlobalOrderFields): Promise<void> {
-  await GlobalOrderModel.insertReplies(toRows(uuid(), fields));
+  await GlobalOrderModel.insertReplies(toRows(randomUUID(), fields));
   resetCache();
 }
 

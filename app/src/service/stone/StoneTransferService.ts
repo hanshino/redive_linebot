@@ -1,6 +1,6 @@
 // ATM 轉帳：申請放在 Redis，付款人在時限內確認才真的轉出女神石。
+import { randomUUID } from "node:crypto";
 import config from "config";
-import uuid from "uuid-random";
 import { DefaultLogger } from "../../util/logger";
 import { redis } from "../../util/redis";
 import { redisKeys } from "../../util/redisKeys";
@@ -53,7 +53,7 @@ async function findRequest(transferId: string): Promise<TransferRequest | null> 
 /** 建立轉帳申請 @returns the id that confirms it */
 export async function requestTransfer(request: TransferRequest): Promise<string> {
   const { sourceId, targetId, amount, targetName } = request;
-  const transferId = uuid();
+  const transferId = randomUUID();
   await redis.set(
     redisKeys.stoneTransfer(transferId),
     JSON.stringify({ sourceId, targetId, amount, targetName }),
