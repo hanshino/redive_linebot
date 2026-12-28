@@ -3,10 +3,14 @@ import argparse
 import json
 import hashlib
 import os
+import shutil
+import sqlite3
+import sys
 import requests
 import UnityPy
 import UnityPy.config
 import config
+from deobfuscate import deobfuscate
 
 # Set Unity fallback version for TW asset bundles
 UnityPy.config.FALLBACK_UNITY_VERSION = config.UNITY_VERSION
@@ -150,11 +154,37 @@ def download_from_github() -> bytes | None:
         return None
 
 
+def _is_readable(db_path: str) -> bool:
+    """Whether the table the app reads came out of the deobfuscation."""
+    conn = sqlite3.connect(db_path)
+    try:
+        row = conn.execute("SELECT unit_id, unit_name FROM unit_profile LIMIT 1").fetchone()
+        return row is not None
+    except sqlite3.OperationalError:
+        return False
+    finally:
+        conn.close()
+
+
 def save_db(db_bytes: bytes, truth_version: int = 0, bundle_hash: str = ""):
+    """Replace the database only once the new one is readable."""
     os.makedirs(os.path.dirname(config.OUTPUT_DB), exist_ok=True)
-    with open(config.OUTPUT_DB, "wb") as f:
+    with open(config.PENDING_DB, "wb") as f:
         f.write(db_bytes)
-    print(f"Saved {config.OUTPUT_DB} ({len(db_bytes)} bytes)")
+
+    print("Deobfuscating database...")
+    clean_db = config.PENDING_DB + ".clean"
+    shutil.copyfile(config.PENDING_DB, clean_db)
+    deobfuscate(clean_db)
+    if not _is_readable(clean_db):
+        os.remove(clean_db)
+        sys.exit(
+            "mapping.json no longer fits this version; the current database was kept.\n"
+            "Run: uv run python rebuild_mapping.py && uv run python main.py"
+        )
+    os.replace(clean_db, config.OUTPUT_DB)
+    os.remove(config.PENDING_DB)
+    print(f"Saved {config.OUTPUT_DB}")
 
     try:
         import brotli
@@ -203,10 +233,6 @@ def github_update(force: bool = False) -> bool:
 
     print(f"Database updated: {last_hash[:12] or 'none'}... -> {new_hash[:12]}...")
     save_db(db_bytes, truth_version=0, bundle_hash=new_hash)
-
-    print("Deobfuscating database...")
-    from deobfuscate import deobfuscate
-    deobfuscate(config.OUTPUT_DB)
     return True
 
 
@@ -232,10 +258,6 @@ def cdn_update() -> bool:
         return False
 
     save_db(db_bytes, truth_version=new_version, bundle_hash=bundle_hash)
-
-    print("Deobfuscating database...")
-    from deobfuscate import deobfuscate
-    deobfuscate(config.OUTPUT_DB)
     return True
 
 
