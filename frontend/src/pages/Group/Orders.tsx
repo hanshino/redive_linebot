@@ -12,7 +12,15 @@ import { cn } from "@/lib/utils";
 import { Face } from "@/pages/Rankings/Podium";
 import type { CustomOrderRow } from "@/types/api";
 import OrderEditor from "./OrderEditor";
-import { TOUCH, flex, groupOrders, replySummary, sticker, stickerUrl, type Order } from "./orders";
+import {
+  TOUCH,
+  flex,
+  groupOrders,
+  replySummary,
+  sticker,
+  stickerUrl,
+  type Order,
+} from "./orderData";
 import { ago, field, frame, get } from "./shared";
 
 // 自訂指令：一列一個關鍵字。點開看 Bot 會回什麼；能管理的人在抽屜裡編輯、刪除。
