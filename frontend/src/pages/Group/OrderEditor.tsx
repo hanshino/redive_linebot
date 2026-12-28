@@ -17,7 +17,7 @@ import {
   type Order,
   type Reply,
   type ReplyType,
-} from "./orders";
+} from "./orderData";
 import { field, isPicture } from "./shared";
 
 // 新增／編輯指令。改過內容再關掉要先確認，免得一個誤觸丟光。
