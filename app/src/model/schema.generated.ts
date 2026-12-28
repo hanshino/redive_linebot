@@ -1135,6 +1135,83 @@ export interface RaceRunner {
   updated_at: Generated<Date>;
 }
 
+export interface RaidBoss {
+  /**
+   * 未扣除小王削減的血量
+   */
+  base_hp: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  damage_taken: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  defeated_at: Date | null;
+  event_id: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  id: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  /**
+   * 1-7 小王，8 大王
+   */
+  position: number;
+  /**
+   * 大王的圖鑑；小王為 NULL
+   */
+  world_boss_id: ColumnType<number | string, bigint | number | string, bigint | number | string> | null;
+}
+
+export interface RaidDailyResult {
+  damage: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  date: Date;
+  last_strike_at: Date | null;
+  /**
+   * 同樣隊伍以全 5 星計算
+   */
+  puzzle_damage: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  strikes: Generated<number>;
+  user_id: string;
+}
+
+export interface RaidDay {
+  /**
+   * 當日最佳解，解題榜的 100 分
+   */
+  best_damage: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  boss_id: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  date: Date;
+  event_id: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  move: string;
+  /**
+   * 招式打的號位，0 是 1 號位
+   */
+  slot: number;
+  trial_unit_ids: Json;
+  weakness: string;
+}
+
+export interface RaidEvent {
+  announcement: string | null;
+  created_at: Generated<Date>;
+  id: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  name: string;
+  start_date: Date;
+  updated_at: Generated<Date>;
+}
+
+export interface RaidStrike {
+  created_at: Date;
+  damage: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  date: Date;
+  id: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
+  puzzle_damage: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  strike_no: number;
+  user_id: string;
+}
+
+export interface RaidStrikeUnit {
+  date: Date;
+  is_trial: number;
+  slot: number;
+  star: number;
+  strike_id: ColumnType<number | string, bigint | number | string, bigint | number | string>;
+  unit_id: number;
+  user_id: string;
+}
+
 export interface SigninLedger {
   /**
    * 補簽花費女神石
@@ -1819,6 +1896,12 @@ export interface DB {
   race_character: RaceCharacter;
   race_event: RaceEvent;
   race_runner: RaceRunner;
+  raid_boss: RaidBoss;
+  raid_daily_result: RaidDailyResult;
+  raid_day: RaidDay;
+  raid_event: RaidEvent;
+  raid_strike: RaidStrike;
+  raid_strike_unit: RaidStrikeUnit;
   signin_ledger: SigninLedger;
   sponsorship: Sponsorship;
   sponsorship_audit: SponsorshipAudit;

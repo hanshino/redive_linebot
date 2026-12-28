@@ -39,6 +39,9 @@ function numberAt(name: string): number {
 export const DAILY_COST_LIMIT = numberAt("daily_cost_limit");
 export const ATTACK_COOLDOWN_SECONDS = numberAt("attack_cooldown_seconds");
 export const PER_HIT_EXP = numberAt("per_hit_exp");
+// v3. First guesses for the trial run, to be set from the damage it really sees.
+export const RAID_SCOUT_HP = numberAt("raid_scout_hp");
+export const RAID_FINAL_HP = numberAt("raid_final_hp");
 
 export const HP_TIERS: readonly HpTier[] = listOf("hp_tiers").map(tier => ({
   from_round: numberOf(tier["from_round"], "hp_tiers.from_round"),
