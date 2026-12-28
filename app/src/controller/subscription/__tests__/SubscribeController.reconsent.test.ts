@@ -1,9 +1,9 @@
 // U7 / KTD11：兌換後 re-consent 與 redeem/opt-out 線性化的真實 MySQL 證據。
 // DB 只使用隨機 Princess_wbtest_reconsent_*；所有 LINE/Redis/成就副作用皆 mock。
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import type { Request } from "express";
 import type { Knex } from "knex";
-import uuid from "uuid-random";
 import { partial, stub } from "../../../../__tests__/helpers/partial";
 import type * as WorldBossFixture from "../../../../__tests__/helpers/worldBossFixture";
 import type * as AutoPreferenceHandlerModule from "../../../handler/user/AutoPreferenceHandler";
@@ -127,7 +127,7 @@ async function seedUser(userId: string): Promise<void> {
 }
 
 async function seedCoupon(cardKey = "month_plus"): Promise<string> {
-  const serial = uuid();
+  const serial = randomUUID();
   await mysql("subscribe_card_coupon").insert({
     subscribe_card_key: cardKey,
     serial_number: serial,

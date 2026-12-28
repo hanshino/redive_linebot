@@ -181,13 +181,6 @@ jest.mock("../src/lib/bot", () => ({
   },
 }));
 
-// Mock imgur (prevents external API client creation)
-jest.mock("imgur", () => ({
-  ImgurClient: jest.fn().mockImplementation(() => ({
-    upload: jest.fn().mockResolvedValue({ data: { link: "https://i.imgur.com/test.jpg" } }),
-  })),
-}));
-
 // Mock SQLite utility (prevents real SQLite file access)
 const mockSqliteKnex = createMockQueryBuilder();
 jest.mock("../src/util/sqlite", () => ({ openSqlite: () => mockSqliteKnex }));

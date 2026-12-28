@@ -9,11 +9,11 @@
 //     以 knex 的 query / query-response 事件判定「FOR UPDATE 已送出但尚未回應」當 barrier，
 //     不靠固定 sleep 假定兩筆 SQL 同時進入。只斷言結果不變量，不斷言引擎必定回哪種錯誤碼。
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import path from "node:path";
 import dotenv from "dotenv";
 import type { Knex } from "knex";
 import moment from "moment";
-import uuidRandom from "uuid-random";
 import type * as IssueSubscribeCardModule from "../../../../bin/IssueSubscribeCard";
 import type * as CleanExpiredSubscriberModule from "../../../../bin/CleanExpiredSubscriber";
 import { stub } from "../../../../__tests__/helpers/partial";
@@ -90,14 +90,6 @@ jest.mock("../../../service/achievement/AchievementEngineService", () => ({
 jest.mock("../../common/unlockNotice", () => ({
   notifyUnlocks: jest.fn().mockResolvedValue(undefined),
 }));
-// uuid-random 只在「發卡失敗回滾」情境被強制回傳既有序號，讓真 DB 的唯一鍵去拒絕 INSERT。
-jest.mock("uuid-random", () => {
-  const actual = jest.requireActual<() => string>("uuid-random");
-  const forced: string[] = [];
-  return Object.assign(() => forced.shift() ?? actual(), { forced });
-});
-
-const uuid = uuidRandom as typeof uuidRandom & { forced: string[] };
 // 這些模組會讀 util/mysql，必須等上面的測試 DB 建好、router symbols 換好之後才載入。
 const StoneLedgerService = jest.requireActual<typeof StoneLedgerServiceModule>(
   "../../../service/stone/StoneLedgerService"
@@ -231,8 +223,8 @@ function callBuyMonthCard(context: FakeContext, number: string): Promise<void> {
 }
 
 // ---- 測試 DB 內的 seed / 查詢 helper ------------------------------------------------------
-async function seedCoupon(cardKey = "month"): Promise<string> {
-  const serial = uuid();
+async function seedCoupon(cardKey = "month"): Promise<crypto.UUID> {
+  const serial = crypto.randomUUID();
   await mysql("subscribe_card_coupon").insert({
     subscribe_card_key: cardKey,
     serial_number: serial,
@@ -303,7 +295,6 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    uuid.forced.length = 0;
   });
 
   // ---------------------------------------------------------------------------------------
@@ -385,7 +376,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
         .update({ status: 1, used_by: LINE("d") });
 
       const c1 = ctx(user);
-      await callExchange(c1, uuid());
+      await callExchange(c1, crypto.randomUUID());
       expect(c1.sendText).toHaveBeenCalledWith("message.subscribe.serial_number_not_found");
 
       const c2 = ctx(user);
@@ -704,11 +695,13 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       const sponsorshipsBefore = await count("sponsorship");
       const errorSpy = jest.spyOn(DefaultLogger, "error").mockImplementation(() => undefined);
       // 強制 issue 產出的第一個序號撞既有序號 → 真 DB ER_DUP_ENTRY → 交易 rollback。
-      uuid.forced.push(existing);
+      const uuidSpy = jest.spyOn(crypto, "randomUUID").mockReturnValueOnce(existing);
       const c = ctx(user);
 
       await callBuyMonthCard(c, "1");
       errorSpy.mockRestore();
+      const uuidCalls = uuidSpy.mock.calls.length;
+      uuidSpy.mockRestore();
 
       expect(await godStone(user)).toBe(cost);
       expect(await debits(user)).toHaveLength(0);
@@ -717,7 +710,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(await subscriptions(user)).toHaveLength(0);
       expect(repliesOf(c)).toContain("message.error_contact_admin");
       expect(repliesOf(c)).not.toContain("buy_month_card_success");
-      expect(uuid.forced).toHaveLength(0);
+      expect(uuidCalls).toBe(1);
     });
 
     it("issue 真插入成功後 StoneLedgerService.deduct 失敗：交易外查無新序號、無扣款列、餘額不變（雙回滾）", async () => {

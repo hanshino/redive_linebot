@@ -5,7 +5,7 @@
  * 押注託管、出拳、結算，以及結算後的成就評估，順序都由這裡負責。結算核心仍是
  * JankenService.settleMatchInTransaction。不碰 bot context、不組 Flex、不讀 i18n。
  */
-import uuid from "uuid-random";
+import { randomUUID } from "node:crypto";
 import * as JankenRating from "../../model/janken/JankenRating";
 import type { JankenRatingRow } from "../../model/janken/JankenRating";
 import { errorInfo } from "../../util/errorInfo";
@@ -115,7 +115,7 @@ export async function startDuel({
   betAmount?: number;
 }): Promise<StartedDuel> {
   // 先產生 matchId，託管的賭金才能標上所屬對局，逾時退款靠它。
-  const matchId = uuid();
+  const matchId = randomUUID();
 
   if (betAmount > 0) {
     const [p1Rating, p2Rating] = await Promise.all([
@@ -271,7 +271,7 @@ export async function playArena({
   }
 
   const settled = await JankenService.resolveMatch({
-    matchId: uuid(),
+    matchId: randomUUID(),
     groupId,
     p1UserId: holderUserId,
     p2UserId: arena.challengerUserId,

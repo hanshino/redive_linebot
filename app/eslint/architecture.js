@@ -204,7 +204,7 @@ const policies = [
   },
   only(
     ["router", "handler", "middleware", "lib", "util"],
-    external("express", "express-rate-limit", "cors", "socket.io"),
+    external("express", "express-rate-limit", "socket.io"),
     "HTTP belongs to src/router, src/handler and the Express middleware."
   ),
   only(
