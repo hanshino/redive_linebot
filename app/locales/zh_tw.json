@@ -71,19 +71,19 @@
       "no_titles": "目前沒有持有任何稱號"
     },
     "minigame_level_not_found": "找不到小遊戲等級，幫你創建角色，初始等級：1",
-    "minigame_level_up": "恭喜 {{{ displayName }}} 升級了，現在等級：{{ level }}",
+    "minigame_level_up": "恭喜 {{ displayName }} 升級了，現在等級：{{ level }}",
     "minigame_penalty": "因為等級差距的關係，取得經驗值減少，只取得 {{ penaltyRate }}% 的經驗值",
     "god_stone_shop_empty": "目前未設定任何兌換商品，請聯繫管理員設定",
     "duel": {
       "usage": "使用方法：\n/猜拳 @玩家 [賭注金額]\n/決鬥 @玩家 [賭注金額]",
-      "start": "{{{ displayName }}} 向 {{{ targetDisplayName }}} 發起了猜拳挑戰！",
-      "start_with_bet": "{{{ displayName }}} 向 {{{ targetDisplayName }}} 發起了猜拳挑戰！\n賭注：{{ betAmount }} 女神石",
+      "start": "{{ displayName }} 向 {{ targetDisplayName }} 發起了猜拳挑戰！",
+      "start_with_bet": "{{ displayName }} 向 {{ targetDisplayName }} 發起了猜拳挑戰！\n賭注：{{ betAmount }} 女神石",
       "too_many_mentions": "請指定一個玩家",
       "only_in_group": "猜拳只能在群組中使用",
-      "result": "{{{ displayName }}} 出 {{ p1Type }}，{{{ targetDisplayName }}} 出 {{ p2Type }}",
-      "win_lose": "{{{ winner }}} 贏了！",
+      "result": "{{ displayName }} 出 {{ p1Type }}，{{ targetDisplayName }} 出 {{ p2Type }}",
+      "win_lose": "{{ winner }} 贏了！",
       "draw": "平手！",
-      "bet_win": "{{{ winner }}} 贏得了 {{ amount }} 女神石！",
+      "bet_win": "{{ winner }} 贏得了 {{ amount }} 女神石！",
       "bet_draw": "平手！賭注已退回雙方。",
       "bet_insufficient": "餘額不足！需要 {{ amount }} 女神石",
       "bet_too_low": "最低賭注為 {{ min }} 女神石",
@@ -93,11 +93,11 @@
       "scissors": "剪刀",
       "rock": "石頭",
       "failed_to_get_target_user_id": "無法取得對手玩家ID",
-      "challenge_success": "{{{ displayName }}} 向 {{{ targetDisplayName }}} 發起了挑戰，等待對方出拳！",
+      "challenge_success": "{{ displayName }} 向 {{ targetDisplayName }} 發起了挑戰，等待對方出拳！",
       "self_duel": "不能跟自己猜拳啦！",
-      "holding_manual": "{{{ displayName }}} 正在舉辦猜拳擂台，任何人都可以向他挑戰！",
-      "streak_continue": "{{{ displayName }}} 已經連勝 {{ streak }} 場！目前懸賞金：{{ bounty }} 女神石，快來終結他！",
-      "streak_broken": "{{{ breakerName }}} 終結了 {{{ holderName }}} 的 {{ streak }} 連勝！獲得懸賞金 {{ bounty }} 女神石！",
+      "holding_manual": "{{ displayName }} 正在舉辦猜拳擂台，任何人都可以向他挑戰！",
+      "streak_continue": "{{ displayName }} 已經連勝 {{ streak }} 場！目前懸賞金：{{ bounty }} 女神石，快來終結他！",
+      "streak_broken": "{{ breakerName }} 終結了 {{ holderName }} 的 {{ streak }} 連勝！獲得懸賞金 {{ bounty }} 女神石！",
       "insufficient_funds": "餘額不足！目前餘額：{{ balance }} 女神石",
       "match_expired": "此對戰已逾時失效，賭注將自動退還",
       "rank_query_not_found": "你還沒有猜拳記錄，快去挑戰吧！",
@@ -106,12 +106,12 @@
     "trade": {
       "no_mention": "請標記要交易的對象",
       "mention_invalid": "請標記一個有效的玩家",
-      "apply": "此按鈕為針對 {{{ displayName }}} 發起交易的申請，按下即代表對他發起交易申請",
+      "apply": "此按鈕為針對 {{ displayName }} 發起交易的申請，按下即代表對他發起交易申請",
       "transfer_money_invalid": "請輸入正確的金額",
       "transfer_money_not_enough": "你沒有足夠的金額",
-      "transfer_money_established": "成功建立交易，請 {{{ displayName }}} 在 {{ time }} 內點擊下方按鈕以完成交易",
+      "transfer_money_established": "成功建立交易，請 {{ displayName }} 在 {{ time }} 內點擊下方按鈕以完成交易",
       "transfer_money_failed": "金額轉帳失敗",
-      "transfer_money_success": "{{{ displayName }}} 將 {{ amount }} 顆女神石\n成功轉帳給 {{{ targetDisplayName }}}"
+      "transfer_money_success": "{{ displayName }} 將 {{ amount }} 顆女神石\n成功轉帳給 {{ targetDisplayName }}"
     },
     "coupon": {
       "admin_add_usage": "使用方法：!coupon add <兌換碼> --start|s=<開始時間> --end|e=<結束時間> --reward|r=<獎項>",
@@ -131,7 +131,7 @@
       "upload_start": "準備接收圖片，請直接上傳圖片",
       "upload_failed": "上傳圖片失敗，請確認是否針對圖片回覆！",
       "upload_without_quote": "請直接針對要上傳得圖片回覆 `#圖片上傳`",
-      "upload_success": "上傳圖片成功\n圖片編號 {{ id }}\n圖片網址 {{{ url }}}"
+      "upload_success": "上傳圖片成功\n圖片編號 {{ id }}\n圖片網址 {{ url }}"
     },
     "subscribe": {
       "month": "月卡",
