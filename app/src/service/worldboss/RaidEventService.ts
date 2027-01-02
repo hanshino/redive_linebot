@@ -66,6 +66,12 @@ export interface EventSummary {
   endDate: string;
 }
 
+/** 預告中的一期與它的大王 */
+export interface UpcomingEvent extends EventSummary {
+  bossName: string;
+  bossImage: string | null;
+}
+
 export interface RaidToday {
   eventId: Id;
   event: EventSummary;
@@ -88,7 +94,7 @@ export interface RaidEventService {
   createEvent: (input: RaidEventInput) => Promise<number>;
   getToday: () => Promise<RaidToday | null>;
   cancelEvent: (id: Id) => Promise<void>;
-  getUpcoming: () => Promise<(EventSummary & { bossName: string }) | null>;
+  getUpcoming: () => Promise<UpcomingEvent | null>;
   getLatest: () => Promise<EventSummary | null>;
   listEvents: () => Promise<AdminEvent[]>;
 }
@@ -315,12 +321,16 @@ export function createRaidEventService({
   }
 
   /** 預告期間的下一期：只有主題與大王，不含題目 */
-  async function getUpcoming(): Promise<(EventSummary & { bossName: string }) | null> {
+  async function getUpcoming(): Promise<UpcomingEvent | null> {
     const today = taipeiDate(clock());
     const next = await RaidEvent.findStarting(addDays(today, 1), addDays(today, PREVIEW_DAYS));
     if (!next) return null;
     const found = (await RaidEvent.listWithFinalBoss()).find(({ id }) => id === next.id);
-    return { ...summaryOf(next), bossName: found?.boss_name ?? "" };
+    return {
+      ...summaryOf(next),
+      bossName: found?.boss_name ?? "",
+      bossImage: found?.boss_image ?? null,
+    };
   }
 
   /** 進行中或剛結束的那一期 */

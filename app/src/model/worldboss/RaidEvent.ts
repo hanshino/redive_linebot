@@ -93,7 +93,7 @@ export async function findLatestStartedBy(
 /** Newest first, each with the name of its final boss. */
 export async function listWithFinalBoss(
   trx?: Executor | null
-): Promise<(RaidEventRow & { boss_name: string })[]> {
+): Promise<(RaidEventRow & { boss_name: string; boss_image: string | null })[]> {
   return await queryBuilder(trx)
     .selectFrom("raid_event as e")
     .innerJoin("raid_boss as b", "b.event_id", "e.id")
@@ -105,6 +105,7 @@ export async function listWithFinalBoss(
       sql<string>`DATE_FORMAT(e.start_date, '%Y-%m-%d')`.as("start_date"),
       sql<string>`DATE_FORMAT(e.end_date, '%Y-%m-%d')`.as("end_date"),
       "w.name as boss_name",
+      "w.image as boss_image",
     ])
     .orderBy("e.start_date", "desc")
     .execute();
