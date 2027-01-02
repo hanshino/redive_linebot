@@ -565,6 +565,8 @@ export interface RaidState {
   upcoming: (RaidEventSummary & { bossName: string }) | null;
   /** 進行中或剛結束的一期 */
   latest: RaidEventSummary | null;
+  /** 昨天的王發的獎勵；沒出刀或王還在場時是 null */
+  reward: { bossName: string; defeated: boolean; amount: number } | null;
 }
 
 /** POST /api/raid/strikes */

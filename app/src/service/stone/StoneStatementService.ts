@@ -80,7 +80,7 @@ const KIND_VIEWS: Record<StoneKind, KindView> = {
   weather_protection: { title: "天氣防護", category: "daily" },
   achievement_reward: { title: "成就獎勵", category: "achievement" },
   worldboss_season_reward: { title: "世界王賽季獎勵", category: "worldboss" },
-  worldboss_raid_reward: { title: "打倒世界王", category: "worldboss" },
+  worldboss_raid_reward: { title: "世界王獎勵", category: "worldboss" },
   coupon: { title: "兌換碼", category: "other", detail: "text" },
   buy_month_card: { title: "買月卡", category: "other" },
 };

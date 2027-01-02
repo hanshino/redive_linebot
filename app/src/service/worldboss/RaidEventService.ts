@@ -17,6 +17,7 @@ import { RAID_CAST } from "./raidCast";
 import { PUZZLES, type Puzzle } from "./raidRules";
 import { scoutOf } from "./raidScouts";
 import {
+  countedDaysOf,
   datesOf,
   defaultEndOf,
   drawPuzzles,
@@ -30,8 +31,6 @@ import {
 import { solve } from "./raidSolver";
 import { RAID_FINAL_HP, RAID_SCOUT_HP } from "./worldBossConfig";
 
-/** 本期排名取每人最好的幾天 */
-export const COUNTED_DAYS = 7;
 /** 開打前幾天開始預告 */
 const PREVIEW_DAYS = 3;
 
@@ -155,6 +154,16 @@ export function puzzleOf(stored: StoredPuzzle): Puzzle {
   return puzzle;
 }
 
+/** 王的名字與圖；小王看當天的題目 */
+export async function faceOf(
+  boss: RaidBossRow,
+  puzzle: Puzzle
+): Promise<{ name: string; image: string | null }> {
+  if (boss.world_boss_id === null) return scoutOf(puzzle);
+  const catalog = await WorldBoss.list();
+  return catalog.find(({ id }) => String(id) === String(boss.world_boss_id)) ?? scoutOf(puzzle);
+}
+
 export async function bossStatus(boss: RaidBossRow, trx?: Executor): Promise<BossStatus> {
   const isFinal = boss.world_boss_id !== null;
   const baseHp = Number(boss.base_hp);
@@ -261,15 +270,13 @@ export function createRaidEventService({
   async function getToday(): Promise<RaidToday | null> {
     const day: RaidDayRow | undefined = await RaidDay.find(taipeiDate(clock()));
     if (!day) return null;
-    const [boss, event, catalog] = await Promise.all([
+    const [boss, event] = await Promise.all([
       RaidBoss.find(day.boss_id),
       RaidEvent.find(day.event_id),
-      WorldBoss.list(),
     ]);
     if (!boss || !event) throw new Error("raid_day has no boss or event");
     const puzzle = puzzleOf(day);
-    const shown =
-      catalog.find(({ id }) => String(id) === String(boss.world_boss_id)) ?? scoutOf(puzzle);
+    const shown = await faceOf(boss, puzzle);
     return {
       eventId: day.event_id,
       event: summaryOf(event),
@@ -341,9 +348,13 @@ export async function getDailyRanking(
 export async function getEventRanking(
   board: Board,
   eventId: Id,
-  limit: number
+  limit: number,
+  trx?: Executor
 ): Promise<BoardRow[]> {
-  return await RaidDailyResult.eventRanking(board, eventId, { days: COUNTED_DAYS, limit });
+  const event = await RaidEvent.find(eventId, trx);
+  if (!event) return [];
+  const days = countedDaysOf(event.start_date, event.end_date);
+  return await RaidDailyResult.eventRanking(board, eventId, { days, limit }, trx);
 }
 
 export const { createEvent, getToday, cancelEvent, getUpcoming, getLatest, listEvents } =

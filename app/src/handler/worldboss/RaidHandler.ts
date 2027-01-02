@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import * as RaidEventService from "../../service/worldboss/RaidEventService";
 import * as RaidRankingService from "../../service/worldboss/RaidRankingService";
 import type { Board } from "../../service/worldboss/RaidRankingService";
+import * as RaidSettlementService from "../../service/worldboss/RaidSettlementService";
 import * as RaidStrikeService from "../../service/worldboss/RaidStrikeService";
 import { taipeiDate } from "../../util/taipeiDate";
 import { callerOf } from "../../util/sessionProfile";
@@ -14,16 +15,17 @@ function boardOf(value: unknown): Board {
   throw fail("INVALID_BOARD");
 }
 
-/** 今天的題目與王，加上玩家自己的刀與角色；沒有開放時是預告與上一期 */
+/** 今天的題目與王，加上玩家自己的刀、角色與昨天的獎勵；沒有開放時是預告與上一期 */
 export async function show(req: Request, res: Response): Promise<void> {
   const { userId } = callerOf(req);
-  const [today, me, upcoming, latest] = await Promise.all([
+  const [today, me, upcoming, latest, reward] = await Promise.all([
     RaidEventService.getToday(),
     RaidStrikeService.getPlayerDay(userId),
     RaidEventService.getUpcoming(),
     RaidEventService.getLatest(),
+    RaidSettlementService.getYesterdayReward(userId),
   ]);
-  res.json(toApiDto({ today, me, upcoming, latest }));
+  res.json(toApiDto({ today, me, upcoming, latest, reward }));
 }
 
 /** 今日或本期的排名。只標出哪一列是自己，不給別人的 LINE ID。 */

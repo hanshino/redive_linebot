@@ -4,6 +4,7 @@ import { apiErrorHandler } from "../../../middleware/apiError";
 import { adminRouter, raidRouter } from "../../../router/worldboss/worldBossRouter";
 import * as RaidEventModule from "../../../service/worldboss/RaidEventService";
 import * as RaidRankingModule from "../../../service/worldboss/RaidRankingService";
+import * as RaidSettlementModule from "../../../service/worldboss/RaidSettlementService";
 import * as RaidStrikeModule from "../../../service/worldboss/RaidStrikeService";
 import type { StrikeOutcome } from "../../../service/worldboss/RaidStrikeService";
 import { partial } from "../../../../__tests__/helpers/partial";
@@ -20,12 +21,16 @@ jest.mock("../../../service/worldboss/RaidRankingService", () => ({
   rankDay: jest.fn(),
   rankLatestEvent: jest.fn(),
 }));
+jest.mock("../../../service/worldboss/RaidSettlementService", () => ({
+  getYesterdayReward: jest.fn().mockResolvedValue(null),
+}));
 jest.mock("../../../service/worldboss/RaidStrikeService", () => ({
   strike: jest.fn(),
   getPlayerDay: jest.fn(),
 }));
 const RaidEventService = jest.mocked(RaidEventModule);
 const RaidRankingService = jest.mocked(RaidRankingModule);
+const RaidSettlementService = jest.mocked(RaidSettlementModule);
 const RaidStrikeService = jest.mocked(RaidStrikeModule);
 
 const app = express();
@@ -47,9 +52,10 @@ test("a closed raid is an answer, not an error", async () => {
   RaidStrikeService.getPlayerDay.mockResolvedValue(null);
   RaidEventService.getUpcoming.mockResolvedValue(null);
   RaidEventService.getLatest.mockResolvedValue(null);
+  RaidSettlementService.getYesterdayReward.mockResolvedValue(null);
   const { status, body } = await api.get("/raid");
   expect(status).toBe(200);
-  expect(body).toEqual({ today: null, me: null, upcoming: null, latest: null });
+  expect(body).toEqual({ today: null, me: null, upcoming: null, latest: null, reward: null });
 });
 
 test("the ranking marks the caller and gives nobody's LINE id", async () => {

@@ -1,6 +1,7 @@
 import { RAID_CAST } from "../raidCast";
 import { PUZZLES, type Puzzle } from "../raidRules";
 import {
+  countedDaysOf,
   datesOf,
   defaultEndOf,
   drawPuzzles,
@@ -72,6 +73,14 @@ test.each([
   ["2027-01-24", false], // too long
 ])("an event from 2027-01-03 may end on %s: %s", (end, valid) => {
   expect(isValidEnd("2027-01-03", end)).toBe(valid);
+});
+
+test.each([
+  ["2027-01-29", "2027-02-07", 7],
+  ["2027-01-03", "2027-01-10", 5],
+  ["2027-01-07", "2027-01-10", 1],
+])("the ranking of %s to %s counts the best %i days", (start, end, days) => {
+  expect(countedDaysOf(start, end)).toBe(days);
 });
 
 test("each defeated scout takes 5% off the final boss, 35% at most", () => {

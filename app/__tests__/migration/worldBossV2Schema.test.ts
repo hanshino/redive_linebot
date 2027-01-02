@@ -528,10 +528,12 @@ test("config and additive seed expose the exact accepted defaults", () => {
   expect(config.worldboss).toEqual({
     daily_cost_limit: 100,
     attack_cooldown_seconds: 5,
-    raid_scout_hp: 1200000,
-    raid_final_hp: 5000000,
+    raid_scout_hp: 800000,
+    raid_final_hp: 3500000,
     raid_scout_reward: 300,
     raid_final_reward: 3000,
+    raid_scout_consolation: 100,
+    raid_final_consolation: 1000,
     raid_auto_boss_ids: [],
     per_hit_exp: 120,
     hp_tiers: [

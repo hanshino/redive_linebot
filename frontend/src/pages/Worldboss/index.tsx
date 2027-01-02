@@ -8,6 +8,7 @@ import useLiff from "@/context/useLiff";
 import { track } from "@/lib/analytics";
 import api from "@/lib/api";
 import { apiError } from "@/lib/errors";
+import { signedStones } from "@/lib/format";
 import type { RaidOutcome, RaidPlayerDay, RaidState, RaidToday } from "@/types/api";
 import { EMPTY, fighterOf, STRIKE_ERRORS, whole, type Slots } from "./meta";
 import OrderTicket from "./OrderTicket";
@@ -77,6 +78,7 @@ export default function Worldboss() {
             <Skeleton className="h-72 rounded-[20px] bg-stage-foreground/10" />
           </div>
         )}
+        {loggedIn && data?.reward && <Reward {...data.reward} />}
         {loggedIn && data?.today && data.me && (
           // 換日後題目與角色都不同，整個重來
           <Battle
@@ -103,6 +105,18 @@ export default function Worldboss() {
         )}
       </div>
     </>
+  );
+}
+
+/** 昨天的獎勵已經自動入帳，這裡只是告知 */
+function Reward({ bossName, defeated, amount }: NonNullable<RaidState["reward"]>) {
+  return (
+    <p className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-custard/15 px-3.5 py-2.5">
+      <span>{defeated ? `昨天打倒了${bossName}` : `昨天沒打倒${bossName}，參加獎`}</span>
+      <span className="shrink-0 font-heading text-lg font-black text-custard tabular-nums">
+        {signedStones(amount)}
+      </span>
+    </p>
   );
 }
 

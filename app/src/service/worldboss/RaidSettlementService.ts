@@ -1,15 +1,21 @@
 import * as Title from "../../model/achievement/Title";
 import * as UserTitle from "../../model/achievement/UserTitle";
 import * as RaidBoss from "../../model/worldboss/RaidBoss";
+import * as RaidDay from "../../model/worldboss/RaidDay";
 import * as RaidDailyResult from "../../model/worldboss/RaidDailyResult";
 import type { Board } from "../../model/worldboss/RaidDailyResult";
 import { transaction, type Id, type Transaction } from "../../model/queryBuilder";
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/logger";
-import { taipeiDate } from "../../util/taipeiDate";
+import { addDays, taipeiDate } from "../../util/taipeiDate";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
-import { COUNTED_DAYS } from "./RaidEventService";
-import { RAID_FINAL_REWARD, RAID_SCOUT_REWARD } from "./worldBossConfig";
+import { faceOf, getEventRanking, puzzleOf } from "./RaidEventService";
+import {
+  RAID_FINAL_CONSOLATION,
+  RAID_FINAL_REWARD,
+  RAID_SCOUT_CONSOLATION,
+  RAID_SCOUT_REWARD,
+} from "./worldBossConfig";
 
 const CHAMPION_TITLES: readonly (readonly [Board, string])[] = [
   ["damage", "worldboss_raid_damage"],
@@ -22,15 +28,22 @@ export interface RaidSettlement {
   rewarded: number;
 }
 
+/** 昨天的王發給玩家的獎勵 */
+export interface RaidReward {
+  bossName: string;
+  defeated: boolean;
+  amount: number;
+}
+
+function rewardOf(isFinal: boolean, defeated: boolean): number {
+  if (isFinal) return defeated ? RAID_FINAL_REWARD : RAID_FINAL_CONSOLATION;
+  return defeated ? RAID_SCOUT_REWARD : RAID_SCOUT_CONSOLATION;
+}
+
 /** 兩個榜的第一名各得一個稱號，不多給女神石 */
 async function crownChampions(trx: Transaction, eventId: Id): Promise<void> {
   for (const [board, key] of CHAMPION_TITLES) {
-    const [champion] = await RaidDailyResult.eventRanking(
-      board,
-      eventId,
-      { days: COUNTED_DAYS, limit: 1 },
-      trx
-    );
+    const [champion] = await getEventRanking(board, eventId, 1, trx);
     if (!champion) continue;
     const title = await Title.findByKey(key, trx);
     if (!title) throw new Error(`the title ${key} is missing`);
@@ -44,11 +57,11 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
     if (boss?.settled_at !== null) return null;
     const isFinal = boss.world_boss_id !== null;
     const defeated = boss.defeated_at !== null;
-    const winners = defeated ? await RaidDailyResult.listParticipants(id, trx) : [];
-    for (const userId of StoneLedgerService.inLockOrder(winners, user => user)) {
+    const strikers = await RaidDailyResult.listParticipants(id, trx);
+    for (const userId of StoneLedgerService.inLockOrder(strikers, user => user)) {
       await StoneLedgerService.grant({
         userId,
-        amount: isFinal ? RAID_FINAL_REWARD : RAID_SCOUT_REWARD,
+        amount: rewardOf(isFinal, defeated),
         kind: "worldboss_raid_reward",
         ref: id,
         trx,
@@ -56,8 +69,25 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
     }
     if (isFinal) await crownChampions(trx, boss.event_id);
     await RaidBoss.markSettled(trx, id, now);
-    return { bossId: id, defeated, rewarded: winners.length };
+    return { bossId: id, defeated, rewarded: strikers.length };
   });
+}
+
+/** 昨天剛結算的王發給這位玩家多少；沒出刀、還沒結算或王還在場時是 null */
+export async function getYesterdayReward(
+  userId: string,
+  now = new Date()
+): Promise<RaidReward | null> {
+  const day = await RaidDay.find(addDays(taipeiDate(now), -1));
+  if (!day) return null;
+  const boss = await RaidBoss.find(day.boss_id);
+  if (!boss?.settled_at || !(await RaidDailyResult.hasStruck(userId, boss.id))) return null;
+  const defeated = boss.defeated_at !== null;
+  return {
+    bossName: (await faceOf(boss, puzzleOf(day))).name,
+    defeated,
+    amount: rewardOf(boss.world_boss_id !== null, defeated),
+  };
 }
 
 /**

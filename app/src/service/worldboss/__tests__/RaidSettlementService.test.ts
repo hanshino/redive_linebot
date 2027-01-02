@@ -6,7 +6,7 @@ import * as SubscriptionServiceModule from "../../subscription/SubscriptionServi
 import { firstFridayOf, openNextEvent } from "../RaidAutoOpenService";
 import { runNightlyStrikes } from "../RaidAutoStrikeService";
 import { createRaidEventService } from "../RaidEventService";
-import { settleFinishedBosses } from "../RaidSettlementService";
+import { getYesterdayReward, settleFinishedBosses } from "../RaidSettlementService";
 import { createRaidStrikeService } from "../RaidStrikeService";
 
 const testDatabase = createWorldBossTestDatabase("raid_settle");
@@ -94,11 +94,29 @@ describe("settleFinishedBosses", () => {
     expect(await balances()).toEqual({ U1: 300 });
   });
 
-  test("a boss that stood pays nothing, and is not looked at again", async () => {
+  test("tells a player what yesterday's boss paid, on that day only", async () => {
     await result("U1", 1, 100);
-    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ defeated: false, rewarded: 0 }]);
+    await result("U1", 2, 100);
+    await defeat(1);
+    expect(await getYesterdayReward("U1", noonOf(2))).toBeNull(); // not settled yet
+    await settleFinishedBosses(noonOf(3));
+    expect(await getYesterdayReward("U1", noonOf(2))).toMatchObject({
+      defeated: true,
+      amount: 300,
+    });
+    expect(await getYesterdayReward("U1", noonOf(3))).toMatchObject({
+      defeated: false,
+      amount: 100,
+    });
+    expect(await getYesterdayReward("U2", noonOf(2))).toBeNull();
+    expect(await getYesterdayReward("U1", noonOf(4))).toBeNull();
+  });
+
+  test("a boss that stood pays a smaller amount, once", async () => {
+    await result("U1", 1, 100);
+    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ defeated: false, rewarded: 1 }]);
     expect(await settleFinishedBosses(noonOf(2))).toEqual([]);
-    expect(await balances()).toEqual({});
+    expect(await balances()).toEqual({ U1: 100 });
   });
 
   test("the final boss pays once for its three days and crowns both champions", async () => {
@@ -118,6 +136,17 @@ describe("settleFinishedBosses", () => {
       { user_id: "U1", key: "worldboss_raid_damage" },
       { user_id: "U2", key: "worldboss_raid_puzzle" },
     ]);
+  });
+
+  test("the final boss left standing still pays those who struck", async () => {
+    await result("U1", 9, 100);
+    await settleFinishedBosses(noonOf(11));
+    expect(await balances()).toEqual({ U1: 1000 });
+    expect(await getYesterdayReward("U1", noonOf(11))).toEqual({
+      bossName: "大王",
+      defeated: false,
+      amount: 1000,
+    });
   });
 
   test("two runs at once, or a run after a lost mark, pay once", async () => {

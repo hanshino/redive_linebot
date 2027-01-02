@@ -10,6 +10,8 @@ const MAX_EVENT_DAYS = 17;
 /** 沒指定結束日時，至少辦滿一週 */
 const DEFAULT_MIN_DAYS = 7;
 const SUNDAY = 0;
+/** 本期排名可以缺幾天：取每人最好的（總天數 − 3）天 */
+const SPARE_DAYS = 3;
 /** 每打倒一隻小王，大王減少的血量（百分比），以及減少的上限 */
 const FINAL_HP_CUT_PERCENT = 5;
 const FINAL_HP_CUT_MAX_PERCENT = 35;
@@ -73,6 +75,11 @@ export function datesOf(startDate: string, endDate: string): string[] {
   const dates: string[] = [];
   for (let date = startDate; date <= endDate; date = addDays(date, 1)) dates.push(date);
   return dates;
+}
+
+/** 本期排名取每人最好的幾天 */
+export function countedDaysOf(startDate: string, endDate: string): number {
+  return Math.max(1, datesOf(startDate, endDate).length - SPARE_DAYS);
 }
 
 /** 辦滿一週後的第一個週日。週五開打就是 10 天。 */
