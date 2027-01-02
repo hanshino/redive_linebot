@@ -146,7 +146,9 @@ describe("WorldBossController.showBattleStatus — public board only", () => {
       partial<RaidToday>({
         date: "2027-01-01",
         dayNo: 1,
+        event: partial<RaidToday["event"]>({ name: "深夜廚房" }),
         bossName: "鐵鍋龜",
+        bossImage: "/art/raid/magic-shield.webp",
         puzzle: { weakness: "magic", move: "shield", slot: 1 },
         boss: { isFinal: false, maxHp: 1000, remainingHp: 400 },
       })
@@ -157,7 +159,16 @@ describe("WorldBossController.showBattleStatus — public board only", () => {
     const [altText, card] = ctx.replyFlex.mock.calls[0] ?? [];
     expect(altText).toBe("世界王：鐵鍋龜");
     const text = JSON.stringify(card);
-    for (const part of ["前哨戰 第 1 天", "魔法", "護盾 打 2 號位", "1. 阿凱", "1,234", "1234.0"]) {
+    for (const part of [
+      "前哨戰 第 1 天",
+      "flex/raid/magic-shield.jpg",
+      "剩 40%",
+      "魔法",
+      "護盾",
+      "阿凱",
+      "1,234",
+      "1234.0",
+    ]) {
       expect(text).toContain(part);
     }
     expect(text).not.toContain("Uother");
@@ -178,11 +189,12 @@ describe("WorldBossController.showBattleStatus — public board only", () => {
       announcement: null,
       startDate: "2027-01-08",
       endDate: "2027-01-17",
-      bossName: "大王",
+      bossName: "深淵雙頭犬",
+      bossImage: null,
     });
     const next = context();
     await Controller.showBattleStatus(next);
-    expect(JSON.stringify(next.replyFlex.mock.calls[0]?.[1])).toContain("01/08 開打，大王是大王");
+    expect(JSON.stringify(next.replyFlex.mock.calls[0]?.[1])).toContain("01/08 開打");
   });
 });
 

@@ -180,6 +180,7 @@ describe("around an event", () => {
       startDate: START,
       endDate: "2027-01-10",
       bossName: "大王",
+      bossImage: null,
     });
   });
 
