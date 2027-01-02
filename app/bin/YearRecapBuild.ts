@@ -2,6 +2,8 @@
 //   node bin/YearRecapBuild.js 2026 --dry-run   # print counts + one sample, write nothing
 //   node bin/YearRecapBuild.js 2026
 // That is the compiled file in the image; from the source tree, run the .ts with `npx tsx`.
+// The recap is only open around year end. Closed since 2027-01: to reopen it, bring back the
+// `#年度回顧` command (CommandController), the /recap route (App.tsx) and its menu item (nav.ts).
 import "../src/util/loadEnv";
 import { format } from "node:util";
 import * as YearRecapService from "../src/service/yearrecap/YearRecapService";

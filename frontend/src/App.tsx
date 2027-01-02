@@ -43,7 +43,6 @@ const Groups = lazy(() => import("@/pages/Group"));
 const GroupRoom = lazy(() => import("@/pages/Group/Room"));
 const SourceOrders = lazy(() => import("@/pages/Group/SourceOrders"));
 const Topics = lazy(() => import("@/pages/Topics"));
-const Recap = lazy(() => import("@/pages/Recap"));
 
 // 舊網址併進收藏頁：查詢參數（Flex 卡的 ?exchangeId=）要帶過去
 function ToCollection({ tab }: { tab?: string }) {
@@ -91,8 +90,6 @@ export default function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/liff/:size/*" element={<LiffLayout />} />
-          {/* 年度回顧是全螢幕的限時動態，不套外框與底部分頁 */}
-          <Route path="recap" element={<Recap />} />
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
             <Route path="games" element={<HubPage hubKey="games" />} />

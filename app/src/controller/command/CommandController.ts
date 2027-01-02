@@ -29,7 +29,6 @@ import * as SystemController from "../system/SystemController";
 import * as TopicController from "../topic/TopicController";
 import * as WeatherController from "../chatlevel/WeatherController";
 import * as WorldBossController from "../worldboss/WorldBossController";
-import * as YearRecapController from "../yearrecap/YearRecapController";
 import { command } from "../common/tracked";
 
 /** What the routing itself uses of the bot context; each command declares what it uses. */
@@ -100,7 +99,6 @@ export async function OrderBased(
       command("xp_history", /^[#!！]經驗歷程$/, ChatLevelController.showXpHistory),
       command("weather_today", /^[#!！]今天天氣$/, WeatherController.showToday),
     ]),
-    command("year_recap", /^[/#.]年度回顧$/, YearRecapController.showEntry),
     command("prestige_entry", ["#轉生", "/轉生"], SystemController.showPrestigeEntry),
     command("link", ["/link", "#實用連結", "#連結"], SystemController.showLinks),
     text(".test", () => {
