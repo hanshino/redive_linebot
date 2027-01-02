@@ -8,8 +8,10 @@ import { transaction, type Id, type Transaction } from "../../model/queryBuilder
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/logger";
 import { addDays, taipeiDate } from "../../util/taipeiDate";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
 import { bossStatus, faceOf, getEventRanking, puzzleOf } from "./RaidEventService";
+import { DAILY_STRIKES } from "./RaidStrikeService";
 
 const CHAMPION_TITLES: readonly (readonly [Board, string])[] = [
   ["damage", "worldboss_raid_damage"],
@@ -45,8 +47,24 @@ async function crownChampions(trx: Transaction, eventId: Id): Promise<void> {
   }
 }
 
+/**
+ * Once the event is paid, outside its transaction: the achievement engine locks players in an order
+ * of its own. The settlement stands if this fails, so the error is only logged.
+ */
+async function evaluateFullAttendance(eventId: Id): Promise<void> {
+  try {
+    for (const userId of await RaidDailyResult.listFullAttendance(eventId, DAILY_STRIKES)) {
+      await AchievementEngineService.evaluate(userId, "raid_event_settled", { fullAttendance: 1 });
+    }
+  } catch (error) {
+    DefaultLogger.error(
+      `[RaidSettle] full attendance of event ${String(eventId)}: ${String(errorInfo(error).message)}`
+    );
+  }
+}
+
 async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
-  return await transaction(async trx => {
+  const result = await transaction(async trx => {
     const boss = await RaidBoss.findForUpdate(id, trx);
     if (boss?.settled_at !== null) return null;
     const { isFinal, kills, reward } = await bossStatus(boss, trx);
@@ -62,8 +80,14 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
     }
     if (isFinal) await crownChampions(trx, boss.event_id);
     await RaidBoss.markSettled(trx, id, now);
-    return { bossId: id, kills, reward, rewarded: strikers.length };
+    return {
+      settlement: { bossId: id, kills, reward, rewarded: strikers.length },
+      finishedEventId: isFinal ? boss.event_id : null,
+    };
   });
+  if (!result) return null;
+  if (result.finishedEventId !== null) await evaluateFullAttendance(result.finishedEventId);
+  return result.settlement;
 }
 
 /** 昨天剛結算的王發給這位玩家多少；沒出刀、還沒結算或王還在場時是 null */

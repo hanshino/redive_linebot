@@ -233,7 +233,7 @@ const conditionThreshold: Strategy = (currentValue, achievement, context) => {
 // event and the metric, so a new achievement needs no code change here (and
 // its key never has to appear in this file — secret keys stay out of git).
 const conditionMetric: Strategy = (currentValue, achievement, context) => {
-  const { metric, month } = conditionOf(achievement);
+  const { metric, month, contextKey } = conditionOf(achievement);
   switch (metric) {
     case "streak":
     case "total":
@@ -245,6 +245,14 @@ const conditionMetric: Strategy = (currentValue, achievement, context) => {
       // No `month` set = any month counts.
       if (isSet(month) && context["month"] !== month) return currentValue;
       return isSet(context["fullMonth"]) ? achievement.target_value : currentValue;
+    case "best": {
+      // The highest value any one event brought in `condition.contextKey`. Progress is stored as
+      // an integer, so it is rounded down: 94.9 has not reached 95.
+      const value = typeof contextKey === "string" ? context[contextKey] : undefined;
+      return typeof value === "number" && Number.isFinite(value)
+        ? Math.max(currentValue, Math.floor(value))
+        : currentValue;
+    }
     default:
       DefaultLogger.warn(
         `AchievementEngine: unknown condition.metric=${String(metric)} for achievement id=${String(achievement.id)}`

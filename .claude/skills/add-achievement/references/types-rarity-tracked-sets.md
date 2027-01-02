@@ -2,12 +2,12 @@
 
 ## Achievement Types Reference
 
-| Type        | Behavior                               | Example                     |
-| ----------- | -------------------------------------- | --------------------------- |
-| `milestone` | Visible progress, straightforward goal | "Send 100 messages"         |
-| `hidden`    | Name/description hidden until unlocked | "Trigger easter egg"        |
-| `challenge` | Visible but harder to achieve          | "Win 10 in a row"           |
-| `social`    | Involves interaction with others       | "Be challenged by 10 users" |
+| Type        | Behavior                               | Example                  |
+| ----------- | -------------------------------------- | ------------------------ |
+| `milestone` | Visible progress, straightforward goal | "Send 100 messages"      |
+| `hidden`    | Name/description hidden until unlocked | "Trigger easter egg"     |
+| `challenge` | Visible but harder to achieve          | "Win 10 in a row"        |
+| `social`    | Involves interaction with others       | "Be challenged 10 times" |
 
 ## Rarity Reference
 

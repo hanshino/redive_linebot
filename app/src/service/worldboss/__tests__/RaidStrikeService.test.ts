@@ -5,6 +5,7 @@ import {
 import { RAID_CAST } from "../raidCast";
 import { powerOf } from "../raidRules";
 import { solve } from "../raidSolver";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
 import { deleteBoss } from "../WorldBossCatalogService";
 import { createRaidEventService, getDailyRanking, getEventRanking } from "../RaidEventService";
 import { createRaidStrikeService, type StrikeOutcome } from "../RaidStrikeService";
@@ -147,6 +148,35 @@ describe("strike", () => {
     expect(boss.damage_taken).toBe(outcome.damage);
     expect(outcome.boss.remainingHp).toBe(outcome.boss.maxHp - outcome.damage);
     expect(await mysql("raid_strike_unit").orderBy("slot").pluck("unit_id")).toEqual(unitIds);
+  });
+
+  test("tells the achievements about the strike, with the day's puzzle points so far", async () => {
+    const evaluate = jest.spyOn(AchievementEngineService, "evaluate");
+    try {
+      await own("U1", 1);
+      const first = await strike({ userId: "U1", date: START, unitIds: await trio(0) });
+      const second = await strike({ userId: "U1", date: START, unitIds: await trio(1) });
+      await expect(strike({ userId: "U1", date: START, unitIds: [] })).rejects.toThrow();
+
+      expect(evaluate.mock.calls).toEqual([
+        ["U1", "boss_attack", { feature: "world_boss" }],
+        ["U1", "raid_strike", { strikeNo: 1, dayPoints: expect.closeTo(first.points) as number }],
+        ["U1", "boss_attack", { feature: "world_boss" }],
+        [
+          "U1",
+          "raid_strike",
+          { strikeNo: 2, dayPoints: expect.closeTo(first.points + second.points) as number },
+        ],
+      ]);
+      // 全能玩家 counts the world boss as one of its four features.
+      const progress = await mysql("user_achievement_progress as p")
+        .join("achievements as a", "a.id", "p.achievement_id")
+        .where({ "a.key": "social_all_features", "p.user_id": "U1" })
+        .first("p.current_value");
+      expect(progress).toEqual({ current_value: 1 });
+    } finally {
+      evaluate.mockRestore();
+    }
   });
 
   test("a trial character needs no ownership and counts as five stars", async () => {
