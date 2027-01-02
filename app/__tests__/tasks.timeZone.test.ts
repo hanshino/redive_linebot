@@ -1,6 +1,6 @@
 // U9(a)/KTD14：scheduler wiring only。cron/Task/bin 全 mock，不啟動真 worker、DB 或 Redis。
 import { main as AutoJankenMatchmaking } from "../bin/AutoJankenMatchmaking";
-import { main as AutoWorldBossAttack } from "../bin/AutoWorldBossAttack";
+import { main as RaidAutoStrike } from "../bin/RaidAutoStrike";
 import { main as DailyCleanup } from "../bin/DailyCleanup";
 import { main as JankenAutoMatchOutboxDrainer } from "../bin/JankenAutoMatchOutboxDrainer";
 import type * as CrontabConfig from "../config/crontab.config";
@@ -36,7 +36,7 @@ jest.mock("../bin/JankenAutoMatchOutboxDrainer", () => ({
   main: jest.fn().mockResolvedValue({ processed: 0, failed: 0 }),
 }));
 jest.mock("../bin/DailyCleanup", () => ({ main: jest.fn().mockResolvedValue(undefined) }));
-jest.mock("../bin/AutoWorldBossAttack", () => ({ main: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("../bin/RaidAutoStrike", () => ({ main: jest.fn().mockResolvedValue(undefined) }));
 
 interface Registration {
   entry: CronEntry;
@@ -81,6 +81,7 @@ describe("tasks.js timeZone + U9 wiring", () => {
           "Auto Janken Matchmaking",
           "Janken Auto Match Outbox Drainer",
           "Auto World Boss Attack",
+          "Raid Settle",
         ].includes(entry.name)
     );
     expect(oldJobs.length).toBeGreaterThan(0);
@@ -168,7 +169,7 @@ describe("tasks.js timeZone + U9 wiring", () => {
       period: ["0", "30", "23", "*", "*", "*"],
       immediate: false,
       timeZone: "Asia/Taipei",
-      require_path: "./bin/AutoWorldBossAttack",
+      require_path: "./bin/RaidAutoStrike",
     });
     expect(job.options).toMatchObject({
       cronTime: "0 30 23 * * *",
@@ -178,7 +179,7 @@ describe("tasks.js timeZone + U9 wiring", () => {
     });
 
     await job.options.onTick();
-    expect(AutoWorldBossAttack).toHaveBeenCalledTimes(1);
+    expect(RaidAutoStrike).toHaveBeenCalledTimes(1);
     expect(Task.write).toHaveBeenCalledTimes(1);
   });
 
@@ -187,7 +188,7 @@ describe("tasks.js timeZone + U9 wiring", () => {
     try {
       job.entry.enabled = false;
       await job.options.onTick();
-      expect(AutoWorldBossAttack).not.toHaveBeenCalled();
+      expect(RaidAutoStrike).not.toHaveBeenCalled();
       expect(Task.write).not.toHaveBeenCalled();
     } finally {
       job.entry.enabled = true;

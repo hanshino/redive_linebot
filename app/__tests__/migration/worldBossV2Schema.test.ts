@@ -528,8 +528,13 @@ test("config and additive seed expose the exact accepted defaults", () => {
   expect(config.worldboss).toEqual({
     daily_cost_limit: 100,
     attack_cooldown_seconds: 5,
-    raid_scout_hp: 1200000,
-    raid_final_hp: 5000000,
+    raid_scout_hp: 800000,
+    raid_final_hp: 3500000,
+    raid_scout_reward: 300,
+    raid_final_reward: 3000,
+    raid_scout_consolation: 100,
+    raid_final_consolation: 1000,
+    raid_auto_boss_ids: [],
     per_hit_exp: 120,
     hp_tiers: [
       { from_round: 1, base_hp: 30000, per_round: 15000 },
@@ -580,6 +585,13 @@ test("config and additive seed expose the exact accepted defaults", () => {
       description: "自深海祭壇甦醒的水之支配者。",
       hp_weight: 1.4,
       image: null,
+    },
+    {
+      id: 6,
+      name: "焦糖魔王",
+      description: "除夕夜忘在烤箱裡的布丁，烤過頭就成了王。",
+      hp_weight: 1,
+      image: "/art/raid/caramel-king.webp",
     },
   ]);
 });

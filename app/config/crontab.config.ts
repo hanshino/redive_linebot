@@ -170,12 +170,19 @@ export const crontab: CronEntry[] = [
   },
   {
     name: "Auto World Boss Attack",
-    description:
-      "spend subscribers' remaining daily world boss attack quota (month_plus auto_world_boss opt-in)",
+    description: "make subscribers' remaining raid strikes (month_plus auto_world_boss opt-in)",
     period: ["0", "30", "23", "*", "*", "*"],
     immediate: false,
     enabled: true,
     timeZone: "Asia/Taipei",
-    require_path: "./bin/AutoWorldBossAttack",
+    require_path: "./bin/RaidAutoStrike",
+  },
+  {
+    name: "Raid Settle",
+    description: "pay for finished raid bosses, and open next month's raid event when enabled",
+    period: ["0", "5", "*", "*", "*", "*"],
+    immediate: false,
+    timeZone: "Asia/Taipei",
+    require_path: "./bin/RaidSettle",
   },
 ];

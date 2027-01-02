@@ -34,8 +34,7 @@ type Night = {
   gacha: { chip: string; text: string } | null;
 };
 
-const bossText = (s: { hits: number; skill_hits: number; cost_spent: number }) =>
-  `出了 ${s.hits} 刀${s.skill_hits ? `（技能 ${s.skill_hits}）` : ""}，用掉 ${s.cost_spent} 額度`;
+const bossText = (s: { hits: number }) => `出了 ${s.hits} 刀`;
 
 // 把各來源的紀錄依台北日期歸到每一晚
 function groupNights(items: AutoHistoryItem[], matches: AutoMatchDay[]) {

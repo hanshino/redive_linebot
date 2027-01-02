@@ -100,7 +100,7 @@ export const SECTIONS: Section[] = [
       {
         say: "#世界王",
         alt: ["#worldboss"],
-        what: "看這一輪王的血量，群組開了攻擊功能就能直接出手",
+        what: "看今天的題目、王的血量和排名，按鈕打開出刀頁面",
       },
     ],
   },

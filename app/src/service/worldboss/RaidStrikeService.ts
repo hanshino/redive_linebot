@@ -1,7 +1,9 @@
 import * as Inventory from "../../model/inventory/Inventory";
+import type { OwnedItem } from "../../model/inventory/Inventory";
 import * as RaidBoss from "../../model/worldboss/RaidBoss";
 import * as RaidDailyResult from "../../model/worldboss/RaidDailyResult";
 import * as RaidDay from "../../model/worldboss/RaidDay";
+import type { RaidDayRow } from "../../model/worldboss/RaidDay";
 import * as RaidStrike from "../../model/worldboss/RaidStrike";
 import { transaction } from "../../model/queryBuilder";
 import { taipeiDate } from "../../util/taipeiDate";
@@ -30,8 +32,20 @@ export interface StrikeOutcome extends Strike {
   defeated: boolean;
 }
 
+/** 今天可以上場的一隻角色 */
+export interface RosterEntry extends Character {
+  star: number;
+  isTrial: boolean;
+}
+
+export interface PlayerDay {
+  strikes: { strikeNo: number; damage: number; points: number; unitIds: number[] }[];
+  roster: RosterEntry[];
+}
+
 export interface RaidStrikeService {
   strike: (request: StrikeRequest) => Promise<StrikeOutcome>;
+  getPlayerDay: (userId: string) => Promise<PlayerDay | null>;
 }
 
 type Trio<T> = [T, T, T];
@@ -50,6 +64,20 @@ function teamOf(unitIds: unknown): Trio<Character> {
   if (!first || !second || !third) throw fail("INVALID_TEAM");
   return [first, second, third];
 }
+
+/** 試用角色一律當 5 星。卡池沒有 unit_id，首批角色與卡池的名稱完全相同。 */
+function rosterEntry(
+  character: Character,
+  day: RaidDayRow,
+  owned: readonly OwnedItem[]
+): RosterEntry | null {
+  const isTrial = day.trial_unit_ids.includes(character.unitId);
+  const star = isTrial ? MAX_STAR : owned.find(({ name }) => name === character.name)?.star;
+  return star === undefined ? null : { ...character, star, isTrial };
+}
+
+const pointsOf = (puzzleDamage: number, day: RaidDayRow): number =>
+  (puzzleDamage * 100) / day.best_damage;
 
 function mapTrio<T, U>([first, second, third]: Trio<T>, map: (item: T) => U): Trio<U> {
   return [map(first), map(second), map(third)];
@@ -75,13 +103,11 @@ export function createRaidStrikeService({
       const used = await RaidStrike.listUsedUnitIds(userId, today, trx);
       if (team.some(({ unitId }) => used.includes(unitId))) throw fail("CHARACTER_USED");
 
-      // 卡池沒有 unit_id，首批角色與卡池的名稱完全相同。
       const owned = await Inventory.listOwned(userId, trx);
       const fielded = mapTrio(team, character => {
-        const isTrial = day.trial_unit_ids.includes(character.unitId);
-        const star = isTrial ? MAX_STAR : owned.find(({ name }) => name === character.name)?.star;
-        if (star === undefined) throw fail("CHARACTER_NOT_OWNED");
-        return { character, star, isTrial };
+        const entry = rosterEntry(character, day, owned);
+        if (!entry) throw fail("CHARACTER_NOT_OWNED");
+        return { character, star: entry.star, isTrial: entry.isTrial };
       });
 
       const result = resolve(
@@ -124,14 +150,31 @@ export function createRaidStrikeService({
       return {
         ...result,
         strikeNo,
-        points: (puzzleDamage * 100) / day.best_damage,
+        points: pointsOf(puzzleDamage, day),
         boss: defeated ? { ...boss, defeatedAt: now } : boss,
         defeated,
       };
     });
   }
 
-  return { strike };
+  /** 玩家今天出過的刀與可用的角色；沒有開放時為 null */
+  async function getPlayerDay(userId: string): Promise<PlayerDay | null> {
+    const day = await RaidDay.find(taipeiDate(clock()));
+    if (!day) return null;
+    const [strikes, owned] = await Promise.all([
+      RaidStrike.listByDay(userId, day.date),
+      Inventory.listOwned(userId),
+    ]);
+    return {
+      strikes: strikes.map(({ puzzleDamage, ...rest }) => ({
+        ...rest,
+        points: pointsOf(puzzleDamage, day),
+      })),
+      roster: RAID_CAST.flatMap(character => rosterEntry(character, day, owned) ?? []),
+    };
+  }
+
+  return { strike, getPlayerDay };
 }
 
-export const { strike } = createRaidStrikeService();
+export const { strike, getPlayerDay } = createRaidStrikeService();

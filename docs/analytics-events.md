@@ -15,24 +15,25 @@
 
 ## 事件
 
-| 事件             | 資料                                                                                  | 何時記                                    | 用來看                                              |
-| ---------------- | ------------------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------------------- |
-| `action`         | `api`, `method`                                                                       | 任何 POST/PUT/DELETE 成功（`lib/api.ts`） | 哪個功能真的被用：出刀、下注、掛單、轉生、補簽…     |
-| `api_error`      | `api`, `method`, `status`（數字 / `timeout` / `network`）, `code`（後端錯誤碼，可選） | 任何請求失敗，401 除外                    | 哪裡最常失敗、失敗原因（例如 `INSUFFICIENT_STONE`） |
-| `confirm_open`   | `page`                                                                                | 確認框打開                                | 跟 `action` 比對：打開幾次、真的送出幾次            |
-| `confirm_cancel` | `page`, `hadError`                                                                    | 使用者自己關掉確認框                      | 放棄率；`hadError` 表示是失敗後才放棄               |
-| `sheet_open`     | `name`                                                                                | 抽屜（說明、詳情）打開                    | 說明被看多少次，哪些資訊大家會點開                  |
-| `nav_open`       | `hub`                                                                                 | 桌機 / 平板的下拉選單打開                 | 大家找東西會先點哪個分類                            |
-| `tab`            | `page`, `tab`                                                                         | 切換排行榜、收藏頁的分頁                  | 哪個分頁有人看                                      |
-| `manual_use`     | `command`, `how`（`send` / `copy`）                                                   | 在使用手冊點指令                          | 大家從手冊找哪些指令                                |
-| `recap_share`    | 無                                                                                    | 年度回顧成功分享出去                      | 分享率                                              |
-| `login_start`    | `page`                                                                                | 按下登入                                  | 訪客在哪一頁決定登入                                |
-| `load_error`     | `page`, `message`                                                                     | 頁面區塊顯示「載入失敗」                  | 哪一頁最常載不出來                                  |
-| `load_retry`     | `page`                                                                                | 按了「重試」                              | 使用者願不願意重試                                  |
-| `slow_boot`      | `seconds`                                                                             | 進站載入畫面停超過 3 秒                   | 進站卡多久、多常發生                                |
-| `liff_init_fail` | `msg`                                                                                 | LIFF 初始化失敗                           | LINE 端的問題                                       |
-| `img_broken`     | `page`                                                                                | 圖片載不到                                | 素材壞掉的頁面                                      |
-| `client_error`   | `page`, `msg`                                                                         | 沒接住的 JS 錯誤                          | 前端 bug                                            |
+| 事件             | 資料                                                                                             | 何時記                                    | 用來看                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------- |
+| `action`         | `api`, `method`                                                                                  | 任何 POST/PUT/DELETE 成功（`lib/api.ts`） | 哪個功能真的被用：出刀、下注、掛單、轉生、補簽…     |
+| `api_error`      | `api`, `method`, `status`（數字 / `timeout` / `network`）, `code`（後端錯誤碼，可選）            | 任何請求失敗，401 除外                    | 哪裡最常失敗、失敗原因（例如 `INSUFFICIENT_STONE`） |
+| `confirm_open`   | `page`                                                                                           | 確認框打開                                | 跟 `action` 比對：打開幾次、真的送出幾次            |
+| `confirm_cancel` | `page`, `hadError`                                                                               | 使用者自己關掉確認框                      | 放棄率；`hadError` 表示是失敗後才放棄               |
+| `sheet_open`     | `name`                                                                                           | 抽屜（說明、詳情）打開                    | 說明被看多少次，哪些資訊大家會點開                  |
+| `nav_open`       | `hub`                                                                                            | 桌機 / 平板的下拉選單打開                 | 大家找東西會先點哪個分類                            |
+| `tab`            | `page`, `tab`                                                                                    | 切換排行榜、收藏頁的分頁                  | 哪個分頁有人看                                      |
+| `manual_use`     | `command`, `how`（`send` / `copy`）                                                              | 在使用手冊點指令                          | 大家從手冊找哪些指令                                |
+| `recap_share`    | 無                                                                                               | 年度回顧成功分享出去                      | 分享率                                              |
+| `raid_strike`    | `no`（第幾刀）, `how`（`recommend` 照推薦 / `manual` 自己排或改過）, `blocked`（有沒有擋下招式） | 世界王出刀成功                            | 大家是照推薦還是自己解題，招式難不難擋              |
+| `login_start`    | `page`                                                                                           | 按下登入                                  | 訪客在哪一頁決定登入                                |
+| `load_error`     | `page`, `message`                                                                                | 頁面區塊顯示「載入失敗」                  | 哪一頁最常載不出來                                  |
+| `load_retry`     | `page`                                                                                           | 按了「重試」                              | 使用者願不願意重試                                  |
+| `slow_boot`      | `seconds`                                                                                        | 進站載入畫面停超過 3 秒                   | 進站卡多久、多常發生                                |
+| `liff_init_fail` | `msg`                                                                                            | LIFF 初始化失敗                           | LINE 端的問題                                       |
+| `img_broken`     | `page`                                                                                           | 圖片載不到                                | 素材壞掉的頁面                                      |
+| `client_error`   | `page`, `msg`                                                                                    | 沒接住的 JS 錯誤                          | 前端 bug                                            |
 
 工作階段標籤（`umami.identify`）：`client`（`line` / `browser`）、`liffSize`（`full` / `tall` / `compact` / `none`）、`openedFrom`（`utou` 一對一 / `group` / `room` / `external` / `none`）。
 

@@ -21,9 +21,8 @@ import * as SigninService from "./SigninService";
 import type { SigninCalendar } from "./SigninService";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
 import type { Income } from "../stone/StoneLedgerService";
-import * as WorldBossAttackService from "../worldboss/WorldBossAttackService";
-import * as WorldBossBattleService from "../worldboss/WorldBossBattleService";
-import * as WorldBossSeasonService from "../worldboss/WorldBossSeasonService";
+import * as RaidEventService from "../worldboss/RaidEventService";
+import * as RaidStrikeService from "../worldboss/RaidStrikeService";
 import * as XpHistoryService from "../chatlevel/XpHistoryService";
 
 const TPE_OFFSET_MIN = 480;
@@ -76,7 +75,6 @@ interface WorldBossSection {
   remainingAttacks: number;
   maxAttacks: number;
   hpPercent: number | null;
-  round: number | null;
   bossName: string | null;
 }
 
@@ -209,45 +207,36 @@ async function buildWeather(userId: string): Promise<WeatherSection | null> {
   };
 }
 
-/** Returns { value, seasonEndTime } so the tomorrow lines can reuse the season row. */
+/** Returns { value, seasonEndTime } so the tomorrow lines can reuse the event. */
 async function buildWorldBoss(
   userId: string
 ): Promise<{ value: WorldBossSection; seasonEndTime: Date | null }> {
-  const status = await WorldBossSeasonService.getBattleStatus();
-  if (!status || status.ended) {
+  const [today, me] = await Promise.all([
+    RaidEventService.getToday(),
+    RaidStrikeService.getPlayerDay(userId),
+  ]);
+  if (!today || !me) {
     return {
       value: {
         seasonActive: false,
         remainingAttacks: 0,
         maxAttacks: 0,
         hpPercent: null,
-        round: null,
         bossName: null,
       },
       seasonEndTime: null,
     };
   }
-  const [daily, loadout] = await Promise.all([
-    WorldBossBattleService.getRemainingDailyCost(userId),
-    WorldBossAttackService.getLoadout(userId),
-  ]);
-  // "Attacks" are counted in standard attacks since the daily limit is a cost budget, not
-  // a hit count.
-  const { standardCost } = loadout.costs;
-  const { rounds, cycleNo } = status;
-  const target = rounds.find(r => !r.cleared_at && Number(r.current_hp) > 0) ?? rounds.at(-1);
-  const maxHp = target ? Number(target.max_hp) : 0;
+  const { boss } = today;
   return {
     value: {
       seasonActive: true,
-      remainingAttacks: Math.floor(daily.remaining / standardCost),
-      maxAttacks: Math.floor(daily.limit / standardCost),
-      hpPercent:
-        target && maxHp > 0 ? Math.round((Number(target.current_hp) / maxHp) * 1000) / 10 : null,
-      round: cycleNo === 0 ? null : cycleNo,
-      bossName: target ? target.name : null,
+      remainingAttacks: RaidStrikeService.DAILY_STRIKES - me.strikes.length,
+      maxAttacks: RaidStrikeService.DAILY_STRIKES,
+      hpPercent: Math.round((boss.remainingHp / boss.maxHp) * 1000) / 10,
+      bossName: today.bossName,
     },
-    seasonEndTime: status.season.end_time,
+    seasonEndTime: new Date(`${today.event.endDate}T23:59:59+08:00`),
   };
 }
 
@@ -340,7 +329,7 @@ function buildTomorrow({
     lines.push(`賽馬 ${hhmm(race.startsAt)} 開跑`);
   }
   if (isOn(seasonEndTime, tomorrow)) {
-    lines.push(`世界王賽季 ${hhmm(seasonEndTime)} 結束`);
+    lines.push("世界王最後一天");
   }
   if (me?.trial && isOn(me.trial.endsAt, tomorrow)) {
     lines.push(`★${String(me.trial.star)} 試煉 ${hhmm(me.trial.endsAt)} 到期`);

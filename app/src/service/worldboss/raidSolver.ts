@@ -1,4 +1,4 @@
-import { isWeak, strike, WEAKNESS_BONUS, type Fighter, type Puzzle, type Team } from "./raidRules";
+import { strike, type Fighter, type Puzzle, type Team } from "./raidRules";
 
 /** 一天的三刀，九隻角色不重複 */
 export type Lineup = readonly [Team, Team, Team];
@@ -83,23 +83,4 @@ export function bestLineup(
 /** 這些角色在這一題的最佳解；不足九隻時為 null */
 export function solve(fighters: readonly Fighter[], puzzle: Puzzle): Solution | null {
   return bestLineup(fighters, team => strike(team, puzzle).damage);
-}
-
-const SLOT_ORDER: Partial<Record<string, number>> = { opener: -1, finisher: 1 };
-
-/**
- * 一鍵推薦：今天最強的九隻，強弱平均分成三隊，先鋒排前、壓軸排後。故意不管招式與連攜，
- * 那是留給玩家自己解的部分。不足九隻時為 null。
- */
-export function recommend(fighters: readonly Fighter[], puzzle: Puzzle): Lineup | null {
-  const strength = ({ character, power }: Fighter): number =>
-    character.attack * power * (1 + (isWeak(character, puzzle.weakness) ? WEAKNESS_BONUS : 0));
-  const order = ({ character }: Fighter): number => SLOT_ORDER[character.trait] ?? 0;
-  const [a, b, c, d, e, f, g, h, i] = [...fighters].sort(
-    (left, right) => strength(right) - strength(left)
-  );
-  if (!a || !b || !c || !d || !e || !f || !g || !h || !i) return null;
-  const line = (team: [Fighter, Fighter, Fighter]): Team =>
-    team.sort((left, right) => order(left) - order(right));
-  return [line([a, f, g]), line([b, e, h]), line([c, d, i])];
 }

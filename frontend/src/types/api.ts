@@ -1,3 +1,4 @@
+import type { Character, Puzzle, Strike } from "@/pages/Worldboss/raidRules";
 // 前端用到的後端回應形狀。後端是 CommonJS JavaScript，沒有共用型別，這裡手寫、只列前端真的讀的欄位。
 
 /** GET /api/manual：手冊裡會變的部分（別名在 Redis、轉蛋花費在 config） */
@@ -523,110 +524,65 @@ export interface BattleSignRow {
   signDates: number[];
 }
 
-// 世界王（/api/world-boss/*，全部要登入）。BIGINT 一律是十進位字串。
-export interface WorldBossRound {
-  id: string | number;
-  cycle_no: number;
-  position: number;
+// 世界王（/api/raid，全部要登入）
+export interface RaidEventSummary {
+  id: number | string;
   name: string;
-  image: string | null;
-  description: string | null;
-  max_hp: string;
-  current_hp: string;
-  cleared_at: string | null;
-  pending_effects: { banner: number; seal: number };
+  announcement: string | null;
+  /** YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
 }
 
-/** GET /api/world-boss/status — 沒有進行中的賽季時是 null */
-export type WorldBossStatus = {
-  season: { id: string | number; name: string; announcement: string | null; end_time: string };
-  cycleNo: number;
-  rounds: WorldBossRound[];
-  /** 已過結束時間、還沒結算 */
-  ended: boolean;
-} | null;
-
-export interface WorldBossReward {
-  seasonId: string;
-  seasonName: string;
-  ranking: number;
-  totalScore: string | null;
-  stoneAmount: number;
-  titleName: string | null;
-  settledAt: string | null;
+export interface RaidToday {
+  event: RaidEventSummary;
+  /** 第幾天，從 1 開始；8 到 10 是決戰 */
+  dayNo: number;
+  /** YYYY-MM-DD（台北） */
+  date: string;
+  bossName: string;
+  bossImage: string | null;
+  puzzle: Puzzle;
+  boss: { isFinal: boolean; maxHp: number; remainingHp: number };
 }
 
-export interface WorldBossEffectLeft {
-  effectId: string;
-  type: "banner" | "seal";
-  value: string;
-  createdAt: string | null;
-  consumedAt: string | null;
-  consumedBy: { userId: string; displayName: string | null } | null;
-  expired: boolean;
+export interface RaidRosterEntry extends Character {
+  star: number;
+  isTrial: boolean;
 }
 
-export interface WorldBossEffectTaken {
-  effectId: string;
-  type: "banner" | "seal";
-  value: string;
-  takenAt: string | null;
-  source: { userId: string; displayName: string | null };
+export interface RaidPlayerDay {
+  strikes: { strikeNo: number; damage: number; points: number; unitIds: number[] }[];
+  /** 今天能上場的角色：自己有的加上試用 */
+  roster: RaidRosterEntry[];
 }
 
-/** GET /api/world-boss/me */
-export interface WorldBossMe {
-  /** 沒開季時是 null */
-  current: {
-    seasonId: string;
-    totalScore: string;
-    score: { direct: string; assist: string; relay: string };
-    daily: { limit: number; used: number; remaining: number };
-    jobKey: string;
-    level: number;
-    /** 還沒出手是 null */
-    ranking: number | null;
-    costs: { standardCost: number; skillCost: number; skillName: string; skillDescription: string };
-    cooldownSeconds: number;
-    effects: { left: WorldBossEffectLeft[]; taken: WorldBossEffectTaken[] };
-  } | null;
-  latestReward: WorldBossReward | null;
+/** GET /api/raid — 沒有開放時 today 與 me 是 null */
+export interface RaidState {
+  today: RaidToday | null;
+  me: RaidPlayerDay | null;
+  /** 開打前 3 天起 */
+  upcoming: (RaidEventSummary & { bossName: string }) | null;
+  /** 進行中或剛結束的一期 */
+  latest: RaidEventSummary | null;
+  /** 昨天的王發的獎勵；沒出刀或王還在場時是 null */
+  reward: { bossName: string; defeated: boolean; amount: number } | null;
 }
 
-/** GET /api/world-boss/leaderboard */
-export interface WorldBossLeaderboard {
-  seasonId: string | null;
-  rows: { user_id: string; display_name: string | null; total_score: string; ranking: number }[];
-  tiers: { minRank: number; maxRank: number; stone: number; titleName: string | null }[];
+/** POST /api/raid/strikes */
+export interface RaidOutcome extends Strike {
+  strikeNo: number;
+  points: number;
+  /** 這一刀打倒了王 */
+  defeated: boolean;
 }
 
-/** POST /api/world-boss/attack */
-export interface WorldBossAttackResult {
-  attack: {
-    roundId: string;
-    attackType: "standard" | "skill";
-    rawDamage: string;
-    effectDamage: string;
-    effectiveDamage: string;
-    overkillDamage: string;
-    scoreGained: { direct: string; assist: string; relay: string };
-    consumedEffect: {
-      type: "banner" | "seal";
-      value: string;
-      sourceUserId: string;
-      sourceDisplayName: string | null;
-    } | null;
-    createdEffect: { type: "banner" | "seal"; value: string } | null;
-    cleared: boolean;
-    cycleAdvanced: boolean;
-    attackedCycleNo: number;
-    boss: { position: number; name: string };
-    levelResult: { levelUp: boolean; newLevel: number } | null;
-    seasonTotalScore: string;
-    daily: { limit: number; used: number; remaining: number };
-  };
-  announcementQueued: boolean;
-  status: WorldBossStatus;
+/** GET /api/raid/ranking 的一列 */
+export interface RaidRankRow {
+  rank: number;
+  name: string | null;
+  score: number;
+  me: boolean;
 }
 
 export interface Announcement {
@@ -671,13 +627,11 @@ export interface TodayPayload {
   } | null;
   worldBoss: {
     seasonActive: boolean;
-    /** counted in standard attacks (daily cost budget / per-user standard cost) */
+    /** 今天剩下的刀數 */
     remainingAttacks: number;
     maxAttacks: number;
-    /** 0–100, current target boss of the cycle */
+    /** 0–100，今天的王 */
     hpPercent: number | null;
-    /** cycle number */
-    round: number | null;
     bossName: string | null;
   } | null;
   /** null when no active race */

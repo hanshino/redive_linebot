@@ -103,7 +103,8 @@ describe("createEvent", () => {
 
   test.each([
     ["INVALID_NAME", { name: " " }],
-    ["INVALID_START_DATE", { start_date: "2027-01-16" }], // a Saturday
+    ["INVALID_END_DATE", { end_date: "2027-01-23" }], // a Saturday
+    ["INVALID_END_DATE", { end_date: "2027-01-10" }], // before it starts
     ["INVALID_START_DATE", { start_date: "2026-12-25" }], // past
     ["INVALID_START_DATE", { start_date: "2027-02-31" }],
     ["INVALID_BOSS", { boss_id: 999999 }],
@@ -283,8 +284,8 @@ describe("strike", () => {
     await mysql("raid_boss").where("position", "<=", 2).update({ defeated_at: now });
     const first = await strike({ userId: "U1", date: goToDay(8), unitIds: await trio() });
     const second = await strike({ userId: "U1", date: goToDay(9), unitIds: await trio() });
-    expect(first.boss).toMatchObject({ isFinal: true, maxHp: 4500000 });
-    expect(second.boss.remainingHp).toBe(4500000 - first.damage - second.damage);
+    expect(first.boss).toMatchObject({ isFinal: true, maxHp: 3150000 });
+    expect(second.boss.remainingHp).toBe(3150000 - first.damage - second.damage);
   });
 });
 

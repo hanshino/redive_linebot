@@ -19,7 +19,6 @@ type Patch = Partial<
     | "auto_janken_fate"
     | "auto_janken_fate_with_bet"
     | "auto_world_boss"
-    | "auto_world_boss_mode"
   >
 >;
 
@@ -300,40 +299,15 @@ export function BossStop({
   const ok = p.entitlements.auto_world_boss;
   // 沒偏好列時後端回 1，但沒訂閱就不會打，畫成關的
   const on = ok && p.auto_world_boss === 1;
-  const ctx = p.world_boss_context;
   return (
     <Stop time="23:30" dim={!on}>
       <Row
-        title="世界王自動攻擊"
-        hint={
-          ok
-            ? ctx
-              ? `用完今天剩下的額度（每天 ${ctx.daily_cost_limit}）`
-              : "用完今天剩下的額度"
-            : undefined
-        }
+        title="世界王自動出刀"
+        hint={ok ? "開放期間，用推薦隊伍出完今天剩下的刀" : undefined}
         checked={on}
         disabled={!ok && !on}
         onChange={v => patch({ auto_world_boss: v ? 1 : 0 })}
       />
-      {on && (
-        <div className="mt-1">
-          <FilterChips
-            label="攻擊方式"
-            wrap
-            value={p.auto_world_boss_mode}
-            onChange={m => patch({ auto_world_boss_mode: m })}
-            chips={[
-              { key: "standard", label: ctx ? `普通攻擊，每次 ${ctx.standard_cost}` : "普通攻擊" },
-              {
-                key: "skill",
-                label: ctx ? `${ctx.skill_name}，每次 ${ctx.skill_cost}` : "技能攻擊",
-              },
-            ]}
-          />
-          <p className="mt-1.5 text-xs text-muted-foreground">額度不夠放技能時改用普通攻擊。</p>
-        </div>
-      )}
       {result && <Result chip="完成" text={result} />}
     </Stop>
   );

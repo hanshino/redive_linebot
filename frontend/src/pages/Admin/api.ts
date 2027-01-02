@@ -11,9 +11,10 @@ export const adminGet = <T>(url: string) => api.get<T>(url, opts).then(r => r.da
 export function adminSend<T = unknown>(
   method: "post" | "put" | "delete",
   url: string,
-  data?: unknown
+  data?: unknown,
+  timeout?: number
 ) {
-  return api.request<T>({ method, url, data, ...opts }).then(r => r.data);
+  return api.request<T>({ method, url, data, timeout, ...opts }).then(r => r.data);
 }
 
 /** 錯誤轉成給管理員看的一句話：先對錯誤碼，再用後端訊息，最後 fallback */

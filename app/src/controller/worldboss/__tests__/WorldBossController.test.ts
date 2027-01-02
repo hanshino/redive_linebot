@@ -2,11 +2,10 @@ import { partial, stub } from "../../../../__tests__/helpers/partial";
 import * as Bot from "../../../lib/bot";
 import * as WorldBossAttackService from "../../../service/worldboss/WorldBossAttackService";
 import type { AttackOutcome } from "../../../service/worldboss/WorldBossAttackService";
-import * as WorldBossBattleService from "../../../service/worldboss/WorldBossBattleService";
 import type { AttackResult } from "../../../service/worldboss/WorldBossBattleService";
-import * as WorldBossSeasonService from "../../../service/worldboss/WorldBossSeasonService";
-import type { BattleStatus } from "../../../service/worldboss/WorldBossSeasonService";
-import * as WorldBossTemplateModule from "../../../templates/worldboss/WorldBoss";
+import * as RaidEventModule from "../../../service/worldboss/RaidEventService";
+import type { RaidToday } from "../../../service/worldboss/RaidEventService";
+import * as RaidRankingModule from "../../../service/worldboss/RaidRankingService";
 import * as commonTemplateModule from "../../../templates/common";
 import { redis as realRedis } from "../../../util/redis";
 import { HandlePostback } from "../../command/PostbackController";
@@ -37,23 +36,17 @@ jest.mock("../../../lib/bot", () => {
 });
 jest.mock("../../../templates/job/Job", () => ({}));
 jest.mock("../../ai/OpenaiController", () => ({ recordSession: jest.fn() }));
-jest.mock("../../../service/worldboss/WorldBossBattleService", () => ({
-  attack: jest.fn(),
-  getRemainingDailyCost: jest.fn(),
+jest.mock("../../../service/worldboss/RaidEventService", () => ({
+  getToday: jest.fn(),
+  getUpcoming: jest.fn(),
 }));
-jest.mock("../../../service/worldboss/WorldBossSeasonService", () => ({
-  getBattleStatus: jest.fn(),
-  getLatestSettledResult: jest.fn(),
-}));
+jest.mock("../../../service/worldboss/RaidRankingService", () => ({ rankDay: jest.fn() }));
 jest.mock("../../../service/worldboss/WorldBossAttackService", () => ({
   attack: jest.fn(),
   // The real wording: the group reply and the queued announcement must read the same.
   clearText: jest.requireActual<typeof WorldBossAttackService>(
     "../../../service/worldboss/WorldBossAttackService"
   ).clearText,
-}));
-jest.mock("../../../templates/worldboss/WorldBoss", () => ({
-  generateWorldBossReply: jest.fn(),
 }));
 jest.mock("../../../templates/common", () => ({ getLiffUri: jest.fn() }));
 jest.mock("../../../util/redis", () => ({
@@ -64,30 +57,15 @@ jest.mock("../../../util/redis", () => ({
   },
 }));
 
-const BattleService = jest.mocked(WorldBossBattleService);
-const SeasonService = jest.mocked(WorldBossSeasonService);
+const RaidEventService = jest.mocked(RaidEventModule);
+const RaidRankingService = jest.mocked(RaidRankingModule);
 const AttackService = jest.mocked(WorldBossAttackService);
-const WorldBossTemplate = jest.mocked(WorldBossTemplateModule);
 const commonTemplate = jest.mocked(commonTemplateModule);
 const redis = jest.mocked(realRedis);
 const mockLineClient: Record<
   "getGroupMemberProfile" | "pushMessage" | "multicast" | "broadcast",
   jest.Mock
 > = stub(Bot.getClient("line"));
-
-const activeStatus = partial<BattleStatus>({
-  season: { id: 1, name: "夏日討伐" },
-  cycleNo: 1,
-  rounds: [1, 2, 3, 4, 5].map(position => ({
-    id: position + 1,
-    cycle_no: 1,
-    position,
-    max_hp: 1000,
-    current_hp: 800,
-    name: `王${String(position)}`,
-  })),
-  ended: false,
-});
 
 interface GuildConfig {
   WorldBossAttack?: string;
@@ -154,10 +132,8 @@ function expectReplyOnlyDelivery(): void {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  SeasonService.getBattleStatus.mockResolvedValue(activeStatus);
   redis.set.mockResolvedValue("OK");
   commonTemplate.getLiffUri.mockReturnValue("https://liff.example/worldboss");
-  WorldBossTemplate.generateWorldBossReply.mockReturnValue({ type: "world-reply" });
   mockLineClient.getGroupMemberProfile.mockResolvedValue({ displayName: "群組玩家" });
   AttackService.attack.mockResolvedValue(
     partial<AttackOutcome>({ result: attackResult(), latestReward: null })
@@ -165,50 +141,48 @@ beforeEach(() => {
 });
 
 describe("WorldBossController.showBattleStatus — public board only", () => {
-  it("passes attackEnabled false for the default user context", async () => {
-    const ctx = context();
+  it("shows the day's puzzle and both leaders, and reads nothing about the asker", async () => {
+    RaidEventService.getToday.mockResolvedValue(
+      partial<RaidToday>({
+        date: "2027-01-01",
+        dayNo: 1,
+        bossName: "鐵鍋龜",
+        puzzle: { weakness: "magic", move: "shield", slot: 1 },
+        boss: { isFinal: false, maxHp: 1000, remainingHp: 400 },
+      })
+    );
+    RaidRankingService.rankDay.mockResolvedValue([{ userId: "Uother", name: "阿凱", score: 1234 }]);
+    const ctx = context("Uasker");
     await Controller.showBattleStatus(ctx);
-    expect(WorldBossTemplate.generateWorldBossReply).toHaveBeenCalledWith({
-      status: activeStatus,
-      liffUri: "https://liff.example/worldboss",
-      attackEnabled: false,
-    });
-    expect(BattleService.getRemainingDailyCost).not.toHaveBeenCalled();
-    expect(SeasonService.getLatestSettledResult).not.toHaveBeenCalled();
+    const [altText, card] = ctx.replyFlex.mock.calls[0] ?? [];
+    expect(altText).toBe("世界王：鐵鍋龜");
+    const text = JSON.stringify(card);
+    for (const part of ["前哨戰 第 1 天", "魔法", "護盾 打 2 號位", "1. 阿凱", "1,234", "1234.0"]) {
+      expect(text).toContain(part);
+    }
+    expect(text).not.toContain("Uother");
+    expect(text).not.toContain("Uasker");
     expectReplyOnlyDelivery();
   });
 
-  it("enables attack postbacks for a group with the toggle on", async () => {
-    await Controller.showBattleStatus(context("Ugroup", "group", { WorldBossAttack: "Y" }));
-    expect(WorldBossTemplate.generateWorldBossReply).toHaveBeenCalledWith(
-      expect.objectContaining({ attackEnabled: true })
-    );
-  });
+  it("says it is resting, or what comes next", async () => {
+    RaidEventService.getToday.mockResolvedValue(null);
+    RaidEventService.getUpcoming.mockResolvedValue(null);
+    const resting = context();
+    await Controller.showBattleStatus(resting);
+    expect(resting.replyFlex.mock.calls[0]?.[0]).toBe("世界王休息中");
 
-  it.each(["N", undefined])("keeps attack disabled for group toggle %s", async value => {
-    await Controller.showBattleStatus(
-      context("Ugroup", "group", value === undefined ? {} : { WorldBossAttack: value })
-    );
-    expect(WorldBossTemplate.generateWorldBossReply).toHaveBeenCalledWith(
-      expect.objectContaining({ attackEnabled: false })
-    );
-  });
-
-  it("keeps attack disabled in 1:1 chats even when config is present", async () => {
-    await Controller.showBattleStatus(context("Uuser", "user", { WorldBossAttack: "Y" }));
-    expect(WorldBossTemplate.generateWorldBossReply).toHaveBeenCalledWith(
-      expect.objectContaining({ attackEnabled: false })
-    );
-  });
-
-  it("passes a missing season through to the template unchanged", async () => {
-    SeasonService.getBattleStatus.mockResolvedValue(null);
-    await Controller.showBattleStatus(context(undefined));
-    expect(WorldBossTemplate.generateWorldBossReply).toHaveBeenCalledWith({
-      status: null,
-      liffUri: "https://liff.example/worldboss",
-      attackEnabled: false,
+    RaidEventService.getUpcoming.mockResolvedValue({
+      id: 1,
+      name: "新年祭",
+      announcement: null,
+      startDate: "2027-01-08",
+      endDate: "2027-01-17",
+      bossName: "大王",
     });
+    const next = context();
+    await Controller.showBattleStatus(next);
+    expect(JSON.stringify(next.replyFlex.mock.calls[0]?.[1])).toContain("01/08 開打，大王是大王");
   });
 });
 

@@ -1,5 +1,5 @@
 import { sql, type Selectable } from "kysely";
-import { dateValue, queryBuilder, type Executor } from "../queryBuilder";
+import { dateValue, queryBuilder, type Executor, type Id } from "../queryBuilder";
 import type { RaidDay as RaidDayTable } from "../schema.generated";
 
 type Row = Selectable<RaidDayTable>;
@@ -84,4 +84,8 @@ export async function listPuzzles(trx?: Executor | null): Promise<StoredPuzzle[]
     .orderBy("event_id", "asc")
     .orderBy("date", "asc")
     .execute();
+}
+
+export async function removeByEvent(trx: Executor, eventId: Id): Promise<void> {
+  await queryBuilder(trx).deleteFrom("raid_day").where("event_id", "=", eventId).execute();
 }

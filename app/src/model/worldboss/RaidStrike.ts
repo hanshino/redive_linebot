@@ -56,3 +56,40 @@ export async function listUsedUnitIds(
     .execute();
   return rows.map(row => row.unit_id);
 }
+
+export interface RaidStrikeRow {
+  strikeNo: number;
+  damage: number;
+  puzzleDamage: number;
+  /** In slot order. */
+  unitIds: number[];
+}
+
+/** The player's strikes of one day, in the order they were made. */
+export async function listByDay(
+  userId: string,
+  date: string,
+  trx?: Executor | null
+): Promise<RaidStrikeRow[]> {
+  const rows = await queryBuilder(trx)
+    .selectFrom("raid_strike as s")
+    .innerJoin("raid_strike_unit as u", "u.strike_id", "s.id")
+    .select(["s.strike_no", "s.damage", "s.puzzle_damage", "u.unit_id"])
+    .where("s.user_id", "=", userId)
+    .where("s.date", "=", dateValue(date))
+    .orderBy("s.strike_no", "asc")
+    .orderBy("u.slot", "asc")
+    .execute();
+  const strikes = new Map<number, RaidStrikeRow>();
+  for (const row of rows) {
+    const strike = strikes.get(row.strike_no) ?? {
+      strikeNo: row.strike_no,
+      damage: Number(row.damage),
+      puzzleDamage: Number(row.puzzle_damage),
+      unitIds: [],
+    };
+    strike.unitIds.push(row.unit_id);
+    strikes.set(row.strike_no, strike);
+  }
+  return [...strikes.values()];
+}

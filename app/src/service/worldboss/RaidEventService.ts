@@ -6,37 +6,42 @@ import * as RaidDailyResult from "../../model/worldboss/RaidDailyResult";
 import * as RaidDay from "../../model/worldboss/RaidDay";
 import type { RaidDayRow, StoredPuzzle } from "../../model/worldboss/RaidDay";
 import * as RaidEvent from "../../model/worldboss/RaidEvent";
+import type { RaidEventRow } from "../../model/worldboss/RaidEvent";
 import * as WorldBoss from "../../model/worldboss/WorldBoss";
 import { transaction, type Executor, type Id } from "../../model/queryBuilder";
 import { canonicalPositiveInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
 import { optionalText } from "../../util/optionalText";
-import { isCalendarDate, taipeiDate, weekdayOf } from "../../util/taipeiDate";
+import { addDays, isCalendarDate, taipeiDate } from "../../util/taipeiDate";
 import { RAID_CAST } from "./raidCast";
 import { PUZZLES, type Puzzle } from "./raidRules";
+import { scoutOf } from "./raidScouts";
 import {
+  countedDaysOf,
   datesOf,
+  defaultEndOf,
   drawPuzzles,
   drawTrial,
-  FINAL_POSITION,
+  finalHpOf,
+  isValidEnd,
   MAX_FEATURED,
-  maxHpOf,
   positionOfDay,
   type Random,
 } from "./raidSchedule";
 import { solve } from "./raidSolver";
 import { RAID_FINAL_HP, RAID_SCOUT_HP } from "./worldBossConfig";
 
-const FRIDAY = 5;
-/** 本期排名取每人最好的幾天 */
-const COUNTED_DAYS = 7;
+/** 開打前幾天開始預告 */
+const PREVIEW_DAYS = 3;
 
 /** What an admin sends. Every field is validated here, not assumed. */
 export interface RaidEventInput {
   name?: unknown;
   announcement?: unknown;
-  /** YYYY-MM-DD, a Friday */
+  /** YYYY-MM-DD, today at the earliest: that opens it at once */
   start_date?: unknown;
+  /** YYYY-MM-DD, a Sunday. Left out, the first one after a full week. */
+  end_date?: unknown;
   /** 大王 */
   boss_id?: unknown;
   /** 本期新角色 */
@@ -52,8 +57,22 @@ export interface BossStatus {
   defeatedAt: Date | null;
 }
 
+export interface EventSummary {
+  id: Id;
+  name: string;
+  announcement: string | null;
+  /** YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
+}
+
 export interface RaidToday {
   eventId: Id;
+  event: EventSummary;
+  /** 第幾天，從 1 開始 */
+  dayNo: number;
+  bossName: string;
+  bossImage: string | null;
   date: string;
   puzzle: Puzzle;
   trialUnitIds: number[];
@@ -68,6 +87,15 @@ export interface RaidEventServiceOptions {
 export interface RaidEventService {
   createEvent: (input: RaidEventInput) => Promise<number>;
   getToday: () => Promise<RaidToday | null>;
+  cancelEvent: (id: Id) => Promise<void>;
+  getUpcoming: () => Promise<(EventSummary & { bossName: string }) | null>;
+  getLatest: () => Promise<EventSummary | null>;
+  listEvents: () => Promise<AdminEvent[]>;
+}
+
+export interface AdminEvent extends EventSummary {
+  bossName: string;
+  status: "scheduled" | "active" | "ended";
 }
 
 function fail(code: string): Error & { code: string } {
@@ -106,6 +134,16 @@ async function bossIdOf(value: unknown): Promise<string> {
   return id;
 }
 
+function summaryOf(event: RaidEventRow): EventSummary {
+  return {
+    id: event.id,
+    name: event.name,
+    announcement: event.announcement,
+    startDate: event.start_date,
+    endDate: event.end_date,
+  };
+}
+
 /** The puzzle a stored day holds. Throws when the row names one the rules do not know. */
 export function puzzleOf(stored: StoredPuzzle): Puzzle {
   const puzzle = PUZZLES.find(
@@ -116,12 +154,22 @@ export function puzzleOf(stored: StoredPuzzle): Puzzle {
   return puzzle;
 }
 
+/** 王的名字與圖；小王看當天的題目 */
+export async function faceOf(
+  boss: RaidBossRow,
+  puzzle: Puzzle
+): Promise<{ name: string; image: string | null }> {
+  if (boss.world_boss_id === null) return scoutOf(puzzle);
+  const catalog = await WorldBoss.list();
+  return catalog.find(({ id }) => String(id) === String(boss.world_boss_id)) ?? scoutOf(puzzle);
+}
+
 export async function bossStatus(boss: RaidBossRow, trx?: Executor): Promise<BossStatus> {
-  const isFinal = boss.position === FINAL_POSITION;
-  const defeatedScouts = isFinal
-    ? await RaidBoss.countDefeatedBefore(boss.event_id, boss.position, trx)
-    : 0;
-  const maxHp = maxHpOf(boss.position, Number(boss.base_hp), defeatedScouts);
+  const isFinal = boss.world_boss_id !== null;
+  const baseHp = Number(boss.base_hp);
+  const maxHp = isFinal
+    ? finalHpOf(baseHp, await RaidBoss.countDefeatedBefore(boss.event_id, boss.position, trx))
+    : baseHp;
   return {
     position: boss.position,
     isFinal,
@@ -150,7 +198,7 @@ export function createRaidEventService({
   random = Math.random,
 }: RaidEventServiceOptions = {}): RaidEventService {
   /**
-   * Sets up an event: its bosses and, for each of its ten days, the puzzle, the trial characters
+   * Sets up an event: its bosses and, for each of its days, the puzzle, the trial characters
    * and the best possible answer. The puzzles stay secret until their day: no caller may show
    * more than `getToday` returns.
    * @returns the new event id
@@ -158,20 +206,20 @@ export function createRaidEventService({
   async function createEvent(input: RaidEventInput): Promise<number> {
     const name = nameOf(input.name);
     const startDate = input.start_date;
-    if (
-      !isCalendarDate(startDate) ||
-      weekdayOf(startDate) !== FRIDAY ||
-      startDate <= taipeiDate(clock())
-    ) {
+    if (!isCalendarDate(startDate) || startDate < taipeiDate(clock())) {
       throw fail("INVALID_START_DATE");
+    }
+    const endDate = input.end_date ?? defaultEndOf(startDate);
+    if (!isCalendarDate(endDate) || !isValidEnd(startDate, endDate)) {
+      throw fail("INVALID_END_DATE");
     }
     const featured = featuredOf(input.featured_unit_ids);
     const worldBossId = await bossIdOf(input.boss_id);
-    const dates = datesOf(startDate);
-    const lastDate = dates.at(-1) ?? startDate;
-    if (await RaidDay.existsBetween(startDate, lastDate)) throw fail("EVENT_OVERLAP");
+    const dates = datesOf(startDate, endDate);
+    const finalPosition = positionOfDay(dates.length - 1, dates.length);
+    if (await RaidDay.existsBetween(startDate, endDate)) throw fail("EVENT_OVERLAP");
 
-    const puzzles = drawPuzzles((await RaidDay.listPuzzles()).map(puzzleOf), random);
+    const puzzles = drawPuzzles((await RaidDay.listPuzzles()).map(puzzleOf), dates.length, random);
     const best = await bestDamages(puzzles);
 
     try {
@@ -180,10 +228,11 @@ export function createRaidEventService({
           name,
           announcement: optionalText(input.announcement),
           startDate,
+          endDate,
         });
         const bossIds = new Map<number, number>();
-        for (let position = 1; position <= FINAL_POSITION; position += 1) {
-          const isFinal = position === FINAL_POSITION;
+        for (let position = 1; position <= finalPosition; position += 1) {
+          const isFinal = position === finalPosition;
           const bossId = await RaidBoss.insert(trx, {
             event_id: eventId,
             position,
@@ -194,7 +243,7 @@ export function createRaidEventService({
         }
         for (const [index, date] of dates.entries()) {
           const puzzle = puzzles[index];
-          const bossId = bossIds.get(positionOfDay(index));
+          const bossId = bossIds.get(positionOfDay(index, dates.length));
           const bestDamage = best[index];
           if (!puzzle || bossId === undefined || bestDamage === undefined) {
             throw new Error("the raid schedule is incomplete");
@@ -221,18 +270,71 @@ export function createRaidEventService({
   async function getToday(): Promise<RaidToday | null> {
     const day: RaidDayRow | undefined = await RaidDay.find(taipeiDate(clock()));
     if (!day) return null;
-    const boss = await RaidBoss.find(day.boss_id);
-    if (!boss) throw new Error("raid_day has no boss");
+    const [boss, event] = await Promise.all([
+      RaidBoss.find(day.boss_id),
+      RaidEvent.find(day.event_id),
+    ]);
+    if (!boss || !event) throw new Error("raid_day has no boss or event");
+    const puzzle = puzzleOf(day);
+    const shown = await faceOf(boss, puzzle);
     return {
       eventId: day.event_id,
+      event: summaryOf(event),
+      dayNo: datesOf(event.start_date, day.date).length,
+      bossName: shown.name,
+      bossImage: shown.image,
       date: day.date,
-      puzzle: puzzleOf(day),
+      puzzle,
       trialUnitIds: day.trial_unit_ids,
       boss: await bossStatus(boss),
     };
   }
 
-  return { createEvent, getToday };
+  /** Takes back an event nobody can have played yet. One that has started stays. */
+  async function cancelEvent(id: Id): Promise<void> {
+    await transaction(async trx => {
+      const event = await RaidEvent.findForUpdate(id, trx);
+      if (!event) throw fail("EVENT_NOT_FOUND");
+      if (event.start_date <= taipeiDate(clock())) throw fail("EVENT_STARTED");
+      await RaidDay.removeByEvent(trx, id);
+      await RaidBoss.removeByEvent(trx, id);
+      await RaidEvent.markCancelled(trx, id, clock());
+    });
+  }
+
+  async function listEvents(): Promise<AdminEvent[]> {
+    const today = taipeiDate(clock());
+    const events = await RaidEvent.listWithFinalBoss();
+    return events.map(event => {
+      const summary = summaryOf(event);
+      let status: AdminEvent["status"] = "active";
+      if (summary.startDate > today) status = "scheduled";
+      else if (summary.endDate < today) status = "ended";
+      return { ...summary, bossName: event.boss_name, status };
+    });
+  }
+
+  /** 預告期間的下一期：只有主題與大王，不含題目 */
+  async function getUpcoming(): Promise<(EventSummary & { bossName: string }) | null> {
+    const today = taipeiDate(clock());
+    const next = await RaidEvent.findStarting(addDays(today, 1), addDays(today, PREVIEW_DAYS));
+    if (!next) return null;
+    const found = (await RaidEvent.listWithFinalBoss()).find(({ id }) => id === next.id);
+    return { ...summaryOf(next), bossName: found?.boss_name ?? "" };
+  }
+
+  /** 進行中或剛結束的那一期 */
+  async function getLatest(): Promise<EventSummary | null> {
+    const event = await RaidEvent.findLatestStartedBy(taipeiDate(clock()));
+    return event ? summaryOf(event) : null;
+  }
+
+  return { createEvent, getToday, cancelEvent, getUpcoming, getLatest, listEvents };
+}
+
+/** 可以設為本期新角色的角色 */
+export function listCast(): { unitId: number; name: string }[] {
+  return RAID_CAST.map(({ unitId, name }) => ({ unitId, name }));
 }
 
 export async function getDailyRanking(
@@ -246,9 +348,14 @@ export async function getDailyRanking(
 export async function getEventRanking(
   board: Board,
   eventId: Id,
-  limit: number
+  limit: number,
+  trx?: Executor
 ): Promise<BoardRow[]> {
-  return await RaidDailyResult.eventRanking(board, eventId, { days: COUNTED_DAYS, limit });
+  const event = await RaidEvent.find(eventId, trx);
+  if (!event) return [];
+  const days = countedDaysOf(event.start_date, event.end_date);
+  return await RaidDailyResult.eventRanking(board, eventId, { days, limit }, trx);
 }
 
-export const { createEvent, getToday } = createRaidEventService();
+export const { createEvent, getToday, cancelEvent, getUpcoming, getLatest, listEvents } =
+  createRaidEventService();

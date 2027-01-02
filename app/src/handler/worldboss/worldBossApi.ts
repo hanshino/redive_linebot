@@ -19,6 +19,12 @@ const BAD_REQUEST_CODES: ReadonlySet<unknown> = new Set([
   "INVALID_ATTACK_TYPE",
   "INVALID_GROUP_ID",
   "INVALID_USER",
+  "INVALID_BOARD",
+  "INVALID_TEAM",
+  "INVALID_START_DATE",
+  "INVALID_END_DATE",
+  "INVALID_BOSS",
+  "INVALID_FEATURED_UNITS",
 ]);
 // Board-state conflicts: the client's view is stale, so the fix is always "refresh".
 const CONFLICT_CODES: ReadonlySet<unknown> = new Set([
@@ -31,8 +37,15 @@ const CONFLICT_CODES: ReadonlySet<unknown> = new Set([
   "NO_ACTIVE_SEASON",
   "SEASON_ENDED",
   "NO_ACTIVE_ROUND",
+  "RAID_CLOSED",
+  "RAID_DAY_CHANGED",
+  "NO_STRIKES_LEFT",
+  "CHARACTER_USED",
+  "CHARACTER_NOT_OWNED",
+  "EVENT_OVERLAP",
+  "EVENT_STARTED",
 ]);
-const NOT_FOUND_CODES: ReadonlySet<unknown> = new Set(["SEASON_NOT_FOUND"]);
+const NOT_FOUND_CODES: ReadonlySet<unknown> = new Set(["SEASON_NOT_FOUND", "EVENT_NOT_FOUND"]);
 // Understood, well-formed, but not actionable right now — refreshing will not help.
 const UNPROCESSABLE_CODES: ReadonlySet<unknown> = new Set([
   "NO_WORLD_BOSS",

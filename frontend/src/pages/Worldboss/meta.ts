@@ -1,63 +1,97 @@
-import type { WorldBossRound } from "@/types/api";
+import type { Bonus, Character, Fighter, Move, Strike, Team, Trait, Weakness } from "./raidRules";
+import { ANSWERS, powerOf, strike, type Puzzle } from "./raidRules";
+import type { RaidRosterEntry } from "@/types/api";
 
-// 世界王用到的小工具：BIGINT 字串的格式化、血量百分比、職業、錯誤文案。
+// 世界王的用詞、頭像與試算。規則本身在 raidRules.ts（後端同一份的複本）。
 
-/** 十進位字串（可能超過 2^53）加千分位，不經過 Number。 */
-export function fmt(value: string | number | null | undefined) {
-  if (value === null || value === undefined) return "0";
-  const s = String(value);
-  if (!/^\d+$/.test(s)) return s;
-  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-}
-
-/** 剩餘血量百分比（0–100，一位小數），用 BigInt 算 */
-export function hpPercent(round: Pick<WorldBossRound, "current_hp" | "max_hp">) {
-  try {
-    const max = BigInt(round.max_hp);
-    if (max <= 0n) return 0;
-    return Number((BigInt(round.current_hp) * 1000n) / max) / 10;
-  } catch {
-    return 0;
-  }
-}
-
-export const isCleared = (r: WorldBossRound) => Boolean(r.cleared_at) || r.current_hp === "0";
-
-/** 職業名＋攻擊後留下的效果（後端 WorldBossRoundEffect.EFFECT_BY_JOB） */
-export const JOBS: Record<string, { name: string; leaves: string | null }> = {
-  adventurer: { name: "冒險者", leaves: "出手後留下鼓舞旗，下一位接到的人和你都加分" },
-  swordman: { name: "劍士", leaves: null },
-  mage: { name: "法師", leaves: "出手後留下封印，下一位出手時引爆多打一段傷害，你也拿分" },
-  thief: { name: "盜賊", leaves: null },
+export const WEAKNESS: Record<Weakness, string> = {
+  magic: "魔法",
+  physical: "物理",
+  front: "前衛",
+};
+export const MOVE: Record<Move, string> = { smash: "重擊", shield: "護盾", charge: "蓄力" };
+export const TRAIT: Record<Trait, string> = {
+  guard: "守護",
+  break: "破盾",
+  interrupt: "打斷",
+  opener: "先鋒",
+  finisher: "壓軸",
+  linker: "牽線",
+  loner: "獨行",
+  resonance: "共鳴",
+};
+export const TRAIT_HELP: [Trait, string][] = [
+  ["opener", "站 1 號位，自己 +40%"],
+  ["finisher", "站 3 號位，自己 +40%"],
+  ["linker", "自己有同公會隊友時，全隊公會加成加倍"],
+  ["loner", "隊裡沒有同公會，自己 +30%"],
+  ["resonance", "三隻都是物理或都是魔法，自己 +30%"],
+  ["guard", "擋重擊"],
+  ["break", "擋護盾"],
+  ["interrupt", "擋蓄力"],
+];
+export const BONUS: Record<Bonus, string> = {
+  weakness: "弱點",
+  link: "公會",
+  opener: "先鋒",
+  finisher: "壓軸",
+  loner: "獨行",
+  resonance: "共鳴",
 };
 
-export const EFFECT_NAME = { banner: "鼓舞旗", seal: "封印" } as const;
-
-export const ATTACK_ERRORS: Record<string, string> = {
-  ATTACK_COOLDOWN: "出手太快了，等幾秒再來",
-  DAILY_LIMIT_EXCEEDED: "今天的體力用完了，明天再來",
-  ROUND_CLEARED: "這隻王剛被擊破，戰況已更新",
-  ROUND_STALE: "這一輪已經結束，戰況已更新",
-  SEASON_ENDED: "賽季已經結束",
-  NO_ACTIVE_SEASON: "目前沒有進行中的賽季",
-  NO_ACTIVE_ROUND: "目前沒有可以打的王",
+export const STRIKE_ERRORS: Record<string, string> = {
+  RAID_DAY_CHANGED: "已經換日了，題目也換了，重新排一隊吧",
+  RAID_CLOSED: "這一期已經結束了",
+  NO_STRIKES_LEFT: "今天的三刀都出完了",
+  CHARACTER_USED: "有角色今天已經出戰過，換一隻吧",
+  CHARACTER_NOT_OWNED: "有角色已經不在你手上，換一隻吧",
 };
 
-/** 結束時間 → 「還剩 2 天 5 小時」 */
-export function timeLeft(endIso: string, now: number) {
-  const ms = new Date(endIso).getTime() - now;
-  if (!Number.isFinite(ms)) return "";
-  if (ms <= 0) return "已結束";
-  const h = Math.floor(ms / 3_600_000);
-  if (h >= 24) return `還剩 ${Math.floor(h / 24)} 天 ${h % 24} 小時`;
-  if (h >= 1) return `還剩 ${h} 小時`;
-  return `還剩 ${Math.max(1, Math.ceil(ms / 60_000))} 分鐘`;
+export const whole = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** 惠理子沒有 3 星頭像 */
+const HEAD_EXCEPTIONS: Record<number, number> = { 102701: 102711 };
+export const headOf = (unitId: number) =>
+  `https://chieru.hanshino.dev/assets/units/head/${HEAD_EXCEPTIONS[unitId] ?? unitId + 30}.png`;
+
+/** 三個號位，null 是還沒放 */
+export type Slots = (number | null)[];
+export const EMPTY: Slots = [null, null, null];
+export type Roster = Map<number, RaidRosterEntry>;
+
+export const fighterOf = (entry: RaidRosterEntry): Fighter => ({
+  character: entry,
+  power: powerOf(entry.star),
+});
+
+// 空號位：不同類型也沒有特質，不會觸發或湊成任何加成
+const blank = (slot: number): Fighter => ({
+  character: {
+    unitId: -1 - slot,
+    name: "",
+    attackType: "none" as Character["attackType"],
+    position: "none" as Character["position"],
+    guild: null,
+    attack: 0,
+    trait: "none" as Trait,
+  },
+  power: 1,
+});
+
+/** 照目前的排法試算，空著的號位不算 */
+export function preview(slots: Slots, roster: Roster, puzzle: Puzzle): Strike {
+  const team = slots.map((id, slot) => {
+    const entry = id === null ? undefined : roster.get(id);
+    return entry ? fighterOf(entry) : blank(slot);
+  });
+  return strike(team as unknown as Team, puzzle);
 }
 
-/** 名次落在哪一段獎勵 */
-export function tierOf<T extends { minRank: number; maxRank: number }>(tiers: T[], rank: number) {
-  return tiers.find(t => rank >= t.minRank && rank <= t.maxRank) ?? null;
+/** 這隻角色的特質在這個號位有沒有作用 */
+export function works(entry: RaidRosterEntry, slot: number, result: Strike, puzzle: Puzzle) {
+  const { trait } = entry;
+  const bonuses = result.hits[slot].bonuses;
+  if (trait === ANSWERS[puzzle.move]) return slot <= puzzle.slot;
+  if (trait === "linker") return bonuses.includes("link");
+  return (bonuses as string[]).includes(trait);
 }
-
-export const rankLabel = (t: { minRank: number; maxRank: number }) =>
-  t.minRank === t.maxRank ? `第 ${t.minRank} 名` : `第 ${t.minRank}–${t.maxRank} 名`;

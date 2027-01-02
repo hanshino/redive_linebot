@@ -1,11 +1,11 @@
 import { RAID_CAST } from "../raidCast";
-import { PUZZLES, strike, type Fighter, type Puzzle, type Team } from "../raidRules";
-import { recommend, solve, type Lineup } from "../raidSolver";
+import { PUZZLES, recommend, strike, type Fighter, type Puzzle, type Team } from "../raidRules";
+import { solve } from "../raidSolver";
 
 const cast: Fighter[] = RAID_CAST.map(character => ({ character, power: 1 }));
-const damageOf = (lineup: Lineup, puzzle: Puzzle): number =>
+const damageOf = (lineup: readonly Team[], puzzle: Puzzle): number =>
   lineup.reduce((sum, team) => sum + strike(team, puzzle).damage, 0);
-const idsOf = (lineup: Lineup): number[] =>
+const idsOf = (lineup: readonly Team[]): number[] =>
   lineup.flatMap(team => team.map(({ character }) => character.unitId));
 
 function puzzleAt(index: number): Puzzle {
