@@ -46,7 +46,10 @@ import { router as InventoryRouter } from "./inventory/inventoryRouter";
 import { router as PublicMarketRouter } from "./market/publicMarketRouter";
 import { router as RaceRouter } from "./race/raceRouter";
 import { router as SponsorshipRouter } from "./subscription/sponsorshipRouter";
-import { publicRouter as PublicWorldBossRouter } from "./worldboss/worldBossRouter";
+import {
+  publicRouter as PublicWorldBossRouter,
+  raidRouter as RaidRouter,
+} from "./worldboss/worldBossRouter";
 
 export const router = Router();
 
@@ -56,6 +59,7 @@ router.use(SponsorshipRouter);
 router.use(InventoryRouter);
 router.use(ImgurRouter);
 router.use("/world-boss", verifyToken, PublicWorldBossRouter);
+router.use("/raid", verifyToken, RaidRouter);
 router.use("/admin", AdminRouter);
 
 router.use("/god-stone-shop", GodStoneShopRouter);

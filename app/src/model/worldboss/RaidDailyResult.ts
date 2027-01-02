@@ -120,3 +120,16 @@ export async function eventRanking(
     .execute();
   return rows.map(row => ({ user_id: row.user_id, score: Number(row.total) }));
 }
+
+/** Everyone who struck on a day this boss stood. */
+export async function listParticipants(bossId: Id, trx?: Executor | null): Promise<string[]> {
+  const rows = await queryBuilder(trx)
+    .selectFrom("raid_daily_result as r")
+    .innerJoin("raid_day as d", "d.date", "r.date")
+    .select("r.user_id")
+    .distinct()
+    .where("d.boss_id", "=", bossId)
+    .where("r.strikes", ">", 0)
+    .execute();
+  return rows.map(row => row.user_id);
+}

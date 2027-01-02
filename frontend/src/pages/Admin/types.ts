@@ -86,14 +86,14 @@ export interface WorldBoss {
   description: string | null;
 }
 
-export type SeasonStatus = "draft" | "active" | "settled";
-
-export interface WorldBossSeason {
-  id: number;
+/** GET /api/admin/raid-events */
+export interface RaidEvent {
+  id: number | string;
   name: string;
-  status: SeasonStatus;
   announcement: string | null;
-  start_time: string | null;
-  end_time: string;
-  roster: { position: number; world_boss_id: number; name?: string }[];
+  /** YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
+  bossName: string;
+  status: "scheduled" | "active" | "ended";
 }

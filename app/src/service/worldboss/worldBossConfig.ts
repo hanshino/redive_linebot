@@ -42,6 +42,13 @@ export const PER_HIT_EXP = numberAt("per_hit_exp");
 // v3. First guesses for the trial run, to be set from the damage it really sees.
 export const RAID_SCOUT_HP = numberAt("raid_scout_hp");
 export const RAID_FINAL_HP = numberAt("raid_final_hp");
+/** 打倒王的獎勵，當天（大王是決戰三天內）出過刀的人都有 */
+export const RAID_SCOUT_REWARD = numberAt("raid_scout_reward");
+export const RAID_FINAL_REWARD = numberAt("raid_final_reward");
+/** 自動開期輪替的大王（world_boss.id）；空的就是不自動開期 */
+export const RAID_AUTO_BOSS_IDS: readonly number[] = config
+  .get<unknown[]>("worldboss.raid_auto_boss_ids")
+  .map(id => numberOf(id, "raid_auto_boss_ids"));
 
 export const HP_TIERS: readonly HpTier[] = listOf("hp_tiers").map(tier => ({
   from_round: numberOf(tier["from_round"], "hp_tiers.from_round"),

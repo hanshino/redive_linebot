@@ -6,18 +6,21 @@ import * as RaidDailyResult from "../../model/worldboss/RaidDailyResult";
 import * as RaidDay from "../../model/worldboss/RaidDay";
 import type { RaidDayRow, StoredPuzzle } from "../../model/worldboss/RaidDay";
 import * as RaidEvent from "../../model/worldboss/RaidEvent";
+import type { RaidEventRow } from "../../model/worldboss/RaidEvent";
 import * as WorldBoss from "../../model/worldboss/WorldBoss";
 import { transaction, type Executor, type Id } from "../../model/queryBuilder";
 import { canonicalPositiveInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
 import { optionalText } from "../../util/optionalText";
-import { isCalendarDate, taipeiDate, weekdayOf } from "../../util/taipeiDate";
+import { addDays, isCalendarDate, taipeiDate, weekdayOf } from "../../util/taipeiDate";
 import { RAID_CAST } from "./raidCast";
 import { PUZZLES, type Puzzle } from "./raidRules";
+import { scoutName } from "./raidScouts";
 import {
   datesOf,
   drawPuzzles,
   drawTrial,
+  EVENT_DAYS,
   FINAL_POSITION,
   MAX_FEATURED,
   maxHpOf,
@@ -29,7 +32,9 @@ import { RAID_FINAL_HP, RAID_SCOUT_HP } from "./worldBossConfig";
 
 const FRIDAY = 5;
 /** 本期排名取每人最好的幾天 */
-const COUNTED_DAYS = 7;
+export const COUNTED_DAYS = 7;
+/** 開打前幾天開始預告 */
+const PREVIEW_DAYS = 3;
 
 /** What an admin sends. Every field is validated here, not assumed. */
 export interface RaidEventInput {
@@ -52,8 +57,22 @@ export interface BossStatus {
   defeatedAt: Date | null;
 }
 
+export interface EventSummary {
+  id: Id;
+  name: string;
+  announcement: string | null;
+  /** YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
+}
+
 export interface RaidToday {
   eventId: Id;
+  event: EventSummary;
+  /** 第幾天，從 1 開始 */
+  dayNo: number;
+  bossName: string;
+  bossImage: string | null;
   date: string;
   puzzle: Puzzle;
   trialUnitIds: number[];
@@ -68,6 +87,15 @@ export interface RaidEventServiceOptions {
 export interface RaidEventService {
   createEvent: (input: RaidEventInput) => Promise<number>;
   getToday: () => Promise<RaidToday | null>;
+  cancelEvent: (id: Id) => Promise<void>;
+  getUpcoming: () => Promise<(EventSummary & { bossName: string }) | null>;
+  getLatest: () => Promise<EventSummary | null>;
+  listEvents: () => Promise<AdminEvent[]>;
+}
+
+export interface AdminEvent extends EventSummary {
+  bossName: string;
+  status: "scheduled" | "active" | "ended";
 }
 
 function fail(code: string): Error & { code: string } {
@@ -104,6 +132,16 @@ async function bossIdOf(value: unknown): Promise<string> {
   const bosses = await WorldBoss.list();
   if (!bosses.some(boss => String(boss.id) === id)) throw fail("INVALID_BOSS");
   return id;
+}
+
+function summaryOf(event: RaidEventRow): EventSummary {
+  return {
+    id: event.id,
+    name: event.name,
+    announcement: event.announcement,
+    startDate: event.start_date,
+    endDate: addDays(event.start_date, EVENT_DAYS - 1),
+  };
 }
 
 /** The puzzle a stored day holds. Throws when the row names one the rules do not know. */
@@ -221,18 +259,72 @@ export function createRaidEventService({
   async function getToday(): Promise<RaidToday | null> {
     const day: RaidDayRow | undefined = await RaidDay.find(taipeiDate(clock()));
     if (!day) return null;
-    const boss = await RaidBoss.find(day.boss_id);
-    if (!boss) throw new Error("raid_day has no boss");
+    const [boss, event, catalog] = await Promise.all([
+      RaidBoss.find(day.boss_id),
+      RaidEvent.find(day.event_id),
+      WorldBoss.list(),
+    ]);
+    if (!boss || !event) throw new Error("raid_day has no boss or event");
+    const puzzle = puzzleOf(day);
+    const final = catalog.find(({ id }) => String(id) === String(boss.world_boss_id));
     return {
       eventId: day.event_id,
+      event: summaryOf(event),
+      dayNo: datesOf(event.start_date).indexOf(day.date) + 1,
+      bossName: final?.name ?? scoutName(puzzle),
+      bossImage: final?.image ?? null,
       date: day.date,
-      puzzle: puzzleOf(day),
+      puzzle,
       trialUnitIds: day.trial_unit_ids,
       boss: await bossStatus(boss),
     };
   }
 
-  return { createEvent, getToday };
+  /** Takes back an event nobody can have played yet. One that has started stays. */
+  async function cancelEvent(id: Id): Promise<void> {
+    await transaction(async trx => {
+      const event = await RaidEvent.findForUpdate(id, trx);
+      if (!event) throw fail("EVENT_NOT_FOUND");
+      if (event.start_date <= taipeiDate(clock())) throw fail("EVENT_STARTED");
+      await RaidDay.removeByEvent(trx, id);
+      await RaidBoss.removeByEvent(trx, id);
+      await RaidEvent.markCancelled(trx, id, clock());
+    });
+  }
+
+  async function listEvents(): Promise<AdminEvent[]> {
+    const today = taipeiDate(clock());
+    const events = await RaidEvent.listWithFinalBoss();
+    return events.map(event => {
+      const summary = summaryOf(event);
+      let status: AdminEvent["status"] = "active";
+      if (summary.startDate > today) status = "scheduled";
+      else if (summary.endDate < today) status = "ended";
+      return { ...summary, bossName: event.boss_name, status };
+    });
+  }
+
+  /** 預告期間的下一期：只有主題與大王，不含題目 */
+  async function getUpcoming(): Promise<(EventSummary & { bossName: string }) | null> {
+    const today = taipeiDate(clock());
+    const next = await RaidEvent.findStarting(addDays(today, 1), addDays(today, PREVIEW_DAYS));
+    if (!next) return null;
+    const found = (await RaidEvent.listWithFinalBoss()).find(({ id }) => id === next.id);
+    return { ...summaryOf(next), bossName: found?.boss_name ?? "" };
+  }
+
+  /** 進行中或剛結束的那一期 */
+  async function getLatest(): Promise<EventSummary | null> {
+    const event = await RaidEvent.findLatestStartedBy(taipeiDate(clock()));
+    return event ? summaryOf(event) : null;
+  }
+
+  return { createEvent, getToday, cancelEvent, getUpcoming, getLatest, listEvents };
+}
+
+/** 可以設為本期新角色的角色 */
+export function listCast(): { unitId: number; name: string }[] {
+  return RAID_CAST.map(({ unitId, name }) => ({ unitId, name }));
 }
 
 export async function getDailyRanking(
@@ -251,4 +343,5 @@ export async function getEventRanking(
   return await RaidDailyResult.eventRanking(board, eventId, { days: COUNTED_DAYS, limit });
 }
 
-export const { createEvent, getToday } = createRaidEventService();
+export const { createEvent, getToday, cancelEvent, getUpcoming, getLatest, listEvents } =
+  createRaidEventService();

@@ -368,11 +368,11 @@ describe("World Boss admin season handlers", () => {
   });
 
   it.each([
-    [{ name: "", end_time: "2027-01-01T00:00:00.000Z" }, "INVALID_NAME"],
+    [{ name: "", end_time: "2098-01-01T00:00:00.000Z" }, "INVALID_NAME"],
     [{ name: "S", end_time: "not-a-date" }, "INVALID_END_TIME"],
     [{ name: "S", end_time: "2026-01-01T00:00:00.000Z" }, "INVALID_END_TIME"],
-    [{ name: "S", end_time: "2027-01-01" }, "INVALID_END_TIME"],
-    [{ name: "S", end_time: "2027-02-31T00:00:00.000Z" }, "INVALID_END_TIME"],
+    [{ name: "S", end_time: "2098-01-01" }, "INVALID_END_TIME"],
+    [{ name: "S", end_time: "2098-02-31T00:00:00.000Z" }, "INVALID_END_TIME"],
   ])("rejects invalid season create payload %# before service", async (body, code) => {
     const res = response();
 
@@ -391,7 +391,7 @@ describe("World Boss admin season handlers", () => {
         body: {
           name: "  S3  ",
           announcement: "公告",
-          end_time: "2027-01-01T00:00:00.000Z",
+          end_time: "2098-01-01T00:00:00.000Z",
           boss_ids: ["1", "2", "3", "4", "5"],
           start_time: "2099-01-01T00:00:00.000Z",
         },
@@ -402,7 +402,7 @@ describe("World Boss admin season handlers", () => {
     expect(SeasonService.createSeason).toHaveBeenCalledWith({
       name: "S3",
       announcement: "公告",
-      end_time: new Date("2027-01-01T00:00:00.000Z"),
+      end_time: new Date("2098-01-01T00:00:00.000Z"),
       boss_ids: ["1", "2", "3", "4", "5"],
     });
     expect(res.status).toHaveBeenCalledWith(201);
@@ -411,8 +411,8 @@ describe("World Boss admin season handlers", () => {
 
   it.each([
     [{ end_time: "invalid" }, "INVALID_END_TIME"],
-    [{ end_time: "2027-01-01" }, "INVALID_END_TIME"],
-    [{ end_time: "2027-02-31T00:00:00.000Z" }, "INVALID_END_TIME"],
+    [{ end_time: "2098-01-01" }, "INVALID_END_TIME"],
+    [{ end_time: "2098-02-31T00:00:00.000Z" }, "INVALID_END_TIME"],
   ])("rejects invalid season update payload %# before service", async (body, code) => {
     const res = response();
 
@@ -1477,6 +1477,10 @@ describe("World Boss router auth wiring", () => {
       { path: "/world-boss-seasons/:id", methods: ["put"] },
       { path: "/world-boss-seasons/:id", methods: ["delete"] },
       { path: "/world-boss-seasons/:id/open", methods: ["post"] },
+      { path: "/raid-events", methods: ["get"] },
+      { path: "/raid-cast", methods: ["get"] },
+      { path: "/raid-events", methods: ["post"] },
+      { path: "/raid-events/:id", methods: ["delete"] },
     ]);
     expect(publicRoutes).toEqual([
       { path: "/status", methods: ["get"] },

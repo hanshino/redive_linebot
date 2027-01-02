@@ -1,4 +1,6 @@
 // 世界王 v3 一刀的規則（docs/plans/worldboss-v3.md）。純計算：同樣的隊伍、順序與題目，傷害一定相同。
+// frontend/src/pages/Worldboss/raidRules.ts 是這個檔案的複本，讓選角畫面能即時標示加成。
+// 改這裡之後要重新複製；raidRules.test.ts 會檢查兩份相同。
 
 export type AttackType = "physical" | "magic";
 export type Position = "front" | "middle" | "back";
@@ -81,7 +83,8 @@ const STRUCK_MULTIPLIER = 0.5;
 /** 顯示與計分用的倍率，讓傷害是好看的整數 */
 const DAMAGE_SCALE = 100;
 
-const ANSWERS: Readonly<Record<Move, Trait>> = {
+/** 各招式由哪個特質擋下 */
+export const ANSWERS: Readonly<Record<Move, Trait>> = {
   smash: "guard",
   shield: "break",
   charge: "interrupt",
@@ -159,4 +162,36 @@ export function strike(team: Team, puzzle: Puzzle): Strike {
   });
 
   return { damage: hits.reduce((sum, hit) => sum + hit.damage, 0), hits, blocked };
+}
+
+const SLOT_ORDER: Partial<Record<Trait, number>> = { opener: -1, finisher: 1 };
+
+/** 一隻角色在這一題的強弱，不看特質與隊友 */
+export function strengthOf({ character, power }: Fighter, puzzle: Puzzle): number {
+  return character.attack * power * (1 + (isWeak(character, puzzle.weakness) ? WEAKNESS_BONUS : 0));
+}
+
+/**
+ * 一鍵推薦：今天最強的角色，強弱平均分給剩下的幾刀，先鋒排前、壓軸排後。故意不管招式與連攜，
+ * 那是留給玩家自己解的部分。角色不夠時為 null。
+ */
+export function recommend(
+  fighters: readonly Fighter[],
+  puzzle: Puzzle,
+  strikes = 3
+): Team[] | null {
+  const order = ({ character }: Fighter): number => SLOT_ORDER[character.trait] ?? 0;
+  const ranked = [...fighters].sort(
+    (left, right) => strengthOf(right, puzzle) - strengthOf(left, puzzle)
+  );
+  const teams: Team[] = [];
+  for (let index = 0; index < strikes; index += 1) {
+    const first = ranked[index];
+    const second = ranked[2 * strikes - 1 - index];
+    const third = ranked[2 * strikes + index];
+    if (!first || !second || !third) return null;
+    const team: [Fighter, Fighter, Fighter] = [first, second, third];
+    teams.push(team.sort((left, right) => order(left) - order(right)));
+  }
+  return teams;
 }

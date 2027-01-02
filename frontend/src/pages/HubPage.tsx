@@ -14,7 +14,7 @@ import type {
   MarketSummary,
   RaceDetail,
   TodayPayload,
-  WorldBossStatus,
+  RaidState,
 } from "@/types/api";
 
 type SectionHub = Exclude<HubKey, "home" | "rankings">;
@@ -113,18 +113,18 @@ function useHubLive(hubKey: SectionHub, loggedIn: boolean) {
       })
       .catch(() => {});
     if (loggedIn)
-      get<WorldBossStatus>("/api/world-boss/status")
-        .then(s =>
-          // ended：已過結束時間、還在結算，不是休季
+      get<RaidState>("/api/raid")
+        .then(({ today, me, upcoming }) => {
+          const left = 3 - (me?.strikes.length ?? 0);
           put(
             "/worldboss",
-            !s
-              ? "現在休季中"
-              : s.ended
-                ? `${s.season.name}結算中`
-                : `${s.season.name}，第 ${s.cycleNo} 輪`
-          )
-        )
+            today
+              ? `${today.bossName}，${left > 0 ? `今天還有 ${left} 刀` : "今天出完了"}`
+              : upcoming
+                ? `${upcoming.name}即將開打`
+                : "現在休息中"
+          );
+        })
         .catch(() => {});
     return () => {
       alive = false;

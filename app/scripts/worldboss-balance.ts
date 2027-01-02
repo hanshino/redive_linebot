@@ -4,12 +4,14 @@ import { RAID_CAST } from "../src/service/worldboss/raidCast";
 import {
   powerOf,
   PUZZLES,
+  recommend,
   strike,
   type Fighter,
   type Puzzle,
+  type Team,
   type Trait,
 } from "../src/service/worldboss/raidRules";
-import { bestLineup, recommend, solve, type Lineup } from "../src/service/worldboss/raidSolver";
+import { bestLineup, solve } from "../src/service/worldboss/raidSolver";
 
 const TRIALS = 9;
 const ROSTER_SIZES = [0, 5, 12, 20, 40];
@@ -32,7 +34,7 @@ function shuffle<T>(items: readonly T[]): T[] {
 const mean = (values: number[]): number =>
   values.reduce((sum, value) => sum + value, 0) / values.length;
 const percent = (value: number): string => `${(value * 100).toFixed(1)}%`;
-const damageOf = (lineup: Lineup, puzzle: Puzzle): number =>
+const damageOf = (lineup: readonly Team[], puzzle: Puzzle): number =>
   lineup.reduce((sum, team) => sum + strike(team, puzzle).damage, 0);
 function known<T>(value: T | null | undefined): T {
   if (value === null || value === undefined) throw new Error("the cast is too small");
@@ -41,7 +43,7 @@ function known<T>(value: T | null | undefined): T {
 
 const cast: Fighter[] = RAID_CAST.map(character => ({ character, power: 1 }));
 const days = PUZZLES.map(puzzle => ({ puzzle, best: known(solve(cast, puzzle)) }));
-const share = (lineupFor: (puzzle: Puzzle) => Lineup): number[] =>
+const share = (lineupFor: (puzzle: Puzzle) => readonly Team[]): number[] =>
   days.map(({ puzzle, best }) => damageOf(lineupFor(puzzle), puzzle) / best.total);
 
 const fixed = known(

@@ -82,12 +82,7 @@ export function buildItems(t: TodayPayload, now: Date): TicketItem[] {
         key: "boss",
         tone: "todo",
         label: "世界王出刀",
-        sub: [
-          b.round != null && `第 ${b.round} 輪`,
-          b.hpPercent != null && `全服剩 ${b.hpPercent}%`,
-        ]
-          .filter(Boolean)
-          .join("，"),
+        sub: b.bossName != null ? `${b.bossName}，血量剩 ${b.hpPercent}%` : undefined,
         value: `剩 ${b.remainingAttacks} 刀`,
         action: { kind: "link", to: "/worldboss" },
       });

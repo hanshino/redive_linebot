@@ -20,11 +20,10 @@ import * as SigninModule from "../SigninService";
 import type { SigninCalendar } from "../SigninService";
 import * as StoneLedgerServiceModule from "../../stone/StoneLedgerService";
 import * as TodayService from "../TodayService";
-import * as WorldBossAttackModule from "../../worldboss/WorldBossAttackService";
-import type { Loadout } from "../../worldboss/WorldBossAttackService";
-import * as WorldBossBattleModule from "../../worldboss/WorldBossBattleService";
-import * as WorldBossSeasonModule from "../../worldboss/WorldBossSeasonService";
-import type { BattleStatus } from "../../worldboss/WorldBossSeasonService";
+import * as RaidEventModule from "../../worldboss/RaidEventService";
+import type { RaidToday } from "../../worldboss/RaidEventService";
+import * as RaidStrikeModule from "../../worldboss/RaidStrikeService";
+import type { PlayerDay } from "../../worldboss/RaidStrikeService";
 import * as XpHistoryModule from "../../chatlevel/XpHistoryService";
 
 type XpSummary = Awaited<ReturnType<typeof XpHistoryModule.buildSummary>>;
@@ -37,9 +36,11 @@ jest.mock("../SigninService", () => ({ getCalendar: jest.fn() }));
 jest.mock("../../chatlevel/PrestigeService", () => ({ getPrestigeStatus: jest.fn() }));
 jest.mock("../../chatlevel/XpHistoryService", () => ({ buildSummary: jest.fn() }));
 jest.mock("../../chatlevel/ChatWeatherService", () => ({ getTodayStatus: jest.fn() }));
-jest.mock("../../worldboss/WorldBossSeasonService", () => ({ getBattleStatus: jest.fn() }));
-jest.mock("../../worldboss/WorldBossBattleService", () => ({ getRemainingDailyCost: jest.fn() }));
-jest.mock("../../worldboss/WorldBossAttackService", () => ({ getLoadout: jest.fn() }));
+jest.mock("../../worldboss/RaidEventService", () => ({ getToday: jest.fn() }));
+jest.mock("../../worldboss/RaidStrikeService", () => ({
+  DAILY_STRIKES: 3,
+  getPlayerDay: jest.fn(),
+}));
 jest.mock("../../../model/race/Race", () => ({ getActive: jest.fn() }));
 jest.mock("../../../model/race/RaceBet", () => ({ getUserBets: jest.fn() }));
 jest.mock("../../janken/JankenAutoMatchResultService", () => ({
@@ -75,9 +76,8 @@ const SigninService = jest.mocked(SigninModule);
 const PrestigeService = jest.mocked(PrestigeModule);
 const XpHistoryService = jest.mocked(XpHistoryModule);
 const ChatWeatherService = jest.mocked(ChatWeatherModule);
-const WorldBossSeasonService = jest.mocked(WorldBossSeasonModule);
-const WorldBossBattleService = jest.mocked(WorldBossBattleModule);
-const WorldBossAttackService = jest.mocked(WorldBossAttackModule);
+const RaidEventService = jest.mocked(RaidEventModule);
+const RaidStrikeService = jest.mocked(RaidStrikeModule);
 const race = jest.mocked(RaceModule);
 const raceBet = jest.mocked(RaceBetModule);
 const JankenAutoMatchResultService = jest.mocked(JankenAutoMatchResultModule);
@@ -133,28 +133,15 @@ function primeHealthy({ msgCount = 5, category = "debuff" } = {}) {
       purchaseEnabled: true,
     })
   );
-  WorldBossSeasonService.getBattleStatus.mockResolvedValue(
-    partial<BattleStatus>({
-      season: { id: 1, end_time: new Date("2026-12-31T16:00:00Z") },
-      cycleNo: 4,
-      ended: false,
-      rounds: [
-        { name: "A", max_hp: "1000", current_hp: "0", cleared_at: new Date() },
-        { name: "B", max_hp: "1000", current_hp: "250", cleared_at: null },
-      ],
+  RaidEventService.getToday.mockResolvedValue(
+    partial<RaidToday>({
+      event: { endDate: "2027-01-10" },
+      bossName: "鐵鍋龜",
+      boss: { maxHp: 1000, remainingHp: 250 },
     })
   );
-  WorldBossBattleService.getRemainingDailyCost.mockResolvedValue({
-    limit: 100,
-    used: 30,
-    remaining: 70,
-  });
-  WorldBossAttackService.getLoadout.mockResolvedValue(
-    partial<Loadout>({
-      jobKey: "adventurer",
-      level: 3,
-      costs: { standardCost: 10 },
-    })
+  RaidStrikeService.getPlayerDay.mockResolvedValue(
+    partial<PlayerDay>({ strikes: [{ strikeNo: 1 }], roster: [] })
   );
   race.getActive.mockResolvedValue(
     partial<RaceRow>({
@@ -229,11 +216,10 @@ describe("TodayService.build", () => {
     });
     expect(out.worldBoss).toEqual({
       seasonActive: true,
-      remainingAttacks: 7,
-      maxAttacks: 10,
+      remainingAttacks: 2,
+      maxAttacks: 3,
       hpPercent: 25,
-      round: 4,
-      bossName: "B",
+      bossName: "鐵鍋龜",
     });
     expect(out.race).toMatchObject({ id: 7, status: "betting", hasBet: true });
     expect(out.janken).toEqual({ status: "completed", reason: null, won: true, stonesDelta: 85 });
@@ -269,7 +255,8 @@ describe("TodayService.build", () => {
 
   it("returns race null when no race is active and an inactive world boss shape", async () => {
     race.getActive.mockResolvedValue(undefined);
-    WorldBossSeasonService.getBattleStatus.mockResolvedValue(null);
+    RaidEventService.getToday.mockResolvedValue(null);
+    RaidStrikeService.getPlayerDay.mockResolvedValue(null);
 
     const out = await TodayService.build(USER_ID);
 
@@ -279,7 +266,6 @@ describe("TodayService.build", () => {
       remainingAttacks: 0,
       maxAttacks: 0,
       hpPercent: null,
-      round: null,
       bossName: null,
     });
   });

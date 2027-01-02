@@ -1,263 +1,316 @@
-import { useCallback, useEffect, useState } from "react";
-import { FlagIcon } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import ArtSlot from "@/components/ArtSlot";
-import InfoSheet from "@/components/InfoSheet";
 import LoadError from "@/components/LoadError";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import useLiff from "@/context/useLiff";
+import { track } from "@/lib/analytics";
 import api from "@/lib/api";
-import { cn } from "@/lib/utils";
-import type {
-  WorldBossAttackResult,
-  WorldBossLeaderboard,
-  WorldBossMe,
-  WorldBossStatus,
-} from "@/types/api";
-import Board from "./Board";
+import { apiError } from "@/lib/errors";
+import type { RaidOutcome, RaidPlayerDay, RaidState, RaidToday } from "@/types/api";
+import { EMPTY, fighterOf, STRIKE_ERRORS, whole, type Slots } from "./meta";
+import OrderTicket from "./OrderTicket";
+import Picker from "./Picker";
 import Ranking from "./Ranking";
-import Relay from "./Relay";
-import { JOBS, fmt, tierOf, timeLeft } from "./meta";
+import { recommend } from "./raidRules";
+import StrikeShow from "./StrikeShow";
 
-// 世界王：全服一起打的五隻王。左邊是討伐板（選王、出手、看結果），
-// 右邊是這一季的我與排名（名次直接對到獎勵）。所有端點都要登入。
+// 世界王：每天三刀。夜藍舞台上是王與今日點單，排隊在奶油紙面的選角畫面。
+const DAILY_STRIKES = 3;
+const REFRESH_MS = 30_000;
+// 這些錯誤代表畫面已經過期：關掉選角、重新讀取
+const STALE = new Set(["RAID_DAY_CHANGED", "RAID_CLOSED", "NO_STRIKES_LEFT"]);
 
-// 定時重抓；重抓與失敗都保留上一份資料，不閃白
-function useLive<T>(url: string, enabled: boolean, everyMs: number) {
-  const [state, setState] = useState<{ data: T | null; failed: boolean; loaded: boolean }>({
-    data: null,
-    failed: false,
-    loaded: false,
-  });
-  const [nonce, setNonce] = useState(0);
+const monthDay = (date: string) => date.slice(5).split("-").map(Number).join("/");
+
+function useRaid(enabled: boolean) {
+  const [data, setData] = useState<RaidState | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
     const load = () =>
       api
-        .get<T>(url)
-        .then(r => alive && setState({ data: r.data, failed: false, loaded: true }))
-        .catch(() => alive && setState(s => ({ ...s, failed: true, loaded: true })));
-    load();
-    const id = everyMs ? setInterval(load, everyMs) : undefined;
+        .get<RaidState>("/api/raid")
+        .then(res => {
+          if (!alive) return;
+          setData(res.data);
+          setFailed(false);
+        })
+        .catch(() => alive && setFailed(true));
+    void load();
+    const id = setInterval(() => document.hidden || void load(), REFRESH_MS);
     return () => {
       alive = false;
       clearInterval(id);
     };
-  }, [url, enabled, everyMs, nonce]);
-  const refresh = useCallback(() => setNonce(n => n + 1), []);
-  const set = useCallback((data: T) => setState({ data, failed: false, loaded: true }), []);
-  return { ...state, refresh, set };
+  }, [enabled, version]);
+  return { data, failed, version, refresh: () => setVersion(v => v + 1) };
 }
 
 export default function Worldboss() {
-  const { loggedIn, login, profile, liffContext } = useLiff();
-  const status = useLive<WorldBossStatus>("/api/world-boss/status", loggedIn, 20_000);
-  const me = useLive<WorldBossMe>("/api/world-boss/me", loggedIn, 0);
-  const board = useLive<WorldBossLeaderboard>("/api/world-boss/leaderboard", loggedIn, 60_000);
-  const [relayOpen, setRelayOpen] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-
+  const { loggedIn, login } = useLiff();
+  const { data, failed, version, refresh } = useRaid(loggedIn);
   useEffect(() => {
     document.title = "世界王";
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
   }, []);
-
-  // 從群組打開時帶上群組，擊破才會在那個群組公告（後端會再驗證）
-  const ctx = liffContext as { type?: string; groupId?: string };
-  const groupId = ctx.type === "group" && ctx.groupId ? ctx.groupId : null;
-
-  const onAttacked = (r: WorldBossAttackResult) => {
-    if (r.status) status.set(r.status);
-    else status.refresh();
-    me.refresh();
-    board.refresh();
-  };
-
-  const s = status.data;
-  const cur = me.data?.current ?? null;
-  const reward = me.data?.latestReward ?? null;
 
   return (
     <>
       <div aria-hidden="true" className="fixed inset-0 -z-10 bg-stage" />
-      <div className="mx-auto grid max-w-xl gap-5 text-stage-foreground lg:max-w-5xl lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-10">
-        <header className="lg:col-span-2">
-          <h1 className="font-heading text-2xl font-black text-custard md:text-3xl">世界王</h1>
-          {s && (
-            <p className="flex flex-wrap gap-x-3 text-sm text-stage-foreground/75">
-              <span>{s.season.name}</span>
-              <span>第 {s.cycleNo} 輪</span>
-              <span>{timeLeft(s.season.end_time, now)}</span>
-            </p>
-          )}
-          {s?.season.announcement && (
-            <p className="mt-2 text-sm whitespace-pre-line">{s.season.announcement}</p>
-          )}
-        </header>
-
+      <div className="mx-auto max-w-xl text-stage-foreground lg:max-w-5xl">
         {!loggedIn && (
-          <div className="grid gap-4 lg:col-span-2 lg:max-w-xl">
-            <ArtSlot
-              name="worldboss"
-              dark
-              label={false}
-              fluid
-              className="h-36 w-full rounded-[20px]"
-            />
-            <p>五隻王全服一起打，打倒一輪再來一輪，賽季結束照名次發女神石。</p>
-            <Button size="lg" onClick={login} className="justify-self-start">
-              登入出手
+          <Closed title="世界王" text="每天一題，排三隊角色出三刀。">
+            <Button size="lg" onClick={login}>
+              登入出刀
             </Button>
+          </Closed>
+        )}
+        {loggedIn && !data && failed && (
+          <LoadError onRetry={refresh} className="bg-card text-card-foreground" />
+        )}
+        {loggedIn && !data && !failed && (
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Skeleton className="h-96 rounded-[20px] bg-stage-foreground/10" />
+            <Skeleton className="h-72 rounded-[20px] bg-stage-foreground/10" />
           </div>
         )}
-
-        {loggedIn && (
-          <div className="grid gap-4 lg:sticky lg:top-24">
-            {!status.loaded && (
-              <Skeleton className="h-[28rem] rounded-[20px] bg-stage-foreground/10" />
-            )}
-            {status.failed && !s && <LoadError onRetry={status.refresh} />}
-            {status.loaded && !status.failed && !s && (
-              <div className="grid gap-3 rounded-[20px] border-2 border-dashed border-custard/50 p-5">
-                <p className="font-heading text-lg font-black text-custard">目前沒有進行中的賽季</p>
-                <p className="text-sm text-stage-foreground/75">
-                  新賽季開打時，群組輸入 #世界王 就看得到。
-                </p>
-              </div>
-            )}
-            {s && (
-              <Board
-                status={s}
-                me={cur}
-                groupId={groupId}
-                onAttacked={onAttacked}
-                onStale={status.refresh}
-              />
-            )}
-            {s && me.failed && !me.data && (
-              <LoadError message="讀不到你的體力，暫時不能出手。" onRetry={me.refresh} />
-            )}
-          </div>
+        {loggedIn && data?.today && data.me && (
+          // 換日後題目與角色都不同，整個重來
+          <Battle
+            key={data.today.date}
+            today={data.today}
+            me={data.me}
+            version={version}
+            refresh={refresh}
+          />
         )}
-
-        {loggedIn && (
-          <div className="grid gap-5">
-            {cur && (
-              <section
-                aria-label="我這一季"
-                className="grid gap-3 rounded-[20px] bg-background p-4 text-foreground"
-              >
-                <div className="flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm text-muted-foreground">
-                      {JOBS[cur.jobKey]?.name ?? cur.jobKey} Lv.{cur.level}
-                    </p>
-                    <p className="font-heading text-3xl font-black tabular-nums">
-                      {fmt(cur.totalScore)}
-                      <span className="ml-1 text-base font-bold">分</span>
-                    </p>
-                  </div>
-                  <MyRank rank={cur.ranking} tiers={board.data?.tiers ?? []} />
-                </div>
-                <dl className="grid grid-cols-3 border-t-2 border-dashed border-caramel-soft pt-3 text-center text-sm">
-                  {(
-                    [
-                      ["出手", cur.score.direct],
-                      ["助攻", cur.score.assist],
-                      ["接力", cur.score.relay],
-                    ] as const
-                  ).map(([k, v]) => (
-                    <div key={k}>
-                      <dt className="text-xs text-muted-foreground">{k}</dt>
-                      <dd className="font-heading font-bold tabular-nums">{fmt(v)}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {JOBS[cur.jobKey]?.leaves && (
-                  <p className="flex gap-2 text-sm text-muted-foreground">
-                    <FlagIcon className="mt-0.5 size-4 shrink-0 text-currency" aria-hidden="true" />
-                    {JOBS[cur.jobKey].leaves}
-                  </p>
-                )}
-                <Button variant="outline" onClick={() => setRelayOpen(true)}>
-                  接力紀錄
-                  <span className="text-muted-foreground tabular-nums">
-                    {cur.effects.left.length + cur.effects.taken.length}
-                  </span>
-                </Button>
-              </section>
-            )}
-            {loggedIn && !me.loaded && (
-              <Skeleton className="h-40 rounded-[20px] bg-stage-foreground/10" />
-            )}
-
-            {reward && (!cur || String(reward.seasonId) !== String(cur.seasonId)) && (
-              <section
-                aria-label="上一季結果"
-                className="rounded-[20px] border-2 border-custard/60 p-4"
-              >
-                <p className="text-sm text-stage-foreground/75">{reward.seasonName}</p>
-                <p className="font-heading text-lg font-black">
-                  第 {reward.ranking} 名
-                  {reward.stoneAmount > 0 && (
-                    <span className="text-custard">
-                      ，拿到 ◆{reward.stoneAmount.toLocaleString()}
-                    </span>
-                  )}
-                </p>
-                {reward.titleName && <p className="text-sm">稱號「{reward.titleName}」</p>}
-              </section>
-            )}
-
-            {s && (
-              <Ranking
-                data={board.data}
-                loading={!board.loaded}
-                failed={board.failed && !board.data}
-                onRetry={board.refresh}
-                myId={profile?.userId ?? null}
-                myRank={cur?.ranking ?? null}
-                myScore={cur?.totalScore ?? null}
+        {loggedIn && data && !data.today && (
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+            {data.upcoming ? (
+              <Closed
+                title={data.upcoming.name}
+                text={`${monthDay(data.upcoming.startDate)} 開打，大王是${data.upcoming.bossName}`}
+                note={data.upcoming.announcement}
               />
+            ) : (
+              <Closed title="世界王休息中" text="下一期開打前 3 天會在這裡預告。" />
             )}
+            {data.latest && <Ranking live={false} version={version} />}
           </div>
         )}
       </div>
-
-      {cur && (
-        <InfoSheet
-          open={relayOpen}
-          onOpenChange={setRelayOpen}
-          title="接力紀錄"
-          description="你留下的鼓舞旗與封印被誰接走，以及你接到誰的"
-        >
-          <Relay effects={cur.effects} />
-        </InfoSheet>
-      )}
     </>
   );
 }
 
-function MyRank({ rank, tiers }: { rank: number | null; tiers: WorldBossLeaderboard["tiers"] }) {
-  if (rank === null) {
-    return <p className="text-right text-sm text-muted-foreground">還沒出手</p>;
-  }
-  const tier = tierOf(tiers, rank);
+function Closed({
+  title,
+  text,
+  note,
+  children,
+}: {
+  title: string;
+  text: string;
+  note?: string | null;
+  children?: React.ReactNode;
+}) {
   return (
-    <p className="shrink-0 text-right">
-      <span
-        className={cn(
-          "block font-heading text-2xl font-black tabular-nums",
-          rank <= 3 && "text-cherry"
-        )}
-      >
-        第 {rank} 名
-      </span>
-      {tier && tier.stone > 0 && (
-        <span className="block text-xs text-muted-foreground">現在可拿 ◆{tier.stone}</span>
+    <section className="grid justify-items-center gap-3 py-4 text-center">
+      <BossArt className="h-60 w-full lg:h-80" />
+      <h1 className="font-heading text-2xl font-black text-custard">{title}</h1>
+      <p>{text}</p>
+      {note && <p className="text-sm whitespace-pre-line text-stage-foreground/75">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+function BossArt({ image, className }: { image?: string | null; className: string }) {
+  const cls = `${className} object-[50%_25%] object-cover [mask-image:radial-gradient(ellipse_47%_50%_at_50%_50%,#000_60%,transparent_100%)]`;
+  return image ? (
+    <img src={image} alt="" className={cls} />
+  ) : (
+    <ArtSlot name="worldboss" dark fluid label={false} className={cls} />
+  );
+}
+
+function Battle({
+  today,
+  me,
+  version,
+  refresh,
+}: {
+  today: RaidToday;
+  me: RaidPlayerDay;
+  version: number;
+  refresh: () => void;
+}) {
+  const { puzzle, boss, event } = today;
+  const [plans, setPlans] = useState<Slots[]>([EMPTY, EMPTY, EMPTY]);
+  const [picking, setPicking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [outcome, setOutcome] = useState<RaidOutcome | null>(null);
+  const [fresh, setFresh] = useState<number | null>(null);
+  const suggested = useRef("");
+  const ticket = useRef<HTMLDivElement>(null);
+
+  const roster = useMemo(() => new Map(me.roster.map(entry => [entry.unitId, entry])), [me.roster]);
+  // 剛出的刀在重新讀取完成前，先用出刀結果補上
+  const [made, setMade] = useState<RaidPlayerDay["strikes"]>([]);
+  const strikes = useMemo(
+    () => [
+      ...me.strikes,
+      ...made.filter(s => !me.strikes.some(known => known.strikeNo === s.strikeNo)),
+    ],
+    [me.strikes, made]
+  );
+  const used = useMemo(() => new Set(strikes.flatMap(s => s.unitIds)), [strikes]);
+  const strikeNo = Math.min(DAILY_STRIKES, strikes.length + 1);
+  // 排好之後才被用掉的角色（例如在另一支手機出了刀）要讓出位子
+  const open = plans.map((plan, n) =>
+    n < strikes.length ? plan : plan.map(id => (id !== null && used.has(id) ? null : id))
+  );
+
+  const fill = () => {
+    const first = strikes.length;
+    const teams = recommend(
+      me.roster.filter(entry => !used.has(entry.unitId)).map(fighterOf),
+      puzzle,
+      DAILY_STRIKES - first
+    );
+    if (!teams) return;
+    const next = plans.map((plan, n) =>
+      n < first ? plan : teams[n - first].map(({ character }) => character.unitId)
+    );
+    suggested.current = JSON.stringify(next);
+    setPlans(next);
+  };
+
+  const fire = async () => {
+    const team = open[strikeNo - 1];
+    setSending(true);
+    try {
+      const { data } = await api.post<RaidOutcome>("/api/raid/strikes", {
+        date: today.date,
+        unitIds: team,
+      });
+      const advice: Slots[] = suggested.current ? JSON.parse(suggested.current) : [];
+      track("raid_strike", {
+        no: data.strikeNo,
+        how: JSON.stringify(advice[strikeNo - 1]) === JSON.stringify(team) ? "recommend" : "manual",
+        blocked: data.blocked,
+      });
+      setMade(list => [
+        ...list,
+        {
+          strikeNo: data.strikeNo,
+          damage: data.damage,
+          points: data.points,
+          unitIds: data.hits.map(hit => hit.unitId),
+        },
+      ]);
+      setOutcome(data);
+      setPicking(false);
+    } catch (err) {
+      const code = apiError(err).message ?? "";
+      toast.error(STRIKE_ERRORS[code] ?? "沒收到結果，看看這一刀有沒有蓋章再出。");
+      // 逾時的那一刀可能其實已經算了：關掉選角，才不會再按一次就多出一刀
+      if (STALE.has(code) || !STRIKE_ERRORS[code]) setPicking(false);
+      refresh();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const stamp = () => {
+    if (!outcome) return;
+    setFresh(outcome.strikeNo);
+    setOutcome(null);
+    refresh();
+    ticket.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  return (
+    <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-x-10">
+      <div>
+        <header className="flex items-baseline justify-between gap-3">
+          <h1 className="font-heading text-2xl font-black text-custard md:text-3xl">
+            {event.name}
+          </h1>
+          <span className="shrink-0 text-sm text-stage-foreground/75">
+            {boss.isFinal ? "決戰" : "前哨戰"} 第 {today.dayNo} 天
+          </span>
+        </header>
+        <BossArt
+          image={today.bossImage}
+          className="-mt-3 h-60 w-full lg:h-80 [@media(max-height:760px)]:h-42"
+        />
+        <div className="relative -mt-6">
+          <p className="mb-1 flex items-baseline justify-between gap-3">
+            <span className="truncate font-heading text-xl font-black">{today.bossName}</span>
+            <span className="shrink-0 text-sm text-stage-foreground/85 tabular-nums">
+              {boss.remainingHp === 0
+                ? "已打倒"
+                : `${whole(boss.remainingHp)} / ${whole(boss.maxHp)}`}
+            </span>
+          </p>
+          <div
+            role="progressbar"
+            aria-label="王的血量"
+            aria-valuenow={Math.round((boss.remainingHp / boss.maxHp) * 100)}
+            className="h-4 overflow-hidden rounded-full border-2 border-stage-foreground bg-black/25"
+          >
+            <div
+              className="h-full origin-left bg-cherry transition-transform duration-900"
+              style={{ transform: `scaleX(${boss.remainingHp / boss.maxHp})` }}
+            />
+          </div>
+        </div>
+        <div ref={ticket} className="mt-7">
+          <OrderTicket
+            today={today}
+            me={{
+              ...me,
+              strikes: outcome ? strikes.filter(s => s.strikeNo < outcome.strikeNo) : strikes,
+            }}
+            fresh={fresh}
+            onPlan={() => setPicking(true)}
+            onRecommend={() => {
+              fill();
+              setPicking(true);
+            }}
+          />
+        </div>
+      </div>
+      <Ranking live version={version} />
+      {picking && (
+        <Picker
+          open
+          strikeNo={strikeNo}
+          puzzle={puzzle}
+          roster={roster}
+          used={used}
+          plans={open}
+          sending={sending}
+          onChange={setPlans}
+          onRecommend={fill}
+          onStrike={() => void fire()}
+          onClose={() => setPicking(false)}
+        />
       )}
-    </p>
+      {outcome && (
+        <StrikeShow
+          outcome={outcome}
+          puzzle={puzzle}
+          roster={roster}
+          bossName={today.bossName}
+          bossImage={today.bossImage}
+          onStamp={stamp}
+        />
+      )}
+    </div>
   );
 }

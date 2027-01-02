@@ -1,9 +1,9 @@
 import { getClient } from "../../lib/bot";
+import * as RaidEventService from "../../service/worldboss/RaidEventService";
+import * as RaidRankingService from "../../service/worldboss/RaidRankingService";
 import * as WorldBossAttackService from "../../service/worldboss/WorldBossAttackService";
 import type { AttackResult } from "../../service/worldboss/WorldBossBattleService";
-import * as SeasonService from "../../service/worldboss/WorldBossSeasonService";
-import type { BattleStatus } from "../../service/worldboss/WorldBossSeasonService";
-import * as WorldBossTemplate from "../../templates/worldboss/WorldBoss";
+import { generateRaidBoard, generateRaidClosed } from "../../templates/worldboss/RaidBoard";
 import { getLiffUri } from "../../templates/common";
 import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/logger";
@@ -23,6 +23,7 @@ interface ProfileClient {
 
 const lineClient: unknown = getClient("line");
 const WORLD_BOSS_LIFF_PATH = "/worldboss";
+const TOP_SIZE = 3;
 const IGNORED_CODES: ReadonlySet<unknown> = new Set([
   "DAILY_LIMIT_EXCEEDED",
   "ATTACK_COOLDOWN",
@@ -35,32 +36,31 @@ const NO_SEASON_CODES: ReadonlySet<unknown> = new Set([
   "NO_ACTIVE_ROUND",
 ]);
 
-/**
- * `#世界王` is a shared group board: season, cycle, the five boss snapshots and the
- * one LIFF link everybody uses. Nothing about the person who typed it may appear.
- */
-export async function showBattleStatus(context: BotContext): Promise<unknown> {
-  const status = await SeasonService.getBattleStatus();
-  const attackEnabled =
-    context.event.source.type === "group" && context.state?.guildConfig?.WorldBossAttack === "Y";
-  const bubble = WorldBossTemplate.generateWorldBossReply({
-    status,
-    liffUri: getLiffUri("full", WORLD_BOSS_LIFF_PATH),
-    attackEnabled,
-  });
-  return await context.replyFlex(buildAltText(status), bubble);
+async function topOf(board: "damage" | "puzzle", date: string) {
+  const rows = await RaidRankingService.rankDay(board, date, TOP_SIZE);
+  return rows.map(({ name, score }) => ({ name: name ?? "冒險者", score }));
 }
 
-/** altText 帶出目前輪次與王名，通知列也看得出是哪一場戰況。 */
-function buildAltText(status: BattleStatus | null): string {
-  const first = status?.rounds[0];
-  if (!status || status.ended || !first) return "世界王：目前沒有進行中的賽季";
-  const names = status.rounds
-    .map(round => round.name)
-    .filter(name => name !== "")
-    .join("、");
-  const suffix = names === "" ? "" : `（${names}）`;
-  return `世界王戰況：第 ${String(first.cycle_no)} 輪${suffix}`.slice(0, 400);
+/**
+ * `#世界王` is a shared group board: the day's puzzle, the boss and the leaders of both boards.
+ * Nothing about the person who typed it may appear.
+ */
+export async function showBattleStatus(context: BotContext): Promise<unknown> {
+  const liffUri = getLiffUri("full", WORLD_BOSS_LIFF_PATH);
+  const today = await RaidEventService.getToday();
+  if (!today) {
+    const upcoming = await RaidEventService.getUpcoming();
+    const altText = upcoming ? `世界王預告：${upcoming.name}` : "世界王休息中";
+    return await context.replyFlex(altText, generateRaidClosed({ upcoming, liffUri }));
+  }
+  const [damage, puzzle] = await Promise.all([
+    topOf("damage", today.date),
+    topOf("puzzle", today.date),
+  ]);
+  return await context.replyFlex(
+    `世界王：${today.bossName}`,
+    generateRaidBoard({ today, damage, puzzle, liffUri })
+  );
 }
 
 /** The second line of an attack reply while the boss still stands. */

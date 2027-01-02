@@ -98,6 +98,7 @@ const KIND_RULES = {
   // A deleted coupon's code can be issued again, so the code does not name one event.
   coupon: WITH_REF,
   worldboss_season_reward: ONCE_PER_REF, // ref: the season id
+  worldboss_raid_reward: ONCE_PER_REF, // ref: the raid_boss id
   alchemy_mist: PLAIN,
   // subscription (ref: the card key — the same card pays every day)
   daily_ration: WITH_REF,

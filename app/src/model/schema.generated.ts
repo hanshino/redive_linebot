@@ -1149,6 +1149,10 @@ export interface RaidBoss {
    */
   position: number;
   /**
+   * 發獎完成的時間
+   */
+  settled_at: Date | null;
+  /**
    * 大王的圖鑑；小王為 NULL
    */
   world_boss_id: ColumnType<number | string, bigint | number | string, bigint | number | string> | null;
@@ -1185,6 +1189,10 @@ export interface RaidDay {
 
 export interface RaidEvent {
   announcement: string | null;
+  /**
+   * 開打前取消的時間
+   */
+  cancelled_at: Date | null;
   created_at: Generated<Date>;
   id: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
   name: string;
