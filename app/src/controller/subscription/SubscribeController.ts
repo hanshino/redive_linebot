@@ -69,7 +69,7 @@ async function buyMonthCard(context: BotContext, { match }: CommandProps): Promi
     void context.replyText(i18n.__("message.subscribe.buy_month_card_success"));
 
     const serialMessages = coupons.map(coupon =>
-      i18n.__("message.subscribe.give_serial_nubmer", { serial_number: coupon.serial_number })
+      i18n.__("message.subscribe.give_serial_number", { serial_number: coupon.serial_number })
     );
     await context.replyText(serialMessages.join("\n"));
 

@@ -1,6 +1,7 @@
 import * as MinigameServiceModule from "../../../service/job/MinigameService";
 import type { ProgressWithJob } from "../../../service/job/MinigameService";
 import * as Controller from "../JobController";
+import * as i18n from "../../../util/i18n";
 import { partial } from "../../../../__tests__/helpers/partial";
 
 jest.mock("../../../service/job/MinigameService", () => ({
@@ -84,5 +85,35 @@ describe("JobController.showMyJob", () => {
     for (const forbidden of ["今日", "剩餘", "EXP", "排名", "分數"]) {
       expect(reply).not.toContain(forbidden);
     }
+  });
+});
+
+describe("starting a job change trial while one is under way", () => {
+  it.each([
+    ["swordman", Controller.startSwordmanJobMission],
+    ["mage", Controller.startMageChangeJobMission],
+    ["thief", Controller.startThiefChangeJobMission],
+  ])("tells the player which trial is running (%s)", async (_job, start) => {
+    MinigameService.findByUserId.mockResolvedValue(
+      partial<ProgressWithJob>({ level: 30, job_class_advancement: 0 })
+    );
+    const setState = jest.fn();
+    const changeJobMission = {
+      job: "mage",
+      count: 0,
+      limit: 3,
+      startTime: "2027-01-01 00:00:00",
+      endTime: "2099-01-01 00:00:00",
+    };
+    const c = { ...ctx(), state: { changeJobMission }, setState };
+
+    await start(c);
+
+    expect(c.replyText.mock.calls).toEqual([["message.rpg.job_mission_in_progress"]]);
+    expect(jest.mocked(i18n.__)).toHaveBeenCalledWith("message.rpg.job_mission_in_progress", {
+      job: "法師",
+      time: expect.any(Number),
+    });
+    expect(setState).not.toHaveBeenCalled();
   });
 });

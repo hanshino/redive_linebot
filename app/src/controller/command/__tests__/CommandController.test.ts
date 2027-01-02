@@ -130,7 +130,7 @@ describe("a member LINE gives no user id for", () => {
     const context = anonymous(command);
 
     expect(await send(stub(context))).not.toHaveBeenCalled();
-    expect(context.replyText.mock.calls).toEqual([["message.user_unreconized"]]);
+    expect(context.replyText.mock.calls).toEqual([["message.user_unrecognized"]]);
     expect(context.replyFlex).not.toHaveBeenCalled();
     expect(GachaController.play).not.toHaveBeenCalled();
   });

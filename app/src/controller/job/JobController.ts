@@ -47,6 +47,12 @@ interface CommandContext extends MissionContext {
 const MIN_CHANGE_JOB_LEVEL = 30;
 const TIME_FORMAT = "YYYY-MM-DD HH:mm:ss";
 
+const MISSION_JOB_NAMES: ReadonlyMap<string, string> = new Map([
+  [Swordman.key, "劍士"],
+  [Mage.key, "法師"],
+  [Thief.key, "盜賊"],
+]);
+
 const systemSender: Sender = { name: "系統提示" };
 const mageTeacher: Sender = {
   name: "法師教官",
@@ -116,7 +122,7 @@ function playerSender({ event }: BotContext): Sender {
   return { name: displayName, iconUrl: avatarUrl(pictureUrl) };
 }
 
-/** Tells the player why when they may not take a trial, except while one is under way. */
+/** Whether the player may take a trial; when not, they have been told why. */
 async function canAcceptMission(context: MissionContext): Promise<boolean> {
   const { changeJobMission } = context.state;
   const progress = await requireProgress(context.event.source.userId);
@@ -129,28 +135,27 @@ async function canAcceptMission(context: MissionContext): Promise<boolean> {
     await context.replyText(i18n.__("message.rpg.change_job_level_limit"));
     return false;
   }
-  return !changeJobMission || !moment().isBefore(changeJobMission.endTime);
+  const now = moment();
+  if (changeJobMission && now.isBefore(changeJobMission.endTime)) {
+    const time = moment(changeJobMission.endTime).diff(now, "seconds");
+    const job = MISSION_JOB_NAMES.get(changeJobMission.job) ?? "";
+    await context.replyText(i18n.__("message.rpg.job_mission_in_progress", { job, time }));
+    return false;
+  }
+  return true;
 }
 
 /**
  * Starts a trial in the bot state.
- * @param alreadyStartedKey the i18n key of the answer when a trial is still under way
  * @returns whether it started; when not, the player has been answered
  */
 async function startMission(
   context: MissionContext,
-  { job, limit, alreadyStartedKey }: { job: string; limit: number; alreadyStartedKey: string }
+  { job, limit }: { job: string; limit: number }
 ): Promise<boolean> {
-  const { changeJobMission } = context.state;
-  const now = moment();
   if (!(await canAcceptMission(context))) return false;
 
-  if (changeJobMission && now.isBefore(changeJobMission.endTime)) {
-    const time = moment(changeJobMission.endTime).diff(now, "seconds");
-    await context.replyText(i18n.__(alreadyStartedKey, { time }));
-    return false;
-  }
-
+  const now = moment();
   context.setState({
     changeJobMission: {
       job,
@@ -173,7 +178,6 @@ export async function startSwordmanJobMission(context: MissionContext): Promise<
   const started = await startMission(context, {
     job: Swordman.key,
     limit: 10,
-    alreadyStartedKey: "message.rpg.swordman_job_mission_already_started",
   });
   if (!started) return;
 
@@ -187,7 +191,6 @@ export async function startMageChangeJobMission(context: MissionContext): Promis
   const started = await startMission(context, {
     job: Mage.key,
     limit: 3,
-    alreadyStartedKey: "message.rpg.mage_job_mission_already_started",
   });
   if (!started) return;
 
@@ -202,7 +205,6 @@ export async function startThiefChangeJobMission(context: MissionContext): Promi
   const started = await startMission(context, {
     job: Thief.key,
     limit: 3,
-    alreadyStartedKey: "message.rpg.thief_job_mission_already_started",
   });
   if (!started) return;
 

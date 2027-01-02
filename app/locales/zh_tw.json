@@ -1,51 +1,4 @@
 {
-  "server": {
-    "1": "美食殿堂",
-    "2": "真步真步王國",
-    "3": "破曉之星",
-    "4": "小小甜心"
-  },
-  "battle": {
-    "status": "{{ stage }}階 {{ week }}周 {{ boss }}王"
-  },
-  "template": {
-    "attack": "攻擊",
-    "defense": "防禦",
-    "hp": "生命",
-    "speed": "速度",
-    "level": "等級",
-    "exp": "經驗",
-    "gold": "女神石",
-    "event_start_at": "開始時間",
-    "event_end_at": "結束時間",
-    "record": "紀錄",
-    "admin": "創世神",
-    "attack_rank": "輸出排名",
-    "nickname": "暱稱",
-    "rank": "排名",
-    "damage": "傷害",
-    "max_damage": "最大傷害",
-    "used_max_damage": "單次最大傷害",
-    "total_damage": "總傷害",
-    "attend_times": "參與討伐次數",
-    "boss_name": "怪物名稱",
-    "chaos_attack": "混沌攻擊",
-    "money_attack": "課金之力",
-    "money_chaos_attack": "混亂之力",
-    "checked": "⭕️",
-    "unchecked": "❌",
-    "daily_quest_info": "{{ quest_count }} / {{ quest_count_max }}",
-    "daily_quest_completed": "完成",
-    "daily_quest_not_completed": "未完成",
-    "daily_icon": "日",
-    "weekly_icon": "週",
-    "janken": "猜拳",
-    "gacha": "抽卡",
-    "weekly": "每週任務",
-    "time": "時間",
-    "yes": "是",
-    "no": "否"
-  },
   "message": {
     "whos_problem": [
       "{user} 在搞吧...",
@@ -60,57 +13,35 @@
       "{user} 你是不是有點太過分了"
     ],
     "whos_problem_only_one": ["好了啦，就你在搞", "就你在講話而已", "老哥，就你在這而已"],
-    "error_contact_admin": "如發現此訊息，請向管理員報告此問題\n使用者ID: {{ user_id }}\n錯誤類型: {{ error_key }}",
+    "error_contact_admin": "發生錯誤，請向管理員回報\n使用者ID: {{ user_id }}\n錯誤類型: {{ error_key }}",
     "user_own_character_count": "你擁有的角色數量: {{ character_count }}",
-    "user_unreconized": "未知的使用者，請輸入 /source 並且向管理員回報此問題",
+    "user_unrecognized": "無法辨識你的身分，請輸入 /source，並把結果回報給管理員",
     "alias": {
       "add_usage": "請輸入參數，例如：!alias foo=指令"
     },
-    "achievement": {
-      "no_data": "還沒有任何成就，快去探索各種功能吧！",
-      "no_titles": "目前沒有持有任何稱號"
-    },
-    "minigame_level_not_found": "找不到小遊戲等級，幫你創建角色，初始等級：1",
-    "minigame_level_up": "恭喜 {{ displayName }} 升級了，現在等級：{{ level }}",
-    "minigame_penalty": "因為等級差距的關係，取得經驗值減少，只取得 {{ penaltyRate }}% 的經驗值",
     "god_stone_shop_empty": "目前未設定任何兌換商品，請聯繫管理員設定",
     "duel": {
       "usage": "使用方法：\n/猜拳 @玩家 [賭注金額]\n/決鬥 @玩家 [賭注金額]",
       "start": "{{ displayName }} 向 {{ targetDisplayName }} 發起了猜拳挑戰！",
-      "start_with_bet": "{{ displayName }} 向 {{ targetDisplayName }} 發起了猜拳挑戰！\n賭注：{{ betAmount }} 女神石",
       "too_many_mentions": "請指定一個玩家",
       "only_in_group": "猜拳只能在群組中使用",
-      "result": "{{ displayName }} 出 {{ p1Type }}，{{ targetDisplayName }} 出 {{ p2Type }}",
-      "win_lose": "{{ winner }} 贏了！",
-      "draw": "平手！",
-      "bet_win": "{{ winner }} 贏得了 {{ amount }} 女神石！",
-      "bet_draw": "平手！賭注已退回雙方。",
-      "bet_insufficient": "餘額不足！需要 {{ amount }} 女神石",
       "bet_too_low": "最低賭注為 {{ min }} 女神石",
-      "bet_too_high": "你的段位最高可下注 {{ max }} 女神石",
-      "bet_escrow": "已預扣 {{ amount }} 女神石作為賭注",
-      "paper": "布",
-      "scissors": "剪刀",
-      "rock": "石頭",
+      "bet_too_high": "這場最多可下注 {{ max }} 女神石（以段位較低的一方為準）",
       "failed_to_get_target_user_id": "無法取得對手玩家ID",
       "challenge_success": "{{ displayName }} 向 {{ targetDisplayName }} 發起了挑戰，等待對方出拳！",
       "self_duel": "不能跟自己猜拳啦！",
       "holding_manual": "{{ displayName }} 正在舉辦猜拳擂台，任何人都可以向他挑戰！",
       "streak_continue": "{{ displayName }} 已經連勝 {{ streak }} 場！目前懸賞金：{{ bounty }} 女神石，快來終結他！",
       "streak_broken": "{{ breakerName }} 終結了 {{ holderName }} 的 {{ streak }} 連勝！獲得懸賞金 {{ bounty }} 女神石！",
-      "insufficient_funds": "餘額不足！目前餘額：{{ balance }} 女神石",
-      "match_expired": "此對戰已逾時失效，賭注將自動退還",
-      "rank_query_not_found": "你還沒有猜拳記錄，快去挑戰吧！",
-      "elo_change": "積分：{{ before }} → {{ after }} ({{ change }})"
+      "insufficient_funds": "女神石不足，無法下注",
+      "match_expired": "此對戰已逾時失效，賭注將自動退還"
     },
     "trade": {
-      "no_mention": "請標記要交易的對象",
       "mention_invalid": "請標記一個有效的玩家",
-      "apply": "此按鈕為針對 {{ displayName }} 發起交易的申請，按下即代表對他發起交易申請",
       "transfer_money_invalid": "請輸入正確的金額",
-      "transfer_money_not_enough": "你沒有足夠的金額",
+      "transfer_money_not_enough": "女神石不足",
       "transfer_money_established": "成功建立交易，請 {{ displayName }} 在 {{ time }} 內點擊下方按鈕以完成交易",
-      "transfer_money_failed": "金額轉帳失敗",
+      "transfer_money_failed": "轉帳失敗，請稍後再試",
       "transfer_money_success": "{{ displayName }} 將 {{ amount }} 顆女神石\n成功轉帳給 {{ targetDisplayName }}"
     },
     "coupon": {
@@ -122,15 +53,13 @@
       "not_yet_available": "兌換碼 {{ code }} 尚未開放",
       "expired": "兌換碼 {{ code }} 已經過期",
       "success": "兌換碼 {{ code }} 已經成功兌換，獎項為 {{ reward }}",
-      "failed": "兌換碼 {{ code }} 兌換失敗，請向管理員報告此問題\n使用者編號 {{ userId }}",
-      "already_used": "兌換碼 {{ code }} 您已經兌換過了",
-      "reward_god_stone": "女神石 {{ amount }} 顆",
-      "reward_unknown": "未知獎項"
+      "failed": "兌換碼 {{ code }} 兌換失敗，請向管理員回報\n使用者ID: {{ userId }}",
+      "already_used": "你已經兌換過 {{ code }} 了",
+      "reward_god_stone": "女神石 {{ amount }} 顆"
     },
     "image": {
-      "upload_start": "準備接收圖片，請直接上傳圖片",
       "upload_failed": "上傳圖片失敗，請確認是否針對圖片回覆！",
-      "upload_without_quote": "請直接針對要上傳得圖片回覆 `#圖片上傳`",
+      "upload_without_quote": "請直接回覆要上傳的圖片，並輸入 `#圖片上傳`",
       "upload_success": "上傳圖片成功\n圖片編號 {{ id }}\n圖片網址 {{ url }}"
     },
     "subscribe": {
@@ -141,15 +70,14 @@
       "paused_by_plus_resume": "Plus 到期後恢復發放",
       "paused_by_plus_expire": "Plus 期間不發放，天數照常倒數",
       "card_count_with_paused": "{{ total }} 張・{{ paused }} 張暫停",
-      "coupon_exchange_manual": "請輸入 `#訂閱兌換 {兌換碼}` 來兌換訂閱禮包",
-      "serial_number_not_found": "找不到您的序號，請確認您的序號是否正確",
-      "serial_number_used": "您的序號已經被使用過了，請確認您的序號是否正確",
-      "coupon_exchange_success": "感謝您的訂閱，您已經成功兌換了 *{{ name }}*",
-      "coupon_exchange_success_continue": "已成功為您延期至 *{{ end_at }}*",
+      "coupon_exchange_manual": "請輸入 `#訂閱兌換 {序號}` 來兌換訂閱卡",
+      "serial_number_not_found": "找不到這組序號，請確認是否輸入正確",
+      "serial_number_used": "這組序號已經使用過了",
+      "coupon_exchange_success": "感謝你的訂閱，已成功兌換 *{{ name }}*",
+      "coupon_exchange_success_continue": "已成功為你延期至 *{{ end_at }}*",
       "conversion_absorbs_other": "月卡剩餘 {{ from_days }} 天已折算為 Plus {{ to_days }} 天",
       "conversion_absorbed_by_plus": "已折算為 Plus {{ to_days }} 天",
       "effects_row_positive": "+ {{ type }} +{{ value }}",
-      "effects_row_negative": "- {{ type }} -{{ value }}",
       "effects_row_feature": "+ {{ type }}",
       "effects": {
         "gacha_times": "每日單抽次數",
@@ -160,24 +88,18 @@
         "auto_world_boss": "世界王自動攻擊"
       },
       "not_enough_money": "女神石不足，無法購買月卡",
-      "buy_month_card_success": "成功購買月卡，以下是您的月卡序號，請複製再發送此訊息",
-      "give_serial_nubmer": "#訂閱兌換 {{ serial_number }}"
+      "buy_month_card_success": "月卡購買成功！以下每一行是一張月卡的兌換指令，請一次複製一行送出",
+      "give_serial_number": "#訂閱兌換 {{ serial_number }}"
     },
     "gacha": {
-      "not_enough_stone": "女神石不足，無法花錢進行特別抽取",
-      "pick_up_cost_note": "消耗抽扣除女神石",
-      "ensure_cost_note": "保證抽扣除女神石",
-      "europe_cost_note": "歐洲抽扣除女神石",
-      "repeat_reward_note": "重複角色女神石",
+      "not_enough_stone": "女神石不足，無法進行這次抽卡",
       "new_character_note": "獲得新角色",
-      "cross_year_only": "現在並非活動期間"
+      "cross_year_only": "歐洲抽目前沒有開放"
     },
     "rpg": {
       "change_job": "請選擇職業",
       "change_job_already": "你已經通過轉職任務，無法再次轉職",
-      "swordman_job_mission_already_started": "你已經開始進行劍士的轉職任務了，時間還剩下 {{ time }} 秒",
-      "mage_job_mission_already_started": "你已經開始進行法師的轉職任務了，時間還剩下 {{ time }} 秒",
-      "thief_job_mission_already_started": "你已經開始進行盜賊的轉職任務了，時間還剩下 {{ time }} 秒",
+      "job_mission_in_progress": "{{ job }}轉職任務進行中，還剩 {{ time }} 秒",
       "swordman_start_job_mission": "已開始進行劍士的轉職任務，限時 10 分鐘",
       "mage_start_job_mission": "已開始進行法師的轉職任務，限時 10 分鐘",
       "mage_start_job_mission_help": "那麼就先從火元素開始詠唱吧～",
@@ -189,12 +111,12 @@
       "not_found": "找不到角色",
       "multiple_found": "找到多個角色，請輸入更多資訊以縮小搜尋範圍",
       "not_enough_money": "女神石不足，無法進行此動作",
-      "rank_up_confirm": "確定要花費 *{{ cost }}* 將 *{{ name }}* 升級到 *{{ rank }}* 星嗎？\n請改輸入 `!升星 {{ name }}`\n手機用戶可直接點擊上面按鈕",
+      "rank_up_confirm": "確定要花費 *{{ cost }}* 女神石將 *{{ name }}* 升級到 *{{ rank }}* 星嗎？\n確定的話請輸入 `!升星 {{ name }}`\n手機用戶可直接點擊上面按鈕",
       "rank_up_success": "成功將 *{{ name }}* 升級到 *{{ rank }}* 星",
       "rank_max": "已達到最高星數",
-      "rank_up_manual": "請輸入 `#升星 {角色名稱}` 來提昇角色星數\n_小提示：將開頭符號 `#` 改為 `!` 可以跳過確認步驟_",
+      "rank_up_manual": "請輸入 `#升星 {角色名稱}` 來提升角色星數\n_小提示：將開頭符號 `#` 改為 `!` 可以跳過確認步驟_",
       "full_rank_up_manual": "請輸入 `#升滿星 {角色名稱}` 可一次將角色升滿星\n_小提示：將開頭符號 `#` 改為 `!` 可以跳過確認步驟_",
-      "full_rank_up_confirm": "確定要花費 *{{ cost }}* 將 *{{ name }}* 升滿星嗎？\n請改輸入 `!升滿星 {{ name }}`\n手機用戶可直接點擊上面按鈕",
+      "full_rank_up_confirm": "確定要花費 *{{ cost }}* 女神石將 *{{ name }}* 升滿星嗎？\n確定的話請輸入 `!升滿星 {{ name }}`\n手機用戶可直接點擊上面按鈕",
       "full_rank_up_success": "成功將 *{{ name }}* 升滿星"
     }
   },
@@ -210,15 +132,7 @@
       "imgur": {
         "uploadBase64": "上傳圖片失敗，請確認圖片格式是否正確"
       },
-      "unknown": "未知錯誤",
-      "notPermitted": "沒有權限",
-      "bad_request": "請求錯誤",
-      "success": "成功"
-    }
-  },
-  "princess": {
-    "wiki": {
-      "unit": "https://chieru.hanshino.dev/assets/units/head/{{ unitId }}.png"
+      "bad_request": "請求錯誤"
     }
   }
 }
