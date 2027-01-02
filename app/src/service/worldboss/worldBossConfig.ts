@@ -49,6 +49,11 @@ export const RAID_FINAL_REWARD = numberAt("raid_final_reward");
 /** 參加獎：出過刀，但王沒被打倒 */
 export const RAID_SCOUT_CONSOLATION = numberAt("raid_scout_consolation");
 export const RAID_FINAL_CONSOLATION = numberAt("raid_final_consolation");
+/** 王重生後每多討伐一次加發的獎勵，以及最多算幾次 */
+export const RAID_SCOUT_REPEAT_REWARD = numberAt("raid_scout_repeat_reward");
+export const RAID_SCOUT_PAID_KILLS = numberAt("raid_scout_paid_kills");
+export const RAID_FINAL_REPEAT_REWARD = numberAt("raid_final_repeat_reward");
+export const RAID_FINAL_PAID_KILLS = numberAt("raid_final_paid_kills");
 /** 自動開期輪替的大王（world_boss.id）；空的就是不自動開期 */
 export const RAID_AUTO_BOSS_IDS: readonly number[] = config
   .get<unknown[]>("worldboss.raid_auto_boss_ids")

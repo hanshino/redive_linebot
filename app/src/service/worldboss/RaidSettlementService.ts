@@ -9,13 +9,7 @@ import { errorInfo } from "../../util/errorInfo";
 import { DefaultLogger } from "../../util/logger";
 import { addDays, taipeiDate } from "../../util/taipeiDate";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
-import { faceOf, getEventRanking, puzzleOf } from "./RaidEventService";
-import {
-  RAID_FINAL_CONSOLATION,
-  RAID_FINAL_REWARD,
-  RAID_SCOUT_CONSOLATION,
-  RAID_SCOUT_REWARD,
-} from "./worldBossConfig";
+import { bossStatus, faceOf, getEventRanking, puzzleOf } from "./RaidEventService";
 
 const CHAMPION_TITLES: readonly (readonly [Board, string])[] = [
   ["damage", "worldboss_raid_damage"],
@@ -24,20 +18,20 @@ const CHAMPION_TITLES: readonly (readonly [Board, string])[] = [
 
 export interface RaidSettlement {
   bossId: Id;
-  defeated: boolean;
+  kills: number;
+  /** 每人領到的女神石 */
+  reward: number;
   rewarded: number;
 }
 
 /** 昨天的王發給玩家的獎勵 */
 export interface RaidReward {
   bossName: string;
+  /** 討伐了幾次；0 是沒打倒，拿參加獎 */
+  kills: number;
+  /** 給還開著舊版頁面的人，舊版只認得這個欄位；第一期結束後可以拿掉 */
   defeated: boolean;
   amount: number;
-}
-
-function rewardOf(isFinal: boolean, defeated: boolean): number {
-  if (isFinal) return defeated ? RAID_FINAL_REWARD : RAID_FINAL_CONSOLATION;
-  return defeated ? RAID_SCOUT_REWARD : RAID_SCOUT_CONSOLATION;
 }
 
 /** 兩個榜的第一名各得一個稱號，不多給女神石 */
@@ -55,13 +49,12 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
   return await transaction(async trx => {
     const boss = await RaidBoss.findForUpdate(id, trx);
     if (boss?.settled_at !== null) return null;
-    const isFinal = boss.world_boss_id !== null;
-    const defeated = boss.defeated_at !== null;
+    const { isFinal, kills, reward } = await bossStatus(boss, trx);
     const strikers = await RaidDailyResult.listParticipants(id, trx);
     for (const userId of StoneLedgerService.inLockOrder(strikers, user => user)) {
       await StoneLedgerService.grant({
         userId,
-        amount: rewardOf(isFinal, defeated),
+        amount: reward,
         kind: "worldboss_raid_reward",
         ref: id,
         trx,
@@ -69,7 +62,7 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
     }
     if (isFinal) await crownChampions(trx, boss.event_id);
     await RaidBoss.markSettled(trx, id, now);
-    return { bossId: id, defeated, rewarded: strikers.length };
+    return { bossId: id, kills, reward, rewarded: strikers.length };
   });
 }
 
@@ -82,11 +75,12 @@ export async function getYesterdayReward(
   if (!day) return null;
   const boss = await RaidBoss.find(day.boss_id);
   if (!boss?.settled_at || !(await RaidDailyResult.hasStruck(userId, boss.id))) return null;
-  const defeated = boss.defeated_at !== null;
+  const { kills, reward } = await bossStatus(boss);
   return {
     bossName: (await faceOf(boss, puzzleOf(day))).name,
-    defeated,
-    amount: rewardOf(boss.world_boss_id !== null, defeated),
+    kills,
+    defeated: kills > 0,
+    amount: reward,
   };
 }
 

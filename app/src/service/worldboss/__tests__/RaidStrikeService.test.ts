@@ -265,7 +265,7 @@ describe("strike", () => {
     ]);
   });
 
-  test("players striking together lose no damage, and one of them defeats the boss", async () => {
+  test("players striking together lose no damage, and each kill belongs to one of them", async () => {
     const users = ["U1", "U2", "U3", "U4", "U5", "U6"];
     for (const user of users) await own(user);
     await mysql("raid_boss").where({ position: 1 }).update({ base_hp: 50000 });
@@ -275,8 +275,26 @@ describe("strike", () => {
     );
     const [boss] = await mysql("raid_boss").where({ position: 1 });
     expect(boss.damage_taken).toBe(outcomes.reduce((sum, { damage }) => sum + damage, 0));
-    expect(outcomes.filter(({ defeated }) => defeated)).toHaveLength(1);
+    const kills = Math.floor(boss.damage_taken / 50000);
+    expect(kills).toBeGreaterThan(0);
+    expect(outcomes.filter(({ defeated }) => defeated)).toHaveLength(kills);
     expect(boss.defeated_at).toEqual(now);
+  });
+
+  test("a beaten boss stands up again with full HP, and each kill is counted", async () => {
+    await own("U1");
+    await mysql("raid_boss")
+      .where({ position: 1 })
+      .update({ base_hp: 100000, damage_taken: 99999 });
+    const first = await strike({ userId: "U1", date: START, unitIds: await trio() });
+    expect(first).toMatchObject({ defeated: true, boss: { kills: 1, maxHp: 100000, reward: 300 } });
+    expect(first.boss.remainingHp).toBe(100000 - (first.damage - 1));
+    await mysql("raid_boss").where({ position: 1 }).update({ damage_taken: 199999 });
+    const at = now;
+    now = new Date(now.getTime() + 60000);
+    const second = await strike({ userId: "U1", date: START, unitIds: await trio(1) });
+    expect(second).toMatchObject({ defeated: true, boss: { kills: 2, reward: 350 } });
+    expect(second.boss.defeatedAt).toEqual(at); // the first kill keeps its time
   });
 
   test("defeated scouts weaken the final boss, whose damage carries over", async () => {

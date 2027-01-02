@@ -8,7 +8,7 @@ import useLiff from "@/context/useLiff";
 import { track } from "@/lib/analytics";
 import api from "@/lib/api";
 import { apiError } from "@/lib/errors";
-import { signedStones } from "@/lib/format";
+import { signedStones, stones } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RaidOutcome, RaidPlayerDay, RaidState, RaidToday } from "@/types/api";
 import { EMPTY, fighterOf, STRIKE_ERRORS, whole, type Slots } from "./meta";
@@ -110,10 +110,10 @@ export default function Worldboss() {
 }
 
 /** 昨天的獎勵已經自動入帳，這裡只是告知 */
-function Reward({ bossName, defeated, amount }: NonNullable<RaidState["reward"]>) {
+function Reward({ bossName, kills, amount }: NonNullable<RaidState["reward"]>) {
   return (
     <p className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-custard/15 px-3.5 py-2.5">
-      <span>{defeated ? `昨天打倒了${bossName}` : `昨天沒打倒${bossName}，參加獎`}</span>
+      <span>{kills > 0 ? `昨天討伐${bossName} ${kills} 次` : `昨天沒打倒${bossName}，參加獎`}</span>
       <span className="shrink-0 font-heading text-lg font-black text-custard tabular-nums">
         {signedStones(amount)}
       </span>
@@ -265,11 +265,16 @@ function Battle({
         />
         <div className="relative -mt-6">
           <p className="mb-1 flex items-baseline justify-between gap-3">
-            <span className="truncate font-heading text-xl font-black">{today.bossName}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-heading text-xl font-black">{today.bossName}</span>
+              {boss.kills > 0 && (
+                <span className="shrink-0 rounded-full bg-custard px-2 text-sm font-bold text-on-custard">
+                  已討伐 {boss.kills} 次
+                </span>
+              )}
+            </span>
             <span className="shrink-0 text-sm text-stage-foreground/85 tabular-nums">
-              {boss.remainingHp === 0
-                ? "已打倒"
-                : `${whole(boss.remainingHp)} / ${whole(boss.maxHp)}`}
+              {whole(boss.remainingHp)} / {whole(boss.maxHp)}
             </span>
           </p>
           <div
@@ -283,6 +288,13 @@ function Battle({
               style={{ transform: `scaleX(${boss.remainingHp / boss.maxHp})` }}
             />
           </div>
+          {/* 部署途中新頁面可能先遇到還沒更新的 API，這兩個欄位會缺 */}
+          {boss.reward !== undefined && (
+            <p className="mt-1.5 text-sm text-stage-foreground/85 tabular-nums">
+              出刀獎勵 <b className="text-custard">{stones(boss.reward)}</b>
+              {boss.nextReward != null && `，再討伐 1 次變 ${stones(boss.nextReward)}`}
+            </p>
+          )}
         </div>
         <div ref={ticket} className="mt-7">
           <OrderTicket
