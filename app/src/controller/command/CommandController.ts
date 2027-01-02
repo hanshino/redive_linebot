@@ -115,7 +115,7 @@ export async function OrderBased(
  */
 function playerOnly(context: BotContext, routes: readonly Route[]): readonly Route[] {
   if ((context.event.source.userId ?? "") !== "") return routes;
-  const refuse = (): unknown => context.replyText(i18n.__("message.user_unreconized"));
+  const refuse = (): unknown => context.replyText(i18n.__("message.user_unrecognized"));
   return routes.map(({ predicate }) => route(predicate, refuse));
 }
 

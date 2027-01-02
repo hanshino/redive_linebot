@@ -684,7 +684,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(await subscriptions(user)).toHaveLength(0);
       expect(await count("sponsorship")).toBe(sponsorshipsBefore);
       expect(repliesOf(c)).toContain("message.subscribe.buy_month_card_success");
-      expect(repliesOf(c)).toContain("message.subscribe.give_serial_nubmer");
+      expect(repliesOf(c)).toContain("message.subscribe.give_serial_number");
     });
 
     it("發卡 INSERT 撞真實唯一鍵失敗：整筆回滾，女神石不被扣、不留半張序號、不新增贊助", async () => {
@@ -764,7 +764,7 @@ describe("SubscribeController redeem — 真實隔離 DB", () => {
       expect(await subscriptions(user)).toHaveLength(0);
       expect(repliesOf(c)).toContain("message.error_contact_admin");
       expect(repliesOf(c)).not.toContain("buy_month_card_success");
-      expect(repliesOf(c)).not.toContain("give_serial_nubmer");
+      expect(repliesOf(c)).not.toContain("give_serial_number");
       expect(repliesOf(c)).not.toContain("not_enough_money");
       // spy 已還原：後續 case 走真正的 StoneLedgerService.deduct。
       expect(StoneLedgerService.deduct).toBe(original);

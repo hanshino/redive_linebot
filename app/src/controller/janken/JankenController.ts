@@ -131,9 +131,7 @@ async function duel(context: CommandContext): Promise<void> {
     return;
   }
   if (started.status === "insufficient_funds") {
-    await context.replyText(
-      i18n.__("message.duel.insufficient_funds", { balance: started.balance })
-    );
+    await context.replyText(i18n.__("message.duel.insufficient_funds"));
     return;
   }
 
@@ -258,9 +256,7 @@ export async function decide(
   if (outcome.status === "expired") {
     await context.replyText(i18n.__("message.duel.match_expired"));
   } else if (outcome.status === "insufficient_funds") {
-    await context.replyText(
-      i18n.__("message.duel.insufficient_funds", { balance: outcome.balance })
-    );
+    await context.replyText(i18n.__("message.duel.insufficient_funds"));
   } else if (outcome.status === "settled") {
     await replyOutcome(context, outcome);
   }
