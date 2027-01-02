@@ -9,6 +9,7 @@ import { track } from "@/lib/analytics";
 import api from "@/lib/api";
 import { apiError } from "@/lib/errors";
 import { signedStones } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { RaidOutcome, RaidPlayerDay, RaidState, RaidToday } from "@/types/api";
 import { EMPTY, fighterOf, STRIKE_ERRORS, whole, type Slots } from "./meta";
 import OrderTicket from "./OrderTicket";
@@ -90,7 +91,7 @@ export default function Worldboss() {
           />
         )}
         {loggedIn && data && !data.today && (
-          <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+          <div className={cn("grid gap-8", data.latest && "lg:grid-cols-2 lg:items-start")}>
             {data.upcoming ? (
               <Closed
                 title={data.upcoming.name}
@@ -133,7 +134,7 @@ function Closed({
 }) {
   return (
     <section className="grid justify-items-center gap-3 py-4 text-center">
-      <BossArt className="h-60 w-full lg:h-80" />
+      <BossArt className="h-60 w-full max-w-lg lg:h-80" />
       <h1 className="font-heading text-2xl font-black text-custard">{title}</h1>
       <p>{text}</p>
       {note && <p className="text-sm whitespace-pre-line text-stage-foreground/75">{note}</p>}
