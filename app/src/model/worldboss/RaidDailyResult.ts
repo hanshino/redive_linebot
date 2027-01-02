@@ -134,6 +134,28 @@ export async function listParticipants(bossId: Id, trx?: Executor | null): Promi
   return rows.map(row => row.user_id);
 }
 
+/** Everyone who made at least `strikes` strikes on every day of the event. */
+export async function listFullAttendance(
+  eventId: Id,
+  strikes: number,
+  trx?: Executor | null
+): Promise<string[]> {
+  const days = queryBuilder(trx)
+    .selectFrom("raid_day")
+    .select(eb => eb.fn.countAll().as("days"))
+    .where("event_id", "=", eventId);
+  const rows = await queryBuilder(trx)
+    .selectFrom("raid_daily_result as r")
+    .innerJoin("raid_day as d", "d.date", "r.date")
+    .select("r.user_id")
+    .where("d.event_id", "=", eventId)
+    .where("r.strikes", ">=", strikes)
+    .groupBy("r.user_id")
+    .having(eb => eb.fn.countAll(), "=", days)
+    .execute();
+  return rows.map(row => row.user_id);
+}
+
 /** Whether the player struck on a day this boss stood. */
 export async function hasStruck(
   userId: string,

@@ -714,6 +714,38 @@ describe("AchievementEngineService", () => {
       expect(result.unlocked.map(a => a.id)).toEqual([900]);
     });
 
+    describe("metric best", () => {
+      const best = (target: number): AchievementWithCategory =>
+        makeDef("best", target, { event: "raid_strike", contextKey: "dayPoints" });
+
+      it("unlocks when the named context value reaches the target", async () => {
+        AchievementEngineService._setCache([best(95)]);
+
+        const near = await AchievementEngineService.evaluate("Ualice", "raid_strike", {
+          dayPoints: 94.9,
+        });
+        expect(near.unlocked).toEqual([]);
+
+        const hit = await AchievementEngineService.evaluate("Ualice", "raid_strike", {
+          dayPoints: 95,
+        });
+        expect(hit.unlocked.map(a => a.id)).toEqual([900]);
+      });
+
+      it.each([{ dayPoints: 40 }, { dayPoints: "99" }, { dayPoints: NaN }, {}])(
+        "keeps the best value so far when given %j",
+        async context => {
+          AchievementEngineService._setCache([best(95)]);
+          UserProgressModel.getProgressByIds.mockResolvedValue(new Map([[900, 80]]));
+
+          const result = await AchievementEngineService.evaluate("Ualice", "raid_strike", context);
+
+          expect(result.unlocked).toEqual([]);
+          expect(UserProgressModel.upsertMany).not.toHaveBeenCalled();
+        }
+      );
+    });
+
     it("skips and warns on an unknown metric instead of throwing", async () => {
       AchievementEngineService._setCache([makeDef("phase_of_the_moon", 1)]);
 

@@ -23,6 +23,18 @@ Key files:
 - `app/migrations/` — Achievement definitions (seed data)
 - `frontend/src/pages/Achievements/index.tsx` — Category icons (only for a new category)
 
+## Without code: a row with `condition.event`
+
+When the event already carries the value, the row alone is enough: no key in the engine, and no secret key or threshold in git. `condition` is `{"event", "metric", ...}`:
+
+| `metric`         | Progress                                                   | Extra fields       |
+| ---------------- | ---------------------------------------------------------- | ------------------ |
+| `streak`/`total` | the context's `streak` / `total`, as it is now             | none               |
+| `full_month`     | done when the context's `fullMonth` is set                 | `month` (optional) |
+| `best`           | the highest number seen in the context field, rounded down | `contextKey`       |
+
+Examples: `gacha_pull` + `uniqueCount`, `raid_strike` + `dayPoints`, `raid_event_settled` + `fullAttendance`. `availableFrom` (YYYY-MM-DD) hides the row until that day.
+
 ## Step-by-Step: Adding a New Achievement
 
 ### Step 1: Create a migration for the achievement definition

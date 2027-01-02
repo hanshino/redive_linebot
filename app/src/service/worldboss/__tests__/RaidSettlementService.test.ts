@@ -2,6 +2,7 @@ import {
   createWorldBossTestDatabase,
   SETUP_TIMEOUT_MS,
 } from "../../../../__tests__/helpers/worldBossFixture";
+import * as AchievementEngineService from "../../achievement/AchievementEngineService";
 import * as SubscriptionServiceModule from "../../subscription/SubscriptionService";
 import { firstFridayOf, openNextEvent } from "../RaidAutoOpenService";
 import { runNightlyStrikes } from "../RaidAutoStrikeService";
@@ -152,6 +153,29 @@ describe("settleFinishedBosses", () => {
       { user_id: "U1", key: "worldboss_raid_damage" },
       { user_id: "U2", key: "worldboss_raid_puzzle" },
     ]);
+  });
+
+  test("the end of the event tells the achievements who made every strike of every day", async () => {
+    const evaluate = jest.spyOn(AchievementEngineService, "evaluate");
+    try {
+      for (let day = 1; day <= 10; day += 1) {
+        await result("every", day, 100);
+        await result("short", day, 100);
+        if (day !== 4) await result("absent", day, 100);
+      }
+      await mysql("raid_daily_result").update({ strikes: 3 });
+      await mysql("raid_daily_result")
+        .where({ user_id: "short", date: dateOf(10) })
+        .update({ strikes: 2 });
+
+      await settleFinishedBosses(noonOf(10));
+      expect(evaluate).not.toHaveBeenCalled();
+      await settleFinishedBosses(noonOf(11));
+      await settleFinishedBosses(noonOf(11));
+      expect(evaluate.mock.calls).toEqual([["every", "raid_event_settled", { fullAttendance: 1 }]]);
+    } finally {
+      evaluate.mockRestore();
+    }
   });
 
   test("the final boss left standing still pays those who struck", async () => {

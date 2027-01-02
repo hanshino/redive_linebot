@@ -7,6 +7,7 @@ import type { RaidDayRow } from "../../model/worldboss/RaidDay";
 import * as RaidStrike from "../../model/worldboss/RaidStrike";
 import { transaction } from "../../model/queryBuilder";
 import { taipeiDate } from "../../util/taipeiDate";
+import * as AchievementEngineService from "../achievement/AchievementEngineService";
 import { bossStatus, puzzleOf, type BossStatus } from "./RaidEventService";
 import { RAID_CAST } from "./raidCast";
 import { powerOf, strike as resolve, type Character, type Strike } from "./raidRules";
@@ -83,6 +84,15 @@ function mapTrio<T, U>([first, second, third]: Trio<T>, map: (item: T) => U): Tr
   return [map(first), map(second), map(third)];
 }
 
+/** After the strike is saved: evaluate() logs its own errors, so the strike stands either way. */
+async function evaluateAchievements(
+  userId: string,
+  context: { strikeNo: number; dayPoints: number }
+): Promise<void> {
+  await AchievementEngineService.evaluate(userId, "boss_attack", { feature: "world_boss" });
+  await AchievementEngineService.evaluate(userId, "raid_strike", context);
+}
+
 export function createRaidStrikeService({
   clock = () => new Date(),
 }: { clock?: () => Date } = {}): RaidStrikeService {
@@ -97,7 +107,7 @@ export function createRaidStrikeService({
     const puzzle = puzzleOf(day);
 
     await RaidDailyResult.ensure(userId, today);
-    return await transaction(async trx => {
+    const { outcome, dayPoints } = await transaction(async trx => {
       const made = await RaidDailyResult.lock(trx, userId, today);
       if (made >= DAILY_STRIKES) throw fail("NO_STRIKES_LEFT");
       const used = await RaidStrike.listUsedUnitIds(userId, today, trx);
@@ -141,6 +151,8 @@ export function createRaidStrikeService({
         at: now,
       });
 
+      const strikesToday = await RaidStrike.listByDay(userId, today, trx);
+
       // Last, because everyone's strikes wait for this one row.
       const row = await RaidBoss.addDamage(trx, day.boss_id, result.damage);
       const boss = await bossStatus(row, trx);
@@ -149,13 +161,21 @@ export function createRaidStrikeService({
       if (first) await RaidBoss.markDefeated(trx, row.id, now);
 
       return {
-        ...result,
-        strikeNo,
-        points: pointsOf(puzzleDamage, day),
-        boss: first ? { ...boss, defeatedAt: now } : boss,
-        defeated: boss.kills > killsBefore,
+        outcome: {
+          ...result,
+          strikeNo,
+          points: pointsOf(puzzleDamage, day),
+          boss: first ? { ...boss, defeatedAt: now } : boss,
+          defeated: boss.kills > killsBefore,
+        },
+        dayPoints: pointsOf(
+          strikesToday.reduce((sum, each) => sum + each.puzzleDamage, 0),
+          day
+        ),
       };
     });
+    await evaluateAchievements(userId, { strikeNo: outcome.strikeNo, dayPoints });
+    return outcome;
   }
 
   /** 玩家今天出過的刀與可用的角色；沒有開放時為 null */
