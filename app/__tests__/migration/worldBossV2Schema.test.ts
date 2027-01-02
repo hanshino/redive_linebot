@@ -584,5 +584,12 @@ test("config and additive seed expose the exact accepted defaults", () => {
       hp_weight: 1.4,
       image: null,
     },
+    {
+      id: 6,
+      name: "焦糖魔王",
+      description: "除夕夜忘在烤箱裡的布丁，烤過頭就成了王。",
+      hp_weight: 1,
+      image: "/art/raid/caramel-king.webp",
+    },
   ]);
 });

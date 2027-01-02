@@ -9,7 +9,6 @@ import { DefaultLogger } from "../../util/logger";
 import { taipeiDate } from "../../util/taipeiDate";
 import * as StoneLedgerService from "../stone/StoneLedgerService";
 import { COUNTED_DAYS } from "./RaidEventService";
-import { FINAL_POSITION } from "./raidSchedule";
 import { RAID_FINAL_REWARD, RAID_SCOUT_REWARD } from "./worldBossConfig";
 
 const CHAMPION_TITLES: readonly (readonly [Board, string])[] = [
@@ -43,7 +42,7 @@ async function settleBoss(id: Id, now: Date): Promise<RaidSettlement | null> {
   return await transaction(async trx => {
     const boss = await RaidBoss.findForUpdate(id, trx);
     if (boss?.settled_at !== null) return null;
-    const isFinal = boss.position === FINAL_POSITION;
+    const isFinal = boss.world_boss_id !== null;
     const defeated = boss.defeated_at !== null;
     const winners = defeated ? await RaidDailyResult.listParticipants(id, trx) : [];
     for (const userId of StoneLedgerService.inLockOrder(winners, user => user)) {

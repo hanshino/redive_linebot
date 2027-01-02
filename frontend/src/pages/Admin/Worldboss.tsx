@@ -23,8 +23,10 @@ import {
 } from "./ui";
 import { fieldCls } from "./shared";
 
-// 世界王：上面是活動（每期 10 天），下面是大王圖鑑。活動開打前可以刪除，不能修改。
+// 世界王：上面是活動，下面是大王圖鑑。活動開打前可以刪除，不能修改。
 const MAX_FEATURED = 6;
+/** 建立時要算每一天的最佳解 */
+const CREATE_TIMEOUT_MS = 60_000;
 const STATUS: Record<RaidEvent["status"], { tone: "soon" | "live" | "off"; label: string }> = {
   scheduled: { tone: "soon", label: "未開打" },
   active: { tone: "live", label: "進行中" },
@@ -34,10 +36,11 @@ const STATUS: Record<RaidEvent["status"], { tone: "soon" | "live" | "off"; label
 const WB_ERRORS: Record<string, string> = {
   INVALID_BOSS_NAME: "名稱必填，最多 64 字。",
   INVALID_NAME: "主題必填，最多 64 字。",
-  INVALID_START_DATE: "開打日要選未來的週五。",
+  INVALID_START_DATE: "開打日不能是過去的日期。",
+  INVALID_END_DATE: "結束日要是週日，整期 4 到 17 天。",
   INVALID_BOSS: "選到的大王已經不存在，請重新整理。",
   INVALID_FEATURED_UNITS: "本期新角色有問題，請重新挑選。",
-  EVENT_OVERLAP: "這十天跟另一期重疊了，請換一個週五。",
+  EVENT_OVERLAP: "這幾天跟另一期重疊了，請換日期。",
   EVENT_STARTED: "活動已經開打，不能刪除。",
   EVENT_NOT_FOUND: "找不到這個活動，可能已經刪除。",
   BOSS_IN_USE: "這隻世界王已經被用過，不能刪除。",
@@ -202,6 +205,7 @@ function EventEditor({
   const cast = useAdminList<{ unitId: number; name: string }>("/api/admin/raid-cast");
   const [name, setName] = useState("");
   const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
   const [boss, setBoss] = useState("");
   const [note, setNote] = useState("");
   const [featured, setFeatured] = useState<number[]>([]);
@@ -211,19 +215,26 @@ function EventEditor({
   const submit = async () => {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = "請輸入主題";
-    if (!start || weekdayOf(start) !== 5 || start <= taipeiToday()) next.start = "要選未來的週五";
+    if (!start || start < taipeiToday()) next.start = "要選今天或之後";
+    if (!end || weekdayOf(end) !== 0 || end <= start) next.end = "要選開打日之後的週日";
     if (!boss) next.boss = "請選大王";
     setErrors(next);
     if (Object.keys(next).length) return;
     const ok = await run(
       () =>
-        adminSend("post", "/api/admin/raid-events", {
-          name: name.trim(),
-          announcement: note.trim() || null,
-          start_date: start,
-          boss_id: boss,
-          featured_unit_ids: featured,
-        }),
+        adminSend(
+          "post",
+          "/api/admin/raid-events",
+          {
+            name: name.trim(),
+            announcement: note.trim() || null,
+            start_date: start,
+            end_date: end,
+            boss_id: boss,
+            featured_unit_ids: featured,
+          },
+          CREATE_TIMEOUT_MS
+        ),
       "沒存成，請稍後再試。",
       WB_ERRORS
     );
@@ -255,7 +266,7 @@ function EventEditor({
           />
         )}
       </Field>
-      <Field label="開打日" error={errors.start} hint="週五開打，共 10 天">
+      <Field label="開打日" error={errors.start} hint="選今天會馬上開打，之後不能刪除">
         {(id, d) => (
           <input
             id={id}
@@ -264,6 +275,19 @@ function EventEditor({
             type="date"
             value={start}
             onChange={e => setStart(e.target.value)}
+            className={fieldCls}
+          />
+        )}
+      </Field>
+      <Field label="結束日" error={errors.end} hint="週日結束，最後三天打大王">
+        {(id, d) => (
+          <input
+            id={id}
+            aria-describedby={d}
+            aria-invalid={Boolean(errors.end) || undefined}
+            type="date"
+            value={end}
+            onChange={e => setEnd(e.target.value)}
             className={fieldCls}
           />
         )}

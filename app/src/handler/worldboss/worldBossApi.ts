@@ -22,6 +22,7 @@ const BAD_REQUEST_CODES: ReadonlySet<unknown> = new Set([
   "INVALID_BOARD",
   "INVALID_TEAM",
   "INVALID_START_DATE",
+  "INVALID_END_DATE",
   "INVALID_BOSS",
   "INVALID_FEATURED_UNITS",
 ]);

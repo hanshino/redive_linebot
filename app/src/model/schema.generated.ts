@@ -1194,6 +1194,10 @@ export interface RaidEvent {
    */
   cancelled_at: Date | null;
   created_at: Generated<Date>;
+  /**
+   * 最後一天
+   */
+  end_date: Date;
   id: Generated<ColumnType<number | string, bigint | number | string, bigint | number | string>>;
   name: string;
   start_date: Date;

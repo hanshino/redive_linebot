@@ -1,5 +1,5 @@
 // 世界王 v3 的結算：發過獎的王不再發，以及每期兩個榜首的稱號。
-// 取消的活動留下一列，自動開期才不會在同一個月又開一次。
+// 活動長度不再固定，所以記下最後一天。取消的活動留下一列，自動開期才不會在同一個月又開一次。
 const TITLES = [
   {
     key: "worldboss_raid_damage",
@@ -26,7 +26,12 @@ exports.up = async function (knex) {
     table.datetime("settled_at", { precision: 3 }).nullable().comment("發獎完成的時間");
   });
   await knex.schema.alterTable("raid_event", table => {
+    table.date("end_date").nullable().after("start_date").comment("最後一天");
     table.datetime("cancelled_at", { precision: 3 }).nullable().comment("開打前取消的時間");
+  });
+  await knex("raid_event").update({ end_date: knex.raw("DATE_ADD(start_date, INTERVAL 9 DAY)") });
+  await knex.schema.alterTable("raid_event", table => {
+    table.date("end_date").notNullable().comment("最後一天").alter();
   });
   const { maxOrder } = await knex("titles").max({ maxOrder: "order" }).first();
   await knex("titles").insert(
@@ -54,5 +59,6 @@ exports.down = async function (knex) {
   await knex("raid_event").whereNotNull("cancelled_at").del();
   await knex.schema.alterTable("raid_event", table => {
     table.dropColumn("cancelled_at");
+    table.dropColumn("end_date");
   });
 };

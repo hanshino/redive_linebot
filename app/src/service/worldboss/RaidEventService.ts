@@ -12,25 +12,24 @@ import { transaction, type Executor, type Id } from "../../model/queryBuilder";
 import { canonicalPositiveInteger } from "../../util/decimalInteger";
 import { errorInfo } from "../../util/errorInfo";
 import { optionalText } from "../../util/optionalText";
-import { addDays, isCalendarDate, taipeiDate, weekdayOf } from "../../util/taipeiDate";
+import { addDays, isCalendarDate, taipeiDate } from "../../util/taipeiDate";
 import { RAID_CAST } from "./raidCast";
 import { PUZZLES, type Puzzle } from "./raidRules";
-import { scoutName } from "./raidScouts";
+import { scoutOf } from "./raidScouts";
 import {
   datesOf,
+  defaultEndOf,
   drawPuzzles,
   drawTrial,
-  EVENT_DAYS,
-  FINAL_POSITION,
+  finalHpOf,
+  isValidEnd,
   MAX_FEATURED,
-  maxHpOf,
   positionOfDay,
   type Random,
 } from "./raidSchedule";
 import { solve } from "./raidSolver";
 import { RAID_FINAL_HP, RAID_SCOUT_HP } from "./worldBossConfig";
 
-const FRIDAY = 5;
 /** 本期排名取每人最好的幾天 */
 export const COUNTED_DAYS = 7;
 /** 開打前幾天開始預告 */
@@ -40,8 +39,10 @@ const PREVIEW_DAYS = 3;
 export interface RaidEventInput {
   name?: unknown;
   announcement?: unknown;
-  /** YYYY-MM-DD, a Friday */
+  /** YYYY-MM-DD, today at the earliest: that opens it at once */
   start_date?: unknown;
+  /** YYYY-MM-DD, a Sunday. Left out, the first one after a full week. */
+  end_date?: unknown;
   /** 大王 */
   boss_id?: unknown;
   /** 本期新角色 */
@@ -140,7 +141,7 @@ function summaryOf(event: RaidEventRow): EventSummary {
     name: event.name,
     announcement: event.announcement,
     startDate: event.start_date,
-    endDate: addDays(event.start_date, EVENT_DAYS - 1),
+    endDate: event.end_date,
   };
 }
 
@@ -155,11 +156,11 @@ export function puzzleOf(stored: StoredPuzzle): Puzzle {
 }
 
 export async function bossStatus(boss: RaidBossRow, trx?: Executor): Promise<BossStatus> {
-  const isFinal = boss.position === FINAL_POSITION;
-  const defeatedScouts = isFinal
-    ? await RaidBoss.countDefeatedBefore(boss.event_id, boss.position, trx)
-    : 0;
-  const maxHp = maxHpOf(boss.position, Number(boss.base_hp), defeatedScouts);
+  const isFinal = boss.world_boss_id !== null;
+  const baseHp = Number(boss.base_hp);
+  const maxHp = isFinal
+    ? finalHpOf(baseHp, await RaidBoss.countDefeatedBefore(boss.event_id, boss.position, trx))
+    : baseHp;
   return {
     position: boss.position,
     isFinal,
@@ -188,7 +189,7 @@ export function createRaidEventService({
   random = Math.random,
 }: RaidEventServiceOptions = {}): RaidEventService {
   /**
-   * Sets up an event: its bosses and, for each of its ten days, the puzzle, the trial characters
+   * Sets up an event: its bosses and, for each of its days, the puzzle, the trial characters
    * and the best possible answer. The puzzles stay secret until their day: no caller may show
    * more than `getToday` returns.
    * @returns the new event id
@@ -196,20 +197,20 @@ export function createRaidEventService({
   async function createEvent(input: RaidEventInput): Promise<number> {
     const name = nameOf(input.name);
     const startDate = input.start_date;
-    if (
-      !isCalendarDate(startDate) ||
-      weekdayOf(startDate) !== FRIDAY ||
-      startDate <= taipeiDate(clock())
-    ) {
+    if (!isCalendarDate(startDate) || startDate < taipeiDate(clock())) {
       throw fail("INVALID_START_DATE");
+    }
+    const endDate = input.end_date ?? defaultEndOf(startDate);
+    if (!isCalendarDate(endDate) || !isValidEnd(startDate, endDate)) {
+      throw fail("INVALID_END_DATE");
     }
     const featured = featuredOf(input.featured_unit_ids);
     const worldBossId = await bossIdOf(input.boss_id);
-    const dates = datesOf(startDate);
-    const lastDate = dates.at(-1) ?? startDate;
-    if (await RaidDay.existsBetween(startDate, lastDate)) throw fail("EVENT_OVERLAP");
+    const dates = datesOf(startDate, endDate);
+    const finalPosition = positionOfDay(dates.length - 1, dates.length);
+    if (await RaidDay.existsBetween(startDate, endDate)) throw fail("EVENT_OVERLAP");
 
-    const puzzles = drawPuzzles((await RaidDay.listPuzzles()).map(puzzleOf), random);
+    const puzzles = drawPuzzles((await RaidDay.listPuzzles()).map(puzzleOf), dates.length, random);
     const best = await bestDamages(puzzles);
 
     try {
@@ -218,10 +219,11 @@ export function createRaidEventService({
           name,
           announcement: optionalText(input.announcement),
           startDate,
+          endDate,
         });
         const bossIds = new Map<number, number>();
-        for (let position = 1; position <= FINAL_POSITION; position += 1) {
-          const isFinal = position === FINAL_POSITION;
+        for (let position = 1; position <= finalPosition; position += 1) {
+          const isFinal = position === finalPosition;
           const bossId = await RaidBoss.insert(trx, {
             event_id: eventId,
             position,
@@ -232,7 +234,7 @@ export function createRaidEventService({
         }
         for (const [index, date] of dates.entries()) {
           const puzzle = puzzles[index];
-          const bossId = bossIds.get(positionOfDay(index));
+          const bossId = bossIds.get(positionOfDay(index, dates.length));
           const bestDamage = best[index];
           if (!puzzle || bossId === undefined || bestDamage === undefined) {
             throw new Error("the raid schedule is incomplete");
@@ -266,13 +268,14 @@ export function createRaidEventService({
     ]);
     if (!boss || !event) throw new Error("raid_day has no boss or event");
     const puzzle = puzzleOf(day);
-    const final = catalog.find(({ id }) => String(id) === String(boss.world_boss_id));
+    const shown =
+      catalog.find(({ id }) => String(id) === String(boss.world_boss_id)) ?? scoutOf(puzzle);
     return {
       eventId: day.event_id,
       event: summaryOf(event),
-      dayNo: datesOf(event.start_date).indexOf(day.date) + 1,
-      bossName: final?.name ?? scoutName(puzzle),
-      bossImage: final?.image ?? null,
+      dayNo: datesOf(event.start_date, day.date).length,
+      bossName: shown.name,
+      bossImage: shown.image,
       date: day.date,
       puzzle,
       trialUnitIds: day.trial_unit_ids,

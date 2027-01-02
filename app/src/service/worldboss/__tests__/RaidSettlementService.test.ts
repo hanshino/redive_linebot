@@ -178,6 +178,35 @@ describe("around an event", () => {
   });
 });
 
+describe("an event opened today", () => {
+  test("is live at once, ends on the day asked for, and pays its final boss by then", async () => {
+    await mysql("raid_day").del();
+    await mysql("raid_boss").del();
+    await mysql("raid_event").del();
+    now = noonOf(3);
+    await events.createEvent({
+      name: "馬上開",
+      start_date: dateOf(3),
+      end_date: dateOf(17),
+      boss_id: bossId,
+    });
+    expect(await events.getToday()).toMatchObject({
+      dayNo: 1,
+      event: { endDate: "2027-01-17" },
+      boss: { isFinal: false, position: 1 },
+      bossImage: expect.stringMatching(/^\/art\/raid\/\w+-\w+\.webp$/) as string,
+    });
+    now = noonOf(15);
+    expect(await events.getToday()).toMatchObject({ dayNo: 13, boss: { isFinal: true } });
+    await result("U1", 17, 100);
+    await defeat(13);
+    await settleFinishedBosses(noonOf(17));
+    expect(await balances()).toEqual({});
+    await settleFinishedBosses(noonOf(18));
+    expect(await balances()).toEqual({ U1: 3000 });
+  });
+});
+
 describe("openNextEvent", () => {
   test.each([
     ["2027-01", "2027-01-01"],

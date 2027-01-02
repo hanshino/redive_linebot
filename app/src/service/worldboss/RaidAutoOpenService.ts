@@ -3,7 +3,7 @@ import * as RaidDay from "../../model/worldboss/RaidDay";
 import * as RaidEvent from "../../model/worldboss/RaidEvent";
 import { addDays, taipeiDate, weekdayOf } from "../../util/taipeiDate";
 import * as RaidEventService from "./RaidEventService";
-import { EVENT_DAYS } from "./raidSchedule";
+import { defaultEndOf } from "./raidSchedule";
 import { RAID_AUTO_BOSS_IDS } from "./worldBossConfig";
 
 const FRIDAY = 5;
@@ -38,7 +38,7 @@ export async function openNextEvent(
   if (startDate <= today || startDate > addDays(today, LEAD_DAYS)) return null;
   const nextMonth = `${addDays(`${month}-01`, 31).slice(0, 7)}-01`;
   if (await RaidEvent.existsStarting(`${month}-01`, addDays(nextMonth, -1))) return null;
-  if (await RaidDay.existsBetween(startDate, addDays(startDate, EVENT_DAYS - 1))) return null;
+  if (await RaidDay.existsBetween(startDate, defaultEndOf(startDate))) return null;
   const used = (await RaidBoss.listFinalsByLastUse()).map(String);
   const bossId = nextBoss(pool, used);
   if (bossId === undefined) return null;

@@ -5,6 +5,7 @@ import type { RaidEvent as RaidEventTable } from "../schema.generated";
 export type NewRaidEvent = Pick<Insertable<RaidEventTable>, "name" | "announcement"> & {
   /** YYYY-MM-DD */
   startDate: string;
+  endDate: string;
 };
 
 export interface RaidEventRow extends Pick<
@@ -13,15 +14,20 @@ export interface RaidEventRow extends Pick<
 > {
   /** YYYY-MM-DD */
   start_date: string;
+  end_date: string;
 }
 
 const startText = sql<string>`DATE_FORMAT(start_date, '%Y-%m-%d')`;
+const endText = sql<string>`DATE_FORMAT(end_date, '%Y-%m-%d')`;
 
 /** @returns the new event id */
-export async function insert(trx: Executor, { startDate, ...row }: NewRaidEvent): Promise<number> {
+export async function insert(
+  trx: Executor,
+  { startDate, endDate, ...row }: NewRaidEvent
+): Promise<number> {
   const result = await queryBuilder(trx)
     .insertInto("raid_event")
-    .values({ ...row, start_date: dateValue(startDate) })
+    .values({ ...row, start_date: dateValue(startDate), end_date: dateValue(endDate) })
     .executeTakeFirstOrThrow();
   return Number(result.insertId);
 }
@@ -30,7 +36,7 @@ export async function insert(trx: Executor, { startDate, ...row }: NewRaidEvent)
 function select(trx?: Executor | null) {
   return queryBuilder(trx)
     .selectFrom("raid_event")
-    .select(["id", "name", "announcement", startText.as("start_date")])
+    .select(["id", "name", "announcement", startText.as("start_date"), endText.as("end_date")])
     .where("cancelled_at", "is", null);
 }
 
@@ -97,6 +103,7 @@ export async function listWithFinalBoss(
       "e.name",
       "e.announcement",
       sql<string>`DATE_FORMAT(e.start_date, '%Y-%m-%d')`.as("start_date"),
+      sql<string>`DATE_FORMAT(e.end_date, '%Y-%m-%d')`.as("end_date"),
       "w.name as boss_name",
     ])
     .orderBy("e.start_date", "desc")

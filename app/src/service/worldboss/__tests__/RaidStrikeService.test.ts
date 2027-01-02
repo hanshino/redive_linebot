@@ -103,7 +103,8 @@ describe("createEvent", () => {
 
   test.each([
     ["INVALID_NAME", { name: " " }],
-    ["INVALID_START_DATE", { start_date: "2027-01-16" }], // a Saturday
+    ["INVALID_END_DATE", { end_date: "2027-01-23" }], // a Saturday
+    ["INVALID_END_DATE", { end_date: "2027-01-10" }], // before it starts
     ["INVALID_START_DATE", { start_date: "2026-12-25" }], // past
     ["INVALID_START_DATE", { start_date: "2027-02-31" }],
     ["INVALID_BOSS", { boss_id: 999999 }],
