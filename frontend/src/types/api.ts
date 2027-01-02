@@ -534,6 +534,18 @@ export interface RaidEventSummary {
   endDate: string;
 }
 
+export interface RaidBossStatus {
+  isFinal: boolean;
+  maxHp: number;
+  /** 這一輪剩下的血量；王倒下就重生 */
+  remainingHp: number;
+  /** 已討伐幾次 */
+  kills: number;
+  /** 出過刀的人目前各能領多少，以及再討伐一次變多少（到上限是 null） */
+  reward: number;
+  nextReward: number | null;
+}
+
 export interface RaidToday {
   event: RaidEventSummary;
   /** 第幾天，從 1 開始；8 到 10 是決戰 */
@@ -543,7 +555,7 @@ export interface RaidToday {
   bossName: string;
   bossImage: string | null;
   puzzle: Puzzle;
-  boss: { isFinal: boolean; maxHp: number; remainingHp: number };
+  boss: RaidBossStatus;
 }
 
 export interface RaidRosterEntry extends Character {
@@ -566,15 +578,16 @@ export interface RaidState {
   /** 進行中或剛結束的一期 */
   latest: RaidEventSummary | null;
   /** 昨天的王發的獎勵；沒出刀或王還在場時是 null */
-  reward: { bossName: string; defeated: boolean; amount: number } | null;
+  reward: { bossName: string; kills: number; amount: number } | null;
 }
 
 /** POST /api/raid/strikes */
 export interface RaidOutcome extends Strike {
   strikeNo: number;
   points: number;
-  /** 這一刀打倒了王 */
+  /** 這一刀打倒了王，不論第幾次 */
   defeated: boolean;
+  boss: RaidBossStatus;
 }
 
 /** GET /api/raid/ranking 的一列 */

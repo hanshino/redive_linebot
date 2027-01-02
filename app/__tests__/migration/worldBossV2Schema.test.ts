@@ -533,7 +533,11 @@ test("config and additive seed expose the exact accepted defaults", () => {
     raid_scout_reward: 300,
     raid_final_reward: 3000,
     raid_scout_consolation: 100,
+    raid_scout_repeat_reward: 50,
+    raid_scout_paid_kills: 5,
     raid_final_consolation: 1000,
+    raid_final_repeat_reward: 500,
+    raid_final_paid_kills: 3,
     raid_auto_boss_ids: [],
     per_hit_exp: 120,
     hp_tiers: [

@@ -72,10 +72,11 @@ async function result(userId: string, day: number, damage: number, puzzle = 1): 
   });
 }
 
-async function defeat(position: number): Promise<void> {
+/** Of the base HP, which is at least what the boss really has. */
+async function defeat(position: number, times = 1): Promise<void> {
   await mysql("raid_boss")
     .where({ position })
-    .update({ defeated_at: noonOf(position) });
+    .update({ damage_taken: mysql.raw("base_hp * ?", [times]), defeated_at: noonOf(position) });
 }
 
 const balances = async (): Promise<Record<string, number>> => {
@@ -90,7 +91,7 @@ describe("settleFinishedBosses", () => {
     await result("looked", 1, 0);
     await defeat(1);
     expect(await settleFinishedBosses(noonOf(1))).toEqual([]);
-    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ defeated: true, rewarded: 1 }]);
+    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ kills: 1, rewarded: 1 }]);
     expect(await balances()).toEqual({ U1: 300 });
   });
 
@@ -101,20 +102,35 @@ describe("settleFinishedBosses", () => {
     expect(await getYesterdayReward("U1", noonOf(2))).toBeNull(); // not settled yet
     await settleFinishedBosses(noonOf(3));
     expect(await getYesterdayReward("U1", noonOf(2))).toMatchObject({
-      defeated: true,
+      kills: 1,
       amount: 300,
     });
     expect(await getYesterdayReward("U1", noonOf(3))).toMatchObject({
-      defeated: false,
+      kills: 0,
       amount: 100,
     });
     expect(await getYesterdayReward("U2", noonOf(2))).toBeNull();
     expect(await getYesterdayReward("U1", noonOf(4))).toBeNull();
   });
 
+  test("every kill after the first pays everyone who struck a little more, up to a limit", async () => {
+    await result("U1", 1, 100);
+    await result("U2", 2, 100);
+    await result("U3", 9, 100);
+    await defeat(1, 3);
+    await defeat(2, 9);
+    await settleFinishedBosses(noonOf(3));
+    expect(await balances()).toEqual({ U1: 400, U2: 500 });
+    expect(await getYesterdayReward("U1", noonOf(2))).toMatchObject({ kills: 3, amount: 400 });
+    // Two scouts down: the final boss has 10% less than its base HP, so two bases are two kills.
+    await defeat(8, 2);
+    await settleFinishedBosses(noonOf(11));
+    expect(await balances()).toMatchObject({ U3: 3500 });
+  });
+
   test("a boss that stood pays a smaller amount, once", async () => {
     await result("U1", 1, 100);
-    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ defeated: false, rewarded: 1 }]);
+    expect(await settleFinishedBosses(noonOf(2))).toMatchObject([{ kills: 0, rewarded: 1 }]);
     expect(await settleFinishedBosses(noonOf(2))).toEqual([]);
     expect(await balances()).toEqual({ U1: 100 });
   });
@@ -144,7 +160,7 @@ describe("settleFinishedBosses", () => {
     expect(await balances()).toEqual({ U1: 1000 });
     expect(await getYesterdayReward("U1", noonOf(11))).toEqual({
       bossName: "大王",
-      defeated: false,
+      kills: 0,
       amount: 1000,
     });
   });

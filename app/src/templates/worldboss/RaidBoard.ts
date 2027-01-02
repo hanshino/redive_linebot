@@ -14,7 +14,7 @@ import {
 } from "../../util/flexKit";
 import { flexAsset } from "../../util/flexAsset";
 import type { FlexNode } from "../common";
-import { ACTION, AWNING, CHERRY, MEDAL, PAPER, SUCCESS } from "../common/theme";
+import { ACTION, AWNING, CHERRY, MEDAL, PAPER, REWARD } from "../common/theme";
 
 interface BoardEntry {
   name: string;
@@ -28,7 +28,7 @@ export interface RaidBoardCard {
     bossImage: string | null;
     dayNo: number;
     puzzle: { weakness: string; move: string; slot: number };
-    boss: { isFinal: boolean; maxHp: number; remainingHp: number };
+    boss: { isFinal: boolean; maxHp: number; remainingHp: number; kills: number };
   };
   damage: readonly BoardEntry[];
   puzzle: readonly BoardEntry[];
@@ -55,15 +55,20 @@ function bossPicture(image: string | null): string | null {
   return name === undefined ? null : flexAsset(`raid/${name}.jpg`);
 }
 
-/** The boss across the card, with one chip on its lower left corner. */
-function bossHero(image: string | null, badge: FlexNode): { hero?: FlexNode } {
+/** The boss across the card, with chips on its lower left corner. */
+function bossHero(image: string | null, badges: readonly FlexNode[]): { hero?: FlexNode } {
   const url = bossPicture(image);
   if (url === null) return {};
   return {
     hero: column(
       [
         { type: "image", url, size: "full", aspectRatio: "4:3", aspectMode: "cover" },
-        row([badge], { position: "absolute", offsetBottom: "10px", offsetStart: "12px" }),
+        row(badges, {
+          position: "absolute",
+          offsetBottom: "10px",
+          offsetStart: "12px",
+          spacing: "sm",
+        }),
       ],
       { paddingAll: "none" }
     ),
@@ -73,14 +78,11 @@ function bossHero(image: string | null, badge: FlexNode): { hero?: FlexNode } {
 /** Rounded up, so a boss that still stands never reads 0%. */
 function hpBlock({ maxHp, remainingHp }: RaidBoardCard["today"]["boss"]): FlexNode {
   const percent = (remainingHp / maxHp) * 100;
-  const standing = remainingHp > 0;
   return column(
     [
       row(
         [
-          standing
-            ? heading(`剩 ${String(Math.ceil(percent))}%`, { size: "xl", flex: 0 })
-            : heading("已打倒", { size: "xl", flex: 0, color: SUCCESS.main }),
+          heading(`剩 ${String(Math.ceil(percent))}%`, { size: "xl", flex: 0 }),
           note(`${whole(remainingHp)} / ${whole(maxHp)}`, {
             align: "end",
             gravity: "bottom",
@@ -179,7 +181,12 @@ export function generateRaidBoard({ today, damage, puzzle, liffUri }: RaidBoardC
   return card({
     title: today.bossName,
     aside: `${boss.isFinal ? "決戰" : "前哨戰"} 第 ${String(dayNo)} 天`,
-    ...bossHero(today.bossImage, chip(today.event.name, AWNING.bg, AWNING.text)),
+    ...bossHero(today.bossImage, [
+      chip(today.event.name, AWNING.bg, AWNING.text),
+      ...(boss.kills > 0
+        ? [chip(`已討伐 ${String(boss.kills)} 次`, REWARD.main, REWARD.onMain)]
+        : []),
+    ]),
     body: [
       hpBlock(boss),
       puzzleRow(today.puzzle),
@@ -228,10 +235,9 @@ export function generateRaidClosed({
     });
   }
   const opening = `${upcoming.startDate.slice(5).replace("-", "/")} 開打`;
-  const hero = bossHero(
-    upcoming.bossImage,
-    chip(`大王 ${upcoming.bossName}`, AWNING.bg, AWNING.text)
-  );
+  const hero = bossHero(upcoming.bossImage, [
+    chip(`大王 ${upcoming.bossName}`, AWNING.bg, AWNING.text),
+  ]);
   return card({
     title: "世界王預告",
     aside: opening,

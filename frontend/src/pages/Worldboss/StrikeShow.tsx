@@ -130,7 +130,9 @@ export default function StrikeShow({
                 : total > 0 && <span aria-hidden="true">{whole(total)}</span>}
             </p>
             {ended && outcome.defeated && (
-              <p className="text-center font-heading text-lg font-black">{bossName}被你打倒了！</p>
+              <p className="text-center font-heading text-lg font-black">
+                {bossName}被你打倒了！第 {outcome.boss.kills} 次討伐
+              </p>
             )}
             {ended && (
               <motion.div

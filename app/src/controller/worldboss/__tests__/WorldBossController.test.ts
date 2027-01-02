@@ -150,7 +150,7 @@ describe("WorldBossController.showBattleStatus — public board only", () => {
         bossName: "鐵鍋龜",
         bossImage: "/art/raid/magic-shield.webp",
         puzzle: { weakness: "magic", move: "shield", slot: 1 },
-        boss: { isFinal: false, maxHp: 1000, remainingHp: 400 },
+        boss: { isFinal: false, maxHp: 1000, remainingHp: 400, kills: 0 },
       })
     );
     RaidRankingService.rankDay.mockResolvedValue([{ userId: "Uother", name: "阿凱", score: 1234 }]);

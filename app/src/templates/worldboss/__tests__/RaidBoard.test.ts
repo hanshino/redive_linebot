@@ -13,7 +13,7 @@ function cardOf(today: Partial<RaidBoardCard["today"]> = {}, damage: RaidBoardCa
         bossImage: "/art/raid/magic-shield.webp",
         dayNo: 1,
         puzzle: { weakness: "magic", move: "shield", slot: 1 },
-        boss: { isFinal: false, maxHp: 1000, remainingHp: 1 },
+        boss: { isFinal: false, maxHp: 1000, remainingHp: 1, kills: 0 },
         ...today,
       },
       damage,
@@ -35,9 +35,11 @@ test("every boss picture of the site has the JPEG the cards show", () => {
   }
 });
 
-test("a boss that still stands never reads 0%, and a beaten one says so", () => {
+test("a boss never reads 0%, and says how often it was beaten once it was", () => {
   expect(cardOf()).toContain("剩 1%");
-  expect(cardOf({ boss: { isFinal: false, maxHp: 1000, remainingHp: 0 } })).toContain("已打倒");
+  expect(cardOf()).not.toContain("已討伐");
+  const boss = { isFinal: false, maxHp: 1000, remainingHp: 900, kills: 2 };
+  expect(cardOf({ boss })).toContain("已討伐 2 次");
 });
 
 test("a boss without a picture of its own gets no hero", () => {

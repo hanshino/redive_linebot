@@ -28,7 +28,7 @@ export interface StrikeOutcome extends Strike {
   /** 這一刀在解題榜的分數，三刀合計最高 100 */
   points: number;
   boss: BossStatus;
-  /** 這一刀打倒了王 */
+  /** 這一刀打倒了王，不論第幾次 */
   defeated: boolean;
 }
 
@@ -144,15 +144,16 @@ export function createRaidStrikeService({
       // Last, because everyone's strikes wait for this one row.
       const row = await RaidBoss.addDamage(trx, day.boss_id, result.damage);
       const boss = await bossStatus(row, trx);
-      const defeated = boss.remainingHp === 0 && boss.defeatedAt === null;
-      if (defeated) await RaidBoss.markDefeated(trx, row.id, now);
+      const killsBefore = Math.floor((Number(row.damage_taken) - result.damage) / boss.maxHp);
+      const first = boss.kills > 0 && boss.defeatedAt === null;
+      if (first) await RaidBoss.markDefeated(trx, row.id, now);
 
       return {
         ...result,
         strikeNo,
         points: pointsOf(puzzleDamage, day),
-        boss: defeated ? { ...boss, defeatedAt: now } : boss,
-        defeated,
+        boss: first ? { ...boss, defeatedAt: now } : boss,
+        defeated: boss.kills > killsBefore,
       };
     });
   }

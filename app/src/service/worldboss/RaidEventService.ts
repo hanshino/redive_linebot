@@ -16,6 +16,7 @@ import { addDays, isCalendarDate, taipeiDate } from "../../util/taipeiDate";
 import { RAID_CAST } from "./raidCast";
 import { PUZZLES, type Puzzle } from "./raidRules";
 import { scoutOf } from "./raidScouts";
+import { nextRewardOf, rewardOf } from "./raidReward";
 import {
   countedDaysOf,
   datesOf,
@@ -53,7 +54,14 @@ export interface BossStatus {
   isFinal: boolean;
   worldBossId: Id | null;
   maxHp: number;
+  /** 這一輪剩下的血量；王倒下就重生，所以不會是 0 */
   remainingHp: number;
+  /** 已討伐幾次 */
+  kills: number;
+  /** 出過刀的人目前各能領多少，以及再討伐一次變多少（到上限是 null） */
+  reward: number;
+  nextReward: number | null;
+  /** 第一次打倒的時間 */
   defeatedAt: Date | null;
 }
 
@@ -176,12 +184,17 @@ export async function bossStatus(boss: RaidBossRow, trx?: Executor): Promise<Bos
   const maxHp = isFinal
     ? finalHpOf(baseHp, await RaidBoss.countDefeatedBefore(boss.event_id, boss.position, trx))
     : baseHp;
+  const damage = Number(boss.damage_taken);
+  const kills = Math.floor(damage / maxHp);
   return {
     position: boss.position,
     isFinal,
     worldBossId: boss.world_boss_id,
     maxHp,
-    remainingHp: Math.max(0, maxHp - Number(boss.damage_taken)),
+    remainingHp: maxHp - (damage % maxHp),
+    kills,
+    reward: rewardOf(isFinal, kills),
+    nextReward: nextRewardOf(isFinal, kills),
     defeatedAt: boss.defeated_at,
   };
 }
