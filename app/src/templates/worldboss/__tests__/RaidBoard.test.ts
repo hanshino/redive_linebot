@@ -40,6 +40,7 @@ test("a boss never reads 0%, and says how often it was beaten once it was", () =
   expect(cardOf()).not.toContain("已討伐");
   const boss = { isFinal: false, maxHp: 1000, remainingHp: 900, kills: 2 };
   expect(cardOf({ boss })).toContain("已討伐 2 次");
+  expect(cardOf({ boss, bossImage: null })).toContain("已討伐 2 次");
 });
 
 test("a boss without a picture of its own gets no hero", () => {

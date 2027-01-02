@@ -178,16 +178,18 @@ function board(
 /** `#世界王` while an event runs. Shared by the whole group: nothing about who asked. */
 export function generateRaidBoard({ today, damage, puzzle, liffUri }: RaidBoardCard): FlexNode {
   const { boss, dayNo } = today;
+  const kills =
+    boss.kills > 0 ? [chip(`已討伐 ${String(boss.kills)} 次`, REWARD.main, REWARD.onMain)] : [];
+  const hero = bossHero(today.bossImage, [
+    chip(today.event.name, AWNING.bg, AWNING.text),
+    ...kills,
+  ]);
   return card({
     title: today.bossName,
     aside: `${boss.isFinal ? "決戰" : "前哨戰"} 第 ${String(dayNo)} 天`,
-    ...bossHero(today.bossImage, [
-      chip(today.event.name, AWNING.bg, AWNING.text),
-      ...(boss.kills > 0
-        ? [chip(`已討伐 ${String(boss.kills)} 次`, REWARD.main, REWARD.onMain)]
-        : []),
-    ]),
+    ...hero,
     body: [
+      ...(hero.hero || kills.length === 0 ? [] : [row(kills)]),
       hpBlock(boss),
       puzzleRow(today.puzzle),
       damage.length > 0

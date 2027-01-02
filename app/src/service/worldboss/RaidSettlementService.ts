@@ -29,6 +29,8 @@ export interface RaidReward {
   bossName: string;
   /** 討伐了幾次；0 是沒打倒，拿參加獎 */
   kills: number;
+  /** 給還開著舊版頁面的人，舊版只認得這個欄位；第一期結束後可以拿掉 */
+  defeated: boolean;
   amount: number;
 }
 
@@ -77,6 +79,7 @@ export async function getYesterdayReward(
   return {
     bossName: (await faceOf(boss, puzzleOf(day))).name,
     kills,
+    defeated: kills > 0,
     amount: reward,
   };
 }

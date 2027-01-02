@@ -288,10 +288,13 @@ function Battle({
               style={{ transform: `scaleX(${boss.remainingHp / boss.maxHp})` }}
             />
           </div>
-          <p className="mt-1.5 text-sm text-stage-foreground/85 tabular-nums">
-            出刀獎勵 <b className="text-custard">{stones(boss.reward)}</b>
-            {boss.nextReward !== null && `，再討伐 1 次變 ${stones(boss.nextReward)}`}
-          </p>
+          {/* 部署途中新頁面可能先遇到還沒更新的 API，這兩個欄位會缺 */}
+          {boss.reward !== undefined && (
+            <p className="mt-1.5 text-sm text-stage-foreground/85 tabular-nums">
+              出刀獎勵 <b className="text-custard">{stones(boss.reward)}</b>
+              {boss.nextReward != null && `，再討伐 1 次變 ${stones(boss.nextReward)}`}
+            </p>
+          )}
         </div>
         <div ref={ticket} className="mt-7">
           <OrderTicket

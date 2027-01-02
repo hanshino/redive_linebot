@@ -542,8 +542,8 @@ export interface RaidBossStatus {
   /** 已討伐幾次 */
   kills: number;
   /** 出過刀的人目前各能領多少，以及再討伐一次變多少（到上限是 null） */
-  reward: number;
-  nextReward: number | null;
+  reward?: number;
+  nextReward?: number | null;
 }
 
 export interface RaidToday {

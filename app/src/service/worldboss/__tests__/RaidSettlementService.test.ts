@@ -161,6 +161,7 @@ describe("settleFinishedBosses", () => {
     expect(await getYesterdayReward("U1", noonOf(11))).toEqual({
       bossName: "大王",
       kills: 0,
+      defeated: false,
       amount: 1000,
     });
   });
